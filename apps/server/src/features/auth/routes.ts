@@ -1,0 +1,15 @@
+import * as Effect from "effect/Effect";
+import * as HttpEffect from "effect/http/HttpEffect";
+import * as HttpRouter from "effect/http/HttpRouter";
+
+import { RequestServices } from "../../http/request-services.ts";
+import { Auth } from "./auth.ts";
+
+export const AuthRoutes = HttpRouter.add(
+  "*",
+  "/api/auth/*",
+  Effect.gen(function* () {
+    const auth = yield* Auth;
+    return yield* HttpEffect.fromWebHandler(auth.handler);
+  }).pipe(Effect.provide(RequestServices)),
+);

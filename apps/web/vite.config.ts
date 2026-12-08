@@ -1,14 +1,46 @@
-import { defineConfig, lazyPlugins } from "vite-plus";
-import { devtools } from "@tanstack/devtools-vite";
-
-import { tanstackStart } from "@tanstack/react-start/plugin/vite";
-
-import viteReact from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import { devtools } from "@tanstack/devtools-vite";
+import { tanstackStart } from "@tanstack/react-start/plugin/vite";
+import viteReact from "@vitejs/plugin-react";
+import { defineConfig, defineProject, lazyPlugins } from "vite-plus";
+import { playwright } from "vite-plus/test/browser-playwright";
 
-const config = defineConfig({
+export default defineConfig({
   resolve: { tsconfigPaths: true },
-  plugins: lazyPlugins(() => [devtools(), tailwindcss(), tanstackStart(), viteReact()]),
+  environments: {
+    ssr: {
+      optimizeDeps: {
+        // Alchemy's worker reload can mix React instances when Vite discovers a new SSR dependency.
+        noDiscovery: true,
+        include: [
+          "react",
+          "react/jsx-runtime",
+          "react/jsx-dev-runtime",
+          "react-dom",
+          "react-dom/server",
+          "@base-ui/react > @base-ui/utils > use-sync-external-store/shim",
+          "@base-ui/react > @base-ui/utils > use-sync-external-store/shim/with-selector",
+          "@tanstack/react-router > @tanstack/react-store",
+        ],
+      },
+    },
+  },
+  plugins: lazyPlugins(() => [devtools(), tailwindcss(), tanstackStart(), viteReact()]) ?? [],
+  test: {
+    projects: [
+      defineProject({
+        test: {
+          name: "browser",
+          include: ["tests/browser/**/*.browser.{ts,tsx}"],
+          browser: {
+            enabled: true,
+            headless: true,
+            provider: playwright(),
+            instances: [{ browser: "chromium" }],
+            screenshotDirectory: ".vitest/screenshots",
+          },
+        },
+      }),
+    ],
+  },
 });
-
-export default config;

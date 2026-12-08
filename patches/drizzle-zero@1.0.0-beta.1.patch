@@ -1,0 +1,111 @@
+diff --git a/dist/cli/index.js b/dist/cli/index.js
+index 139666ebb168430d6f9f942417a22eb5842a2cd0..943e3a5abfe0758f0f0ebb6a60992528b096e39f 100755
+--- a/dist/cli/index.js
++++ b/dist/cli/index.js
+@@ -495,16 +495,22 @@ var normalizeBetaRelation = ({
+     fallbackTableName: relation.targetTableName
+   });
+   const sourceFieldNames = relation.sourceColumns.map(
+-    (column) => getDrizzleColumnKeyFromColumnName({
+-      columnName: column.name,
+-      table: getColumnTable(column)
+-    })
++    (column) => (
++      // drizzle-orm 1.0.0-rc stores RelationsBuilderColumn wrappers, not raw columns
++      column._?.key ?? getDrizzleColumnKeyFromColumnName({
++        columnName: column.name,
++        table: getColumnTable(column)
++      })
++    )
+   );
+   const targetFieldNames = relation.targetColumns.map(
+-    (column) => getDrizzleColumnKeyFromColumnName({
+-      columnName: column.name,
+-      table: getColumnTable(column)
+-    })
++    (column) => (
++      // drizzle-orm 1.0.0-rc stores RelationsBuilderColumn wrappers, not raw columns
++      column._?.key ?? getDrizzleColumnKeyFromColumnName({
++        columnName: column.name,
++        table: getColumnTable(column)
++      })
++    )
+   );
+   if (!sourceFieldNames.length || !targetFieldNames.length) {
+     throw new Error(
+diff --git a/dist/index.cjs b/dist/index.cjs
+index 3a164023730d29705e8dc09c16700cf3a36aad42..293aee093b35923bf7dc0626e14902d7d7907a00 100644
+--- a/dist/index.cjs
++++ b/dist/index.cjs
+@@ -404,16 +404,28 @@ var normalizeBetaRelation = ({
+     fallbackTableName: relation.targetTableName
+   });
+   const sourceFieldNames = relation.sourceColumns.map(
+-    (column) => getDrizzleColumnKeyFromColumnName({
+-      columnName: column.name,
+-      table: (0, import_column.getColumnTable)(column)
+-    })
++    (column) => {
++      var _a;
++      return (
++        // drizzle-orm 1.0.0-rc stores RelationsBuilderColumn wrappers, not raw columns
++        ((_a = column._) == null ? void 0 : _a.key) ?? getDrizzleColumnKeyFromColumnName({
++          columnName: column.name,
++          table: (0, import_column.getColumnTable)(column)
++        })
++      );
++    }
+   );
+   const targetFieldNames = relation.targetColumns.map(
+-    (column) => getDrizzleColumnKeyFromColumnName({
+-      columnName: column.name,
+-      table: (0, import_column.getColumnTable)(column)
+-    })
++    (column) => {
++      var _a;
++      return (
++        // drizzle-orm 1.0.0-rc stores RelationsBuilderColumn wrappers, not raw columns
++        ((_a = column._) == null ? void 0 : _a.key) ?? getDrizzleColumnKeyFromColumnName({
++          columnName: column.name,
++          table: (0, import_column.getColumnTable)(column)
++        })
++      );
++    }
+   );
+   if (!sourceFieldNames.length || !targetFieldNames.length) {
+     throw new Error(
+diff --git a/dist/index.js b/dist/index.js
+index eabce7f22a3b5b77d00992d530f4e9cb8c4a09e8..da918590470d9141a5139ea6875bbc4d239f4068 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -383,16 +383,22 @@ var normalizeBetaRelation = ({
+     fallbackTableName: relation.targetTableName
+   });
+   const sourceFieldNames = relation.sourceColumns.map(
+-    (column) => getDrizzleColumnKeyFromColumnName({
+-      columnName: column.name,
+-      table: getColumnTable(column)
+-    })
++    (column) => (
++      // drizzle-orm 1.0.0-rc stores RelationsBuilderColumn wrappers, not raw columns
++      column._?.key ?? getDrizzleColumnKeyFromColumnName({
++        columnName: column.name,
++        table: getColumnTable(column)
++      })
++    )
+   );
+   const targetFieldNames = relation.targetColumns.map(
+-    (column) => getDrizzleColumnKeyFromColumnName({
+-      columnName: column.name,
+-      table: getColumnTable(column)
+-    })
++    (column) => (
++      // drizzle-orm 1.0.0-rc stores RelationsBuilderColumn wrappers, not raw columns
++      column._?.key ?? getDrizzleColumnKeyFromColumnName({
++        columnName: column.name,
++        table: getColumnTable(column)
++      })
++    )
+   );
+   if (!sourceFieldNames.length || !targetFieldNames.length) {
+     throw new Error(

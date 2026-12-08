@@ -10,7 +10,13 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+.alchemy/
 *.local
+
+# Browser test artifacts
+/apps/web/.vitest/
+/apps/web/playwright-report/
+/apps/web/test-results/
 
 # dotenv environment variable files
 .env

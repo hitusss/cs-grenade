@@ -1,0 +1,26 @@
+{
+  "name": "@cs-grenade/server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "effect-tsgo tsrs --noEmit -p tsconfig.json",
+    "test": "vp test --passWithNoTests"
+  },
+  "dependencies": {
+    "@cs-grenade/auth": "workspace:*",
+    "@cs-grenade/contracts": "workspace:*",
+    "@cs-grenade/db": "workspace:*",
+    "@cs-grenade/sync": "workspace:*",
+    "@rocicorp/zero": "catalog:",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@types/pg": "catalog:",
+    "drizzle-orm": "catalog:",
+    "pg": "catalog:",
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

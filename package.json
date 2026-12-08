@@ -4,16 +4,22 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "ready": "vp check && vp run -r test && vp run -r build",
-    "prepare": "vp config"
+    "dev": "vp run @cs-grenade/infra#dev",
+    "typecheck": "vp run -r typecheck",
+    "lint": "vp lint",
+    "lint:fix": "vp lint --fix",
+    "fmt": "vp fmt",
+    "fmt:check": "vp fmt --check",
+    "test": "vp run --filter './apps/*' --filter './packages/*' test && vp run @cs-grenade/infra#test",
+    "test:infra": "vp run --no-cache @cs-grenade/infra#test",
+    "ready": "vp check && vp run typecheck && vp run test && vp run -r build",
+    "prepare": "vp config && effect-tsgo patch --typescript --oxlint"
   },
   "devDependencies": {
-    "@alchemy.run/cloudflare": "catalog:",
-    "@alchemy.run/neon": "catalog:",
-    "@effect/platform-node": "catalog:",
+    "@effect/tsgo": "catalog:",
     "@types/node": "catalog:",
-    "alchemy": "catalog:",
     "effect": "catalog:",
+    "typescript": "catalog:",
     "vite-plus": "catalog:"
   },
   "devEngines": {

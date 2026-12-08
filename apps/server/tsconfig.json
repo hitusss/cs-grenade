@@ -1,0 +1,33 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022"],
+    "types": [],
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "allowedUnstableApis": ["effect/http-api", "effect/http"],
+        "overrides": [
+          {
+            "include": ["src/http/router.ts"],
+            "options": {
+              "allowedUnstableApis": [
+                "effect/http-api",
+                "effect/http",
+                "effect/Path#layer",
+                "effect/FileSystem#layerNoop"
+              ]
+            }
+          },
+          {
+            "include": ["tests/**/*.ts"],
+            "options": {
+              "allowedUnstableApis": ["effect/http-api", "effect/http", "@effect/vitest"]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "include": ["src", "tests", "vite.config.ts"]
+}

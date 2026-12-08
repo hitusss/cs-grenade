@@ -1,4 +1,5 @@
 packages:
+  - infra
   - apps/*
   - packages/*
   - tools/*
@@ -6,13 +7,30 @@ packages:
 catalogMode: prefer
 
 catalog:
-  "@alchemy.run/cloudflare": 2.0.0-beta.87
-  "@alchemy.run/neon": 2.0.0-beta.87
-  "@effect/platform-node": ^4.1.5
-  "@effect/vitest": ^4.1.5
+  "@alchemy.run/cloudflare": 2.0.0-beta.88
+  "@alchemy.run/docker": 2.0.0-beta.88
+  "@alchemy.run/neon": 2.0.0-beta.88
+  "@alchemy.run/sql": 2.0.0-beta.88
+  "@alchemy.run/test": 2.0.0-beta.88
+  "@better-auth/drizzle-adapter": 1.7.30
+  "@cloudflare/workers-types": 5.20261207.1
+  "@effect/platform-node": ^4.2.1
+  "@effect/sql-pg": ^4.2.1
+  "@effect/vitest": ^4.2.1
+  "@effect/tsgo": 0.76.0
+  "@playwright/test": 1.65.1
+  "@rocicorp/zero": 1.12.0
   "@types/node": ^26.6.5
-  alchemy: 2.0.0-beta.87
-  effect: ^4.1.5
+  "@types/pg": 8.15.6
+  "@vitest/browser-playwright": 5.1.0
+  alchemy: 2.0.0-beta.88
+  better-auth: 1.7.30
+  drizzle-kit: 1.0.0-rc.6
+  drizzle-orm: 1.0.0-rc.6
+  drizzle-zero: 1.0.0-beta.1
+  effect: ^4.2.1
+  pg: 8.23.1
+  playwright: 1.65.1
   typescript: ^7.0.2
   vite: npm:@voidzero-dev/vite-plus-core@8.3.8000
   vite-plus: 1.7.0
@@ -21,4 +39,10 @@ overrides:
   vite@*: "catalog:"
 
 allowBuilds:
+  "@rocicorp/zero-sqlite3": false
+  esbuild: false
+  protobufjs: false
   workerd: false
+
+patchedDependencies:
+  drizzle-zero@1.0.0-beta.1: patches/drizzle-zero@1.0.0-beta.1.patch
