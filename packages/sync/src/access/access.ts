@@ -35,6 +35,9 @@ const implied: Partial<Record<Permission, ReadonlyArray<Permission>>> = {
   "role.update": ["role.read"],
   "role.delete": ["role.read"],
   "invite.delete": ["invite.read"],
+  "map.create": ["map.read"],
+  "map.update": ["map.read"],
+  "map.delete": ["map.read"],
 };
 
 export const effectivePermissions = (granted: Iterable<Permission>): ReadonlySet<Permission> => {

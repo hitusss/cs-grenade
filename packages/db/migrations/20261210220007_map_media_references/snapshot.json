@@ -1,0 +1,99 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "a7ee50fe-8c27-4a76-941c-1c6f79332995",
+  "prevIds": [
+    "42be4c10-1887-4b3a-97e6-7c0d6c2d3441"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "map"
+      ],
+      "writes": [
+        "s|fk|public.map.map_logo_media_id_media_id_fkey",
+        "n|fk|public.map.map_logo_media_id_media_id_fkey",
+        "e|fk|public.map.map_logo_media_id_media_id_fkey",
+        "n|con|public.map.map_logo_media_id_media_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.map",
+        "n|sch|public",
+        "n|tbl|public.media",
+        "n|sch|public",
+        "n|col|public.map.logo_media_id",
+        "n|col|public.media.id",
+        "e|uniqueness|public.media.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "radar"
+      ],
+      "writes": [
+        "s|fk|public.radar.radar_image_media_id_media_id_fkey",
+        "n|fk|public.radar.radar_image_media_id_media_id_fkey",
+        "e|fk|public.radar.radar_image_media_id_media_id_fkey",
+        "n|con|public.radar.radar_image_media_id_media_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.radar",
+        "n|sch|public",
+        "n|tbl|public.media",
+        "n|sch|public",
+        "n|col|public.radar.image_media_id",
+        "n|col|public.media.id",
+        "e|uniqueness|public.media.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "map",
+        "name": "map_logo_media_id_media_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "logo_media_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "media",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "radar",
+        "name": "radar_image_media_id_media_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "image_media_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "media",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    }
+  ]
+}

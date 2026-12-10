@@ -7,6 +7,8 @@ import { playwright } from "vite-plus/test/browser-playwright";
 
 export default defineConfig({
   resolve: { tsconfigPaths: true },
+  // jsquash loads its WebAssembly from a URL next to its module, which prebundling would break.
+  optimizeDeps: { exclude: ["@jsquash/webp"] },
   environments: {
     ssr: {
       optimizeDeps: {

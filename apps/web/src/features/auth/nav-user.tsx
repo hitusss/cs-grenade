@@ -3,7 +3,6 @@ import type { User } from "better-auth";
 import { ChevronsUpDownIcon, LogOutIcon } from "lucide-react";
 import { useState } from "react";
 
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,8 +18,8 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { MemberAvatar } from "@/features/members/member-avatar";
 import { authClient } from "@/lib/auth-client";
-import { initials } from "@/lib/initials";
 
 export function NavUser({ user }: { user: User }) {
   const { isMobile } = useSidebar();
@@ -44,10 +43,7 @@ export function NavUser({ user }: { user: User }) {
           <DropdownMenuTrigger
             render={<SidebarMenuButton size="lg" className="aria-expanded:bg-muted" />}
           >
-            <Avatar>
-              <AvatarImage src={user.image ?? undefined} alt="" />
-              <AvatarFallback>{initials(user.name)}</AvatarFallback>
-            </Avatar>
+            <MemberAvatar member={user} />
             <div className="grid flex-1 text-left text-sm leading-tight">
               <span className="truncate font-medium">{user.name}</span>
               <span className="truncate text-xs">{user.email}</span>
@@ -63,10 +59,7 @@ export function NavUser({ user }: { user: User }) {
             <DropdownMenuGroup>
               <DropdownMenuLabel className="p-0 font-normal">
                 <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
-                  <Avatar>
-                    <AvatarImage src={user.image ?? undefined} alt="" />
-                    <AvatarFallback>{initials(user.name)}</AvatarFallback>
-                  </Avatar>
+                  <MemberAvatar member={user} />
                   <div className="grid flex-1 text-left text-sm leading-tight">
                     <span className="truncate font-medium">{user.name}</span>
                     <span className="truncate text-xs">{user.email}</span>

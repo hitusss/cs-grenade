@@ -8,6 +8,8 @@
     "./api": "./src/api.ts",
     "./auth": "./src/auth.ts",
     "./invites": "./src/invites.ts",
+    "./maps": "./src/maps.ts",
+    "./media": "./src/media.ts",
     "./ownership": "./src/ownership.ts"
   },
   "scripts": {

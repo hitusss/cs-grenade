@@ -44,6 +44,28 @@ export default drizzleZeroConfig(
         inviteId: true,
         roleId: true,
       },
+      map: {
+        id: true,
+        name: true,
+        logoMediaId: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+      media: {
+        id: true,
+        kind: true,
+        uploadedById: true,
+        createdAt: true,
+        attachedAt: true,
+      },
+      radar: {
+        id: true,
+        mapId: true,
+        name: true,
+        imageMediaId: true,
+        sortOrder: true,
+        updatedAt: true,
+      },
     },
   },
 );

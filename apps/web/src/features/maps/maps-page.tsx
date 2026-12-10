@@ -1,0 +1,94 @@
+import { useQuery } from "@rocicorp/zero/react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { MapIcon, PlusIcon } from "lucide-react";
+
+import { can, mutators, queries } from "@cs-grenade/sync";
+
+import { Button } from "@/components/ui/button";
+import { useAccess } from "@/features/access/access-provider";
+import { useMutate } from "@/features/sync/use-mutate";
+import { emptyMapFields } from "./map-form";
+import { MapFormDialog } from "./map-form-dialog";
+import { MapLogo } from "./map-logo";
+import { NoMapAccess } from "./no-map-access";
+
+export function MapsPage() {
+  const access = useAccess();
+  const [maps, details] = useQuery(queries.maps.list());
+  const { mutateConfirmed, error } = useMutate();
+  const navigate = useNavigate();
+
+  if (!can(access, "map.read")) return <NoMapAccess />;
+
+  return (
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-bold">Maps</h1>
+          <p className="text-sm text-muted-foreground">
+            The Maps your team plays, each with its Radars.
+          </p>
+        </div>
+        {can(access, "map.create") && (
+          <MapFormDialog
+            title="Add Map"
+            description="Give the Map a name, a logo and at least one Radar."
+            submitLabel="Add Map"
+            trigger={
+              <Button>
+                <PlusIcon /> Add Map
+              </Button>
+            }
+            initial={emptyMapFields}
+            onSave={async (map) => {
+              const id = crypto.randomUUID();
+              const refused = await mutateConfirmed(mutators.maps.create({ id, ...map }));
+              if (refused === undefined) {
+                void navigate({ to: "/maps/$mapId", params: { mapId: id } });
+              }
+              return refused;
+            }}
+          />
+        )}
+      </div>
+      {error !== undefined && (
+        <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      {maps.length === 0 ? (
+        details.type === "complete" && (
+          <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border p-10 text-center">
+            <MapIcon className="size-6 text-muted-foreground" />
+            <p className="text-sm font-medium">No Maps yet</p>
+            <p className="text-sm text-muted-foreground">
+              {can(access, "map.create")
+                ? "Add the first Map your team plays."
+                : "Ask a Member who can create Maps to add one."}
+            </p>
+          </div>
+        )
+      ) : (
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-3">
+          {maps.map((map) => (
+            <li key={map.id}>
+              <Link
+                to="/maps/$mapId"
+                params={{ mapId: map.id }}
+                className="flex items-center gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-muted"
+              >
+                <MapLogo mediaId={map.logoMediaId} className="size-10" />
+                <div className="flex min-w-0 flex-col">
+                  <span className="truncate font-medium">{map.name}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {map.radars.length === 1 ? "1 Radar" : `${map.radars.length} Radars`}
+                  </span>
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

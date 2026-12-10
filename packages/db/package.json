@@ -7,7 +7,9 @@
     "./relations": "./src/relations.ts",
     "./schema": "./src/schema/index.ts",
     "./schema/auth": "./src/schema/auth.ts",
-    "./schema/access": "./src/schema/access.ts"
+    "./schema/access": "./src/schema/access.ts",
+    "./schema/maps": "./src/schema/maps.ts",
+    "./schema/media": "./src/schema/media.ts"
   },
   "scripts": {
     "generate": "drizzle-kit generate",

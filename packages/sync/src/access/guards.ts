@@ -14,4 +14,5 @@ export const readable = (ctx: SyncContext, ...anyOf: ReadonlyArray<Permission>):
 export const nothing = {
   role: () => zql.role.where("id", "IS", null),
   user: () => zql.user.where("id", "IS", null),
+  map: () => zql.map.where("id", "IS", null),
 };

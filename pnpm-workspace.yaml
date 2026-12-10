@@ -37,6 +37,11 @@ catalog:
   "@atlaskit/pragmatic-drag-and-drop": ^4.0.0
   "@atlaskit/pragmatic-drag-and-drop-hitbox": ^3.0.0
   "@electric-sql/pglite": ^0.6.3
+  "@jsquash/webp": ^1.5.0
+  "@tanstack/react-form": ^1.33.6
+  leaflet: ^1.9.4
+  react-leaflet: ^5.0.0
+  "@types/leaflet": ^1.9.23
 
 overrides:
   vite@*: "catalog:"

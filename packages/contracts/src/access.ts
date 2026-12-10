@@ -12,6 +12,10 @@ export const permissions = [
   "invite.read",
   "invite.create",
   "invite.delete",
+  "map.read",
+  "map.create",
+  "map.update",
+  "map.delete",
 ] as const;
 
 export const Permission = Schema.Literals(permissions);

@@ -1,0 +1,2 @@
+ALTER TABLE "map" ADD CONSTRAINT "map_logo_media_id_media_id_fkey" FOREIGN KEY ("logo_media_id") REFERENCES "media"("id");--> statement-breakpoint
+ALTER TABLE "radar" ADD CONSTRAINT "radar_image_media_id_media_id_fkey" FOREIGN KEY ("image_media_id") REFERENCES "media"("id");

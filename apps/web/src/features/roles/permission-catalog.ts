@@ -76,6 +76,31 @@ export const permissionGroups: ReadonlyArray<PermissionGroup> = [
     ],
   },
   {
+    title: "Maps",
+    permissions: [
+      {
+        permission: "map.read",
+        label: "View Maps",
+        description: "See every Map and its Radars.",
+      },
+      {
+        permission: "map.create",
+        label: "Create Maps",
+        description: "Add Maps with their logos and Radars.",
+      },
+      {
+        permission: "map.update",
+        label: "Edit Maps",
+        description: "Rename Maps and change their logos and Radars.",
+      },
+      {
+        permission: "map.delete",
+        label: "Delete Maps",
+        description: "Delete Maps together with their Radars.",
+      },
+    ],
+  },
+  {
     title: "Advanced",
     permissions: [
       {

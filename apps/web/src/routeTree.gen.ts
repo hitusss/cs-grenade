@@ -13,6 +13,8 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as InviteInviteIdRouteImport } from './routes/invite/$inviteId'
+import { Route as AppMapsIndexRouteImport } from './routes/_app/maps/index'
+import { Route as AppMapsMapIdRouteImport } from './routes/_app/maps/$mapId'
 import { Route as AppSettingsInvitesRouteImport } from './routes/_app/settings/invites'
 import { Route as AppSettingsMembersRouteImport } from './routes/_app/settings/members'
 import { Route as AppSettingsRolesRouteImport } from './routes/_app/settings/roles'
@@ -36,6 +38,16 @@ const InviteInviteIdRoute = InviteInviteIdRouteImport.update({
   path: '/invite/$inviteId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppMapsIndexRoute = AppMapsIndexRouteImport.update({
+  id: '/maps/',
+  path: '/maps/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMapsMapIdRoute = AppMapsMapIdRouteImport.update({
+  id: '/maps/$mapId',
+  path: '/maps/$mapId',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSettingsInvitesRoute = AppSettingsInvitesRouteImport.update({
   id: '/settings/invites',
   path: '/settings/invites',
@@ -56,17 +68,21 @@ export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/setup': typeof SetupRoute
   '/invite/$inviteId': typeof InviteInviteIdRoute
+  '/maps/$mapId': typeof AppMapsMapIdRoute
   '/settings/invites': typeof AppSettingsInvitesRoute
   '/settings/members': typeof AppSettingsMembersRoute
   '/settings/roles': typeof AppSettingsRolesRoute
+  '/maps/': typeof AppMapsIndexRoute
 }
 export interface FileRoutesByTo {
   '/setup': typeof SetupRoute
   '/invite/$inviteId': typeof InviteInviteIdRoute
   '/': typeof AppIndexRoute
+  '/maps/$mapId': typeof AppMapsMapIdRoute
   '/settings/invites': typeof AppSettingsInvitesRoute
   '/settings/members': typeof AppSettingsMembersRoute
   '/settings/roles': typeof AppSettingsRolesRoute
+  '/maps': typeof AppMapsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -74,9 +90,11 @@ export interface FileRoutesById {
   '/setup': typeof SetupRoute
   '/invite/$inviteId': typeof InviteInviteIdRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/maps/$mapId': typeof AppMapsMapIdRoute
   '/_app/settings/invites': typeof AppSettingsInvitesRoute
   '/_app/settings/members': typeof AppSettingsMembersRoute
   '/_app/settings/roles': typeof AppSettingsRolesRoute
+  '/_app/maps/': typeof AppMapsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -84,26 +102,32 @@ export interface FileRouteTypes {
     | '/'
     | '/setup'
     | '/invite/$inviteId'
+    | '/maps/$mapId'
     | '/settings/invites'
     | '/settings/members'
     | '/settings/roles'
+    | '/maps/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/setup'
     | '/invite/$inviteId'
     | '/'
+    | '/maps/$mapId'
     | '/settings/invites'
     | '/settings/members'
     | '/settings/roles'
+    | '/maps'
   id:
     | '__root__'
     | '/_app'
     | '/setup'
     | '/invite/$inviteId'
     | '/_app/'
+    | '/_app/maps/$mapId'
     | '/_app/settings/invites'
     | '/_app/settings/members'
     | '/_app/settings/roles'
+    | '/_app/maps/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -142,6 +166,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InviteInviteIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/maps/': {
+      id: '/_app/maps/'
+      path: '/maps'
+      fullPath: '/maps/'
+      preLoaderRoute: typeof AppMapsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/maps/$mapId': {
+      id: '/_app/maps/$mapId'
+      path: '/maps/$mapId'
+      fullPath: '/maps/$mapId'
+      preLoaderRoute: typeof AppMapsMapIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/settings/invites': {
       id: '/_app/settings/invites'
       path: '/settings/invites'
@@ -168,16 +206,20 @@ declare module '@tanstack/react-router' {
 
 interface AppRouteChildren {
   AppIndexRoute: typeof AppIndexRoute
+  AppMapsMapIdRoute: typeof AppMapsMapIdRoute
   AppSettingsInvitesRoute: typeof AppSettingsInvitesRoute
   AppSettingsMembersRoute: typeof AppSettingsMembersRoute
   AppSettingsRolesRoute: typeof AppSettingsRolesRoute
+  AppMapsIndexRoute: typeof AppMapsIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppIndexRoute: AppIndexRoute,
+  AppMapsMapIdRoute: AppMapsMapIdRoute,
   AppSettingsInvitesRoute: AppSettingsInvitesRoute,
   AppSettingsMembersRoute: AppSettingsMembersRoute,
   AppSettingsRolesRoute: AppSettingsRolesRoute,
+  AppMapsIndexRoute: AppMapsIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

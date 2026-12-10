@@ -37,4 +37,10 @@ export const relations = defineRelations(schema, (r) => ({
     invite: r.one.invite({ from: r.inviteRole.inviteId, to: r.invite.id, optional: false }),
     role: r.one.role({ from: r.inviteRole.roleId, to: r.role.id, optional: false }),
   },
+  map: {
+    radars: r.many.radar({ from: r.map.id, to: r.radar.mapId }),
+  },
+  radar: {
+    map: r.one.map({ from: r.radar.mapId, to: r.map.id, optional: false }),
+  },
 }));

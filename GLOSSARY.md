@@ -7,6 +7,9 @@ CS-Grenade is a self-hosted app that helps Counter-Strike 2 teams learn repeatab
 **Map**: A playable CS2 environment, such as Mirage.
 _Avoid_: Level
 
+**Radar**: A top-down image of a **Map**, or of one floor of it. Most Maps have one Radar; Maps with floors above each other, such as Nuke, have one per floor, upper floors first. **Landing Spots** and **Throw Positions** sit on a Radar.
+_Avoid_: Level, Layer, Minimap, Overview
+
 **Landing Spot**: Where a grenade is meant to end up on a **Map**.
 _Avoid_: Target, Destination
 
