@@ -1,8 +1,15 @@
-import type { SyncContext } from "./context.ts";
 import type { SyncSchema } from "./schema.ts";
 
-import { defineMutatorsWithType, defineMutatorWithType } from "@rocicorp/zero";
+import { defineMutatorsWithType } from "@rocicorp/zero";
 
-export const defineMutator = defineMutatorWithType<SyncSchema, SyncContext>();
+import { inviteMutators } from "./invites/mutators.ts";
+import { memberMutators } from "./members/mutators.ts";
+import { ownershipMutators } from "./ownership/mutators.ts";
+import { roleMutators } from "./roles/mutators.ts";
 
-export const mutators = defineMutatorsWithType<SyncSchema>()({});
+export const mutators = defineMutatorsWithType<SyncSchema>()({
+  roles: roleMutators,
+  members: memberMutators,
+  invites: inviteMutators,
+  ownership: ownershipMutators,
+});

@@ -1,4 +1,43 @@
-export type { SyncContext } from "./context.ts";
-export { defineMutator, mutators } from "./mutators.ts";
-export { defineQuery, queries } from "./queries.ts";
-export { schema, zql, type SyncSchema } from "./schema.ts";
+export {
+  can,
+  canGiveRole,
+  canGiveRoleByInvite,
+  canTakeRole,
+  holdsPermissionsOf,
+  canChangePermissions,
+  canDeleteRole,
+  canEditRole,
+  canRemoveMember,
+  effectivePermissions,
+  outranksMember,
+  outranksRole,
+  permissionsOf,
+  rankOf,
+  reorderRoles,
+  resolveAccess,
+  type Access,
+  type MemberRank,
+  type Reorder,
+  type RoleGrant,
+} from "./access/access.ts";
+export { loadAccess, loadMemberRank, type QueryRunner } from "./access/load.ts";
+export type { ServerSyncContext, SyncContext } from "./context.ts";
+export { defineMutator, defineQuery } from "./define.ts";
+export { MutationRejected } from "./errors.ts";
+export { findUsableInvite, type UsableInvite } from "./invites/usable.ts";
+export { mutators } from "./mutators.ts";
+export { queries } from "./queries.ts";
+export { runMutationWithFreshAccess } from "./run-mutation.ts";
+export { RoleColor, RoleName } from "./roles/mutators.ts";
+export {
+  schema,
+  zql,
+  type Instance,
+  type Invite,
+  type InviteRole,
+  type MemberRole,
+  type Role,
+  type RolePermission,
+  type SyncSchema,
+  type User,
+} from "./schema.ts";

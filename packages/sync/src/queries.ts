@@ -1,8 +1,15 @@
-import type { SyncContext } from "./context.ts";
 import type { SyncSchema } from "./schema.ts";
 
-import { defineQueriesWithType, defineQueryWithType } from "@rocicorp/zero";
+import { defineQueriesWithType } from "@rocicorp/zero";
 
-export const defineQuery = defineQueryWithType<SyncSchema, SyncContext>();
+import { accessQueries } from "./access/queries.ts";
+import { inviteQueries } from "./invites/queries.ts";
+import { memberQueries } from "./members/queries.ts";
+import { roleQueries } from "./roles/queries.ts";
 
-export const queries = defineQueriesWithType<SyncSchema>()({});
+export const queries = defineQueriesWithType<SyncSchema>()({
+  access: accessQueries,
+  roles: roleQueries,
+  members: memberQueries,
+  invites: inviteQueries,
+});

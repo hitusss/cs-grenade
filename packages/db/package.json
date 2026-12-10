@@ -6,7 +6,8 @@
     ".": "./src/index.ts",
     "./relations": "./src/relations.ts",
     "./schema": "./src/schema/index.ts",
-    "./schema/auth": "./src/schema/auth.ts"
+    "./schema/auth": "./src/schema/auth.ts",
+    "./schema/access": "./src/schema/access.ts"
   },
   "scripts": {
     "generate": "drizzle-kit generate",
@@ -15,6 +16,7 @@
     "test": "vp test --passWithNoTests"
   },
   "dependencies": {
+    "@cs-grenade/contracts": "workspace:*",
     "drizzle-orm": "catalog:",
     "effect": "catalog:",
     "pg": "catalog:"

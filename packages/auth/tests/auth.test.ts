@@ -1,13 +1,17 @@
-import { drizzle } from "drizzle-orm/node-postgres";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+
+import { PGlite } from "@electric-sql/pglite";
+import { drizzle } from "drizzle-orm/pglite";
 import { describe, expect, test } from "vite-plus/test";
 
-import { createAuth } from "../src/index.ts";
+import { createAuth, secretsMatch } from "../src/index.ts";
 
 const baseURL = "https://team.example.test";
 const auth = createAuth({
-  database: drizzle.mock(),
+  database: drizzle({ client: new PGlite() }) as unknown as NodePgDatabase,
   baseURL,
   secret: "test-only-secret-851e15991b61d110fbcbdebfc3d2d269",
+  ownerSetupToken: "test-only-setup-token",
   discord: {
     clientId: "discord-test-client",
     clientSecret: "discord-test-secret",
@@ -34,10 +38,18 @@ describe("auth factory", () => {
     });
   });
 
-  test("configures only Discord with ordinary signup disabled", async () => {
+  test("configures only Discord, where signing in never creates an account by itself", async () => {
     const context = await auth.$context;
 
     expect(context.socialProviders.map((provider) => provider.id)).toEqual(["discord"]);
-    expect(context.socialProviders[0]?.options?.disableSignUp).toBe(true);
+    expect(context.socialProviders[0]?.disableImplicitSignUp).toBe(true);
+  });
+});
+
+describe("secretsMatch", () => {
+  test("matches only the same secret", async () => {
+    expect(secretsMatch("setup-token", "setup-token")).toBe(true);
+    expect(secretsMatch("setup-token", "setup-tokem")).toBe(false);
+    expect(secretsMatch("", "setup-token")).toBe(false);
   });
 });

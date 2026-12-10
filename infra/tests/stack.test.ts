@@ -35,9 +35,10 @@ class StackTestError extends Schema.TaggedError<StackTestError>()("StackTestErro
 
 const deployed = beforeAll(deploy(Stack), { timeout: 300_000 });
 const stack = deployed.pipe(
-  Effect.flatMap(({ url }) => Effect.fromNullishOr(url)),
+  Effect.flatMap(({ url, setupUrl }) =>
+    Effect.all({ url: Effect.fromNullishOr(url), setupUrl: Effect.succeed(setupUrl) }),
+  ),
   Effect.mapError(() => new StackTestError({ message: "The stack has no Web URL" })),
-  Effect.map((url) => ({ url })),
 );
 
 const request = (url: string, init?: RequestInit) =>
@@ -49,7 +50,7 @@ afterAll(destroy(Stack));
 
 const openWebSocket = (url: string) =>
   Effect.callback<void, StackTestError>((resume) => {
-    const socket = new WebSocket(url);
+    const socket = new WebSocket(url, { headers: { Origin: appUrl } });
     socket.addEventListener("open", () => {
       socket.close();
       resume(Effect.void);
@@ -112,4 +113,19 @@ test(
     );
   }),
   { timeout: 180_000 },
+);
+
+test(
+  "an unclaimed installation offers its setup link, and unknown Invites are not found",
+  Effect.gen(function* () {
+    const { url, setupUrl } = yield* stack;
+    expect(setupUrl).toMatch(new RegExp(`^${url}/setup\\?token=[0-9a-f]{64}$`));
+
+    const setup = yield* request(`${url}/api/setup`);
+    expect(yield* Effect.promise(() => setup.json())).toEqual({ claimed: false });
+
+    const invite = yield* request(`${url}/api/invites/aaaaaaaaaaaaaaaaaaaaaa`);
+    expect(invite.status).toBe(404);
+  }),
+  { timeout: 60_000 },
 );

@@ -8,6 +8,8 @@ import * as Schema from "effect/Schema";
 
 const zeroPort = 4848;
 const idleTimeoutMs = 15 * 60_000;
+/** Down from zero-cache's 5 minutes; a small team's installation can afford the extra `/query` calls. */
+const authRecheckSeconds = 30;
 
 export class ZeroCacheError extends Schema.TaggedError<
   ZeroCacheError,
@@ -20,6 +22,7 @@ export class ZeroCacheError extends Schema.TaggedError<
 export interface ZeroCacheBindings {
   ZERO_UPSTREAM_DB: string;
   ZERO_ADMIN_PASSWORD: string;
+  ZERO_API_KEY: string;
   ZERO_QUERY_URL: string;
   ZERO_MUTATE_URL: string;
 }
@@ -49,9 +52,15 @@ export class ZeroCache extends DurableObject<ZeroCacheBindings> {
             ZERO_ADMIN_PASSWORD: this.env.ZERO_ADMIN_PASSWORD,
             ZERO_QUERY_URL: this.env.ZERO_QUERY_URL,
             ZERO_MUTATE_URL: this.env.ZERO_MUTATE_URL,
+            ZERO_QUERY_API_KEY: this.env.ZERO_API_KEY,
+            ZERO_MUTATE_API_KEY: this.env.ZERO_API_KEY,
             ZERO_QUERY_FORWARD_COOKIES: "true",
             ZERO_MUTATE_FORWARD_COOKIES: "true",
             ZERO_AUTH_REQUIRE_SERVER_USER_ID: "true",
+            // Bound how long a browser keeps rows it may no longer see. Re-running query
+            // filters picks up Permission changes; revalidating signs out removed Members.
+            ZERO_AUTH_RETRANSFORM_INTERVAL_SECONDS: String(authRecheckSeconds),
+            ZERO_AUTH_REVALIDATE_INTERVAL_SECONDS: String(authRecheckSeconds),
             ZERO_ALLOW_LEGACY_QUERIES: "false",
             ZERO_ENABLE_CRUD_MUTATIONS: "false",
             ZERO_APP_ID: "zero",
@@ -96,16 +105,3 @@ const waitUntilListening = (port: Fetcher) =>
     },
     catch: (cause) => new ZeroCacheError({ message: "zero-cache is not listening", cause }),
   }).pipe(Effect.retry({ schedule: Schedule.spaced("500 millis"), times: 119 }));
-
-const connectPath = /^\/api\/sync\/v\d+\/connect$/;
-
-export const routeToZeroCache = (
-  request: Request,
-  zeroCache: DurableObjectNamespace<ZeroCache>,
-): Promise<Response> | Response | undefined => {
-  if (!connectPath.test(new URL(request.url).pathname)) return undefined;
-  if (request.method !== "GET" || request.headers.get("upgrade")?.toLowerCase() !== "websocket") {
-    return new Response("Expected a WebSocket upgrade", { status: 426 });
-  }
-  return zeroCache.getByName("primary").fetch(request);
-};

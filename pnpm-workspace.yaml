@@ -34,6 +34,9 @@ catalog:
   typescript: ^7.0.2
   vite: npm:@voidzero-dev/vite-plus-core@8.3.8000
   vite-plus: 1.7.0
+  "@atlaskit/pragmatic-drag-and-drop": ^4.0.0
+  "@atlaskit/pragmatic-drag-and-drop-hitbox": ^3.0.0
+  "@electric-sql/pglite": ^0.6.3
 
 overrides:
   vite@*: "catalog:"

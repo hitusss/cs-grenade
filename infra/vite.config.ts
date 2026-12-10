@@ -8,6 +8,11 @@ export default defineConfig({
         cache: false,
         command: "alchemy dev infra/alchemy.run.ts",
       },
+      "destroy:dev": {
+        cwd: "..",
+        cache: false,
+        command: "alchemy destroy infra/alchemy.run.ts --stage dev_$USER",
+      },
       "deploy:staging": {
         cwd: "..",
         cache: false,

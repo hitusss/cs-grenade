@@ -11,11 +11,18 @@
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "catalog:",
+    "@cs-grenade/contracts": "workspace:*",
     "@cs-grenade/db": "workspace:*",
+    "@cs-grenade/sync": "workspace:*",
+    "@rocicorp/zero": "catalog:",
     "better-auth": "catalog:",
-    "drizzle-orm": "catalog:"
+    "drizzle-orm": "catalog:",
+    "effect": "catalog:"
   },
   "devDependencies": {
+    "@better-auth/core": "1.7.30",
+    "@electric-sql/pglite": "catalog:",
+    "@types/node": "catalog:",
     "pg": "catalog:",
     "typescript": "catalog:",
     "vite-plus": "catalog:"

@@ -1,0 +1,98 @@
+import { useQuery } from "@rocicorp/zero/react";
+import { TrashIcon } from "lucide-react";
+import { useEffect, useState } from "react";
+
+import { can, mutators, queries } from "@cs-grenade/sync";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { useAccess } from "@/features/access/access-provider";
+import { RoleBadge } from "@/features/roles/role-badge";
+import { SettingsPage } from "@/features/shell/settings-page";
+import { useMutate } from "@/features/sync/use-mutate";
+import { formatRelative } from "@/lib/format-time";
+import { CopyButton } from "./copy-button";
+import { CreateInviteDialog } from "./create-invite-dialog";
+import { inviteLink } from "./invite-link";
+
+function useNow() {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const interval = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(interval);
+  }, []);
+  return now;
+}
+
+export function InvitesPage() {
+  const access = useAccess();
+  const [invites] = useQuery(queries.invites.list());
+  const { mutate, error } = useMutate();
+  const now = useNow();
+  const canCreate = can(access, "invite.create");
+
+  return (
+    <SettingsPage
+      title="Invites"
+      description="Only people with an Invite can join. Each Invite link works once."
+      allowed={canCreate || can(access, "invite.read")}
+      error={error}
+      actions={canCreate && <CreateInviteDialog mutate={mutate} />}
+    >
+      {invites.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No Invites waiting to be used.</p>
+      ) : (
+        <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
+          {invites.map((invite) => {
+            const expired = invite.expiresAt !== null && invite.expiresAt <= now;
+            const roles = invite.inviteRoles
+              .flatMap((inviteRole) => inviteRole.role ?? [])
+              .sort((a, b) => b.rank - a.rank);
+            const revocable = invite.createdById === access.userID || can(access, "invite.delete");
+            return (
+              <li
+                key={invite.id}
+                aria-label={`Invite ${invite.id.slice(0, 6)}`}
+                className="flex flex-wrap items-center gap-3 p-3"
+              >
+                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                  <code className="truncate text-xs">{inviteLink(invite.id)}</code>
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                    <span>Created by {invite.createdBy?.name}</span>
+                    <span aria-hidden>·</span>
+                    {expired ? (
+                      <Badge variant="destructive">Expired</Badge>
+                    ) : (
+                      <span>
+                        {invite.expiresAt === null
+                          ? "Never expires"
+                          : `Expires ${formatRelative(invite.expiresAt, now)}`}
+                      </span>
+                    )}
+                  </div>
+                  {roles.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {roles.map((role) => (
+                        <RoleBadge key={role.id} role={role} />
+                      ))}
+                    </div>
+                  )}
+                </div>
+                {!expired && <CopyButton text={inviteLink(invite.id)} label="Copy Invite link" />}
+                {revocable && (
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => mutate(mutators.invites.revoke({ id: invite.id }))}
+                  >
+                    <TrashIcon /> {expired ? "Delete" : "Revoke"}
+                  </Button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </SettingsPage>
+  );
+}

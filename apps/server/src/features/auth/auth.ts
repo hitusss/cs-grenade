@@ -29,6 +29,7 @@ export class Auth extends Context.Service<
       const config = yield* Config.all({
         baseURL: Config.URL("BETTER_AUTH_URL"),
         secret: Config.Redacted("BETTER_AUTH_SECRET"),
+        ownerSetupToken: Config.Redacted("OWNER_SETUP_TOKEN"),
         discordClientId: Config.String("DISCORD_CLIENT_ID"),
         discordClientSecret: Config.Redacted("DISCORD_CLIENT_SECRET"),
       });
@@ -36,6 +37,7 @@ export class Auth extends Context.Service<
         database: yield* Database,
         baseURL: config.baseURL.origin,
         secret: Redacted.value(config.secret),
+        ownerSetupToken: Redacted.value(config.ownerSetupToken),
         discord: {
           clientId: config.discordClientId,
           clientSecret: Redacted.value(config.discordClientSecret),

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import { drizzle } from "drizzle-orm/node-postgres";
+import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
@@ -8,14 +9,24 @@ import * as Option from "effect/Option";
 
 import { Database } from "@cs-grenade/db";
 import { relations } from "@cs-grenade/db/relations";
+import { resolveAccess } from "@cs-grenade/sync";
 
+import { MemberAccess } from "../src/features/access/member-access.ts";
 import { Auth } from "../src/features/auth/auth.ts";
 import { syncMutate, syncQuery } from "../src/features/sync/handlers.ts";
+import { routeToZeroCache } from "../src/features/sync/zero-route.ts";
 
-const syncRequest = (endpoint: "query" | "mutate", body: unknown) =>
+const zeroApiKey = "test-zero-api-key";
+
+const syncRequest = (
+  endpoint: "query" | "mutate",
+  body: unknown,
+  apiKey: string | null = zeroApiKey,
+) =>
   HttpServerRequest.fromWeb(
     new Request(`http://server.test/api/sync/${endpoint}`, {
       method: "POST",
+      headers: apiKey === null ? {} : { "X-Api-Key": apiKey },
       body: JSON.stringify(body),
     }),
   );
@@ -34,6 +45,13 @@ const signedInAs = (userID: Option.Option<string>) =>
 
 const unusedDatabase = Layer.succeed(Database, drizzle.mock({ relations }));
 
+const memberAccess = Layer.succeed(
+  MemberAccess,
+  MemberAccess.of({
+    load: (userID) => Effect.succeed(resolveAccess({ userID, ownerID: undefined, roles: [] })),
+  }),
+);
+
 const respond = <E, R>(
   handler: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
   request: HttpServerRequest.HttpServerRequest,
@@ -41,7 +59,12 @@ const respond = <E, R>(
 ) =>
   handler.pipe(
     Effect.provideService(HttpServerRequest.HttpServerRequest, request),
-    Effect.provide([signedInAs(userID), unusedDatabase]),
+    Effect.provide([
+      signedInAs(userID),
+      unusedDatabase,
+      memberAccess,
+      ConfigProvider.layer(ConfigProvider.fromUnknown({ ZERO_API_KEY: zeroApiKey })),
+    ]),
     Effect.map((response) => HttpServerResponse.toWeb(response)),
   );
 
@@ -89,6 +112,43 @@ describe("Zero mutate endpoint", () => {
       );
 
       expect(response.status).toBe(401);
+    }),
+  );
+
+  it.effect("refuses a signed-in browser that calls it directly, without zero-cache's key", () =>
+    Effect.gen(function* () {
+      const mutation = { clientGroupID: "cg1", mutations: [], pushVersion: 1 };
+      for (const apiKey of [null, "guessed-key"]) {
+        const response = yield* respond(
+          syncMutate,
+          syncRequest("mutate", mutation, apiKey),
+          Option.some("user-1"),
+        );
+        expect(response.status).toBe(401);
+      }
+    }),
+  );
+});
+
+describe("Zero connections", () => {
+  const connect = (origin: string) =>
+    new Request("http://server.test/api/sync/v57/connect", {
+      headers: { upgrade: "websocket", origin },
+    });
+  const zeroCache = {
+    getByName: () => ({ fetch: () => Promise.resolve(new Response("connected")) }),
+  } as unknown as Parameters<typeof routeToZeroCache>[1];
+
+  it.effect("come only from the app's own origin", () =>
+    Effect.gen(function* () {
+      const sibling = yield* Effect.promise(async () =>
+        routeToZeroCache(connect("http://evil.server.test"), zeroCache, "http://server.test"),
+      );
+      expect(sibling?.status).toBe(403);
+      const app = yield* Effect.promise(async () =>
+        routeToZeroCache(connect("http://server.test"), zeroCache, "http://server.test"),
+      );
+      expect(app?.status).toBe(200);
     }),
   );
 });

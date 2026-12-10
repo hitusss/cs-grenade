@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vp run @cs-grenade/infra#dev",
+    "dev:destroy": "vp run @cs-grenade/infra#destroy:dev",
+    "db:generate": "vp run @cs-grenade/db#generate && vp run @cs-grenade/sync#generate",
     "typecheck": "vp run -r typecheck",
     "lint": "vp lint",
     "lint:fix": "vp lint --fix",

@@ -27,6 +27,7 @@ export const ZeroCacheBindings = Effect.fn("ZeroCacheBindings")(function* (props
     }),
     ZERO_UPSTREAM_DB: props.replicationUrl,
     ZERO_ADMIN_PASSWORD: yield* Alchemy.makeRandom("ZeroAdminPassword"),
+    ZERO_API_KEY: yield* Alchemy.makeRandom("ZeroApiKey"),
     ZERO_QUERY_URL: queryUrl,
     ZERO_MUTATE_URL: `${props.appUrl}/api/sync/mutate`,
   };

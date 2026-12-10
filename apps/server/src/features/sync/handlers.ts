@@ -1,17 +1,26 @@
-import type { AnyCustomQuery, Mutator, ReadonlyJSONValue } from "@rocicorp/zero";
+import type { AnyCustomQuery } from "@rocicorp/zero";
 
-import { mustGetMutator, mustGetQuery } from "@rocicorp/zero";
+import { mustGetQuery } from "@rocicorp/zero";
 import { handleMutateRequest, handleQueryRequest } from "@rocicorp/zero/server";
 import { zeroDrizzle } from "@rocicorp/zero/server/adapters/drizzle";
+import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Option from "effect/Option";
+import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
+import { secretsMatch } from "@cs-grenade/auth";
 import { Database } from "@cs-grenade/db";
-import { mutators, queries, schema, type SyncContext, type SyncSchema } from "@cs-grenade/sync";
+import {
+  queries,
+  runMutationWithFreshAccess,
+  schema,
+  type ServerSyncContext,
+} from "@cs-grenade/sync";
 
+import { MemberAccess } from "../access/member-access.ts";
 import { Auth } from "../auth/auth.ts";
 
 export class SyncError extends Schema.TaggedError<SyncError, { readonly brand: unique symbol }>()(
@@ -31,14 +40,23 @@ const unauthorized = HttpServerResponse.jsonUnsafe({ error: "Unauthorized" }, { 
 interface SignedInRequest {
   readonly request: Request;
   readonly userID: string;
-  readonly ctx: SyncContext;
 }
+
+const fromZeroCache = (request: Request) =>
+  Effect.gen(function* () {
+    const apiKey = yield* Config.Redacted("ZERO_API_KEY");
+    const given = request.headers.get("x-api-key");
+    if (given === null || !secretsMatch(given, Redacted.value(apiKey))) {
+      return yield* new Unauthorized();
+    }
+  });
 
 const signedInRequest = Effect.gen(function* () {
   const request = yield* HttpServerRequest.toWeb(yield* HttpServerRequest.HttpServerRequest);
+  yield* fromZeroCache(request);
   const userID = yield* (yield* Auth).userID(request.headers);
   if (Option.isNone(userID)) return yield* new Unauthorized();
-  return { request, userID: userID.value, ctx: { userID: userID.value } } satisfies SignedInRequest;
+  return { request, userID: userID.value } satisfies SignedInRequest;
 });
 
 const tryZero = <A>(run: () => Promise<A>) =>
@@ -53,34 +71,32 @@ const respondToSignedIn = <A, E, R>(
     Effect.catchTag("Unauthorized", () => Effect.succeed(unauthorized)),
   );
 
-export const syncQuery = respondToSignedIn(({ request, userID, ctx }) =>
-  tryZero(() =>
-    handleQueryRequest({
-      handler: (name, args) => {
-        // Typed generally: the lookup's own type is `never` while `queries` is empty.
-        const query: AnyCustomQuery = mustGetQuery(queries, name);
-        return query.fn({ args, ctx });
-      },
-      schema,
-      request,
-      userID,
-    }),
-  ),
+export const syncQuery = respondToSignedIn(
+  Effect.fnUntraced(function* ({ request, userID }) {
+    const access = yield* (yield* MemberAccess).load(userID);
+    const ctx: ServerSyncContext = { location: "server", userID, access };
+    return yield* tryZero(() =>
+      handleQueryRequest({
+        handler: (name, args) => {
+          const query: AnyCustomQuery = mustGetQuery(queries, name);
+          return query.fn({ args, ctx });
+        },
+        schema,
+        request,
+        userID,
+      }),
+    );
+  }),
 ).pipe(Effect.withSpan("syncQuery"));
 
 export const syncMutate = respondToSignedIn(
-  Effect.fnUntraced(function* ({ request, userID, ctx }) {
+  Effect.fnUntraced(function* ({ request, userID }) {
     const database = yield* Database;
     return yield* tryZero(() =>
       handleMutateRequest({
         dbProvider: zeroDrizzle(schema, database),
         handler: (transact) =>
-          transact((tx, name, args) => {
-            // Typed generally: the lookup's own type is `never` while `mutators` is empty.
-            const mutator: Mutator<ReadonlyJSONValue | undefined, SyncSchema, SyncContext> =
-              mustGetMutator(mutators, name);
-            return mutator.fn({ args, tx, ctx });
-          }),
+          transact((tx, name, args) => runMutationWithFreshAccess(tx, userID, name, args)),
         request,
         userID,
       }),

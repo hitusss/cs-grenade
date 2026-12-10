@@ -6,10 +6,16 @@ import { betterAuth } from "better-auth";
 
 import * as authSchema from "@cs-grenade/db/schema/auth";
 
+import { admissionHooks } from "./admission.ts";
+import { trackAuthTransactions } from "./auth-transaction.ts";
+
+export { secretsMatch } from "./admission.ts";
+
 export interface AuthOptions<Relations extends AnyRelations> {
   readonly database: NodePgDatabase<Relations>;
   readonly baseURL: string;
   readonly secret: string;
+  readonly ownerSetupToken: string;
   readonly discord: {
     readonly clientId: string;
     readonly clientSecret: string;
@@ -17,19 +23,26 @@ export interface AuthOptions<Relations extends AnyRelations> {
 }
 
 export function createAuth<Relations extends AnyRelations>(options: AuthOptions<Relations>) {
+  const { database, currentTransaction } = trackAuthTransactions(options.database);
   return betterAuth({
     baseURL: options.baseURL,
     secret: options.secret,
-    database: drizzleAdapter(options.database, {
+    database: drizzleAdapter(database, {
       provider: "pg",
       schema: authSchema,
+      transaction: true,
     }),
     socialProviders: {
       discord: {
         ...options.discord,
-        disableSignUp: true,
+        disableImplicitSignUp: true,
       },
     },
     account: { accountLinking: { enabled: false } },
+    databaseHooks: admissionHooks({
+      database: options.database,
+      currentTransaction,
+      ownerSetupToken: options.ownerSetupToken,
+    }),
   });
 }

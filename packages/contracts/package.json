@@ -4,7 +4,11 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./api": "./src/api.ts"
+    "./access": "./src/access.ts",
+    "./api": "./src/api.ts",
+    "./auth": "./src/auth.ts",
+    "./invites": "./src/invites.ts",
+    "./ownership": "./src/ownership.ts"
   },
   "scripts": {
     "typecheck": "effect-tsgo tsrs --noEmit",

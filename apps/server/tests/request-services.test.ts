@@ -32,6 +32,8 @@ const env = Context.make(
     DATABASE_URL: "postgres://user:password@127.0.0.1:1/unused",
     BETTER_AUTH_URL: "http://server.test",
     BETTER_AUTH_SECRET: "test-secret-that-is-long-enough-for-better-auth",
+    OWNER_SETUP_TOKEN: "test-setup-token",
+    ZERO_API_KEY: "test-zero-api-key",
     DISCORD_CLIENT_ID: "test-client",
     DISCORD_CLIENT_SECRET: "test-secret",
   }),

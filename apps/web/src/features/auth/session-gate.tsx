@@ -2,9 +2,9 @@ import type { User } from "better-auth";
 
 import { useState, type ReactNode } from "react";
 
-import logo from "@/assets/logo.svg?url&no-inline";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
+import { AuthHeading, AuthLayout } from "./auth-layout";
 
 export function SessionGate({
   children,
@@ -18,24 +18,22 @@ export function SessionGate({
   if (!error && data?.user) return children(data.user);
 
   return (
-    <main className="flex min-h-svh items-center justify-center bg-background p-6 md:p-10">
-      <div className="flex w-full max-w-sm flex-col gap-6 text-center">
-        {isPending ? (
-          <p role="status" className="text-sm text-muted-foreground">
-            Checking your session…
+    <AuthLayout>
+      {isPending ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          Checking your session…
+        </p>
+      ) : error && error.status !== 401 ? (
+        <>
+          <p role="alert" className="text-sm text-destructive">
+            Could not check your session. Please try again.
           </p>
-        ) : error && error.status !== 401 ? (
-          <>
-            <p role="alert" className="text-sm text-destructive">
-              Could not check your session. Please try again.
-            </p>
-            <Button onClick={() => void refetch()}>Retry</Button>
-          </>
-        ) : (
-          <SignIn signInFailed={signInFailed} />
-        )}
-      </div>
-    </main>
+          <Button onClick={() => void refetch()}>Retry</Button>
+        </>
+      ) : (
+        <SignIn signInFailed={signInFailed} />
+      )}
+    </AuthLayout>
   );
 }
 
@@ -60,19 +58,17 @@ function SignIn({ signInFailed }: { signInFailed: boolean }) {
 
   return (
     <>
-      <div className="flex flex-col items-center gap-2">
-        <img src={logo} alt="" className="size-32" />
-        <h1 className="text-xl font-bold">Sign in to CS-Grenade</h1>
-        <p className="text-sm text-muted-foreground">
-          Use your approved Discord account to continue.
-        </p>
-      </div>
+      <AuthHeading
+        title="Sign in to CS-Grenade"
+        description="Use the Discord account you joined with. New here? Ask a Member for an Invite."
+      />
       <Button size="lg" onClick={signIn} disabled={isSigningIn}>
         {isSigningIn ? "Connecting to Discord…" : "Continue with Discord"}
       </Button>
       {hasError && (
         <p role="alert" className="text-sm text-destructive">
-          Could not sign in with Discord. Check that you’re using an approved account and try again.
+          Could not sign in with Discord. Only Members can sign in, so you need to join with an
+          Invite first.
         </p>
       )}
     </>
