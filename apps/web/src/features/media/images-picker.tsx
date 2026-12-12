@@ -79,15 +79,17 @@ export function ImagesPicker({
     setErrors((current) => [...current, `${file.name}: ${message}`]);
   };
 
+  const convertInOrder = async (files: ReadonlyArray<File>) => {
+    for (const file of files) await convert(file);
+  };
+
   const pick = (files: ReadonlyArray<File>) => {
     setErrors(
       files.length > room
         ? [`Only ${max} images fit, so ${files.length - room} of those weren't added.`]
         : [],
     );
-    void files
-      .slice(0, Math.max(0, room))
-      .reduce((previous, file) => previous.then(() => convert(file)), Promise.resolve());
+    void convertInOrder(files.slice(0, Math.max(0, room)));
   };
 
   return (

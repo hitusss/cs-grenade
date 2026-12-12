@@ -37,7 +37,7 @@ import { markdownConfig, markdownTransformers } from "./markdown-config";
 export function MarkdownEditor({
   id,
   label,
-  initial,
+  defaultValue,
   placeholder,
   invalid = false,
   onChange,
@@ -46,14 +46,14 @@ export function MarkdownEditor({
 }: {
   id?: string;
   label: string;
-  initial: string;
+  defaultValue: string;
   placeholder: string;
   invalid?: boolean;
   onChange: (markdown: string) => void;
   onBlur?: () => void;
   className?: string;
 }) {
-  const [initialConfig] = useState(() => markdownConfig("MarkdownEditor", initial, true));
+  const [initialConfig] = useState(() => markdownConfig("MarkdownEditor", defaultValue, true));
   return (
     <LexicalComposer initialConfig={initialConfig}>
       <div

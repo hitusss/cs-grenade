@@ -51,6 +51,12 @@ export function GrenadeLineupGuide({
   );
 }
 
+const shownTabOf = (
+  pickedTab: MediaTabValue | undefined,
+  has: Record<MediaTabValue, boolean>,
+): MediaTabValue =>
+  pickedTab !== undefined && has[pickedTab] ? pickedTab : has.images ? "images" : "video";
+
 function GuideContent({
   grenadeLineupId,
   onClose,
@@ -64,7 +70,7 @@ function GuideContent({
   const [grenadeLineup, details] = useQuery(queries.grenadeLineups.byId({ id: grenadeLineupId }));
   const { mutateConfirmed, error } = useMutate();
   const [deleting, setDeleting] = useState(false);
-  const [chosenTab, setChosenTab] = useState<MediaTabValue>();
+  const [pickedTab, setPickedTab] = useState<MediaTabValue>();
 
   if (grenadeLineup === undefined) {
     return (
@@ -91,14 +97,7 @@ function GuideContent({
     .join(" · ");
   const imageIds = grenadeLineup.images.map((image) => image.mediaId);
   const video = grenadeLineup.videoMediaId;
-  const tab: MediaTabValue =
-    chosenTab === "video" && video !== null
-      ? "video"
-      : chosenTab === "images" && imageIds.length > 0
-        ? "images"
-        : imageIds.length > 0
-          ? "images"
-          : "video";
+  const shownTab = shownTabOf(pickedTab, { images: imageIds.length > 0, video: video !== null });
   const throwDetails: ReadonlyArray<readonly [string, string]> = [
     ["Mouse button", mouseButtonLabels[grenadeLineup.mouseButton]],
     ["Jump throw", grenadeLineup.jumpThrow ? "Yes" : "No"],
@@ -126,8 +125,8 @@ function GuideContent({
         </p>
       )}
       <Tabs
-        value={tab}
-        onValueChange={(next: MediaTabValue) => setChosenTab(next)}
+        value={shownTab}
+        onValueChange={(next: MediaTabValue) => setPickedTab(next)}
         className="gap-4"
       >
         {imageIds.length > 0 && video !== null && (

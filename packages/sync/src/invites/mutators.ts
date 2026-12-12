@@ -7,6 +7,7 @@ import { InviteId, inviteExpiresAt, InviteLifetime } from "@cs-grenade/contracts
 import { can, canGiveRoleByInvite, permissionsOf } from "../access/access.ts";
 import { defineMutator } from "../define.ts";
 import { reject } from "../errors.ts";
+import { rejectExistingId } from "../reject-existing-id.ts";
 import { zql } from "../schema.ts";
 
 const CreateInvite = Schema.Struct({
@@ -38,10 +39,11 @@ export const inviteMutators = {
         }
       }
     }
-    // Zero's insert skips ids that exist, and the Roles below would join someone else's Invite.
-    if ((await tx.run(zql.invite.where("id", args.id).one())) !== undefined) {
-      reject("An Invite with this id already exists.");
-    }
+    await rejectExistingId(
+      tx,
+      zql.invite.where("id", args.id).one(),
+      "An Invite with this id already exists.",
+    );
     const now = Date.now();
     await tx.mutate.invite.insert({
       id: args.id,

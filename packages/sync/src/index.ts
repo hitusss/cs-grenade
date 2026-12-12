@@ -26,6 +26,11 @@ export { defineMutator, defineQuery } from "./define.ts";
 export { MutationRejected } from "./errors.ts";
 export { canChangeGrenadeLineup } from "./grenade-lineups/mutators.ts";
 export { findUsableInvite, type UsableInvite } from "./invites/usable.ts";
+export {
+  radarSortOrder,
+  radarsUppermostFirst,
+  uppermostRadarSortOrder,
+} from "./maps/radar-order.ts";
 export { mutators } from "./mutators.ts";
 export { queries } from "./queries.ts";
 export { runMutationWithFreshAccess } from "./run-mutation.ts";

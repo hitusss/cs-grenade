@@ -1,4 +1,5 @@
 import type { MapViewProps, ViewedRadar } from "./map-view";
+import type { RadarsUpperFloorFirst } from "./radar-order";
 
 import L from "leaflet";
 import { ChevronDownIcon, ChevronUpIcon, MinusIcon, PlusIcon, ScanIcon } from "lucide-react";
@@ -14,6 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { uppermostRadarOf } from "./radar-order";
 import {
   boundsOf,
   radarPointOf,
@@ -48,7 +50,8 @@ export default function MapCanvas({
   const [map, setMap] = useState<L.Map | null>(null);
   const [ownRadarId, setOwnRadarId] = useState<string>();
   const radar =
-    radars.find((candidate) => candidate.id === (shownRadarId ?? ownRadarId)) ?? radars[0];
+    radars.find((candidate) => candidate.id === (shownRadarId ?? ownRadarId)) ??
+    uppermostRadarOf(radars);
   const space = useRadarSpace(radar);
 
   const showRadar = (radarId: string) => {
@@ -209,7 +212,7 @@ function RadarSwitch({
   radar,
   onChange,
 }: {
-  radars: ReadonlyArray<ViewedRadar>;
+  radars: RadarsUpperFloorFirst;
   radar: ViewedRadar;
   onChange: (radarId: string) => void;
 }) {

@@ -18,6 +18,8 @@ const MapSearch = Schema.Struct({
   grenadeLineup: Schema.optional(Schema.String),
 });
 
+const isHistoryStep = (change: MapPageView): boolean => change.grenadeLineup !== undefined;
+
 export const Route = createFileRoute("/_app/maps/$mapId")({
   validateSearch: Schema.toStandardSchemaV1(MapSearch),
   staticData: { breadcrumb: { title: MapTitle } },
@@ -36,7 +38,7 @@ function MapRoute() {
       onViewChange={(change: MapPageView) =>
         void navigate({
           search: (search) => ({ ...search, ...change }),
-          replace: change.grenadeLineup === undefined,
+          replace: !isHistoryStep(change),
         })
       }
     />

@@ -13,6 +13,7 @@ import { can } from "../access/access.ts";
 import { defineMutator } from "../define.ts";
 import { reject } from "../errors.ts";
 import { attachMedia, detachMedia, replaceMedia } from "../media/attach.ts";
+import { rejectExistingId } from "../reject-existing-id.ts";
 import { zql } from "../schema.ts";
 
 const GrenadeLineupId = Schema.String.check(Schema.isNonEmpty());
@@ -37,12 +38,17 @@ const chooseLandingSpot = async (
   { tx, now }: MediaUse,
   choice: LandingSpotChoice,
 ): Promise<string> => {
-  const existing = await tx.run(zql.landingSpot.where("id", choice.id).one());
   if (choice._tag === "Existing") {
-    if (existing === undefined) reject("That Landing Spot no longer exists.");
+    if ((await tx.run(zql.landingSpot.where("id", choice.id).one())) === undefined) {
+      reject("That Landing Spot no longer exists.");
+    }
     return choice.id;
   }
-  if (existing !== undefined) reject("A Landing Spot with this id already exists.");
+  await rejectExistingId(
+    tx,
+    zql.landingSpot.where("id", choice.id).one(),
+    "A Landing Spot with this id already exists.",
+  );
   if ((await tx.run(zql.radar.where("id", choice.radarId).one())) === undefined) {
     reject("That Radar no longer exists.");
   }
@@ -142,10 +148,11 @@ export const grenadeLineupMutators = {
     if (ctx.location === "server" && !can(ctx.access, "grenadeLineup.create")) {
       reject("You can't add Grenade Lineups.");
     }
-    // Zero's insert skips ids that exist, and the images below would join someone else's.
-    if ((await tx.run(zql.grenadeLineup.where("id", args.id).one())) !== undefined) {
-      reject("A Grenade Lineup with this id already exists.");
-    }
+    await rejectExistingId(
+      tx,
+      zql.grenadeLineup.where("id", args.id).one(),
+      "A Grenade Lineup with this id already exists.",
+    );
     const now = Date.now();
     const use = { tx, ctx, now };
     const landingSpotId = await chooseLandingSpot(use, args.landingSpot);

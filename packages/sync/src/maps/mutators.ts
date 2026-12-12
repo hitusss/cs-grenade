@@ -1,6 +1,6 @@
 import type { Transaction } from "@rocicorp/zero";
 import type { MediaUse } from "../media/attach.ts";
-import type { SyncSchema } from "../schema.ts";
+import type { GrenadeLineup, LandingSpot, Radar, SyncSchema } from "../schema.ts";
 
 import * as Schema from "effect/Schema";
 
@@ -15,7 +15,9 @@ import {
   deleteGrenadeLineupKeepingLandingSpot,
 } from "../grenade-lineups/mutators.ts";
 import { attachMedia, detachMedia, replaceMedia } from "../media/attach.ts";
+import { rejectExistingId } from "../reject-existing-id.ts";
 import { zql } from "../schema.ts";
+import { radarSortOrder } from "./radar-order.ts";
 
 const MapId = Schema.String.check(Schema.isNonEmpty());
 
@@ -53,49 +55,97 @@ const rejectDuplicateRadars = (radars: ReadonlyArray<RadarDraft>) => {
   }
 };
 
-/**
- * Zero's insert skips ids that exist, so ids of other Maps' Radars are refused.
- */
-const saveRadars = async (use: MediaUse, mapId: string, radars: ReadonlyArray<RadarDraft>) => {
+const radarHasGrenadeLineups = async (tx: Transaction<SyncSchema>, radarId: string) =>
+  (await tx.run(zql.landingSpot.where("radarId", radarId).one())) !== undefined ||
+  (await tx.run(zql.grenadeLineup.where("throwRadarId", radarId).one())) !== undefined;
+
+const saveRadars = async (
+  use: MediaUse,
+  mapId: string,
+  radarsUppermostFirst: ReadonlyArray<RadarDraft>,
+) => {
   const { tx, now } = use;
-  rejectDuplicateRadars(radars);
-  const existing = await tx.run(
-    zql.radar.where(
-      "id",
-      "IN",
-      radars.map((radar) => radar.id),
-    ),
+  rejectDuplicateRadars(radarsUppermostFirst);
+  await rejectExistingId(
+    tx,
+    zql.radar
+      .where(
+        "id",
+        "IN",
+        radarsUppermostFirst.map((radar) => radar.id),
+      )
+      .where("mapId", "!=", mapId),
+    "A Radar with this id already belongs to another Map.",
   );
-  if (existing.some((radar) => radar.mapId !== mapId)) {
-    reject("A Radar with this id already belongs to another Map.");
-  }
-  const kept = new Map(existing.map((radar) => [radar.id, radar]));
-  for (const radar of await tx.run(zql.radar.where("mapId", mapId))) {
-    if (!radars.some((next) => next.id === radar.id)) {
-      if (
-        (await tx.run(zql.landingSpot.where("radarId", radar.id).one())) !== undefined ||
-        (await tx.run(zql.grenadeLineup.where("throwRadarId", radar.id).one())) !== undefined
-      ) {
+  const current = await tx.run(zql.radar.where("mapId", mapId));
+  for (const radar of current) {
+    if (!radarsUppermostFirst.some((next) => next.id === radar.id)) {
+      if (await radarHasGrenadeLineups(tx, radar.id)) {
         reject(`The Radar ${radar.name} has Grenade Lineups. Delete them first.`);
       }
       await tx.mutate.radar.delete({ id: radar.id });
       await detachMedia(use, radar.imageMediaId);
     }
   }
-  for (const [sortOrder, radar] of radars.entries()) {
-    const current = kept.get(radar.id);
-    if (current === undefined) {
+  for (const [floorsAbove, radar] of radarsUppermostFirst.entries()) {
+    const sortOrder = radarSortOrder(floorsAbove);
+    const kept = current.find((candidate) => candidate.id === radar.id);
+    if (kept === undefined) {
       await attachMedia(use, radar.imageMediaId, "radar");
       await tx.mutate.radar.insert({ ...radar, mapId, sortOrder, updatedAt: now });
     } else if (
-      current.name !== radar.name ||
-      current.imageMediaId !== radar.imageMediaId ||
-      current.sortOrder !== sortOrder
+      kept.name !== radar.name ||
+      kept.imageMediaId !== radar.imageMediaId ||
+      kept.sortOrder !== sortOrder
     ) {
-      await replaceMedia(use, current.imageMediaId, radar.imageMediaId, "radar");
+      await replaceMedia(use, kept.imageMediaId, radar.imageMediaId, "radar");
       await tx.mutate.radar.update({ ...radar, sortOrder, updatedAt: now });
     }
   }
+};
+
+interface MapContents {
+  readonly radars: ReadonlyArray<Radar>;
+  readonly landingSpots: ReadonlyArray<LandingSpot>;
+  readonly grenadeLineups: ReadonlyArray<GrenadeLineup>;
+}
+
+const contentsOfMap = async (tx: Transaction<SyncSchema>, mapId: string): Promise<MapContents> => {
+  const radars = await tx.run(zql.radar.where("mapId", mapId));
+  const landingSpots = await tx.run(
+    zql.landingSpot.where(
+      "radarId",
+      "IN",
+      radars.map((radar) => radar.id),
+    ),
+  );
+  const grenadeLineups = await tx.run(
+    zql.grenadeLineup.where(
+      "landingSpotId",
+      "IN",
+      landingSpots.map((landingSpot) => landingSpot.id),
+    ),
+  );
+  return { radars, landingSpots, grenadeLineups };
+};
+
+const deleteRadarsNothingIsThrownFrom = async (use: MediaUse, radars: ReadonlyArray<Radar>) => {
+  for (const radar of radars) {
+    await use.tx.mutate.radar.delete({ id: radar.id });
+    await detachMedia(use, radar.imageMediaId);
+  }
+};
+
+// Postgres cascades to the Radars and what's on them, but Zero's client store needs
+// them deleted too.
+const deleteMapContents = async (use: MediaUse, contents: MapContents) => {
+  for (const grenadeLineup of contents.grenadeLineups) {
+    await deleteGrenadeLineupKeepingLandingSpot(use, grenadeLineup);
+  }
+  for (const landingSpot of contents.landingSpots) {
+    await use.tx.mutate.landingSpot.delete({ id: landingSpot.id });
+  }
+  await deleteRadarsNothingIsThrownFrom(use, contents.radars);
 };
 
 export const mapMutators = {
@@ -103,10 +153,11 @@ export const mapMutators = {
     if (ctx.location === "server" && !can(ctx.access, "map.create")) {
       reject("You can't create Maps.");
     }
-    // Zero's insert skips ids that exist, and the Radars below would join someone else's Map.
-    if ((await tx.run(zql.map.where("id", args.id).one())) !== undefined) {
-      reject("A Map with this id already exists.");
-    }
+    await rejectExistingId(
+      tx,
+      zql.map.where("id", args.id).one(),
+      "A Map with this id already exists.",
+    );
     await rejectTakenName(tx, args.name, args.id);
     const now = Date.now();
     const use = { tx, ctx, now };
@@ -148,43 +199,18 @@ export const mapMutators = {
     }
     const map = await tx.run(zql.map.where("id", args.id).one());
     if (map === undefined) return;
-    const radars = await tx.run(zql.radar.where("mapId", map.id));
-    const landingSpots = await tx.run(
-      zql.landingSpot.where(
-        "radarId",
-        "IN",
-        radars.map((radar) => radar.id),
-      ),
-    );
-    const grenadeLineups = await tx.run(
-      zql.grenadeLineup.where(
-        "landingSpotId",
-        "IN",
-        landingSpots.map((landingSpot) => landingSpot.id),
-      ),
-    );
+    const contents = await contentsOfMap(tx, map.id);
     if (
       ctx.location === "server" &&
-      grenadeLineups.some(
+      contents.grenadeLineups.some(
         (grenadeLineup) =>
           !canChangeGrenadeLineup(ctx.access, grenadeLineup, "grenadeLineup.delete"),
       )
     ) {
       reject(`${map.name} has Grenade Lineups you can't delete.`);
     }
-    // Postgres cascades to the Radars and what's on them, but Zero's client store needs
-    // them deleted too.
     const use = { tx, ctx, now: Date.now() };
-    for (const grenadeLineup of grenadeLineups) {
-      await deleteGrenadeLineupKeepingLandingSpot(use, grenadeLineup);
-    }
-    for (const landingSpot of landingSpots) {
-      await tx.mutate.landingSpot.delete({ id: landingSpot.id });
-    }
-    for (const radar of radars) {
-      await tx.mutate.radar.delete({ id: radar.id });
-      await detachMedia(use, radar.imageMediaId);
-    }
+    await deleteMapContents(use, contents);
     await tx.mutate.map.delete({ id: map.id });
     await detachMedia(use, map.logoMediaId);
   }),

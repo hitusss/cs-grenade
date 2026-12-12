@@ -1,0 +1,92 @@
+import type { ReactNode } from "react";
+import type { toggleVariants } from "@/components/ui/toggle";
+
+import { cva, type VariantProps } from "class-variance-authority";
+
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { cn } from "@/lib/utils";
+
+const solidGroup = "w-fit! overflow-hidden rounded-md bg-secondary shadow-sm";
+const solidItem =
+  "rounded-none! text-neutral-100 hover:bg-white/10 hover:text-neutral-100 data-pressed:bg-primary data-pressed:text-primary-foreground dark:data-pressed:text-neutral-100";
+
+const segmentedControlVariants = cva("", {
+  variants: {
+    appearance: {
+      icons: solidGroup,
+      labels: solidGroup,
+      outline: "",
+    },
+  },
+});
+
+const segmentedControlItemVariants = cva("", {
+  variants: {
+    appearance: {
+      icons: [solidItem, "size-10 px-0!"],
+      labels: [solidItem, "h-8 px-3"],
+      outline: "data-pressed:bg-primary data-pressed:text-primary-foreground",
+    },
+  },
+});
+
+type Appearance = NonNullable<VariantProps<typeof segmentedControlVariants>["appearance"]>;
+
+const toggleLooks = {
+  icons: { variant: "default", size: "default" },
+  labels: { variant: "default", size: "default" },
+  outline: { variant: "outline", size: "sm" },
+} as const satisfies Record<Appearance, VariantProps<typeof toggleVariants>>;
+
+export function SegmentedControl<A extends string>({
+  id,
+  label,
+  options,
+  value,
+  onChange,
+  names,
+  render = (option) => names[option],
+  appearance,
+  className,
+}: {
+  id?: string;
+  label: string;
+  options: ReadonlyArray<A>;
+  value: A;
+  onChange: (value: A) => void;
+  names: Record<A, string>;
+  render?: (option: A) => ReactNode;
+  appearance: Appearance;
+  className?: string;
+}) {
+  const look = toggleLooks[appearance];
+  const pickedOption = (pressed: ReadonlyArray<string>) =>
+    options.find((option) => pressed.includes(option));
+  return (
+    <ToggleGroup
+      id={id}
+      aria-label={label}
+      variant={look.variant}
+      size={look.size}
+      spacing={0}
+      value={[value]}
+      onValueChange={(pressed: ReadonlyArray<string>) => {
+        const next = pickedOption(pressed);
+        if (next !== undefined) onChange(next);
+      }}
+      className={cn(segmentedControlVariants({ appearance }), className)}
+    >
+      {options.map((option) => (
+        <ToggleGroupItem
+          key={option}
+          value={option}
+          aria-label={names[option]}
+          title={names[option]}
+          className={segmentedControlItemVariants({ appearance })}
+        >
+          {render(option)}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  );
+}

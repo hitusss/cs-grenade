@@ -25,6 +25,11 @@ _Avoid_: Nade, Utility
 **Side**: T or CT. A **Grenade Lineup** is for one Side, or for any Side when both can throw it.
 _Avoid_: Team, Faction
 
+**Mouse Button**: How a **Grenade Lineup**'s grenade is released. Left throws it far, right lobs it short, and both together land it in between.
+_Avoid_: Throw type, Click
+
+**Movement**: How the player moves while throwing: standing, crouching, walking or running. Any other movement, such as running left, is described in the **Member**'s own words.
+
 **Jump Throw**: A throw released mid-jump, which some **Grenade Lineups** need to reach their **Landing Spot**.
 
 **Air Time**: The seconds from a **Grenade Lineup**'s throw until its grenade lands.

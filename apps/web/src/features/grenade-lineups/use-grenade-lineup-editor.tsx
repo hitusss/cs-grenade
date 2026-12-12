@@ -2,7 +2,7 @@ import type { Grenade, GrenadeLineupDraft, Side } from "@cs-grenade/contracts/gr
 import type { LandingSpot } from "@cs-grenade/sync";
 import type { GrenadeLineupFilter } from "./grenade-lineup-filter";
 import type { GrenadeLineupFields } from "./grenade-lineup-form";
-import type { ViewedRadar } from "@/features/maps/map-view";
+import type { RadarsUpperFloorFirst } from "@/features/maps/radar-order";
 
 import { useState } from "react";
 
@@ -35,7 +35,7 @@ export function useGrenadeLineupEditor({
   filter,
   onSaved,
 }: {
-  radars: ReadonlyArray<ViewedRadar>;
+  radars: RadarsUpperFloorFirst;
   landingSpots: ReadonlyArray<LandingSpot>;
   filter: GrenadeLineupFilter;
   onSaved: (view: SavedGrenadeLineupView) => void;

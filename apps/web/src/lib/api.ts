@@ -7,12 +7,14 @@ import * as ManagedRuntime from "effect/ManagedRuntime";
 
 import { ServerApi } from "@cs-grenade/contracts/api";
 
+const browserOrigin = Effect.sync(() => window.location.origin);
+
 export class ApiClient extends Context.Service<ApiClient, HttpApiClient.ForApi<typeof ServerApi>>()(
   "@cs-grenade/web/lib/api/ApiClient",
 ) {
   static readonly layer = Layer.effect(
     ApiClient,
-    Effect.suspend(() => HttpApiClient.make(ServerApi, { baseUrl: window.location.origin })),
+    Effect.flatMap(browserOrigin, (baseUrl) => HttpApiClient.make(ServerApi, { baseUrl })),
   ).pipe(Layer.provide(FetchHttpClient.layer));
 }
 

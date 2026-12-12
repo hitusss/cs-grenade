@@ -1,8 +1,6 @@
-import type { ReactNode } from "react";
-
 import { grenades, sides, type Grenade, type Side } from "@cs-grenade/contracts/grenade-lineups";
 
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { SegmentedControl } from "@/components/segmented-control";
 import { cn } from "@/lib/utils";
 import { GrenadeIcon, SideIcon } from "./grenade-icon";
 import { grenadeLabels } from "./labels";
@@ -23,57 +21,6 @@ export const matchesFilter = (
 
 export const sideNames: Record<Side, string> = { any: "Any Side", ct: "CT", t: "T" };
 
-export function SegmentedChoice<A extends string>({
-  id,
-  label,
-  options,
-  value,
-  onChange,
-  names,
-  render = (option) => names[option],
-  className,
-  itemClassName = "size-10 px-0!",
-}: {
-  id?: string;
-  label: string;
-  options: ReadonlyArray<A>;
-  value: A;
-  onChange: (value: A) => void;
-  names: Record<A, string>;
-  render?: (option: A) => ReactNode;
-  className?: string;
-  itemClassName?: string;
-}) {
-  return (
-    <ToggleGroup
-      id={id}
-      aria-label={label}
-      spacing={0}
-      value={[value]}
-      onValueChange={(values: ReadonlyArray<string>) => {
-        const next = options.find((option) => values.includes(option));
-        if (next !== undefined) onChange(next);
-      }}
-      className={cn("w-fit! overflow-hidden rounded-md bg-secondary shadow-sm", className)}
-    >
-      {options.map((option) => (
-        <ToggleGroupItem
-          key={option}
-          value={option}
-          aria-label={names[option]}
-          title={names[option]}
-          className={cn(
-            "rounded-none! text-neutral-100 hover:bg-white/10 hover:text-neutral-100 data-pressed:bg-primary data-pressed:text-primary-foreground dark:data-pressed:text-neutral-100",
-            itemClassName,
-          )}
-        >
-          {render(option)}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
-  );
-}
-
 export function GrenadeLineupFilterBar({
   filter,
   onChange,
@@ -87,24 +34,26 @@ export function GrenadeLineupFilterBar({
     <div className={cn("flex flex-wrap items-end gap-6", className)}>
       <div className="flex flex-col gap-1.5">
         <span className="text-sm font-semibold">Side</span>
-        <SegmentedChoice
+        <SegmentedControl
           label="Side"
           options={sides}
           value={filter.side}
           names={sideNames}
           onChange={(side) => onChange({ ...filter, side })}
           render={(side) => <SideIcon side={side} className="size-7" />}
+          appearance="icons"
         />
       </div>
       <div className="flex flex-col gap-1.5">
         <span className="text-sm font-semibold">Grenade</span>
-        <SegmentedChoice
+        <SegmentedControl
           label="Grenade"
           options={grenades}
           value={filter.grenade}
           names={grenadeLabels}
           onChange={(grenade) => onChange({ ...filter, grenade })}
           render={(grenade) => <GrenadeIcon grenade={grenade} className="size-6" />}
+          appearance="icons"
         />
       </div>
     </div>

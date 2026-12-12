@@ -7,10 +7,11 @@ import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, TrashIcon } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useState } from "react";
 
 import { maxRadarsPerMap } from "@cs-grenade/contracts/maps";
 
+import { ResetOnOpen } from "@/components/reset-on-open";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -33,6 +34,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { ImagePicker } from "@/features/media/image-picker";
 import { uploadErrorMessage } from "@/features/media/upload-media";
+import { usePendingConversions } from "@/features/media/use-pending-conversions";
 import { runtime } from "@/lib/api";
 import { MapFields, newRadar, uploadMapImages } from "./map-form";
 
@@ -68,18 +70,20 @@ export function MapFormDialog({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
-        {open && (
-          <MapForm
-            initial={initial()}
-            submitLabel={submitLabel}
-            onCancel={() => setOpen(false)}
-            onSave={async (map) => {
-              const saved = await onSave(map);
-              if (saved.refused === undefined) setOpen(false);
-              return saved;
-            }}
-          />
-        )}
+        <ResetOnOpen open={open}>
+          {() => (
+            <MapForm
+              initial={initial()}
+              submitLabel={submitLabel}
+              onCancel={() => setOpen(false)}
+              onSave={async (map) => {
+                const saved = await onSave(map);
+                if (saved.refused === undefined) setOpen(false);
+                return saved;
+              }}
+            />
+          )}
+        </ResetOnOpen>
       </DialogContent>
     </Dialog>
   );
@@ -97,11 +101,8 @@ function MapForm({
   onSave: (map: SavedMap) => Promise<ServerOutcome>;
 }) {
   const [saveError, setSaveError] = useState<string>();
-  const [converting, setConverting] = useState(0);
-  const onConvertingChange = useCallback(
-    (started: boolean) => setConverting((count) => count + (started ? 1 : -1)),
-    [],
-  );
+  const { pendingConversions, onConvertingChange } = usePendingConversions();
+  const canSave = pendingConversions === 0;
   const form = useForm({
     defaultValues: initial,
     validators: { onChange: validator, onSubmit: validator },
@@ -126,7 +127,7 @@ function MapForm({
       className="flex flex-col gap-6"
       onSubmit={(event) => {
         event.preventDefault();
-        if (converting === 0) void form.handleSubmit();
+        if (canSave) void form.handleSubmit();
       }}
     >
       <FieldGroup>
@@ -293,8 +294,8 @@ function MapForm({
         </Button>
         <form.Subscribe selector={(state) => state.isSubmitting}>
           {(isSubmitting) => (
-            <Button type="submit" disabled={isSubmitting || converting > 0}>
-              {isSubmitting ? "Saving…" : converting > 0 ? "Converting images…" : submitLabel}
+            <Button type="submit" disabled={isSubmitting || !canSave}>
+              {isSubmitting ? "Saving…" : !canSave ? "Converting images…" : submitLabel}
             </Button>
           )}
         </form.Subscribe>

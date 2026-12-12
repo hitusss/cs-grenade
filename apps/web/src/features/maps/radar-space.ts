@@ -2,7 +2,7 @@ import type { RadarPoint } from "@cs-grenade/contracts/maps";
 
 import { createContext, useContext } from "react";
 
-export const radarWidth = 1024;
+export const sharedRadarWidth = 1024;
 
 export interface RadarSpace {
   readonly width: number;
@@ -10,8 +10,8 @@ export interface RadarSpace {
 }
 
 export const radarSpaceOf = (image: { readonly width: number; readonly height: number }) => ({
-  width: radarWidth,
-  height: (radarWidth * image.height) / image.width,
+  width: sharedRadarWidth,
+  height: (sharedRadarWidth * image.height) / image.width,
 });
 
 /** Leaflet's simple CRS grows `lat` upwards, so the image's top edge is at `lat = height`. */

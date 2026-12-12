@@ -19,6 +19,7 @@ import {
 } from "../access/access.ts";
 import { defineMutator } from "../define.ts";
 import { reject } from "../errors.ts";
+import { rejectExistingId } from "../reject-existing-id.ts";
 import { zql } from "../schema.ts";
 
 export const RoleName = Schema.String.check(Schema.isTrimmed(), Schema.isBetweenLength(1, 100));
@@ -44,10 +45,11 @@ export const roleMutators = {
     if (ctx.location === "server" && !can(ctx.access, "role.create")) {
       reject("You can't create Roles.");
     }
-    // Zero's insert skips ids that exist, which would leave the ranks shifted for nothing.
-    if ((await tx.run(zql.role.where("id", args.id).one())) !== undefined) {
-      reject("A Role with this id already exists.");
-    }
+    await rejectExistingId(
+      tx,
+      zql.role.where("id", args.id).one(),
+      "A Role with this id already exists.",
+    );
     const now = Date.now();
     for (const role of await tx.run(rolesAboveEveryone)) {
       await tx.mutate.role.update({ id: role.id, rank: role.rank + 1, updatedAt: now });

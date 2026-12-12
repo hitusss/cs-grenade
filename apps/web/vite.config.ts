@@ -35,6 +35,17 @@ export default defineConfig({
   test: {
     projects: [
       defineProject({
+        // @ts-expect-error
+        extends: true,
+        test: {
+          name: "unit",
+          include: ["tests/unit/**/*.test.{ts,tsx}"],
+          environment: "node",
+        },
+      }),
+      defineProject({
+        // @ts-expect-error
+        extends: true,
         test: {
           name: "browser",
           include: ["tests/browser/**/*.browser.{ts,tsx}"],

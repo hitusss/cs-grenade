@@ -115,7 +115,8 @@ export const admissionHooks = <Relations extends AnyRelations>(options: {
       create: {
         before: async (account: { readonly userId: string }) => {
           const admission = await currentAdmission();
-          if (admission === undefined) return;
+          const isAccountLink = admission === undefined;
+          if (isAccountLink) return;
           const tx = currentTransaction();
           if (tx === undefined) throw new Error("Admissions are claimed in the signup transaction");
           await claim(tx, account.userId, admission);

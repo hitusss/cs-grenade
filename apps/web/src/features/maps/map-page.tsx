@@ -36,6 +36,7 @@ import { mapFieldsOf } from "./map-form";
 import { MapFormDialog } from "./map-form-dialog";
 import { MapView } from "./map-view";
 import { NoMapAccess } from "./no-map-access";
+import { uppermostRadarOf } from "./radar-order";
 
 export interface MapPageView {
   readonly radar?: string | undefined;
@@ -99,7 +100,8 @@ export function MapPage({
     ) : null;
   }
 
-  const radarId = radars.find((radar) => radar.id === view.radar)?.id ?? radars[0]?.id;
+  const radarId =
+    radars.find((radar) => radar.id === view.radar)?.id ?? uppermostRadarOf(radars)?.id;
   const showsGrenadeLineups = can(access, "grenadeLineup.read");
   const shownLandingSpots = showsGrenadeLineups ? filterLandingSpots(landingSpots, filter) : [];
   const selectedLandingSpot = shownLandingSpots.find(

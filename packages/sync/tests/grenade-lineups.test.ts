@@ -455,6 +455,50 @@ describe("Grenade Lineups", () => {
   });
 });
 
+describe("a Grenade Lineup thrown from another Radar than its Landing Spot's", () => {
+  beforeAll(async () => {
+    await mutateAs(
+      "owner",
+      mutators.maps.create({
+        id: "nuke",
+        name: "Nuke",
+        logoMediaId: upload("mapLogo"),
+        radars: [
+          { id: "nuke-upper", name: "Upper", imageMediaId: upload("radar") },
+          { id: "nuke-lower", name: "Lower", imageMediaId: upload("radar") },
+        ],
+      }),
+    );
+    await mutateAs(
+      "author",
+      mutators.grenadeLineups.create({
+        ...grenadeLineupArgs("vent", newLandingSpot("ramp", "nuke-lower")),
+        throwPosition: { radarId: "nuke-upper", x: 0.4, y: 0.6 },
+      }),
+    );
+  });
+
+  test("keeps the Radar it's thrown from from being removed", async () => {
+    expect(
+      await rejectionOf(
+        "owner",
+        mutators.maps.update({
+          id: "nuke",
+          radars: [{ id: "nuke-lower", name: "Lower", imageMediaId: upload("radar") }],
+        }),
+      ),
+    ).toBe("The Radar Upper has Grenade Lineups. Delete them first.");
+    expect(await zql.run(builder.radar.where("id", "nuke-upper").one())).toBeDefined();
+  });
+
+  test("is deleted with its Map, before the Radar it's thrown from", async () => {
+    expect(await rejectionOf("owner", mutators.maps.delete({ id: "nuke" }))).toBeUndefined();
+    expect(await grenadeLineupById("vent")).toBeUndefined();
+    expect(await zql.run(builder.landingSpot.where("id", "ramp").one())).toBeUndefined();
+    expect(await zql.run(builder.radar.where("mapId", "nuke"))).toEqual([]);
+  });
+});
+
 describe("viewing Grenade Lineups", () => {
   test("needs View Grenade Lineups, which adding, editing or deleting them implies", async () => {
     const serverQueryAs = async (userID: string) => {

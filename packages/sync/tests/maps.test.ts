@@ -244,6 +244,22 @@ describe("media of Maps", () => {
     expect(await attached(newUpper.imageMediaId)).toBe(false);
   });
 
+  test("in the browser, which never receives media rows, saving a Map leaves its uploads to the server", async () => {
+    const logo = upload("mapLogo");
+    const main = radar("overpass-main", "Main");
+    await uploadAs("mapper");
+    await zql.transaction((tx) =>
+      mutators.maps.create.fn({
+        args: { id: "overpass", name: "Overpass", logoMediaId: logo, radars: [main] },
+        tx,
+        ctx: { location: "client", userID: "mapper" },
+      }),
+    );
+    expect(await radarNames("overpass")).toEqual(["overpass-main:Main"]);
+    expect(await attached(logo)).toBe(false);
+    expect(await attached(main.imageMediaId)).toBe(false);
+  });
+
   test("an upload is only used by its uploader, once, where its kind belongs", async () => {
     const refused = "That upload can't be used here. Upload the file again.";
 

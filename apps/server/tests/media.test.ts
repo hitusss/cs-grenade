@@ -161,6 +161,18 @@ describe("uploading media", () => {
     }),
   );
 
+  it.effect(
+    "gives every upload its own id, even of the same bytes, so a Media id never changes bytes",
+    () =>
+      Effect.gen(function* () {
+        const media = memoryMedia();
+        const first = yield* uploaded(media);
+        const second = yield* uploaded(media);
+        expect(first).not.toBe(second);
+        expect(media.files.size).toBe(2);
+      }),
+  );
+
   it.effect("takes only the types its kind accepts", () =>
     Effect.gen(function* () {
       const media = memoryMedia();

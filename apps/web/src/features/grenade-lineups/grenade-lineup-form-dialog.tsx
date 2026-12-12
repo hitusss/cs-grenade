@@ -1,5 +1,5 @@
 import type { LandingSpot } from "@cs-grenade/sync";
-import type { ViewedRadar } from "@/features/maps/map-view";
+import type { RadarsUpperFloorFirst } from "@/features/maps/radar-order";
 import type { ServerOutcome } from "@/features/sync/use-mutate";
 
 import { useForm, useStore } from "@tanstack/react-form";
@@ -7,7 +7,7 @@ import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { useCallback, useState } from "react";
+import { useState } from "react";
 
 import {
   grenades,
@@ -20,6 +20,8 @@ import {
 } from "@cs-grenade/contracts/grenade-lineups";
 
 import { MarkdownEditor } from "@/components/markdown/markdown";
+import { ResetOnOpen } from "@/components/reset-on-open";
+import { SegmentedControl } from "@/components/segmented-control";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -43,10 +45,11 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { ImagesPicker } from "@/features/media/images-picker";
 import { uploadErrorMessage } from "@/features/media/upload-media";
+import { usePendingConversions } from "@/features/media/use-pending-conversions";
 import { VideoPicker } from "@/features/media/video-picker";
 import { runtime } from "@/lib/api";
 import { GrenadeIcon, SideIcon } from "./grenade-icon";
-import { SegmentedChoice, sideNames } from "./grenade-lineup-filter";
+import { sideNames } from "./grenade-lineup-filter";
 import {
   describeOtherMovement,
   GrenadeLineupFields,
@@ -75,7 +78,7 @@ export function GrenadeLineupFormDialog({
   description: string;
   submitLabel: string;
   initial: GrenadeLineupFields;
-  radars: ReadonlyArray<ViewedRadar>;
+  radars: RadarsUpperFloorFirst;
   landingSpots: ReadonlyArray<LandingSpot>;
   onSave: (grenadeLineup: GrenadeLineupDraft) => Promise<ServerOutcome>;
 }) {
@@ -86,16 +89,18 @@ export function GrenadeLineupFormDialog({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
-        {open && (
-          <GrenadeLineupForm
-            initial={initial}
-            radars={radars}
-            landingSpots={landingSpots}
-            submitLabel={submitLabel}
-            onCancel={() => onOpenChange(false)}
-            onSave={onSave}
-          />
-        )}
+        <ResetOnOpen open={open}>
+          {() => (
+            <GrenadeLineupForm
+              initial={initial}
+              radars={radars}
+              landingSpots={landingSpots}
+              submitLabel={submitLabel}
+              onCancel={() => onOpenChange(false)}
+              onSave={onSave}
+            />
+          )}
+        </ResetOnOpen>
       </DialogContent>
     </Dialog>
   );
@@ -113,18 +118,15 @@ function GrenadeLineupForm({
   onSave,
 }: {
   initial: GrenadeLineupFields;
-  radars: ReadonlyArray<ViewedRadar>;
+  radars: RadarsUpperFloorFirst;
   landingSpots: ReadonlyArray<LandingSpot>;
   submitLabel: string;
   onCancel: () => void;
   onSave: (grenadeLineup: GrenadeLineupDraft) => Promise<ServerOutcome>;
 }) {
   const [saveError, setSaveError] = useState<string>();
-  const [converting, setConverting] = useState(0);
-  const onConvertingChange = useCallback(
-    (started: boolean) => setConverting((count) => count + (started ? 1 : -1)),
-    [],
-  );
+  const { pendingConversions, onConvertingChange } = usePendingConversions();
+  const canSave = pendingConversions === 0;
   const form = useForm({
     defaultValues: initial,
     validators: { onChange: validator, onSubmit: validator },
@@ -150,7 +152,7 @@ function GrenadeLineupForm({
       className="flex flex-col gap-6"
       onSubmit={(event) => {
         event.preventDefault();
-        if (converting === 0) void form.handleSubmit();
+        if (canSave) void form.handleSubmit();
       }}
     >
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
@@ -242,13 +244,14 @@ function GrenadeLineupForm({
               {(field) => (
                 <Field className="w-auto">
                   <FieldLabel>Side</FieldLabel>
-                  <SegmentedChoice
+                  <SegmentedControl
                     label="Side"
                     options={sides}
                     names={sideNames}
                     value={field.state.value}
                     onChange={field.handleChange}
                     render={(side) => <SideIcon side={side} className="size-7" />}
+                    appearance="icons"
                   />
                 </Field>
               )}
@@ -257,13 +260,14 @@ function GrenadeLineupForm({
               {(field) => (
                 <Field className="w-auto">
                   <FieldLabel>Grenade</FieldLabel>
-                  <SegmentedChoice
+                  <SegmentedControl
                     label="Grenade"
                     options={grenades}
                     names={grenadeLabels}
                     value={field.state.value}
                     onChange={field.handleChange}
                     render={(option) => <GrenadeIcon grenade={option} className="size-6" />}
+                    appearance="icons"
                   />
                 </Field>
               )}
@@ -273,13 +277,13 @@ function GrenadeLineupForm({
             {(field) => (
               <Field>
                 <FieldLabel>Mouse button</FieldLabel>
-                <SegmentedChoice
+                <SegmentedControl
                   label="Mouse button"
                   options={mouseButtons}
                   names={mouseButtonLabels}
                   value={field.state.value}
                   onChange={field.handleChange}
-                  itemClassName="h-8 px-3"
+                  appearance="labels"
                 />
               </Field>
             )}
@@ -288,13 +292,13 @@ function GrenadeLineupForm({
             {(field) => (
               <Field>
                 <FieldLabel>Movement</FieldLabel>
-                <SegmentedChoice
+                <SegmentedControl
                   label="Movement"
                   options={movements}
                   names={movementLabels}
                   value={field.state.value}
                   onChange={field.handleChange}
-                  itemClassName="h-8 px-3"
+                  appearance="labels"
                 />
                 {field.state.value === "other" && (
                   <form.Field
@@ -450,7 +454,7 @@ function GrenadeLineupForm({
               <MarkdownEditor
                 id="grenade-lineup-description"
                 label="Description"
-                initial={field.state.value}
+                defaultValue={field.state.value}
                 placeholder="Tips, timing, and what the Grenade Lineup is for."
                 invalid={invalid}
                 onChange={field.handleChange}
@@ -472,8 +476,8 @@ function GrenadeLineupForm({
         </Button>
         <form.Subscribe selector={(state) => state.isSubmitting}>
           {(isSubmitting) => (
-            <Button type="submit" disabled={isSubmitting || converting > 0}>
-              {isSubmitting ? "Saving…" : converting > 0 ? "Converting media…" : submitLabel}
+            <Button type="submit" disabled={isSubmitting || !canSave}>
+              {isSubmitting ? "Saving…" : !canSave ? "Converting media…" : submitLabel}
             </Button>
           )}
         </form.Subscribe>

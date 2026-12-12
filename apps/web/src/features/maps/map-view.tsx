@@ -1,5 +1,6 @@
 import type { RadarPoint } from "@cs-grenade/contracts/maps";
 import type { ReactNode } from "react";
+import type { RadarsUpperFloorFirst } from "./radar-order";
 
 import { ClientOnly } from "@tanstack/react-router";
 import { lazy, Suspense } from "react";
@@ -14,7 +15,7 @@ export interface ViewedRadar {
 }
 
 export interface MapViewProps {
-  readonly radars: ReadonlyArray<ViewedRadar>;
+  readonly radars: RadarsUpperFloorFirst;
   readonly radarId?: string | undefined;
   readonly onRadarChange?: ((radarId: string) => void) | undefined;
   readonly overlays?: ((radarId: string) => ReactNode) | undefined;

@@ -2,17 +2,24 @@ import type { Grenade, ThrowPosition } from "@cs-grenade/contracts/grenade-lineu
 import type { RadarPoint } from "@cs-grenade/contracts/maps";
 import type { LandingSpot } from "@cs-grenade/sync";
 import type { LandingSpotField } from "./grenade-lineup-form";
-import type { ViewedRadar } from "@/features/maps/map-view";
+import type { RadarsUpperFloorFirst } from "@/features/maps/radar-order";
 
 import { useState } from "react";
 
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { SegmentedControl } from "@/components/segmented-control";
 import { MapLine } from "@/features/maps/map-marker";
 import { MapView } from "@/features/maps/map-view";
+import { uppermostRadarOf } from "@/features/maps/radar-order";
 import { cn } from "@/lib/utils";
 import { LandingSpotMarker, ThrowPositionMarker } from "./markers";
 
-type Step = "landingSpot" | "throwPosition";
+const steps = ["landingSpot", "throwPosition"] as const;
+type Step = (typeof steps)[number];
+
+const stepNames: Record<Step, string> = {
+  landingSpot: "1. Landing Spot",
+  throwPosition: "2. Throw Position",
+};
 
 const nameOf = (landingSpot: LandingSpotField) =>
   landingSpot.name.trim() === "" ? "New Landing Spot" : landingSpot.name;
@@ -33,7 +40,7 @@ export function PlacementPicker({
   onLandingSpotChange,
   onThrowPositionChange,
 }: {
-  radars: ReadonlyArray<ViewedRadar>;
+  radars: RadarsUpperFloorFirst;
   landingSpots: ReadonlyArray<LandingSpot>;
   grenade: Grenade;
   landingSpot: LandingSpotField | null;
@@ -43,7 +50,7 @@ export function PlacementPicker({
   onThrowPositionChange: (throwPosition: ThrowPosition) => void;
 }) {
   const [step, setStep] = useState<Step>(landingSpot === null ? "landingSpot" : "throwPosition");
-  const [radarId, setRadarId] = useState(landingSpot?.radarId ?? radars[0]?.id);
+  const [radarId, setRadarId] = useState(landingSpot?.radarId ?? uppermostRadarOf(radars)?.id);
   const [problem, setProblem] = useState<string>();
   const radarNameOf = (id: string) => radars.find((radar) => radar.id === id)?.name;
 
@@ -73,35 +80,17 @@ export function PlacementPicker({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <ToggleGroup
-          aria-label="Place"
-          variant="outline"
-          size="sm"
-          spacing={0}
-          value={[step]}
-          onValueChange={(values: ReadonlyArray<string>) => {
-            const next = values.find(
-              (value): value is Step => value === "landingSpot" || value === "throwPosition",
-            );
-            if (next !== undefined) {
-              setStep(next);
-              setProblem(undefined);
-            }
+        <SegmentedControl
+          label="Place"
+          appearance="outline"
+          options={steps}
+          names={stepNames}
+          value={step}
+          onChange={(next) => {
+            setStep(next);
+            setProblem(undefined);
           }}
-        >
-          <ToggleGroupItem
-            value="landingSpot"
-            className="data-pressed:bg-primary data-pressed:text-primary-foreground"
-          >
-            1. Landing Spot
-          </ToggleGroupItem>
-          <ToggleGroupItem
-            value="throwPosition"
-            className="data-pressed:bg-primary data-pressed:text-primary-foreground"
-          >
-            2. Throw Position
-          </ToggleGroupItem>
-        </ToggleGroup>
+        />
         <p className="text-xs text-muted-foreground">{instructions[step]}</p>
       </div>
       <MapView
