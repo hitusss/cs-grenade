@@ -1,0 +1,1179 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "b5f673b1-fac9-459c-b959-08c80196399d",
+  "prevIds": [
+    "a7ee50fe-8c27-4a76-941c-1c6f79332995"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "grenade_lineup"
+      ],
+      "writes": [
+        "s|tbl|public.grenade_lineup",
+        "n|tbl|public.grenade_lineup",
+        "e|tbl|public.grenade_lineup",
+        "n|rel|public.grenade_lineup",
+        "n|type|public.grenade_lineup",
+        "n|rel|public.grenade_lineup_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "grenade_lineup_image"
+      ],
+      "writes": [
+        "s|tbl|public.grenade_lineup_image",
+        "n|tbl|public.grenade_lineup_image",
+        "e|tbl|public.grenade_lineup_image",
+        "n|rel|public.grenade_lineup_image",
+        "n|type|public.grenade_lineup_image",
+        "n|rel|public.grenade_lineup_image_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "landing_spot"
+      ],
+      "writes": [
+        "s|tbl|public.landing_spot",
+        "n|tbl|public.landing_spot",
+        "e|tbl|public.landing_spot",
+        "n|rel|public.landing_spot",
+        "n|type|public.landing_spot",
+        "n|rel|public.landing_spot_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "grenade_lineup",
+        "grenade_lineup_landingSpotId_idx"
+      ],
+      "writes": [
+        "s|idx|public.grenade_lineup_landingSpotId_idx",
+        "n|idx|public.grenade_lineup_landingSpotId_idx",
+        "e|idx|public.grenade_lineup_landingSpotId_idx",
+        "n|rel|public.grenade_lineup_landingSpotId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.grenade_lineup",
+        "n|sch|public",
+        "n|col|public.grenade_lineup.landing_spot_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "grenade_lineup",
+        "grenade_lineup_throwRadarId_idx"
+      ],
+      "writes": [
+        "s|idx|public.grenade_lineup_throwRadarId_idx",
+        "n|idx|public.grenade_lineup_throwRadarId_idx",
+        "e|idx|public.grenade_lineup_throwRadarId_idx",
+        "n|rel|public.grenade_lineup_throwRadarId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.grenade_lineup",
+        "n|sch|public",
+        "n|col|public.grenade_lineup.throw_radar_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "grenade_lineup_image",
+        "grenade_lineup_image_grenadeLineupId_idx"
+      ],
+      "writes": [
+        "s|idx|public.grenade_lineup_image_grenadeLineupId_idx",
+        "n|idx|public.grenade_lineup_image_grenadeLineupId_idx",
+        "e|idx|public.grenade_lineup_image_grenadeLineupId_idx",
+        "n|rel|public.grenade_lineup_image_grenadeLineupId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.grenade_lineup_image",
+        "n|sch|public",
+        "n|col|public.grenade_lineup_image.grenade_lineup_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "landing_spot",
+        "landing_spot_radarId_idx"
+      ],
+      "writes": [
+        "s|idx|public.landing_spot_radarId_idx",
+        "n|idx|public.landing_spot_radarId_idx",
+        "e|idx|public.landing_spot_radarId_idx",
+        "n|rel|public.landing_spot_radarId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.landing_spot",
+        "n|sch|public",
+        "n|col|public.landing_spot.radar_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "grenade_lineup"
+      ],
+      "writes": [
+        "s|fk|public.grenade_lineup.grenade_lineup_landing_spot_id_landing_spot_id_fkey",
+        "n|fk|public.grenade_lineup.grenade_lineup_landing_spot_id_landing_spot_id_fkey",
+        "e|fk|public.grenade_lineup.grenade_lineup_landing_spot_id_landing_spot_id_fkey",
+        "n|con|public.grenade_lineup.grenade_lineup_landing_spot_id_landing_spot_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.grenade_lineup",
+        "n|sch|public",
+        "n|tbl|public.landing_spot",
+        "n|sch|public",
+        "n|col|public.grenade_lineup.landing_spot_id",
+        "n|col|public.landing_spot.id",
+        "e|uniqueness|public.landing_spot.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "grenade_lineup"
+      ],
+      "writes": [
+        "s|fk|public.grenade_lineup.grenade_lineup_throw_radar_id_radar_id_fkey",
+        "n|fk|public.grenade_lineup.grenade_lineup_throw_radar_id_radar_id_fkey",
+        "e|fk|public.grenade_lineup.grenade_lineup_throw_radar_id_radar_id_fkey",
+        "n|con|public.grenade_lineup.grenade_lineup_throw_radar_id_radar_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.grenade_lineup",
+        "n|sch|public",
+        "n|tbl|public.radar",
+        "n|sch|public",
+        "n|col|public.grenade_lineup.throw_radar_id",
+        "n|col|public.radar.id",
+        "e|uniqueness|public.radar.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "grenade_lineup"
+      ],
+      "writes": [
+        "s|fk|public.grenade_lineup.grenade_lineup_video_media_id_media_id_fkey",
+        "n|fk|public.grenade_lineup.grenade_lineup_video_media_id_media_id_fkey",
+        "e|fk|public.grenade_lineup.grenade_lineup_video_media_id_media_id_fkey",
+        "n|con|public.grenade_lineup.grenade_lineup_video_media_id_media_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.grenade_lineup",
+        "n|sch|public",
+        "n|tbl|public.media",
+        "n|sch|public",
+        "n|col|public.grenade_lineup.video_media_id",
+        "n|col|public.media.id",
+        "e|uniqueness|public.media.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "grenade_lineup"
+      ],
+      "writes": [
+        "s|fk|public.grenade_lineup.grenade_lineup_created_by_id_user_id_fkey",
+        "n|fk|public.grenade_lineup.grenade_lineup_created_by_id_user_id_fkey",
+        "e|fk|public.grenade_lineup.grenade_lineup_created_by_id_user_id_fkey",
+        "n|con|public.grenade_lineup.grenade_lineup_created_by_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.grenade_lineup",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.grenade_lineup.created_by_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "grenade_lineup_image"
+      ],
+      "writes": [
+        "s|fk|public.grenade_lineup_image.grenade_lineup_image_media_id_media_id_fkey",
+        "n|fk|public.grenade_lineup_image.grenade_lineup_image_media_id_media_id_fkey",
+        "e|fk|public.grenade_lineup_image.grenade_lineup_image_media_id_media_id_fkey",
+        "n|con|public.grenade_lineup_image.grenade_lineup_image_media_id_media_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.grenade_lineup_image",
+        "n|sch|public",
+        "n|tbl|public.media",
+        "n|sch|public",
+        "n|col|public.grenade_lineup_image.media_id",
+        "n|col|public.media.id",
+        "e|uniqueness|public.media.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "grenade_lineup_image"
+      ],
+      "writes": [
+        "s|fk|public.grenade_lineup_image.grenade_lineup_image_grenade_lineup_id_grenade_lineup_id_fkey",
+        "n|fk|public.grenade_lineup_image.grenade_lineup_image_grenade_lineup_id_grenade_lineup_id_fkey",
+        "e|fk|public.grenade_lineup_image.grenade_lineup_image_grenade_lineup_id_grenade_lineup_id_fkey",
+        "n|con|public.grenade_lineup_image.grenade_lineup_image_grenade_lineup_id_grenade_lineup_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.grenade_lineup_image",
+        "n|sch|public",
+        "n|tbl|public.grenade_lineup",
+        "n|sch|public",
+        "n|col|public.grenade_lineup_image.grenade_lineup_id",
+        "n|col|public.grenade_lineup.id",
+        "e|uniqueness|public.grenade_lineup.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "landing_spot"
+      ],
+      "writes": [
+        "s|fk|public.landing_spot.landing_spot_radar_id_radar_id_fkey",
+        "n|fk|public.landing_spot.landing_spot_radar_id_radar_id_fkey",
+        "e|fk|public.landing_spot.landing_spot_radar_id_radar_id_fkey",
+        "n|con|public.landing_spot.landing_spot_radar_id_radar_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.landing_spot",
+        "n|sch|public",
+        "n|tbl|public.radar",
+        "n|sch|public",
+        "n|col|public.landing_spot.radar_id",
+        "n|col|public.radar.id",
+        "e|uniqueness|public.radar.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "grenade_lineup",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "grenade_lineup_image",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "landing_spot",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup",
+        "name": "landing_spot_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup",
+        "name": "grenade",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup",
+        "name": "side",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup",
+        "name": "throw_radar_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup",
+        "name": "throw_x",
+        "type": "double precision",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup",
+        "name": "throw_y",
+        "type": "double precision",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup",
+        "name": "mouse_button",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup",
+        "name": "jump_throw",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup",
+        "name": "movement",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup",
+        "name": "other_movement",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup",
+        "name": "air_time",
+        "type": "double precision",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup",
+        "name": "description",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup",
+        "name": "video_media_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup",
+        "name": "created_by_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup",
+        "name": "created_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup",
+        "name": "updated_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup_image",
+        "name": "media_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup_image",
+        "name": "grenade_lineup_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup_image",
+        "name": "sort_order",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup_image",
+        "name": "created_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup_image",
+        "name": "updated_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "landing_spot",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "landing_spot",
+        "name": "radar_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "landing_spot",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "landing_spot",
+        "name": "x",
+        "type": "double precision",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "landing_spot",
+        "name": "y",
+        "type": "double precision",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "landing_spot",
+        "name": "created_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "landing_spot",
+        "name": "updated_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup",
+        "name": "grenade_lineup_landingSpotId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "landing_spot_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup",
+        "name": "grenade_lineup_throwRadarId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "throw_radar_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup_image",
+        "name": "grenade_lineup_image_grenadeLineupId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "grenade_lineup_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "landing_spot",
+        "name": "landing_spot_radarId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "radar_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup",
+        "name": "grenade_lineup_landing_spot_id_landing_spot_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "landing_spot_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "landing_spot",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup",
+        "name": "grenade_lineup_throw_radar_id_radar_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "throw_radar_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "radar",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup",
+        "name": "grenade_lineup_video_media_id_media_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "video_media_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "media",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup",
+        "name": "grenade_lineup_created_by_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "created_by_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup_image",
+        "name": "grenade_lineup_image_media_id_media_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "media_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "media",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup_image",
+        "name": "grenade_lineup_image_grenade_lineup_id_grenade_lineup_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "grenade_lineup_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "grenade_lineup",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "landing_spot",
+        "name": "landing_spot_radar_id_radar_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "radar_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "radar",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup",
+        "name": "grenade_lineup_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup_image",
+        "name": "grenade_lineup_image_pkey",
+        "columns": [
+          "media_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "landing_spot",
+        "name": "landing_spot_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup",
+        "name": "grenade_lineup_grenade",
+        "value": "\"grenade\" in ('smoke', 'flash', 'molotov', 'he')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup",
+        "name": "grenade_lineup_side",
+        "value": "\"side\" in ('any', 'ct', 't')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup",
+        "name": "grenade_lineup_mouse_button",
+        "value": "\"mouse_button\" in ('left', 'right', 'both')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup",
+        "name": "grenade_lineup_movement",
+        "value": "\"movement\" in ('standing', 'crouching', 'walking', 'running', 'other')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup",
+        "name": "grenade_lineup_other_movement",
+        "value": "(\"movement\" = 'other') = (\"other_movement\" is not null)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup",
+        "name": "grenade_lineup_throw_x_on_radar",
+        "value": "\"throw_x\" between 0 and 1",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup",
+        "name": "grenade_lineup_throw_y_on_radar",
+        "value": "\"throw_y\" between 0 and 1",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "landing_spot",
+        "name": "landing_spot_x_on_radar",
+        "value": "\"x\" between 0 and 1",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "landing_spot",
+        "name": "landing_spot_y_on_radar",
+        "value": "\"y\" between 0 and 1",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

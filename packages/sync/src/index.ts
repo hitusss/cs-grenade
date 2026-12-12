@@ -24,6 +24,7 @@ export { loadAccess, loadMemberRank, type QueryRunner } from "./access/load.ts";
 export type { ServerSyncContext, SyncContext } from "./context.ts";
 export { defineMutator, defineQuery } from "./define.ts";
 export { MutationRejected } from "./errors.ts";
+export { canChangeGrenadeLineup } from "./grenade-lineups/mutators.ts";
 export { findUsableInvite, type UsableInvite } from "./invites/usable.ts";
 export { mutators } from "./mutators.ts";
 export { queries } from "./queries.ts";
@@ -32,9 +33,12 @@ export { RoleColor, RoleName } from "./roles/mutators.ts";
 export {
   schema,
   zql,
+  type GrenadeLineup,
+  type GrenadeLineupImage,
   type Instance,
   type Invite,
   type InviteRole,
+  type LandingSpot,
   type Map,
   type MemberRole,
   type Radar,

@@ -1,4 +1,4 @@
-import type { ImageChoice } from "./image-choice";
+import type { ImageKind } from "./convert-to-webp";
 
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
@@ -7,16 +7,13 @@ import * as Option from "effect/Option";
 import { ImageIcon, LoaderCircleIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { mediaKindRules, mediaUrl, type MediaKind } from "@cs-grenade/contracts/media";
+import { mediaKindRules } from "@cs-grenade/contracts/media";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import {
-  acceptedImages,
-  conversionErrorMessage,
-  convertToWebp,
-  formatBytes,
-} from "./convert-to-webp";
+import { acceptedImages, conversionErrorMessage, convertToWebp } from "./convert-to-webp";
+import { formatBytes } from "./format-bytes";
+import { picked, usePreviewUrl, type MediaChoice } from "./media-choice";
 
 /**
  * Picks a JPEG, PNG or WebP and converts it to WebP right away, so the preview shows
@@ -33,11 +30,11 @@ export function ImagePicker({
   onConvertingChange,
   className,
 }: {
-  kind: MediaKind;
+  kind: ImageKind;
   label: string;
-  value: ImageChoice | null;
+  value: MediaChoice | null;
   invalid: boolean;
-  onChange: (image: ImageChoice) => void;
+  onChange: (image: MediaChoice) => void;
   onBlur: () => void;
   onConvertingChange: (converting: boolean) => void;
   className?: string;
@@ -78,7 +75,7 @@ export function ImagePicker({
       );
       return;
     }
-    onChange({ _tag: "Picked", bytes: exit.value });
+    onChange(picked(exit.value));
   };
 
   return (
@@ -140,24 +137,7 @@ export function ImagePicker({
   );
 }
 
-function ImagePreview({ image }: { image: ImageChoice }) {
-  const url = usePreviewUrl(image);
+function ImagePreview({ image }: { image: MediaChoice }) {
+  const url = usePreviewUrl(image, "image/webp");
   return url === undefined ? null : <img src={url} alt="" className="size-full object-contain" />;
-}
-
-/** The URL to show `image` at. A picked image's object URL lives only as long as its preview. */
-function usePreviewUrl(image: ImageChoice): string | undefined {
-  const bytes = image._tag === "Picked" ? image.bytes : undefined;
-  const [objectUrl, setObjectUrl] = useState<string>();
-  useEffect(() => {
-    if (bytes === undefined) return;
-    // Schema types the bytes as backed by any `ArrayBufferLike`, which `Blob` won't take.
-    const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: "image/webp" }));
-    setObjectUrl(url);
-    return () => {
-      URL.revokeObjectURL(url);
-      setObjectUrl(undefined);
-    };
-  }, [bytes]);
-  return image._tag === "Stored" ? mediaUrl(image.mediaId) : objectUrl;
 }

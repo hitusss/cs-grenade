@@ -1,7 +1,8 @@
 import { createRoot } from "react-dom/client";
-import { afterEach, expect, test } from "vite-plus/test";
+import { afterEach, expect, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
+import { MapLine, MapMarker } from "@/features/maps/map-marker";
 import { MapView } from "@/features/maps/map-view";
 
 import "@/styles.css";
@@ -104,4 +105,92 @@ test("keeps the Radar centered and fitted while the view resizes, until the Memb
   } finally {
     container.style.cssText = "width: 400px; height: 400px; display: flex;";
   }
+});
+
+const radarRect = () => container.querySelector("img.leaflet-image-layer")!.getBoundingClientRect();
+
+/** Where the center of `element` is on the Radar, as fractions of its size. */
+const fractionOf = (element: Element) => {
+  const box = element.getBoundingClientRect();
+  const image = radarRect();
+  return {
+    x: (box.left + box.width / 2 - image.left) / image.width,
+    y: (box.top + box.height / 2 - image.top) / image.height,
+  };
+};
+
+test("draws markers where they sit on the Radar shown, and clicking one selects it", async () => {
+  const onSelect = vi.fn();
+  root.render(
+    <MapView
+      className="flex-1"
+      radars={radars}
+      overlays={(radarId) =>
+        radarId === "upper" && (
+          <>
+            <MapMarker point={{ x: 0.25, y: 0.75 }} label="Window" onSelect={onSelect}>
+              <span className="block size-4 bg-primary" />
+            </MapMarker>
+            <MapMarker point={{ x: 0.5, y: 0.5 }} label="Shown only">
+              <span className="block size-4 bg-primary" />
+            </MapMarker>
+            <MapLine from={{ x: 0.25, y: 0.75 }} to={{ x: 0.5, y: 0.5 }} />
+          </>
+        )
+      }
+    />,
+  );
+  await shown("Upper");
+  const marker = page.getByRole("button", { name: "Window" });
+  await expect.element(marker).toBeVisible();
+  await afterZoom();
+  const at = fractionOf(marker.element());
+  expect(at.x).toBeCloseTo(0.25, 2);
+  expect(at.y).toBeCloseTo(0.75, 2);
+  await expect.element(page.getByRole("img", { name: "Shown only" })).toBeVisible();
+  expect(container.querySelectorAll("path.stroke-primary")).toHaveLength(1);
+
+  await marker.click();
+  expect(onSelect).toHaveBeenCalledTimes(1);
+
+  await page.getByRole("button", { name: "Show the Radar below" }).click();
+  await shown("Lower");
+  await expect.element(marker).not.toBeInTheDocument();
+  expect(container.querySelectorAll("path.stroke-primary")).toHaveLength(0);
+});
+
+test("clicking the Radar picks a point as fractions of its size, but not through a marker", async () => {
+  const onPick = vi.fn();
+  const onSelect = vi.fn();
+  root.render(
+    <MapView
+      className="flex-1"
+      radars={radars}
+      picking
+      onPick={onPick}
+      overlays={() => (
+        <MapMarker point={{ x: 0.75, y: 0.25 }} label="Jungle" onSelect={onSelect}>
+          <span className="block size-6" />
+        </MapMarker>
+      )}
+    />,
+  );
+  await shown("Upper");
+  await afterZoom();
+  const image = radarRect();
+  await page.elementLocator(container.querySelector(".leaflet-container")!).click({
+    position: {
+      x: image.left - container.getBoundingClientRect().left + image.width * 0.5,
+      y: image.top - container.getBoundingClientRect().top + image.height * 0.25,
+    },
+  });
+  expect(onPick).toHaveBeenCalledTimes(1);
+  const [radarId, point] = onPick.mock.calls[0]!;
+  expect(radarId).toBe("upper");
+  expect(point.x).toBeCloseTo(0.5, 1);
+  expect(point.y).toBeCloseTo(0.25, 1);
+
+  await page.getByRole("button", { name: "Jungle" }).click();
+  expect(onSelect).toHaveBeenCalledTimes(1);
+  expect(onPick).toHaveBeenCalledTimes(1);
 });

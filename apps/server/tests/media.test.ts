@@ -12,10 +12,16 @@ import { resolveAccess, type RoleGrant } from "@cs-grenade/sync";
 
 import { MemberAccess } from "../src/features/access/member-access.ts";
 import { Auth } from "../src/features/auth/auth.ts";
+import { servedRange } from "../src/features/media/byte-range.ts";
 import { cleanUpUnusedMedia } from "../src/features/media/clean-up.ts";
 import { download, upload } from "../src/features/media/handlers.ts";
 import { MediaRecords, type MediaRecord } from "../src/features/media/media-records.ts";
-import { MediaStore, mediaKey, type MediaStoreService } from "../src/features/media/media-store.ts";
+import {
+  MediaStore,
+  mediaKey,
+  RangeNotSatisfiable,
+  type MediaStoreService,
+} from "../src/features/media/media-store.ts";
 
 const webp = (size = 64) => {
   const bytes = new Uint8Array(size);
@@ -24,11 +30,20 @@ const webp = (size = 64) => {
   return bytes;
 };
 const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+/** An MP4's `ftyp` box, then bytes counting up, so a part of it shows where it's from. */
+const mp4 = (size = 64) => {
+  const bytes = Uint8Array.from({ length: size }, (_, index) => index % 256);
+  bytes.set([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70], 0);
+  return bytes;
+};
 
 const mapper: RoleGrant = { id: "mappers", rank: 1, permissions: ["map.update"] };
 const viewer: RoleGrant = { id: "viewers", rank: 1, permissions: ["map.read"] };
+const author: RoleGrant = { id: "authors", rank: 1, permissions: ["grenadeLineup.create"] };
 
 const request = HttpServerRequest.fromWeb(new Request("http://server.test/api/media"));
+const requestFor = (range: string) =>
+  HttpServerRequest.fromWeb(new Request("http://server.test/api/media", { headers: { range } }));
 
 /** R2 and the `media` table, kept in memory. */
 const memoryMedia = () => {
@@ -37,15 +52,37 @@ const memoryMedia = () => {
   const store: MediaStoreService = {
     put: (key, bytes, contentType) =>
       Effect.sync(() => void files.set(key, { bytes, contentType })),
-    get: (key) =>
+    head: (key) =>
       Effect.sync(() =>
         Option.map(Option.fromNullishOr(files.get(key)), ({ bytes, contentType }) => ({
-          body: new Response(bytes).body!,
           size: bytes.byteLength,
           etag: '"etag"',
           contentType,
         })),
       ),
+    // Like R2, which refuses a range starting past the end.
+    get: (key, range) =>
+      Effect.suspend(() => {
+        const file = files.get(key);
+        if (file === undefined) return Effect.succeedNone;
+        const { bytes, contentType } = file;
+        const size = bytes.byteLength;
+        if (
+          (range._tag === "From" && range.offset >= size) ||
+          (range._tag === "Last" && size === 0)
+        ) {
+          return Effect.fail(new RangeNotSatisfiable());
+        }
+        const part = servedRange(range, size);
+        return Effect.succeedSome({
+          body: new Response(
+            part === undefined ? bytes : bytes.slice(part.offset, part.offset + part.length),
+          ).body!,
+          size,
+          etag: '"etag"',
+          contentType,
+        });
+      }),
     delete: (keys) => Effect.sync(() => keys.forEach((key) => files.delete(key))),
   };
   const records = MediaRecords.of({
@@ -149,6 +186,29 @@ describe("uploading media", () => {
       expect(yield* upTo("radar", radar.maxBytes + 1)).toBe("MediaTooLarge");
     }),
   );
+
+  it.effect("takes Grenade Lineup images as WebP up to 2 MiB, and videos as MP4 up to 50 MiB", () =>
+    Effect.gen(function* () {
+      const media = memoryMedia();
+      const { grenadeLineupImage, grenadeLineupVideo } = mediaKindRules;
+      expect([grenadeLineupImage.maxBytes, grenadeLineupVideo.maxBytes]).toEqual([
+        2 * 1024 * 1024,
+        50 * 1024 * 1024,
+      ]);
+      const by = (roles: ReadonlyArray<RoleGrant>, kind: MediaKind, bytes: Uint8Array) =>
+        uploadAs("author", roles, kind, bytes, media);
+      expect(yield* by([mapper], "grenadeLineupImage", webp())).toBe("UploadNotAllowed");
+      expect(yield* by([author], "grenadeLineupImage", webp())).toBe("Uploaded");
+      expect(yield* by([author], "grenadeLineupImage", mp4())).toBe("UnsupportedMediaType");
+      expect(yield* by([author], "grenadeLineupVideo", webp())).toBe("UnsupportedMediaType");
+      expect(yield* by([author], "grenadeLineupVideo", mp4())).toBe("Uploaded");
+      expect(yield* by([author], "grenadeLineupVideo", mp4(grenadeLineupVideo.maxBytes + 1))).toBe(
+        "MediaTooLarge",
+      );
+      const types = [...media.files.values()].map((file) => file.contentType);
+      expect(types).toEqual(["image/webp", "video/mp4"]);
+    }),
+  );
 });
 
 describe("downloading media", () => {
@@ -194,6 +254,67 @@ describe("downloading media", () => {
       expect(yield* failure(downloadAs(media, "player", crypto.randomUUID(), [viewer]))).toBe(
         "MediaNotFound",
       );
+    }),
+  );
+});
+
+describe("downloading parts of media", () => {
+  const video = Effect.gen(function* () {
+    const media = memoryMedia();
+    const { id } = yield* upload(request, "grenadeLineupVideo", mp4(100)).pipe(
+      Effect.provide(as("author", [author], media)),
+    );
+    return { media, id };
+  });
+
+  const downloadRange = (range: string) =>
+    Effect.gen(function* () {
+      const { media, id } = yield* video;
+      const response = HttpServerResponse.toWeb(
+        yield* download(requestFor(range), id).pipe(Effect.provide(as("author", [author], media))),
+      );
+      const body = new Uint8Array(yield* Effect.promise(() => response.arrayBuffer()));
+      return {
+        status: response.status,
+        contentRange: response.headers.get("content-range"),
+        body: [...body],
+      };
+    });
+
+  it.effect("serves the bytes a video player asks for", () =>
+    Effect.gen(function* () {
+      expect(yield* downloadRange("bytes=10-13")).toEqual({
+        status: 206,
+        contentRange: "bytes 10-13/100",
+        body: [10, 11, 12, 13],
+      });
+      expect(yield* downloadRange("bytes=97-")).toMatchObject({
+        status: 206,
+        contentRange: "bytes 97-99/100",
+        body: [97, 98, 99],
+      });
+      expect(yield* downloadRange("bytes=-2")).toMatchObject({
+        contentRange: "bytes 98-99/100",
+        body: [98, 99],
+      });
+      expect(yield* downloadRange("bytes=90-500")).toMatchObject({
+        contentRange: "bytes 90-99/100",
+      });
+    }),
+  );
+
+  it.effect("answers a range past the end with 416, and ignores ranges it can't read", () =>
+    Effect.gen(function* () {
+      expect(yield* downloadRange("bytes=100-")).toMatchObject({
+        status: 416,
+        contentRange: "bytes */100",
+        body: [],
+      });
+      for (const unreadable of ["bytes=0-1,5-6", "bytes=5-3", "items=0-1"]) {
+        const whole = yield* downloadRange(unreadable);
+        expect(whole.status).toBe(200);
+        expect(whole.body).toHaveLength(100);
+      }
     }),
   );
 });

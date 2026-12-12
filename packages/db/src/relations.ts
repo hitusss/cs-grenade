@@ -42,5 +42,41 @@ export const relations = defineRelations(schema, (r) => ({
   },
   radar: {
     map: r.one.map({ from: r.radar.mapId, to: r.map.id, optional: false }),
+    landingSpots: r.many.landingSpot({ from: r.radar.id, to: r.landingSpot.radarId }),
+    throwingGrenadeLineups: r.many.grenadeLineup({
+      from: r.radar.id,
+      to: r.grenadeLineup.throwRadarId,
+    }),
+  },
+  landingSpot: {
+    radar: r.one.radar({ from: r.landingSpot.radarId, to: r.radar.id, optional: false }),
+    grenadeLineups: r.many.grenadeLineup({
+      from: r.landingSpot.id,
+      to: r.grenadeLineup.landingSpotId,
+    }),
+  },
+  grenadeLineup: {
+    landingSpot: r.one.landingSpot({
+      from: r.grenadeLineup.landingSpotId,
+      to: r.landingSpot.id,
+      optional: false,
+    }),
+    throwRadar: r.one.radar({
+      from: r.grenadeLineup.throwRadarId,
+      to: r.radar.id,
+      optional: false,
+    }),
+    images: r.many.grenadeLineupImage({
+      from: r.grenadeLineup.id,
+      to: r.grenadeLineupImage.grenadeLineupId,
+    }),
+    createdBy: r.one.user({ from: r.grenadeLineup.createdById, to: r.user.id }),
+  },
+  grenadeLineupImage: {
+    grenadeLineup: r.one.grenadeLineup({
+      from: r.grenadeLineupImage.grenadeLineupId,
+      to: r.grenadeLineup.id,
+      optional: false,
+    }),
   },
 }));

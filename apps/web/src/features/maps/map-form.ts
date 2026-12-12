@@ -6,11 +6,11 @@ import * as Schema from "effect/Schema";
 
 import { maxMapNameLength, maxRadarNameLength, maxRadarsPerMap } from "@cs-grenade/contracts/maps";
 
-import { ImageChoice, mediaIdOf } from "@/features/media/image-choice";
+import { MediaChoice, mediaIdOf } from "@/features/media/media-choice";
 
 const chosen = (message: string) =>
-  Schema.NullOr(ImageChoice).check(
-    Schema.makeFilter((image: ImageChoice | null) => image !== null || message),
+  Schema.NullOr(MediaChoice).check(
+    Schema.makeFilter((image: MediaChoice | null) => image !== null || message),
   );
 
 const nameOf = (what: string, maxLength: number) =>
@@ -68,7 +68,7 @@ export const mapFieldsOf = (map: Map & { readonly radars: ReadonlyArray<Radar> }
 });
 
 /** A Map's logo and Radars are required, so the form can't be saved without them. */
-const requiredMediaIdOf = (image: ImageChoice | null, kind: MediaKind) =>
+const requiredMediaIdOf = (image: MediaChoice | null, kind: MediaKind) =>
   image === null
     ? Effect.die(new Error("The form was saved without an image"))
     : mediaIdOf(image, kind);

@@ -6,6 +6,8 @@ import * as Schema from "effect/Schema";
 
 import { imageTypeOf, mediaKindRules, type MediaKind } from "@cs-grenade/contracts/media";
 
+import { formatBytes } from "./format-bytes";
+
 export class UnsupportedImage extends Schema.TaggedError<
   UnsupportedImage,
   { readonly brand: unique symbol }
@@ -21,16 +23,21 @@ export class ImageConversionFailed extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("ImageConversionFailed", { cause: Schema.Defect() }) {}
 
+/** The kinds of media that are images. */
+export type ImageKind = Exclude<MediaKind, "grenadeLineupVideo">;
+
 /**
  * Logos are small and shown small, so they are shrunk and compressed. Radars stay
- * lossless, since Grenade Lineups are placed on them pixel by pixel.
+ * lossless, since Grenade Lineups are placed on them pixel by pixel. Grenade Lineup
+ * images keep their size, since players aim by their details.
  */
 const encodings: Record<
-  MediaKind,
+  ImageKind,
   { readonly maxSide: number | undefined; readonly options: Partial<EncodeOptions> }
 > = {
   mapLogo: { maxSide: 512, options: { quality: 80 } },
   radar: { maxSide: undefined, options: { lossless: 1 } },
+  grenadeLineupImage: { maxSide: undefined, options: { quality: 80 } },
 };
 
 /** Accepted image formats, for a file input's `accept`. */
@@ -63,7 +70,7 @@ const pixelsOf = Effect.fnUntraced(function* (file: Blob, maxSide: number | unde
  * Re-encodes a JPEG, PNG or WebP as WebP, even when it already is one, so every
  * stored image is encoded the same way and carries no metadata from the original.
  */
-export const convertToWebp = Effect.fn("convertToWebp")(function* (file: Blob, kind: MediaKind) {
+export const convertToWebp = Effect.fn("convertToWebp")(function* (file: Blob, kind: ImageKind) {
   const head = new Uint8Array(yield* tryConversion(() => file.slice(0, 16).arrayBuffer()));
   if (Option.isNone(imageTypeOf(head))) return yield* new UnsupportedImage();
   const encoding = encodings[kind];
@@ -75,9 +82,6 @@ export const convertToWebp = Effect.fn("convertToWebp")(function* (file: Blob, k
   }
   return webp;
 });
-
-export const formatBytes = (bytes: number): string =>
-  bytes >= 1024 * 1024 ? `${bytes / (1024 * 1024)} MiB` : `${Math.round(bytes / 1024)} KiB`;
 
 export const conversionErrorMessage = (
   error: UnsupportedImage | ImageTooLarge | ImageConversionFailed,

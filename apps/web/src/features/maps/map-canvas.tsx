@@ -2,7 +2,7 @@ import type { MapViewProps, ViewedRadar } from "./map-view";
 
 import L from "leaflet";
 import { ChevronDownIcon, ChevronUpIcon, MinusIcon, PlusIcon, ScanIcon } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { ImageOverlay, MapContainer } from "react-leaflet";
 
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { boundsOf, radarSpaceOf, type RadarSpace } from "./radar-space";
+import {
+  boundsOf,
+  radarPointOf,
+  radarSpaceOf,
+  RadarSpaceContext,
+  type RadarSpace,
+} from "./radar-space";
 
 import "leaflet/dist/leaflet.css";
 
@@ -36,6 +42,9 @@ export default function MapCanvas({
   radars,
   radarId: shownRadarId,
   onRadarChange,
+  overlays,
+  onPick,
+  picking = false,
 }: Omit<MapViewProps, "className">) {
   const [map, setMap] = useState<L.Map | null>(null);
   const [ownRadarId, setOwnRadarId] = useState<string>();
@@ -49,6 +58,7 @@ export default function MapCanvas({
   };
 
   const fit = useFitRadar(map, space);
+  usePick(map, radar?.id, space, onPick);
 
   if (radar === undefined) {
     return (
@@ -71,7 +81,10 @@ export default function MapCanvas({
         zoomControl={false}
         attributionControl={false}
         maxBoundsViscosity={1}
-        className="size-full bg-transparent! outline-none"
+        className={cn(
+          "size-full bg-transparent! outline-none",
+          picking && "[&.leaflet-grab]:cursor-crosshair",
+        )}
       >
         {space !== undefined && (
           // Keyed, since react-leaflet only updates the image's URL, not its name.
@@ -82,11 +95,36 @@ export default function MapCanvas({
             alt={radar.name}
           />
         )}
+        {space !== undefined && overlays !== undefined && (
+          <RadarSpaceContext value={space}>{overlays(radar.id)}</RadarSpaceContext>
+        )}
       </MapContainer>
       {radars.length > 1 && <RadarSwitch radars={radars} radar={radar} onChange={showRadar} />}
       <ZoomControls map={map} ready={space !== undefined} onFit={fit} />
     </div>
   );
+}
+
+/** Reports clicks on the Radar shown as points on it. Clicks beside the Radar are ignored. */
+function usePick(
+  map: L.Map | null,
+  radarId: string | undefined,
+  space: RadarSpace | undefined,
+  onPick: MapViewProps["onPick"],
+) {
+  const onClick = useEffectEvent((event: L.LeafletMouseEvent) => {
+    if (radarId === undefined || space === undefined || onPick === undefined) return;
+    const point = radarPointOf(space, event.latlng);
+    if (point !== undefined) onPick(radarId, point);
+  });
+  useEffect(() => {
+    if (map === null) return;
+    const pick = (event: L.LeafletMouseEvent) => onClick(event);
+    map.on("click", pick);
+    return () => {
+      map.off("click", pick);
+    };
+  }, [map]);
 }
 
 /** Lays the Radar out once its image has loaded and its proportions are known. */

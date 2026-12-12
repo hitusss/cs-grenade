@@ -2,9 +2,9 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { expect, test } from "vite-plus/test";
 
-import { imageTypeOf, type MediaKind } from "@cs-grenade/contracts/media";
+import { imageTypeOf } from "@cs-grenade/contracts/media";
 
-import { convertToWebp } from "@/features/media/convert-to-webp";
+import { convertToWebp, type ImageKind } from "@/features/media/convert-to-webp";
 
 const draw = async (width: number, height: number, type: string) => {
   const canvas = new OffscreenCanvas(width, height);
@@ -25,7 +25,7 @@ const pixelsOf = async (bytes: Uint8Array<ArrayBuffer>) => {
   return context.getImageData(0, 0, bitmap.width, bitmap.height);
 };
 
-const convert = (file: Blob, kind: MediaKind) => Effect.runPromise(convertToWebp(file, kind));
+const convert = (file: Blob, kind: ImageKind) => Effect.runPromise(convertToWebp(file, kind));
 
 test("Radars become lossless WebP, keeping every pixel and their full size", async () => {
   const png = await draw(300, 200, "image/png");

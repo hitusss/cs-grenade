@@ -10,14 +10,25 @@ _Avoid_: Level
 **Radar**: A top-down image of a **Map**, or of one floor of it. Most Maps have one Radar; Maps with floors above each other, such as Nuke, have one per floor, upper floors first. **Landing Spots** and **Throw Positions** sit on a Radar.
 _Avoid_: Level, Layer, Minimap, Overview
 
-**Landing Spot**: Where a grenade is meant to end up on a **Map**.
+**Landing Spot**: Where a grenade is meant to end up on a **Map**. Every **Grenade Lineup** that lands there shares it, and it goes with the last of them.
 _Avoid_: Target, Destination
 
-**Throw Position**: Where a player stands and aims to throw on a **Map**.
+**Throw Position**: Where a player stands and aims to throw on a **Map**. Each **Grenade Lineup** has its own, on any **Radar** of its **Landing Spot**'s **Map**, such as a floor above it.
 _Avoid_: Spot, Position (on its own)
 
 **Grenade Lineup**: A repeatable way to throw a particular grenade from a **Throw Position** to a **Landing Spot**.
 _Avoid_: Nade, Lineup (on its own), Spot
+
+**Grenade**: What a **Grenade Lineup** throws: a Smoke, Flash, Molotov or HE. The CT's Incendiary counts as a Molotov.
+_Avoid_: Nade, Utility
+
+**Side**: T or CT. A **Grenade Lineup** is for one Side, or for any Side when both can throw it.
+_Avoid_: Team, Faction
+
+**Jump Throw**: A throw released mid-jump, which some **Grenade Lineups** need to reach their **Landing Spot**.
+
+**Air Time**: The seconds from a **Grenade Lineup**'s throw until its grenade lands.
+_Avoid_: Flight time
 
 **Tactic**: A team's plan for a round or part of one.
 _Avoid_: Strat, Strategy, Play
@@ -40,7 +51,7 @@ _Avoid_: Group, rank
 
 **@everyone**: The built-in lowest **Role**, which every **Member** has.
 
-**Permission**: Something a **Role** allows, such as viewing **Members** or creating **Invites**.
+**Permission**: Something a **Role** allows, such as viewing **Members** or creating **Invites**. A **Member** who can add **Grenade Lineups** can also edit and delete the ones they added; anyone else's need the Permission to edit or delete them. Deleting a **Map** deletes its **Grenade Lineups**, so it needs the Permission to delete those too.
 _Avoid_: Right, scope
 
 **Administrator**: The **Permission** that grants every other **Permission**.

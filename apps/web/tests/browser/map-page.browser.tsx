@@ -35,12 +35,20 @@ const zero = vi.hoisted(() => {
       return () => void listeners.delete(listener);
     },
     answer: undefined as undefined | ((result: Result) => void),
+    landingSpots: [] as Array<unknown>,
   };
 });
 const navigate = vi.hoisted(() => vi.fn());
 
 vi.mock("@rocicorp/zero/react", () => ({
-  useQuery: () => [useSyncExternalStore(zero.subscribe, () => zero.map), { type: "complete" }],
+  useQuery: (request: { query: { queryName: string } }) => {
+    const map = useSyncExternalStore(zero.subscribe, () => zero.map);
+    const results: Record<string, unknown> = {
+      "maps.byId": map,
+      "grenadeLineups.landingSpotsOfMap": zero.landingSpots,
+    };
+    return [results[request.query.queryName], { type: "complete" }];
+  },
   useZero: () => ({
     mutate: () => {
       // Deleting removes the Map locally right away, then waits for the server.
@@ -73,7 +81,7 @@ afterEach(() => {
 
 const deleteNuke = async () => {
   zero.map = nuke;
-  root.render(<MapPage mapId="nuke" radarId={undefined} onRadarChange={() => {}} />);
+  root.render(<MapPage mapId="nuke" view={{}} onViewChange={() => {}} />);
   await page.getByRole("button", { name: "Delete Map" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete Map" }).click();
   await expect.element(page.getByText("Deleting Nuke…")).toBeVisible();
@@ -94,4 +102,35 @@ test("a deletion moves on to all Maps once the server agrees", async () => {
   zero.answer!({ type: "success" });
 
   await expect.poll(() => navigate.mock.calls).toEqual([[{ to: "/maps" }]]);
+});
+
+test("what floats over the Map stays under dialogs", async () => {
+  zero.map = nuke;
+  zero.landingSpots = [
+    {
+      id: "outside",
+      radarId: "upper",
+      name: "Outside",
+      x: 0.5,
+      y: 0.5,
+      grenadeLineups: [
+        { id: "smoke", name: "Outside smoke", grenade: "smoke", side: "t", throwRadarId: "upper" },
+      ],
+    },
+  ];
+  try {
+    root.render(<MapPage mapId="nuke" view={{ landingSpot: "outside" }} onViewChange={() => {}} />);
+    const back = page.getByRole("button", { name: "All Landing Spots" });
+    await expect.element(back).toBeVisible();
+    // Behind a dialog, the page is hidden from the accessibility tree, so keep the element.
+    const button = back.element();
+
+    await page.getByRole("button", { name: "Add Grenade Lineup" }).click();
+    await expect.element(page.getByRole("dialog")).toBeVisible();
+    const box = button.getBoundingClientRect();
+    const onTop = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    expect(button.contains(onTop)).toBe(false);
+  } finally {
+    zero.landingSpots = [];
+  }
 });

@@ -1,3 +1,5 @@
+import type { RangeRequest } from "./byte-range.ts";
+
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -8,11 +10,22 @@ export class MediaStoreError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("MediaStoreError", { cause: Schema.Defect() }) {}
 
-export interface StoredMedia {
-  readonly body: ReadableStream<Uint8Array>;
+/** The part of the file asked for starts past its end. */
+export class RangeNotSatisfiable extends Schema.TaggedError<
+  RangeNotSatisfiable,
+  { readonly brand: unique symbol }
+>()("RangeNotSatisfiable", {}) {}
+
+export interface StoredMediaInfo {
+  /** The whole file's size, even when only a part of it is read. */
   readonly size: number;
   readonly etag: string;
   readonly contentType: string | undefined;
+}
+
+export interface StoredMedia extends StoredMediaInfo {
+  /** The file, or the part of it asked for. */
+  readonly body: ReadableStream<Uint8Array>;
 }
 
 export interface MediaStoreService {
@@ -21,9 +34,26 @@ export interface MediaStoreService {
     bytes: Uint8Array,
     contentType: string,
   ) => Effect.Effect<void, MediaStoreError>;
-  readonly get: (key: string) => Effect.Effect<Option.Option<StoredMedia>, MediaStoreError>;
+  readonly head: (key: string) => Effect.Effect<Option.Option<StoredMediaInfo>, MediaStoreError>;
+  /** The file, or the part `range` asks for, with the whole file's size, in one read. */
+  readonly get: (
+    key: string,
+    range: RangeRequest,
+  ) => Effect.Effect<Option.Option<StoredMedia>, MediaStoreError | RangeNotSatisfiable>;
   readonly delete: (keys: ReadonlyArray<string>) => Effect.Effect<void, MediaStoreError>;
 }
+
+interface MediaBucketObject {
+  readonly size: number;
+  readonly httpEtag: string;
+  readonly httpMetadata?: { readonly contentType?: string } | undefined;
+}
+
+const infoOf = (object: MediaBucketObject): StoredMediaInfo => ({
+  size: object.size,
+  etag: object.httpEtag,
+  contentType: object.httpMetadata?.contentType,
+});
 
 /** The part of Cloudflare's `R2Bucket` that media needs. */
 export interface MediaBucket {
@@ -32,12 +62,13 @@ export interface MediaBucket {
     value: Uint8Array,
     options: { httpMetadata: { contentType: string } },
   ): Promise<unknown>;
-  get(key: string): Promise<{
-    readonly body: ReadableStream<Uint8Array>;
-    readonly size: number;
-    readonly httpEtag: string;
-    readonly httpMetadata?: { readonly contentType?: string } | undefined;
-  } | null>;
+  head(key: string): Promise<MediaBucketObject | null>;
+  get(
+    key: string,
+    options?: {
+      range?: { offset: number; length?: number } | { suffix: number };
+    },
+  ): Promise<(MediaBucketObject & { readonly body: ReadableStream<Uint8Array> }) | null>;
   delete(keys: Array<string>): Promise<void>;
 }
 
@@ -52,8 +83,32 @@ const missing = Effect.die(new Error("No media bucket is bound to this request")
  */
 export const MediaStore = Context.Reference<MediaStoreService>(
   "@cs-grenade/server/features/media/MediaStore",
-  { defaultValue: () => ({ put: () => missing, get: () => missing, delete: () => missing }) },
+  {
+    defaultValue: () => ({
+      put: () => missing,
+      head: () => missing,
+      get: () => missing,
+      delete: () => missing,
+    }),
+  },
 );
+
+/** R2 rejects a range it can't satisfy with an error whose message ends in this code. */
+const isUnsatisfiableRange = (cause: unknown) =>
+  cause instanceof Error && cause.message.endsWith("(10039)");
+
+const bucketRangeOf = (range: RangeRequest) => {
+  switch (range._tag) {
+    case "Whole":
+      return undefined;
+    case "From":
+      return range.length === undefined
+        ? { offset: range.offset }
+        : { offset: range.offset, length: range.length };
+    case "Last":
+      return { suffix: range.suffix };
+  }
+};
 
 export const mediaStoreFromBucket = (bucket: MediaBucket): MediaStoreService => ({
   put: Effect.fn("MediaStore.put")(function* (key, bytes, contentType) {
@@ -62,16 +117,23 @@ export const mediaStoreFromBucket = (bucket: MediaBucket): MediaStoreService => 
       catch: (cause) => new MediaStoreError({ cause }),
     });
   }),
-  get: Effect.fn("MediaStore.get")(function* (key) {
+  head: Effect.fn("MediaStore.head")(function* (key) {
     const object = yield* Effect.tryPromise({
-      try: () => bucket.get(key),
+      try: () => bucket.head(key),
       catch: (cause) => new MediaStoreError({ cause }),
     });
+    return Option.map(Option.fromNullishOr(object), infoOf);
+  }),
+  get: Effect.fn("MediaStore.get")(function* (key, range) {
+    const bucketRange = bucketRangeOf(range);
+    const object = yield* Effect.tryPromise({
+      try: () => bucket.get(key, bucketRange === undefined ? undefined : { range: bucketRange }),
+      catch: (cause) =>
+        isUnsatisfiableRange(cause) ? new RangeNotSatisfiable() : new MediaStoreError({ cause }),
+    });
     return Option.map(Option.fromNullishOr(object), (found) => ({
+      ...infoOf(found),
       body: found.body,
-      size: found.size,
-      etag: found.httpEtag,
-      contentType: found.httpMetadata?.contentType,
     }));
   }),
   delete: Effect.fn("MediaStore.delete")(function* (keys) {

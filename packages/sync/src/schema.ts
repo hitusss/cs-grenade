@@ -1,9 +1,12 @@
 export {
   schema,
   zql,
+  type GrenadeLineup,
+  type GrenadeLineupImage,
   type Instance,
   type Invite,
   type InviteRole,
+  type LandingSpot,
   type Map,
   type MemberRole,
   type Radar,

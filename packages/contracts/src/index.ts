@@ -9,6 +9,33 @@ export {
   RoleIdsHighestFirst,
 } from "./access.ts";
 export {
+  AirTime,
+  Grenade,
+  GrenadeLineupDescription,
+  GrenadeLineupDraft,
+  GrenadeLineupMedia,
+  GrenadeLineupName,
+  grenades,
+  LandingSpotChoice,
+  LandingSpotName,
+  describesOtherMovement,
+  maxAirTime,
+  maxOtherMovementLength,
+  maxGrenadeLineupDescriptionLength,
+  maxGrenadeLineupImages,
+  maxGrenadeLineupNameLength,
+  maxLandingSpotNameLength,
+  MouseButton,
+  mouseButtons,
+  Movement,
+  OtherMovement,
+  movements,
+  showsHowToThrow,
+  Side,
+  sides,
+  ThrowPosition,
+} from "./grenade-lineups.ts";
+export {
   InviteId,
   inviteIdBytes,
   InviteLifetime,
@@ -24,7 +51,9 @@ export {
   maxRadarNameLength,
   maxRadarsPerMap,
   RadarDraft,
+  RadarFraction,
   RadarName,
+  RadarPoint,
   Radars,
 } from "./maps.ts";
 export {
@@ -44,9 +73,12 @@ export {
   UnsupportedMediaType,
   UploadedMedia,
   UploadNotAllowed,
+  videoTypeOf,
+  videoTypes,
   type ImageType,
   type MediaKindRules,
   type StoredType,
+  type VideoType,
 } from "./media.ts";
 export { Ownership, SetupStatus } from "./ownership.ts";
 export { System } from "./system.ts";

@@ -10,6 +10,10 @@ import { MediaId } from "@cs-grenade/contracts/media";
 import { can } from "../access/access.ts";
 import { defineMutator } from "../define.ts";
 import { reject } from "../errors.ts";
+import {
+  canChangeGrenadeLineup,
+  deleteGrenadeLineupKeepingLandingSpot,
+} from "../grenade-lineups/mutators.ts";
 import { attachMedia, detachMedia, replaceMedia } from "../media/attach.ts";
 import { zql } from "../schema.ts";
 
@@ -69,6 +73,13 @@ const saveRadars = async (use: MediaUse, mapId: string, radars: ReadonlyArray<Ra
   const kept = new Map(existing.map((radar) => [radar.id, radar]));
   for (const radar of await tx.run(zql.radar.where("mapId", mapId))) {
     if (!radars.some((next) => next.id === radar.id)) {
+      // Grenade Lineups are placed on a Radar, so removing it would lose them unseen.
+      if (
+        (await tx.run(zql.landingSpot.where("radarId", radar.id).one())) !== undefined ||
+        (await tx.run(zql.grenadeLineup.where("throwRadarId", radar.id).one())) !== undefined
+      ) {
+        reject(`The Radar ${radar.name} has Grenade Lineups. Delete them first.`);
+      }
       await tx.mutate.radar.delete({ id: radar.id });
       await detachMedia(use, radar.imageMediaId);
     }
@@ -139,9 +150,42 @@ export const mapMutators = {
     }
     const map = await tx.run(zql.map.where("id", args.id).one());
     if (map === undefined) return;
-    // Postgres cascades to the Radars, but Zero's client store needs them deleted too.
+    const radars = await tx.run(zql.radar.where("mapId", map.id));
+    const landingSpots = await tx.run(
+      zql.landingSpot.where(
+        "radarId",
+        "IN",
+        radars.map((radar) => radar.id),
+      ),
+    );
+    const grenadeLineups = await tx.run(
+      zql.grenadeLineup.where(
+        "landingSpotId",
+        "IN",
+        landingSpots.map((landingSpot) => landingSpot.id),
+      ),
+    );
+    // Deleting a Map takes its Grenade Lineups with it, so it needs deleting them too.
+    if (
+      ctx.location === "server" &&
+      grenadeLineups.some(
+        (grenadeLineup) =>
+          !canChangeGrenadeLineup(ctx.access, grenadeLineup, "grenadeLineup.delete"),
+      )
+    ) {
+      reject(`${map.name} has Grenade Lineups you can't delete.`);
+    }
+    // Postgres cascades to the Radars and what's on them, but Zero's client store needs
+    // them deleted too. Grenade Lineups go first: one can be thrown from a Radar other
+    // than its Landing Spot's.
     const use = { tx, ctx, now: Date.now() };
-    for (const radar of await tx.run(zql.radar.where("mapId", map.id))) {
+    for (const grenadeLineup of grenadeLineups) {
+      await deleteGrenadeLineupKeepingLandingSpot(use, grenadeLineup);
+    }
+    for (const landingSpot of landingSpots) {
+      await tx.mutate.landingSpot.delete({ id: landingSpot.id });
+    }
+    for (const radar of radars) {
       await tx.mutate.radar.delete({ id: radar.id });
       await detachMedia(use, radar.imageMediaId);
     }

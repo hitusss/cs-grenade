@@ -15,4 +15,6 @@ export const nothing = {
   role: () => zql.role.where("id", "IS", null),
   user: () => zql.user.where("id", "IS", null),
   map: () => zql.map.where("id", "IS", null),
+  landingSpot: () => zql.landingSpot.where("id", "IS", null),
+  grenadeLineup: () => zql.grenadeLineup.where("id", "IS", null),
 };

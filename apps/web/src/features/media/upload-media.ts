@@ -3,9 +3,9 @@ import type { MediaKind } from "@cs-grenade/contracts/media";
 import * as Effect from "effect/Effect";
 
 import { ApiClient } from "@/lib/api";
-import { formatBytes } from "./convert-to-webp";
+import { formatBytes } from "./format-bytes";
 
-/** Uploads WebP bytes from `convertToWebp`, returning the new Media id. */
+/** Uploads bytes from `convertToWebp` or `convertToMp4`, returning the new Media id. */
 export const uploadMedia = Effect.fn("uploadMedia")(function* (kind: MediaKind, bytes: Uint8Array) {
   const api = yield* ApiClient;
   const { id } = yield* api.media.upload({ query: { kind }, payload: bytes });
@@ -17,14 +17,14 @@ export type UploadError = Effect.Error<ReturnType<typeof uploadMedia>>;
 export const uploadErrorMessage = (error: UploadError): string => {
   switch (error._tag) {
     case "SignInRequired":
-      return "Your session ended. Sign in again to upload images.";
+      return "Your session ended. Sign in again to upload files.";
     case "UploadNotAllowed":
-      return "You can't upload images, since you can't create or edit Maps.";
+      return "You're no longer allowed to upload these files.";
     case "MediaTooLarge":
-      return `An image is larger than ${formatBytes(error.maxBytes)}.`;
+      return `A file is larger than ${formatBytes(error.maxBytes)}.`;
     case "UnsupportedMediaType":
-      return "An image wasn't converted to WebP. Pick it again.";
+      return "A file wasn't converted before uploading. Pick it again.";
     default:
-      return "Could not upload the images. Try again.";
+      return "Could not upload the files. Try again.";
   }
 };

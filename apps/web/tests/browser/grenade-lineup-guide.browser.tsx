@@ -1,0 +1,179 @@
+import type { Permission } from "@cs-grenade/contracts/access";
+
+import { useSyncExternalStore } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, expect, test, vi } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
+
+import { resolveAccess } from "@cs-grenade/sync";
+
+import { GrenadeLineupGuide } from "@/features/grenade-lineups/grenade-lineup-guide";
+
+import "@/styles.css";
+
+const mediaId = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+const grenadeLineup = {
+  id: "mid",
+  landingSpotId: "window",
+  name: "Awesome Mid Smoke",
+  grenade: "smoke",
+  side: "t",
+  throwRadarId: "main",
+  throwX: 0.1,
+  throwY: 0.9,
+  mouseButton: "left",
+  jumpThrow: true,
+  movement: "standing",
+  otherMovement: null,
+  airTime: 1.9,
+  description: "**Aim** at the antenna, then:\n\n- jump\n- throw",
+  videoMediaId: mediaId(9),
+  createdById: "author",
+  createdAt: 0,
+  updatedAt: 0,
+  images: [1, 2, 3].map((n) => ({ mediaId: mediaId(n), grenadeLineupId: "mid", sortOrder: n })),
+  landingSpot: {
+    id: "window",
+    radarId: "main",
+    name: "Window",
+    x: 0.5,
+    y: 0.5,
+    radar: { id: "main", name: "Main", map: { id: "mirage", name: "Mirage" } },
+  },
+};
+
+const viewer = vi.hoisted(() => ({
+  userID: "viewer",
+  permissions: [] as Array<string>,
+}));
+
+/** What Zero shows of the Grenade Lineup, set by the test. */
+const zero = vi.hoisted(() => {
+  const listeners = new Set<() => void>();
+  let shown: unknown;
+  return {
+    get shown() {
+      return shown;
+    },
+    set shown(next: unknown) {
+      shown = next;
+      listeners.forEach((listener) => listener());
+    },
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+  };
+});
+
+vi.mock("@rocicorp/zero/react", () => ({
+  useQuery: () => [useSyncExternalStore(zero.subscribe, () => zero.shown), { type: "complete" }],
+  useZero: () => ({ mutate: () => ({ client: Promise.resolve(), server: Promise.resolve() }) }),
+}));
+vi.mock("@/features/access/access-provider", () => ({
+  useAccess: () =>
+    resolveAccess({
+      userID: viewer.userID,
+      ownerID: "owner",
+      roles: [{ id: "role", rank: 1, permissions: viewer.permissions as Array<Permission> }],
+    }),
+}));
+
+const container = document.body.appendChild(document.createElement("div"));
+let root = createRoot(container);
+afterEach(() => {
+  root.unmount();
+  root = createRoot(container);
+});
+
+const open = (
+  as: { userID: string; permissions: Array<Permission> },
+  shown: unknown = grenadeLineup,
+) => {
+  zero.shown = shown;
+  viewer.userID = as.userID;
+  viewer.permissions = as.permissions;
+  root.render(<GrenadeLineupGuide grenadeLineupId="mid" onClose={() => {}} onEdit={() => {}} />);
+};
+
+test("shows where it lands, how to throw it, and its images, video and description", async () => {
+  open({ userID: "viewer", permissions: ["grenadeLineup.read"] });
+  await expect.element(page.getByRole("heading", { name: "Awesome Mid Smoke" })).toBeVisible();
+  await expect.element(page.getByText("Mirage · Window · T · Smoke")).toBeVisible();
+  const details = page.getByRole("definition");
+  await expect
+    .poll(() => details.elements().map((detail) => detail.textContent))
+    .toEqual(["Left", "Yes", "Standing", "1.9 s"]);
+  await expect.element(page.getByText("Aim", { exact: true })).toHaveClass(/font-bold/);
+  await expect.element(page.getByRole("listitem").filter({ hasText: "jump" })).toBeVisible();
+
+  await expect.element(page.getByRole("img", { name: "Image 1 of 3" })).toBeVisible();
+  await page.getByRole("button", { name: "Next image" }).click();
+  await expect.element(page.getByRole("img", { name: "Image 2 of 3" })).toBeVisible();
+  await page.getByRole("button", { name: "Show image 3" }).click();
+  await expect.element(page.getByRole("img", { name: "Image 3 of 3" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Next image" })).toBeDisabled();
+
+  // The large image shows bigger, and moves between images there too.
+  await page.getByRole("button", { name: "Enlarge image 3" }).click();
+  const enlarged = page.getByRole("dialog", { name: "Awesome Mid Smoke" }).last();
+  await expect.element(enlarged.getByRole("img", { name: "Image 3 of 3" })).toBeVisible();
+  await userEvent.keyboard("{ArrowLeft}");
+  await expect.element(enlarged.getByRole("img", { name: "Image 2 of 3" })).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => page.getByRole("dialog").elements().length).toBe(1);
+  await expect.element(page.getByRole("img", { name: "Image 2 of 3" })).toBeVisible();
+
+  await page.getByRole("tab", { name: "Video" }).click();
+  await expect
+    .element(page.getByLabelText("Video of Awesome Mid Smoke"))
+    .toHaveAttribute("src", `/api/media/${mediaId(9)}`);
+
+  await expect.element(page.getByRole("button", { name: "Edit" })).not.toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+});
+
+test("its author, and Members allowed to, edit and delete it", async () => {
+  open({ userID: "author", permissions: ["grenadeLineup.create"] });
+  await expect.element(page.getByRole("button", { name: "Edit" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Delete" })).toBeVisible();
+  root.unmount();
+  root = createRoot(container);
+
+  open({ userID: "someone", permissions: ["grenadeLineup.create", "grenadeLineup.update"] });
+  await expect.element(page.getByRole("button", { name: "Edit" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+});
+
+test("shows its media when they arrive after it, as right after it's saved", async () => {
+  open(
+    { userID: "author", permissions: ["grenadeLineup.create"] },
+    {
+      ...grenadeLineup,
+      images: [],
+      videoMediaId: null,
+    },
+  );
+  await expect.element(page.getByRole("heading", { name: "Awesome Mid Smoke" })).toBeVisible();
+
+  zero.shown = grenadeLineup;
+  await expect.element(page.getByRole("img", { name: "Image 1 of 3" })).toBeVisible();
+  await page.getByRole("tab", { name: "Video" }).click();
+  await expect.element(page.getByLabelText("Video of Awesome Mid Smoke")).toBeVisible();
+});
+
+test("shows a movement described in the Member's own words", async () => {
+  open(
+    { userID: "viewer", permissions: ["grenadeLineup.read"] },
+    { ...grenadeLineup, movement: "other", otherMovement: "Crouch-jumping" },
+  );
+  await expect
+    .poll(() =>
+      page
+        .getByRole("definition")
+        .elements()
+        .map((detail) => detail.textContent),
+    )
+    .toEqual(["Left", "Yes", "Crouch-jumping", "1.9 s"]);
+});

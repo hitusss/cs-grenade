@@ -42,6 +42,16 @@ catalog:
   leaflet: ^1.9.4
   react-leaflet: ^5.0.0
   "@types/leaflet": ^1.9.23
+  lexical: ^0.54.0
+  "@lexical/react": ^0.54.0
+  "@lexical/markdown": ^0.54.0
+  "@lexical/rich-text": ^0.54.0
+  "@lexical/list": ^0.54.0
+  "@lexical/link": ^0.54.0
+  "@lexical/history": ^0.54.0
+  "@lexical/utils": ^0.54.0
+  mediabunny: ^1.66.7
+  "@mediabunny/aac-encoder": ^1.66.7
 
 overrides:
   vite@*: "catalog:"

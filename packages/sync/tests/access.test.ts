@@ -61,6 +61,13 @@ describe("resolving Access", () => {
     );
   });
 
+  test("what a Permission implies brings what that implies too", () => {
+    const author: RoleGrant = { id: "author", rank: 1, permissions: ["grenadeLineup.create"] };
+    expect([...member("al", author).permissions].sort()).toEqual(
+      ["grenadeLineup.create", "grenadeLineup.read", "map.read"].sort(),
+    );
+  });
+
   test("stored Permissions this version doesn't know are dropped when read", () => {
     const rolePermissions = [{ permission: "grenade.fly" }, { permission: "member.read" }];
     expect(permissionsOf({ rolePermissions })).toEqual(["member.read"]);

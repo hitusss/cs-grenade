@@ -1,0 +1,192 @@
+import type { EditorState, TextFormatType } from "lexical";
+
+import {
+  $isListNode,
+  INSERT_ORDERED_LIST_COMMAND,
+  INSERT_UNORDERED_LIST_COMMAND,
+  ListNode,
+  REMOVE_LIST_COMMAND,
+} from "@lexical/list";
+import { $convertToMarkdownString } from "@lexical/markdown";
+import { LexicalComposer } from "@lexical/react/LexicalComposer";
+import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
+import { ContentEditable } from "@lexical/react/LexicalContentEditable";
+import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
+import { HistoryPlugin } from "@lexical/react/LexicalHistoryPlugin";
+import { LinkPlugin } from "@lexical/react/LexicalLinkPlugin";
+import { ListPlugin } from "@lexical/react/LexicalListPlugin";
+import { MarkdownShortcutPlugin } from "@lexical/react/LexicalMarkdownShortcutPlugin";
+import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin";
+import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
+import { $getNearestNodeOfType } from "@lexical/utils";
+import { $getSelection, $isRangeSelection, FORMAT_TEXT_COMMAND } from "lexical";
+import {
+  BoldIcon,
+  ItalicIcon,
+  ListIcon,
+  ListOrderedIcon,
+  StrikethroughIcon,
+  type LucideIcon,
+} from "lucide-react";
+import { useEffect, useState } from "react";
+
+import { Toggle } from "@/components/ui/toggle";
+import { cn } from "@/lib/utils";
+import { markdownConfig, markdownTransformers } from "./markdown-config";
+
+/**
+ * A rich text editor that reads and writes Markdown. Typing Markdown, such as `**bold**`
+ * or `- ` at the start of a line, formats as you go. `initial` is read once.
+ */
+export function MarkdownEditor({
+  id,
+  label,
+  initial,
+  placeholder,
+  invalid = false,
+  onChange,
+  onBlur,
+  className,
+}: {
+  id?: string;
+  label: string;
+  initial: string;
+  placeholder: string;
+  invalid?: boolean;
+  onChange: (markdown: string) => void;
+  onBlur?: () => void;
+  className?: string;
+}) {
+  const [initialConfig] = useState(() => markdownConfig("MarkdownEditor", initial, true));
+  return (
+    <LexicalComposer initialConfig={initialConfig}>
+      <div
+        className={cn(
+          "flex flex-col overflow-hidden rounded-md border border-input bg-input/20 transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30 dark:bg-input/30",
+          invalid && "border-destructive ring-2 ring-destructive/20",
+          className,
+        )}
+      >
+        <Toolbar />
+        <div className="relative min-h-28 text-sm">
+          <RichTextPlugin
+            contentEditable={
+              <ContentEditable
+                id={id}
+                aria-label={label}
+                aria-invalid={invalid}
+                aria-placeholder={placeholder}
+                placeholder={
+                  <p className="pointer-events-none absolute top-2 left-3 text-muted-foreground">
+                    {placeholder}
+                  </p>
+                }
+                className="min-h-28 px-3 py-2 outline-none"
+                onBlur={onBlur}
+              />
+            }
+            ErrorBoundary={LexicalErrorBoundary}
+          />
+        </div>
+      </div>
+      <HistoryPlugin />
+      <ListPlugin />
+      <LinkPlugin />
+      <MarkdownShortcutPlugin transformers={markdownTransformers} />
+      <OnChangePlugin
+        ignoreSelectionChange
+        onChange={(state: EditorState) =>
+          state.read(() => onChange($convertToMarkdownString(markdownTransformers)))
+        }
+      />
+    </LexicalComposer>
+  );
+}
+
+const textFormats: ReadonlyArray<{ format: TextFormatType; label: string; icon: LucideIcon }> = [
+  { format: "bold", label: "Bold", icon: BoldIcon },
+  { format: "italic", label: "Italic", icon: ItalicIcon },
+  { format: "strikethrough", label: "Strikethrough", icon: StrikethroughIcon },
+];
+
+type ListType = "bullet" | "number";
+
+/** The text styles and list of the selection, kept up to date as it moves. */
+function useSelectionFormat() {
+  const [editor] = useLexicalComposerContext();
+  const [state, setState] = useState<{ formats: ReadonlySet<TextFormatType>; list?: ListType }>({
+    formats: new Set(),
+  });
+  useEffect(
+    () =>
+      editor.registerUpdateListener(({ editorState }) =>
+        editorState.read(() => {
+          const selection = $getSelection();
+          if (!$isRangeSelection(selection)) return;
+          const formats = new Set(
+            textFormats.map(({ format }) => format).filter((format) => selection.hasFormat(format)),
+          );
+          const list = $getNearestNodeOfType(selection.anchor.getNode(), ListNode);
+          const listType = $isListNode(list) ? list.getListType() : undefined;
+          setState({
+            formats,
+            ...(listType === "bullet" || listType === "number" ? { list: listType } : {}),
+          });
+        }),
+      ),
+    [editor],
+  );
+  return state;
+}
+
+function Toolbar() {
+  const [editor] = useLexicalComposerContext();
+  const { formats, list } = useSelectionFormat();
+  const toggleList = (type: ListType) =>
+    editor.dispatchCommand(
+      list === type
+        ? REMOVE_LIST_COMMAND
+        : type === "bullet"
+          ? INSERT_UNORDERED_LIST_COMMAND
+          : INSERT_ORDERED_LIST_COMMAND,
+      undefined,
+    );
+  return (
+    <div
+      role="toolbar"
+      aria-label="Formatting"
+      className="flex gap-0.5 border-b border-input bg-muted/40 p-1"
+    >
+      {textFormats.map(({ format, label, icon: Icon }) => (
+        <Toggle
+          key={format}
+          size="sm"
+          aria-label={label}
+          title={label}
+          pressed={formats.has(format)}
+          onPressedChange={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, format)}
+        >
+          <Icon />
+        </Toggle>
+      ))}
+      <Toggle
+        size="sm"
+        aria-label="Bulleted list"
+        title="Bulleted list"
+        pressed={list === "bullet"}
+        onPressedChange={() => toggleList("bullet")}
+      >
+        <ListIcon />
+      </Toggle>
+      <Toggle
+        size="sm"
+        aria-label="Numbered list"
+        title="Numbered list"
+        pressed={list === "number"}
+        onPressedChange={() => toggleList("number")}
+      >
+        <ListOrderedIcon />
+      </Toggle>
+    </div>
+  );
+}

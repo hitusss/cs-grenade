@@ -96,7 +96,34 @@ export const permissionGroups: ReadonlyArray<PermissionGroup> = [
       {
         permission: "map.delete",
         label: "Delete Maps",
-        description: "Delete Maps together with their Radars.",
+        description:
+          "Delete Maps together with their Radars. A Map's Grenade Lineups go with it, so they also need to be able to delete those.",
+      },
+    ],
+  },
+  {
+    title: "Grenade Lineups",
+    permissions: [
+      {
+        permission: "grenadeLineup.read",
+        label: "View Grenade Lineups",
+        description: "See the Landing Spots on every Map and the Grenade Lineups thrown to them.",
+      },
+      {
+        permission: "grenadeLineup.create",
+        label: "Add Grenade Lineups",
+        description: "Add Grenade Lineups, and edit and delete the ones they added.",
+      },
+      {
+        permission: "grenadeLineup.update",
+        label: "Edit Grenade Lineups",
+        description: "Edit Grenade Lineups added by anyone.",
+      },
+      {
+        permission: "grenadeLineup.delete",
+        label: "Delete Grenade Lineups",
+        description:
+          "Delete Grenade Lineups added by anyone. A Landing Spot goes with its last one.",
       },
     ],
   },

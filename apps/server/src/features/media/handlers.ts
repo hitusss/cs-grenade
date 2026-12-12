@@ -22,8 +22,9 @@ import { can } from "@cs-grenade/sync";
 import { RequestServices } from "../../http/request-services.ts";
 import { MemberAccess } from "../access/member-access.ts";
 import { Auth } from "../auth/auth.ts";
+import { rangeRequestOf, servedRange, type RangeRequest } from "./byte-range.ts";
 import { MediaRecords } from "./media-records.ts";
-import { MediaStore, mediaKey } from "./media-store.ts";
+import { MediaStore, mediaKey, type StoredMedia } from "./media-store.ts";
 
 const signedInUser = Effect.fnUntraced(function* (request: HttpServerRequest.HttpServerRequest) {
   const web = yield* Effect.orDie(HttpServerRequest.toWeb(request));
@@ -59,9 +60,49 @@ export const upload = Effect.fn("media.upload")(function* (
 
 const isMediaId = Schema.is(MediaId);
 
+const servingHeaders = {
+  // A Media id always points to the same bytes; a new upload gets a new id.
+  "cache-control": "private, max-age=31536000, immutable",
+  "x-content-type-options": "nosniff",
+  "accept-ranges": "bytes",
+};
+
+/** The file, or the part of it asked for. */
+const mediaResponse = (
+  media: StoredMedia,
+  wanted: RangeRequest,
+  fallbackType: string | undefined,
+) => {
+  const { body, size, etag, contentType } = media;
+  const range = servedRange(wanted, size);
+  return HttpServerResponse.raw(body, {
+    status: range === undefined ? 200 : 206,
+    contentType: contentType ?? fallbackType,
+    contentLength: range === undefined ? size : range.length,
+    headers: {
+      ...servingHeaders,
+      etag,
+      ...(range === undefined
+        ? {}
+        : { "content-range": `bytes ${range.offset}-${range.offset + range.length - 1}/${size}` }),
+    },
+  });
+};
+
+/** Says the part asked for is past the end, giving the file's size, read only then. */
+const unsatisfiableResponse = Effect.fnUntraced(function* (key: string) {
+  const info = yield* (yield* MediaStore).head(key);
+  if (Option.isNone(info)) return yield* new MediaNotFound();
+  return HttpServerResponse.empty({
+    status: 416,
+    headers: { ...servingHeaders, "content-range": `bytes */${info.value.size}` },
+  });
+});
+
 /**
  * Serves media to the Members its kind lets see it, and an unused upload only to its
- * uploader. To everyone else, it looks like it doesn't exist.
+ * uploader. To everyone else, it looks like it doesn't exist. Asked for a part of the
+ * file, as browsers do to play and seek videos, it serves only that part.
  */
 export const download = Effect.fn("media.download")(function* (
   request: HttpServerRequest.HttpServerRequest,
@@ -76,18 +117,17 @@ export const download = Effect.fn("media.download")(function* (
     ? can(yield* (yield* MemberAccess).load(userID), rules.read)
     : record.value.uploadedById === userID;
   if (!visible) return yield* new MediaNotFound();
-  const media = yield* (yield* MediaStore).get(mediaKey(mediaId));
-  if (Option.isNone(media)) return yield* new MediaNotFound();
-  return HttpServerResponse.raw(media.value.body, {
-    contentType: media.value.contentType ?? rules.types[0],
-    contentLength: media.value.size,
-    headers: {
-      etag: media.value.etag,
-      // A Media id always points to the same bytes; a new upload gets a new id.
-      "cache-control": "private, max-age=31536000, immutable",
-      "x-content-type-options": "nosniff",
-    },
-  });
+  const key = mediaKey(mediaId);
+  const wanted = rangeRequestOf(request.headers["range"]);
+  return yield* (yield* MediaStore).get(key, wanted).pipe(
+    Effect.flatMap(
+      Option.match({
+        onNone: () => Effect.fail(new MediaNotFound()),
+        onSome: (media) => Effect.succeed(mediaResponse(media, wanted, rules.types[0])),
+      }),
+    ),
+    Effect.catchTag("RangeNotSatisfiable", () => unsatisfiableResponse(key)),
+  );
 });
 
 const unexpected = [

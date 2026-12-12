@@ -1,6 +1,8 @@
+import type { Grenade, Side } from "@cs-grenade/contracts/grenade-lineups";
+
 import { useQuery } from "@rocicorp/zero/react";
 import { useNavigate } from "@tanstack/react-router";
-import { PencilIcon, TrashIcon } from "lucide-react";
+import { ArrowLeftIcon, PencilIcon, PlusIcon, TrashIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { mediaUrl } from "@cs-grenade/contracts/media";
@@ -19,6 +21,16 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { useAccess } from "@/features/access/access-provider";
+import {
+  defaultFilter,
+  GrenadeLineupFilterBar,
+} from "@/features/grenade-lineups/grenade-lineup-filter";
+import { GrenadeLineupGuide } from "@/features/grenade-lineups/grenade-lineup-guide";
+import {
+  filterLandingSpots,
+  GrenadeLineupOverlays,
+} from "@/features/grenade-lineups/grenade-lineup-overlays";
+import { useGrenadeLineupEditor } from "@/features/grenade-lineups/use-grenade-lineup-editor";
 import { useMutate } from "@/features/sync/use-mutate";
 import { mapFieldsOf } from "./map-form";
 import { MapFormDialog } from "./map-form-dialog";
@@ -26,18 +38,46 @@ import { MapLogo } from "./map-logo";
 import { MapView } from "./map-view";
 import { NoMapAccess } from "./no-map-access";
 
+/** What the Map page shows, kept in its URL so it can be shared and reloaded. */
+export interface MapPageView {
+  /** The Radar shown. The uppermost when not set. */
+  readonly radar?: string | undefined;
+  readonly side?: Side | undefined;
+  readonly grenade?: Grenade | undefined;
+  /** The Landing Spot selected, whose Throw Positions show. */
+  readonly landingSpot?: string | undefined;
+  /** The Grenade Lineup whose guide is open. */
+  readonly grenadeLineup?: string | undefined;
+}
+
 export function MapPage({
   mapId,
-  radarId,
-  onRadarChange,
+  view,
+  onViewChange,
 }: {
   mapId: string;
-  radarId: string | undefined;
-  onRadarChange: (radarId: string) => void;
+  view: MapPageView;
+  onViewChange: (change: MapPageView) => void;
 }) {
   const access = useAccess();
   const [map, details] = useQuery(queries.maps.byId({ id: mapId }));
+  const [landingSpots] = useQuery(queries.grenadeLineups.landingSpotsOfMap({ mapId }));
   const { mutateConfirmed, error } = useMutate();
+  const filter = {
+    grenade: view.grenade ?? defaultFilter.grenade,
+    side: view.side ?? defaultFilter.side,
+  };
+  const radars = (map?.radars ?? []).map((radar) => ({
+    id: radar.id,
+    name: radar.name,
+    imageUrl: mediaUrl(radar.imageMediaId),
+  }));
+  const grenadeLineupEditor = useGrenadeLineupEditor({
+    radars,
+    landingSpots,
+    filter,
+    onSaved: onViewChange,
+  });
   const navigate = useNavigate();
   // The name of the Map being deleted. It disappears locally right away, but this page
   // stays until the server agrees, so a refusal shows here instead of on the next page.
@@ -64,6 +104,21 @@ export function MapPage({
       </div>
     ) : null;
   }
+
+  const radarId = radars.find((radar) => radar.id === view.radar)?.id ?? radars[0]?.id;
+  const showsGrenadeLineups = can(access, "grenadeLineup.read");
+  const shownLandingSpots = showsGrenadeLineups ? filterLandingSpots(landingSpots, filter) : [];
+  const selectedLandingSpot = shownLandingSpots.find(
+    (landingSpot) => landingSpot.id === view.landingSpot,
+  );
+  // The other Radars its Grenade Lineups are thrown from, such as floors above.
+  const otherThrowRadars = radars.filter(
+    (radar) =>
+      radar.id !== radarId &&
+      selectedLandingSpot?.grenadeLineups.some(
+        (grenadeLineup) => grenadeLineup.throwRadarId === radar.id,
+      ) === true,
+  );
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
@@ -98,7 +153,7 @@ export function MapPage({
                 <AlertDialogHeader>
                   <AlertDialogTitle>Delete {map.name}?</AlertDialogTitle>
                   <AlertDialogDescription>
-                    Its Radars are deleted with it. This can’t be undone.
+                    Its Radars and Grenade Lineups are deleted with it. This can’t be undone.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
@@ -128,16 +183,73 @@ export function MapPage({
           {error}
         </p>
       )}
-      <MapView
-        className="min-h-[480px] flex-1"
-        radars={map.radars.map((radar) => ({
-          id: radar.id,
-          name: radar.name,
-          imageUrl: mediaUrl(radar.imageMediaId),
-        }))}
-        radarId={radarId}
-        onRadarChange={onRadarChange}
-      />
+      {showsGrenadeLineups && (
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <GrenadeLineupFilterBar
+            filter={filter}
+            onChange={(next) => onViewChange({ ...next, grenadeLineup: undefined })}
+          />
+          {can(access, "grenadeLineup.create") && (
+            <Button onClick={grenadeLineupEditor.add}>
+              <PlusIcon /> Add Grenade Lineup
+            </Button>
+          )}
+        </div>
+      )}
+      {/* Isolated, so what floats over the Map stays under dialogs, like its own controls. */}
+      <div className="relative isolate flex min-h-[480px] flex-1 flex-col">
+        <MapView
+          className="flex-1"
+          radars={radars}
+          radarId={radarId}
+          onRadarChange={(radar) => onViewChange({ radar })}
+          onPick={
+            selectedLandingSpot === undefined
+              ? undefined
+              : () => onViewChange({ landingSpot: undefined })
+          }
+          overlays={(shownRadarId) => (
+            <GrenadeLineupOverlays
+              radarId={shownRadarId}
+              radars={radars}
+              landingSpots={shownLandingSpots}
+              filter={filter}
+              selectedLandingSpotId={selectedLandingSpot?.id}
+              onSelectLandingSpot={(landingSpot) => onViewChange({ landingSpot })}
+              onShowRadar={(radar) => onViewChange({ radar })}
+              onOpenGrenadeLineup={(grenadeLineup) => onViewChange({ grenadeLineup })}
+            />
+          )}
+        />
+        {selectedLandingSpot !== undefined && (
+          <div className="absolute bottom-3 left-3 z-1000 flex items-center gap-2">
+            <Button
+              variant="secondary"
+              size="lg"
+              className="shadow-md"
+              onClick={() => onViewChange({ landingSpot: undefined })}
+            >
+              <ArrowLeftIcon /> All Landing Spots
+            </Button>
+            <span className="rounded-md bg-black/70 px-2 py-1 text-xs text-white">
+              {selectedLandingSpot.name}: pick a Throw Position
+              {otherThrowRadars.length > 0 &&
+                `, also on ${otherThrowRadars.map((radar) => radar.name).join(", ")}`}
+            </span>
+          </div>
+        )}
+      </div>
+      {view.grenadeLineup !== undefined && showsGrenadeLineups && (
+        <GrenadeLineupGuide
+          grenadeLineupId={view.grenadeLineup}
+          onClose={() => onViewChange({ grenadeLineup: undefined })}
+          onEdit={(grenadeLineupId, fields) => {
+            onViewChange({ grenadeLineup: undefined });
+            grenadeLineupEditor.edit(grenadeLineupId, fields);
+          }}
+        />
+      )}
+      {grenadeLineupEditor.dialog}
     </div>
   );
 }

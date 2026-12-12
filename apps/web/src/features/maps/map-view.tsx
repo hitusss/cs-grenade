@@ -1,3 +1,6 @@
+import type { RadarPoint } from "@cs-grenade/contracts/maps";
+import type { ReactNode } from "react";
+
 import { ClientOnly } from "@tanstack/react-router";
 import { lazy, Suspense } from "react";
 
@@ -16,6 +19,15 @@ export interface MapViewProps {
   /** The Radar shown. Without it, the viewer starts on the first and keeps its own choice. */
   readonly radarId?: string | undefined;
   readonly onRadarChange?: ((radarId: string) => void) | undefined;
+  /**
+   * What to draw on the Radar shown, such as `MapMarker`s and `MapLine`s. Called with
+   * the Radar's id, once its image has loaded.
+   */
+  readonly overlays?: ((radarId: string) => ReactNode) | undefined;
+  /** Called with the point clicked on the Radar shown, outside any marker. */
+  readonly onPick?: ((radarId: string, point: RadarPoint) => void) | undefined;
+  /** Shows a crosshair over the Radar, for when clicking it places something. */
+  readonly picking?: boolean | undefined;
   readonly className?: string | undefined;
 }
 
@@ -23,8 +35,8 @@ export interface MapViewProps {
 const MapCanvas = lazy(() => import("./map-canvas"));
 
 /**
- * A zoomable, pannable CS2 Map, one Radar at a time. Landing Spots and Throw
- * Positions will be drawn on top of the Radar shown.
+ * A zoomable, pannable CS2 Map, one Radar at a time, with `overlays` such as Landing
+ * Spots and Throw Positions drawn on top of the Radar shown.
  */
 export function MapView({ className, ...props }: MapViewProps) {
   const fallback = <Skeleton className="absolute inset-0 rounded-none" />;
