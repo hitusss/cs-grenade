@@ -141,7 +141,9 @@ export function MapPage({
           <div className="flex flex-wrap items-end justify-between gap-4">
             <GrenadeLineupFilterBar
               filter={filter}
-              onChange={(next) => onViewChange({ ...next, grenadeLineup: undefined })}
+              onChange={(next) =>
+                onViewChange({ ...next, landingSpot: undefined, grenadeLineup: undefined })
+              }
             />
             {can(access, "grenadeLineup.create") && (
               <Button onClick={grenadeLineupEditor.add}>
