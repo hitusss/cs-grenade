@@ -204,6 +204,27 @@ describe("Grenade Lineups", () => {
     ]);
   });
 
+  test("every Landing Spot comes with its Grenade Lineups, for counting them per Map", async () => {
+    await mutateAs(
+      "author",
+      mutators.grenadeLineups.create(
+        grenadeLineupArgs("inferno-a", newLandingSpot("banana", "inferno-main")),
+      ),
+    );
+    const landingSpots = await zql.run(
+      queries.grenadeLineups.landingSpots.fn({
+        args: undefined,
+        ctx: { location: "client", userID: "owner" },
+      }),
+    );
+    expect(
+      Object.fromEntries(
+        landingSpots.map((landingSpot) => [landingSpot.radarId, landingSpot.grenadeLineups.length]),
+      ),
+    ).toEqual({ "inferno-main": 1, "mirage-main": 2 });
+    await mutateAs("author", mutators.grenadeLineups.delete({ id: "inferno-a" }));
+  });
+
   test("a Grenade Lineup needs an image or a video, and at most 8 images", async () => {
     expect(
       await rejectionOf(
@@ -458,9 +479,17 @@ describe("viewing Grenade Lineups", () => {
         grenadeLineupArgs("visible", newLandingSpot("outside", "nuke-upper")),
       ),
     );
+    const serverLandingSpotsAs = async (userID: string) => {
+      const ctx = { location: "server", userID, access: await loadAccess(zql, userID) } as const;
+      return zql.run(queries.grenadeLineups.landingSpots.fn({ args: undefined, ctx }));
+    };
     expect(await serverQueryAs("player")).toBeUndefined();
+    expect(await serverLandingSpotsAs("player")).toEqual([]);
     for (const userID of ["viewer", "author", "editor", "owner"]) {
       expect((await serverQueryAs(userID))?.name).toBe("Grenade Lineup visible");
+      expect((await serverLandingSpotsAs(userID)).map((landingSpot) => landingSpot.id)).toContain(
+        "outside",
+      );
     }
   });
 });

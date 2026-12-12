@@ -15,10 +15,20 @@ import { NoMapAccess } from "./no-map-access";
 export function MapsPage() {
   const access = useAccess();
   const [maps, details] = useQuery(queries.maps.list());
+  const [landingSpots] = useQuery(queries.grenadeLineups.landingSpots());
   const { mutateConfirmed, error } = useMutate();
   const navigate = useNavigate();
 
   if (!can(access, "map.read")) return <NoMapAccess />;
+
+  const grenadeLineupsOfRadar = new Map<string, number>();
+  for (const landingSpot of landingSpots) {
+    grenadeLineupsOfRadar.set(
+      landingSpot.radarId,
+      (grenadeLineupsOfRadar.get(landingSpot.radarId) ?? 0) + landingSpot.grenadeLineups.length,
+    );
+  }
+  const canReadGrenadeLineups = can(access, "grenadeLineup.read");
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
@@ -80,9 +90,16 @@ export function MapsPage() {
                 <MapLogo mediaId={map.logoMediaId} className="size-10" />
                 <div className="flex min-w-0 flex-col">
                   <span className="truncate font-medium">{map.name}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {map.radars.length === 1 ? "1 Radar" : `${map.radars.length} Radars`}
-                  </span>
+                  {canReadGrenadeLineups && (
+                    <span className="text-xs text-muted-foreground">
+                      {grenadeLineupCount(
+                        map.radars.reduce(
+                          (count, radar) => count + (grenadeLineupsOfRadar.get(radar.id) ?? 0),
+                          0,
+                        ),
+                      )}
+                    </span>
+                  )}
                 </div>
               </Link>
             </li>
@@ -92,3 +109,6 @@ export function MapsPage() {
     </div>
   );
 }
+
+const grenadeLineupCount = (count: number) =>
+  count === 1 ? "1 Grenade Lineup" : `${count} Grenade Lineups`;
