@@ -7,6 +7,7 @@ import { SyncStatus } from "@/features/sync/sync-status";
 import { ApiClient, runtime } from "@/lib/api";
 
 export const Route = createFileRoute("/_app/")({
+  staticData: { breadcrumb: { title: "Home" } },
   component: Home,
 });
 

@@ -7,6 +7,7 @@ const RolesSearch = Schema.Struct({ role: Schema.optional(Schema.String) });
 
 export const Route = createFileRoute("/_app/settings/roles")({
   validateSearch: Schema.toStandardSchemaV1(RolesSearch),
+  staticData: { breadcrumb: { group: "Settings", title: "Roles" } },
   component: Roles,
 });
 

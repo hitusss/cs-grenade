@@ -34,7 +34,6 @@ import { useGrenadeLineupEditor } from "@/features/grenade-lineups/use-grenade-l
 import { useMutate } from "@/features/sync/use-mutate";
 import { mapFieldsOf } from "./map-form";
 import { MapFormDialog } from "./map-form-dialog";
-import { MapLogo } from "./map-logo";
 import { MapView } from "./map-view";
 import { NoMapAccess } from "./no-map-access";
 
@@ -122,12 +121,10 @@ export function MapPage({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex min-w-0 items-center gap-3">
-          <MapLogo mediaId={map.logoMediaId} className="size-10" />
-          <h1 className="truncate text-2xl font-bold">{map.name}</h1>
-        </div>
-        <div className="flex gap-2">
+      {/* The breadcrumb shows the Map's logo and name. */}
+      <h1 className="sr-only">{map.name}</h1>
+      {(can(access, "map.update") || can(access, "map.delete")) && (
+        <div className="flex justify-end gap-2">
           {can(access, "map.update") && (
             <MapFormDialog
               title={`Edit ${map.name}`}
@@ -177,7 +174,7 @@ export function MapPage({
             </AlertDialog>
           )}
         </div>
-      </div>
+      )}
       {error !== undefined && (
         <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {error}

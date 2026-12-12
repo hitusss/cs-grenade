@@ -4,6 +4,7 @@ import * as Schema from "effect/Schema";
 
 import { Grenade, Side } from "@cs-grenade/contracts/grenade-lineups";
 
+import { MapBreadcrumb } from "@/features/maps/map-breadcrumb";
 import { MapPage, type MapPageView } from "@/features/maps/map-page";
 
 /** A shared link with a value that no longer makes sense falls back to the default. */
@@ -20,6 +21,7 @@ const MapSearch = Schema.Struct({
 
 export const Route = createFileRoute("/_app/maps/$mapId")({
   validateSearch: Schema.toStandardSchemaV1(MapSearch),
+  staticData: { breadcrumb: { title: MapTitle } },
   component: MapRoute,
 });
 
@@ -41,4 +43,9 @@ function MapRoute() {
       }
     />
   );
+}
+
+function MapTitle() {
+  const { mapId } = Route.useParams();
+  return <MapBreadcrumb mapId={mapId} />;
 }
