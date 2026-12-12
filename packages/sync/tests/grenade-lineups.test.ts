@@ -27,7 +27,6 @@ interface Request {
   readonly args: ReadonlyJSONValue | undefined;
 }
 
-/** Media the next mutation's Member uploads first, the way the browser uploads before saving. */
 let toUpload: Array<{ readonly id: string; readonly kind: MediaKind }> = [];
 
 const upload = (kind: MediaKind) => {
@@ -434,7 +433,6 @@ describe("Grenade Lineups", () => {
         }),
       ),
     ).toBe("The Radar Main has Grenade Lineups. Delete them first.");
-    // Roof has only a Throw Position on it.
     expect(
       await rejectionOf(
         "owner",
@@ -445,7 +443,6 @@ describe("Grenade Lineups", () => {
       ),
     ).toBe("The Radar Roof has Grenade Lineups. Delete them first.");
 
-    // Deleting a Map deletes its Grenade Lineups, which needs the Permission to.
     expect(await rejectionOf("mapper", mutators.maps.delete({ id: "mirage" }))).toBe(
       "Mirage has Grenade Lineups you can't delete.",
     );

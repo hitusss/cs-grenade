@@ -25,10 +25,6 @@ type SaveGrenadeLineup = typeof SaveGrenadeLineup.Type;
 
 const DeleteGrenadeLineup = Schema.Struct({ id: Schema.String });
 
-/**
- * Whether a Member may edit or delete a Grenade Lineup: with the Permission to do it to
- * anyone's, or as the Member who added it, while they can still add Grenade Lineups.
- */
 export const canChangeGrenadeLineup = (
   access: Access,
   grenadeLineup: { readonly createdById: string | null },
@@ -37,7 +33,6 @@ export const canChangeGrenadeLineup = (
   can(access, permission) ||
   (grenadeLineup.createdById === access.userID && can(access, "grenadeLineup.create"));
 
-/** The id of the Landing Spot chosen, adding it to its Radar first if it's new. */
 const chooseLandingSpot = async (
   { tx, now }: MediaUse,
   choice: LandingSpotChoice,
@@ -63,16 +58,11 @@ const chooseLandingSpot = async (
   return choice.id;
 };
 
-/**
- * A Throw Position can be on any Radar of its Landing Spot's Map, such as a floor above
- * it, but not on another Map.
- */
 const rejectThrowFromAnotherMap = async (
   { tx }: MediaUse,
   landingSpotId: string,
   throwRadarId: string,
 ) => {
-  // A Landing Spot added in this mutation is found, and so is its Radar.
   const landingSpot = await tx.run(
     zql.landingSpot.where("id", landingSpotId).related("radar").one(),
   );
@@ -84,13 +74,11 @@ const rejectThrowFromAnotherMap = async (
   }
 };
 
-/** A Landing Spot belongs to the Grenade Lineups landing on it, so it goes with the last. */
 const removeLandingSpotIfUnused = async ({ tx }: MediaUse, landingSpotId: string) => {
   const remaining = await tx.run(zql.grenadeLineup.where("landingSpotId", landingSpotId).one());
   if (remaining === undefined) await tx.mutate.landingSpot.delete({ id: landingSpotId });
 };
 
-/** Replaces a Grenade Lineup's images with `mediaIds`, in that order. */
 const saveImages = async (
   use: MediaUse,
   grenadeLineupId: string,
@@ -134,10 +122,6 @@ const columnsOf = (args: SaveGrenadeLineup, landingSpotId: string, now: number) 
   updatedAt: now,
 });
 
-/**
- * Deletes a Grenade Lineup with its images, letting go of its media. Its Landing Spot
- * stays, for the caller to remove: see `removeLandingSpotIfUnused`.
- */
 export const deleteGrenadeLineupKeepingLandingSpot = async (
   use: MediaUse,
   grenadeLineup: { readonly id: string; readonly videoMediaId: string | null },

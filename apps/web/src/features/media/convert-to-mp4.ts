@@ -16,7 +16,6 @@ export class VideoTooLarge extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("VideoTooLarge", { maxBytes: Schema.Finite }) {}
 
-/** The browser can't encode H.264 or AAC, which only matters when the video isn't already. */
 export class VideoEncodingUnavailable extends Schema.TaggedError<
   VideoEncodingUnavailable,
   { readonly brand: unique symbol }
@@ -33,10 +32,8 @@ export type VideoConversionError =
   | VideoEncodingUnavailable
   | VideoConversionFailed;
 
-/** Accepted video formats, for a file input's `accept`. */
 export const acceptedVideos = "video/mp4";
 
-/** Videos taller than this are scaled down; Grenade Lineups are watched in a dialog. */
 export const maxVideoHeight = 1080;
 
 const tryConversion = <A>(run: (signal: AbortSignal) => Promise<A>) =>
@@ -46,10 +43,6 @@ type Mediabunny = typeof import("mediabunny");
 
 let loading: Promise<Mediabunny> | undefined;
 
-/**
- * Loads Mediabunny, with an AAC encoder for browsers whose WebCodecs lack one, such as
- * Firefox. Only once, however many videos are converted.
- */
 const loadMediabunny = () => {
   loading ??= (async () => {
     const mediabunny = await import("mediabunny");
@@ -87,10 +80,7 @@ const convertInput = Effect.fnUntraced(function* (
       tags: {},
       showWarnings: false,
     }),
-  ).pipe(
-    // A file that only claims to be an MP4 can't be read.
-    Effect.catchTag("VideoConversionFailed", () => Effect.fail(new UnsupportedVideo())),
-  );
+  ).pipe(Effect.catchTag("VideoConversionFailed", () => Effect.fail(new UnsupportedVideo())));
   const video = conversion.utilizedTracks.some((track) => track.isVideoTrack());
   if (!video) {
     const unencodable = conversion.discardedTracks.some(
@@ -113,12 +103,6 @@ const convertInput = Effect.fnUntraced(function* (
   return new Uint8Array(buffer);
 });
 
-/**
- * Converts an MP4 to MP4 with H.264 video and AAC audio, if it has audio, so every stored
- * video plays everywhere and carries no metadata from the original. Video already in
- * those codecs, and no taller than `maxVideoHeight`, is copied rather than re-encoded.
- * The moov box goes first, so playing can start before the whole file has loaded.
- */
 export const convertToMp4 = Effect.fn("convertToMp4")(function* (
   file: Blob,
   onProgress?: (progress: number) => void,

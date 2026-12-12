@@ -7,7 +7,6 @@ import { cn } from "@/lib/utils";
 import { GrenadeIcon, SideIcon } from "./grenade-icon";
 import { grenadeLabels } from "./labels";
 
-/** Which Grenade Lineups a Map shows. */
 export interface GrenadeLineupFilter {
   readonly grenade: Grenade;
   readonly side: Side;
@@ -15,7 +14,6 @@ export interface GrenadeLineupFilter {
 
 export const defaultFilter: GrenadeLineupFilter = { grenade: grenades[0], side: sides[0] };
 
-/** Any Side shows every Grenade Lineup; T or CT shows theirs and those either Side throws. */
 export const matchesFilter = (
   grenadeLineup: { readonly grenade: Grenade; readonly side: Side },
   filter: GrenadeLineupFilter,
@@ -25,7 +23,6 @@ export const matchesFilter = (
 
 export const sideNames: Record<Side, string> = { any: "Any Side", ct: "CT", t: "T" };
 
-/** Picks one of several options, side by side, as on the Map's filter. */
 export function SegmentedChoice<A extends string>({
   id,
   label,
@@ -43,7 +40,6 @@ export function SegmentedChoice<A extends string>({
   value: A;
   onChange: (value: A) => void;
   names: Record<A, string>;
-  /** What each option shows. Its name, unless it's shown as an icon. */
   render?: (option: A) => ReactNode;
   className?: string;
   itemClassName?: string;
@@ -55,7 +51,6 @@ export function SegmentedChoice<A extends string>({
       spacing={0}
       value={[value]}
       onValueChange={(values: ReadonlyArray<string>) => {
-        // One option is always chosen, so pressing the chosen one again keeps it.
         const next = options.find((option) => values.includes(option));
         if (next !== undefined) onChange(next);
       }}
@@ -79,7 +74,6 @@ export function SegmentedChoice<A extends string>({
   );
 }
 
-/** Filters a Map's Grenade Lineups by Side and Grenade. */
 export function GrenadeLineupFilterBar({
   filter,
   onChange,

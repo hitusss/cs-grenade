@@ -28,7 +28,6 @@ import {
 import { MediaChoice, mediaIdOf } from "@/features/media/media-choice";
 import { throwPositionOf } from "./throw-position";
 
-/** A Landing Spot already on the Map, or one placed in the form. Both know where they are. */
 export const LandingSpotField = Schema.Struct({
   _tag: Schema.Literals(["Existing", "New"]),
   id: Schema.String,
@@ -39,10 +38,6 @@ export const LandingSpotField = Schema.Struct({
 });
 export type LandingSpotField = typeof LandingSpotField.Type;
 
-/**
- * Text as typed is saved trimmed, so it's checked trimmed against the contract's
- * `schema`. Empty text gets `empty`, unless it's optional, and anything else `invalid`.
- */
 const savesAs = (
   schema: Schema.Codec<string>,
   messages: { readonly empty?: string; readonly invalid: string },
@@ -74,7 +69,6 @@ const checkOtherMovement = savesAs(OtherMovement, {
   invalid: `Use at most ${maxOtherMovementLength} characters.`,
 });
 
-/** Checks the movement typed in, which only counts with Other. */
 export const describeOtherMovement = (typed: string): string | undefined => {
   const checked = checkOtherMovement(typed);
   return checked === true ? undefined : checked;
@@ -82,7 +76,6 @@ export const describeOtherMovement = (typed: string): string | undefined => {
 
 const isAirTime = Schema.is(AirTime);
 
-/** The air time as typed, in seconds, such as `1.5` or `1,5`. Empty when it isn't known. */
 export const airTimeOf = (typed: string): number | null | undefined => {
   const trimmed = typed.trim().replace(",", ".");
   if (trimmed === "") return null;
@@ -113,10 +106,6 @@ export const GrenadeLineupFields = Schema.Struct({
   mouseButton: MouseButton,
   jumpThrow: Schema.Boolean,
   movement: Movement,
-  /**
-   * The movement in the Member's own words. Kept while another movement is chosen, but
-   * only saved, and required, with Other: see `describeOtherMovement`.
-   */
   otherMovement: Schema.String,
   airTime: Schema.String.check(
     Schema.makeFilter(
@@ -197,10 +186,8 @@ export const grenadeLineupFieldsOf = (
   };
 };
 
-/** The form was saved without a field its validation requires. */
 const incomplete = (what: string) => Effect.die(new Error(`The form was saved without ${what}`));
 
-/** Uploads the images and video picked in the form, giving the Grenade Lineup as the mutators take it. */
 export const uploadGrenadeLineupMedia = Effect.fn("uploadGrenadeLineupMedia")(function* (
   fields: GrenadeLineupFields,
 ) {

@@ -1,3 +1,5 @@
+import type { ServerOutcome } from "@/features/sync/use-mutate";
+
 import * as Effect from "effect/Effect";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
@@ -8,7 +10,8 @@ import { MapFormDialog, type SavedMap } from "@/features/maps/map-form-dialog";
 
 import "@/styles.css";
 
-/** Conversions finish only when the test says so, in the order they started. */
+const accepted = { refused: undefined } as ServerOutcome;
+
 const conversions: Array<(bytes: Uint8Array) => void> = [];
 
 vi.mock("@/features/media/convert-to-webp", async (original) => ({
@@ -19,7 +22,6 @@ vi.mock("@/features/media/convert-to-webp", async (original) => ({
 
 vi.mock("@/features/media/upload-media", async (original) => ({
   ...(await original<typeof import("@/features/media/upload-media")>()),
-  // Each upload's id says which bytes it got, so a test can tell which image was saved.
   uploadMedia: (_kind: string, bytes: Uint8Array) =>
     Effect.succeed(`00000000-0000-4000-8000-${String(bytes.byteLength).padStart(12, "0")}`),
 }));
@@ -36,7 +38,6 @@ const stored = (n: number) => ({
   mediaId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
 });
 
-/** A Map whose logo was 1 byte and whose Radars were 2 and 3 bytes. */
 const savedMap = (): MapFields => ({
   name: "Nuke",
   logo: stored(1),
@@ -46,7 +47,7 @@ const savedMap = (): MapFields => ({
   ],
 });
 
-const openDialog = async (initial: () => MapFields, onSave = vi.fn(async () => undefined)) => {
+const openDialog = async (initial: () => MapFields, onSave = vi.fn(async () => accepted)) => {
   root.render(
     <MapFormDialog
       title="Edit Nuke"
@@ -73,7 +74,6 @@ test("saving waits for an image that's still converting, instead of saving the o
 
   const save = page.getByRole("button", { name: "Converting images…" });
   await expect.element(save).toBeDisabled();
-  // Enter in a text field submits too.
   await page.getByLabelText("Name").fill("Nuke 2");
   page.getByLabelText("Name").element().closest("form")!.requestSubmit();
   expect(onSave).not.toHaveBeenCalled();
@@ -134,7 +134,6 @@ test("previews of picked images are released when replaced, removed or the dialo
     await page.getByRole("button", { name: "Remove Radar 2" }).click();
     await expect.poll(() => revoked.has(created[2]!)).toBe(true);
 
-    // A conversion finishing after the dialog closes leaves nothing behind either.
     await pickImage("Radar 1 image");
     await expect.poll(() => conversions.length).toBe(5);
     await page.getByRole("button", { name: "Cancel" }).click();

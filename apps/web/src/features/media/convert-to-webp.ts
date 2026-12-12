@@ -23,14 +23,8 @@ export class ImageConversionFailed extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("ImageConversionFailed", { cause: Schema.Defect() }) {}
 
-/** The kinds of media that are images. */
 export type ImageKind = Exclude<MediaKind, "grenadeLineupVideo">;
 
-/**
- * Logos are small and shown small, so they are shrunk and compressed. Radars stay
- * lossless, since Grenade Lineups are placed on them pixel by pixel. Grenade Lineup
- * images keep their size, since players aim by their details.
- */
 const encodings: Record<
   ImageKind,
   { readonly maxSide: number | undefined; readonly options: Partial<EncodeOptions> }
@@ -40,7 +34,6 @@ const encodings: Record<
   grenadeLineupImage: { maxSide: undefined, options: { quality: 80 } },
 };
 
-/** Accepted image formats, for a file input's `accept`. */
 export const acceptedImages = "image/png,image/jpeg,image/webp";
 
 const tryConversion = <A>(run: () => Promise<A>) =>
@@ -66,10 +59,6 @@ const pixelsOf = Effect.fnUntraced(function* (file: Blob, maxSide: number | unde
   }
 });
 
-/**
- * Re-encodes a JPEG, PNG or WebP as WebP, even when it already is one, so every
- * stored image is encoded the same way and carries no metadata from the original.
- */
 export const convertToWebp = Effect.fn("convertToWebp")(function* (file: Blob, kind: ImageKind) {
   const head = new Uint8Array(yield* tryConversion(() => file.slice(0, 16).arrayBuffer()));
   if (Option.isNone(imageTypeOf(head))) return yield* new UnsupportedImage();

@@ -34,10 +34,6 @@ import { Toggle } from "@/components/ui/toggle";
 import { cn } from "@/lib/utils";
 import { markdownConfig, markdownTransformers } from "./markdown-config";
 
-/**
- * A rich text editor that reads and writes Markdown. Typing Markdown, such as `**bold**`
- * or `- ` at the start of a line, formats as you go. `initial` is read once.
- */
 export function MarkdownEditor({
   id,
   label,
@@ -111,7 +107,6 @@ const textFormats: ReadonlyArray<{ format: TextFormatType; label: string; icon: 
 
 type ListType = "bullet" | "number";
 
-/** The text styles and list of the selection, kept up to date as it moves. */
 function useSelectionFormat() {
   const [editor] = useLexicalComposerContext();
   const [state, setState] = useState<{ formats: ReadonlySet<TextFormatType>; list?: ListType }>({

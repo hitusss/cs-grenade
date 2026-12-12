@@ -12,7 +12,6 @@ export class ApiClient extends Context.Service<ApiClient, HttpApiClient.ForApi<t
 ) {
   static readonly layer = Layer.effect(
     ApiClient,
-    // Suspended so `window` is read when the layer is built in the browser, not on import.
     Effect.suspend(() => HttpApiClient.make(ServerApi, { baseUrl: window.location.origin })),
   ).pipe(Layer.provide(FetchHttpClient.layer));
 }

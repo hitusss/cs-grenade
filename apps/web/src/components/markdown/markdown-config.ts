@@ -18,10 +18,6 @@ import {
 } from "@lexical/markdown";
 import { HeadingNode, QuoteNode } from "@lexical/rich-text";
 
-/**
- * The Markdown the editor reads and writes: headings, quotes, lists, links and text
- * styles. Anything else, such as raw HTML, stays plain text.
- */
 export const markdownTransformers: Array<Transformer> = [
   HEADING,
   QUOTE,

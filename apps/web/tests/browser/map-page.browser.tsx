@@ -18,7 +18,6 @@ const nuke = {
   radars: [{ id: "upper", name: "Upper", imageMediaId: "00000000-0000-4000-8000-000000000002" }],
 };
 
-/** What Zero shows of the Map, and the server's answer to the delete, both set by the test. */
 const zero = vi.hoisted(() => {
   let map: unknown;
   const listeners = new Set<() => void>();
@@ -51,13 +50,11 @@ vi.mock("@rocicorp/zero/react", () => ({
   },
   useZero: () => ({
     mutate: () => {
-      // Deleting removes the Map locally right away, then waits for the server.
       zero.map = undefined;
       return {
         client: Promise.resolve({ type: "success" }),
         server: new Promise<Result>((resolve) => {
           zero.answer = (result) => {
-            // A refusal rolls the local delete back.
             if (result.type === "error") zero.map = nuke;
             resolve(result);
           };
@@ -70,7 +67,6 @@ vi.mock("@tanstack/react-router", () => ({ useNavigate: () => navigate }));
 vi.mock("@/features/access/access-provider", () => ({
   useAccess: () => resolveAccess({ userID: "owner", ownerID: "owner", roles: [] }),
 }));
-// Square, like the real MapView.
 vi.mock("@/features/maps/map-view", () => ({
   MapView: () => <div className="aspect-square">Radar</div>,
 }));

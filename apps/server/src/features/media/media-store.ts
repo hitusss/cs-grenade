@@ -10,21 +10,18 @@ export class MediaStoreError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("MediaStoreError", { cause: Schema.Defect() }) {}
 
-/** The part of the file asked for starts past its end. */
 export class RangeNotSatisfiable extends Schema.TaggedError<
   RangeNotSatisfiable,
   { readonly brand: unique symbol }
 >()("RangeNotSatisfiable", {}) {}
 
 export interface StoredMediaInfo {
-  /** The whole file's size, even when only a part of it is read. */
   readonly size: number;
   readonly etag: string;
   readonly contentType: string | undefined;
 }
 
 export interface StoredMedia extends StoredMediaInfo {
-  /** The file, or the part of it asked for. */
   readonly body: ReadableStream<Uint8Array>;
 }
 
@@ -35,7 +32,6 @@ export interface MediaStoreService {
     contentType: string,
   ) => Effect.Effect<void, MediaStoreError>;
   readonly head: (key: string) => Effect.Effect<Option.Option<StoredMediaInfo>, MediaStoreError>;
-  /** The file, or the part `range` asks for, with the whole file's size, in one read. */
   readonly get: (
     key: string,
     range: RangeRequest,
@@ -55,7 +51,6 @@ const infoOf = (object: MediaBucketObject): StoredMediaInfo => ({
   contentType: object.httpMetadata?.contentType,
 });
 
-/** The part of Cloudflare's `R2Bucket` that media needs. */
 export interface MediaBucket {
   put(
     key: string,
@@ -72,15 +67,10 @@ export interface MediaBucket {
   delete(keys: Array<string>): Promise<void>;
 }
 
-/** Where an upload's file lives in R2. */
 export const mediaKey = (id: string) => `media/${id}`;
 
 const missing = Effect.die(new Error("No media bucket is bound to this request"));
 
-/**
- * Where uploaded media lives. The worker binds R2 to each request, the way it passes
- * its other bindings through the ConfigProvider; without one, using it is a defect.
- */
 export const MediaStore = Context.Reference<MediaStoreService>(
   "@cs-grenade/server/features/media/MediaStore",
   {
@@ -94,6 +84,9 @@ export const MediaStore = Context.Reference<MediaStoreService>(
 );
 
 /** R2 rejects a range it can't satisfy with an error whose message ends in this code. */
+/** R2 deletes up to 1,000 keys at a time. */
+const r2MaxDeleteKeys = 1000;
+
 const isUnsatisfiableRange = (cause: unknown) =>
   cause instanceof Error && cause.message.endsWith("(10039)");
 
@@ -137,10 +130,9 @@ export const mediaStoreFromBucket = (bucket: MediaBucket): MediaStoreService => 
     }));
   }),
   delete: Effect.fn("MediaStore.delete")(function* (keys) {
-    // R2 deletes up to 1,000 keys at a time.
-    for (let start = 0; start < keys.length; start += 1000) {
+    for (let start = 0; start < keys.length; start += r2MaxDeleteKeys) {
       yield* Effect.tryPromise({
-        try: () => bucket.delete(keys.slice(start, start + 1000)),
+        try: () => bucket.delete(keys.slice(start, start + r2MaxDeleteKeys)),
         catch: (cause) => new MediaStoreError({ cause }),
       });
     }

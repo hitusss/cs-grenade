@@ -5,7 +5,6 @@ import * as Effect from "effect/Effect";
 import { ApiClient } from "@/lib/api";
 import { formatBytes } from "./format-bytes";
 
-/** Uploads bytes from `convertToWebp` or `convertToMp4`, returning the new Media id. */
 export const uploadMedia = Effect.fn("uploadMedia")(function* (kind: MediaKind, bytes: Uint8Array) {
   const api = yield* ApiClient;
   const { id } = yield* api.media.upload({ query: { kind }, payload: bytes });

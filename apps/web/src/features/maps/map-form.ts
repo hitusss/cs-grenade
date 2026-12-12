@@ -67,13 +67,11 @@ export const mapFieldsOf = (map: Map & { readonly radars: ReadonlyArray<Radar> }
   })),
 });
 
-/** A Map's logo and Radars are required, so the form can't be saved without them. */
 const requiredMediaIdOf = (image: MediaChoice | null, kind: MediaKind) =>
   image === null
     ? Effect.die(new Error("The form was saved without an image"))
     : mediaIdOf(image, kind);
 
-/** Uploads the images picked in the form, giving the Map as the mutators take it. */
 export const uploadMapImages = Effect.fn("uploadMapImages")(function* (fields: MapFields) {
   const [logoMediaId, radars] = yield* Effect.all(
     [

@@ -41,7 +41,6 @@ const captureSignIn = async (page: Page) => {
   await page.route(discordUrl, (route) =>
     route.fulfill({ body: "Discord authorization", contentType: "text/plain" }),
   );
-  // Wrapped so awaiting the setup doesn't wait for the sign-in itself.
   return { body };
 };
 

@@ -4,7 +4,6 @@ import { queries } from "@cs-grenade/sync";
 
 import { MapLogo } from "./map-logo";
 
-/** A Map's logo and name, for the breadcrumb of its page. */
 export function MapBreadcrumb({ mapId }: { mapId: string }) {
   const [map] = useQuery(queries.maps.byId({ id: mapId }));
 

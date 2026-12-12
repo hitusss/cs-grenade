@@ -28,7 +28,6 @@ function useResyncOnPermissionChange(access: Access) {
   useEffect(() => {
     if (previous.current === permissions) return;
     previous.current = permissions;
-    // While connected, this re-runs the queries on the server without reconnecting.
     void zero.connection.connect();
   }, [permissions, zero]);
 }

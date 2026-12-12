@@ -23,25 +23,18 @@ export interface MediaRecord {
 }
 
 export interface MediaRecordsService {
-  /** Records an upload before its file is stored, so a failed store still gets cleaned up. */
   readonly record: (upload: {
     readonly id: string;
     readonly kind: MediaKind;
     readonly uploadedById: string;
   }) => Effect.Effect<void, MediaRecordsError>;
   readonly find: (id: string) => Effect.Effect<Option.Option<MediaRecord>, MediaRecordsError>;
-  /**
-   * Forgets up to `limit` media that nothing uses and that were uploaded before `before`,
-   * and returns their ids so their files can be deleted. Once forgotten, an upload can't
-   * be used any more, so its file is never deleted from under a Map.
-   */
   readonly forgetUnused: (
     before: Date,
     limit: number,
   ) => Effect.Effect<ReadonlyArray<string>, MediaRecordsError>;
 }
 
-/** The `media` table: which uploads exist, of what kind, by whom, and whether they're used. */
 export class MediaRecords extends Context.Service<MediaRecords, MediaRecordsService>()(
   "@cs-grenade/server/features/media/MediaRecords",
 ) {

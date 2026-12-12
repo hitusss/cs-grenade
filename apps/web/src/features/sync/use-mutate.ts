@@ -8,21 +8,18 @@ export type SyncMutate = <TInput extends ReadonlyJSONValue | undefined>(
   request: MutateRequest<TInput, SyncSchema, SyncContext, unknown>,
 ) => void;
 
-/**
- * Like `SyncMutate`, but resolves once the change is applied locally, to the
- * error message if the mutator refused it. A later refusal by the server still
- * shows up as `error`.
- */
-export type SyncMutateChecked = <TInput extends ReadonlyJSONValue | undefined>(
-  request: MutateRequest<TInput, SyncSchema, SyncContext, unknown>,
-) => Promise<string | undefined>;
+declare const confirmedByServer: unique symbol;
 
-/**
- * Like `SyncMutateChecked`, but resolves only once the server has applied the change too.
- * For changes the page must not move on from until they're sure, such as deleting what
- * it shows.
- */
-export type SyncMutateConfirmed = SyncMutateChecked;
+export interface ServerOutcome {
+  readonly [confirmedByServer]: true;
+  readonly refused: string | undefined;
+}
+
+const outcome = (refused: string | undefined) => ({ refused }) as ServerOutcome;
+
+export type SyncMutateConfirmed = <TInput extends ReadonlyJSONValue | undefined>(
+  request: MutateRequest<TInput, SyncSchema, SyncContext, unknown>,
+) => Promise<ServerOutcome>;
 
 export function useMutate() {
   const zero = useZero<SyncSchema, undefined, SyncContext>();
@@ -52,27 +49,19 @@ export function useMutate() {
     [run],
   );
 
-  const mutateChecked = useCallback<SyncMutateChecked>(
-    async (request) => {
-      const details = await run(request).client;
-      return details.type === "error" ? details.error.message : undefined;
-    },
-    [run],
-  );
-
   const mutateConfirmed = useCallback<SyncMutateConfirmed>(
     async (request) => {
       const result = run(request);
       const client = await result.client;
       if (client.type === "error") {
         setError(client.error.message);
-        return client.error.message;
+        return outcome(client.error.message);
       }
       const server = await result.server;
-      return server.type === "error" ? server.error.message : undefined;
+      return outcome(server.type === "error" ? server.error.message : undefined);
     },
     [run],
   );
 
-  return { mutate, mutateChecked, mutateConfirmed, error };
+  return { mutate, mutateConfirmed, error };
 }

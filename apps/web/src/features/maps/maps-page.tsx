@@ -52,11 +52,11 @@ export function MapsPage() {
             initial={emptyMapFields}
             onSave={async (map) => {
               const id = crypto.randomUUID();
-              const refused = await mutateConfirmed(mutators.maps.create({ id, ...map }));
-              if (refused === undefined) {
+              const saved = await mutateConfirmed(mutators.maps.create({ id, ...map }));
+              if (saved.refused === undefined) {
                 void navigate({ to: "/maps/$mapId", params: { mapId: id } });
               }
-              return refused;
+              return saved;
             }}
           />
         )}

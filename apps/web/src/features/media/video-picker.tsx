@@ -18,11 +18,6 @@ import {
 import { formatBytes } from "./format-bytes";
 import { picked, usePreviewUrl, type MediaChoice } from "./media-choice";
 
-/**
- * Picks an MP4 and converts it to H.264 and AAC right away, in the browser, showing how
- * far it got. `onConvertingChange` tells the form while it runs, so it can't save the
- * video being replaced.
- */
 export function VideoPicker({
   label,
   value,

@@ -9,7 +9,6 @@ export type Admission = typeof Admission.Type;
 export const AdmissionState = Schema.Struct({ admission: Admission });
 export type AdmissionState = typeof AdmissionState.Type;
 
-/** Error codes the sign-in callback adds to its error URL as `?error=` when it refuses a signup. */
 export const admissionErrors = {
   inviteRequired: "INVITE_REQUIRED",
   inviteInvalid: "INVITE_INVALID",

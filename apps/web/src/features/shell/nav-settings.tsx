@@ -12,7 +12,6 @@ import {
 } from "@/components/ui/sidebar";
 import { useAccess } from "@/features/access/access-provider";
 
-/** The settings pages the Member can open. Hidden when there are none. */
 export function NavSettings() {
   const access = useAccess();
   const matchRoute = useMatchRoute();

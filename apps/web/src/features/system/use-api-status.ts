@@ -7,7 +7,6 @@ import { ApiClient, runtime } from "@/lib/api";
 
 export type ApiStatus = "checking" | "ok" | "unavailable";
 
-/** Whether the API answers its health check, checked now and every 30 seconds after. */
 export function useApiStatus(): ApiStatus {
   const [status, setStatus] = useState<ApiStatus>("checking");
   useEffect(() => {

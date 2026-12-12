@@ -29,7 +29,6 @@ interface ServerBindings extends ZeroCacheBindings {
 
 const app = HttpRouter.toWebHandler(ServerRoutes);
 
-/** The services every request and scheduled job gets from the worker's bindings. */
 const bindingsOf = (env: ServerBindings) =>
   Context.make(
     ConfigProvider.ConfigProvider,
@@ -42,7 +41,6 @@ export default {
     if (zero !== undefined) return zero;
     return app.handler(request, bindingsOf(env));
   },
-  /** Runs on the Cron Triggers set in `infra/src/server.ts`. */
   scheduled(_controller: ScheduledController, env: ServerBindings, context: ExecutionContext) {
     context.waitUntil(
       Effect.runPromise(

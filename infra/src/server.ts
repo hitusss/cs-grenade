@@ -18,7 +18,6 @@ export const ServerWorker = Effect.fn("ServerWorker")(function* (props: {
   return yield* Cloudflare.Worker("Server", {
     main: join(import.meta.dirname, "../../apps/server/src/worker.ts"),
     workersDev: false,
-    // Daily, to delete media nothing uses (see `apps/server/src/features/media/clean-up.ts`).
     crons: ["0 4 * * *"],
     env: {
       HYPERDRIVE: props.hyperdrive,

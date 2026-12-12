@@ -10,7 +10,6 @@ export type LandingSpotWithGrenadeLineups = LandingSpot & {
   readonly grenadeLineups: ReadonlyArray<GrenadeLineup>;
 };
 
-/** The Landing Spots with Grenade Lineups the filter shows, each with only those. */
 export const filterLandingSpots = (
   landingSpots: ReadonlyArray<LandingSpotWithGrenadeLineups>,
   filter: GrenadeLineupFilter,
@@ -22,13 +21,8 @@ export const filterLandingSpots = (
     return grenadeLineups.length === 0 ? [] : [{ ...landingSpot, grenadeLineups }];
   });
 
-/** How close, as a fraction of the Radar, Throw Positions are to share a marker. */
 const samePlace = 0.008;
 
-/**
- * Grenade Lineups thrown from the same place, in groups. Their markers would stack, at
- * any zoom, so only the top one could be clicked.
- */
 export const groupByThrowPosition = <
   T extends { readonly throwX: number; readonly throwY: number },
 >(
@@ -49,12 +43,6 @@ export const groupByThrowPosition = <
 
 const countOf = (count: number) => (count === 1 ? "1 Grenade Lineup" : `${count} Grenade Lineups`);
 
-/**
- * A Radar's Landing Spots. Once one is selected, only it shows, with the Throw Positions
- * of its Grenade Lineups on the Radar shown, each joined to it by a line. On a Radar
- * other than its own, such as a floor above, the Landing Spot shows faded where it is
- * below, and selecting it shows its own Radar.
- */
 export function GrenadeLineupOverlays({
   radarId,
   radars,
@@ -66,9 +54,7 @@ export function GrenadeLineupOverlays({
   onOpenGrenadeLineup,
 }: {
   radarId: string;
-  /** The Map's Radars, to name the one a Landing Spot is on. */
   radars: ReadonlyArray<{ readonly id: string; readonly name: string }>;
-  /** Already filtered, with `filterLandingSpots`. */
   landingSpots: ReadonlyArray<LandingSpotWithGrenadeLineups>;
   filter: GrenadeLineupFilter;
   selectedLandingSpotId: string | undefined;

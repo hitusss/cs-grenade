@@ -19,8 +19,6 @@ export const ZeroCacheBindings = Effect.fn("ZeroCacheBindings")(function* (props
       image: zeroImage,
       instanceType: "standard-1",
       maxInstances: 1,
-      // `alchemy dev` forwards the host ports it finds in the container's
-      // config, so zero-cache can reach Docker Postgres and the local Server.
       ...(props.local
         ? { env: { ZERO_UPSTREAM_DB: props.replicationUrl, ZERO_QUERY_URL: queryUrl } }
         : {}),

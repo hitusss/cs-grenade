@@ -115,7 +115,6 @@ export const admissionHooks = <Relations extends AnyRelations>(options: {
       create: {
         before: async (account: { readonly userId: string }) => {
           const admission = await currentAdmission();
-          // Accounts are only created along with their user, which already needed an Admission.
           if (admission === undefined) return;
           const tx = currentTransaction();
           if (tx === undefined) throw new Error("Admissions are claimed in the signup transaction");

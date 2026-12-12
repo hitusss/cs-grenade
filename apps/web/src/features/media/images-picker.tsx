@@ -21,11 +21,6 @@ import { acceptedImages, conversionErrorMessage, convertToWebp } from "./convert
 import { formatBytes } from "./format-bytes";
 import { keyOf, picked, usePreviewUrl, type MediaChoice } from "./media-choice";
 
-/**
- * Picks up to `max` JPEG, PNG or WebP images, converting each to WebP as it's picked.
- * They're shown in order, and can be moved and removed. `onConvertingChange` tells the
- * form while conversions run, so it can't save without the images still converting.
- */
 export function ImagesPicker({
   kind,
   label,
@@ -90,7 +85,6 @@ export function ImagesPicker({
         ? [`Only ${max} images fit, so ${files.length - room} of those weren't added.`]
         : [],
     );
-    // One at a time, in the order picked, so they're added in that order.
     void files
       .slice(0, Math.max(0, room))
       .reduce((previous, file) => previous.then(() => convert(file)), Promise.resolve());

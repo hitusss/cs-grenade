@@ -8,7 +8,6 @@ import * as Schema from "effect/Schema";
 
 const zeroPort = 4848;
 const idleTimeoutMs = 15 * 60_000;
-/** Down from zero-cache's 5 minutes; a small team's installation can afford the extra `/query` calls. */
 const authRecheckSeconds = 30;
 
 export class ZeroCacheError extends Schema.TaggedError<
@@ -45,7 +44,6 @@ export class ZeroCache extends DurableObject<ZeroCacheBindings> {
       if (!container.running) {
         this.listening = undefined;
         container.start({
-          // zero-cache replicates from Postgres outside Cloudflare (Neon, or Docker in dev).
           enableInternet: true,
           env: {
             ZERO_UPSTREAM_DB: this.env.ZERO_UPSTREAM_DB,
@@ -57,8 +55,6 @@ export class ZeroCache extends DurableObject<ZeroCacheBindings> {
             ZERO_QUERY_FORWARD_COOKIES: "true",
             ZERO_MUTATE_FORWARD_COOKIES: "true",
             ZERO_AUTH_REQUIRE_SERVER_USER_ID: "true",
-            // Bound how long a browser keeps rows it may no longer see. Re-running query
-            // filters picks up Permission changes; revalidating signs out removed Members.
             ZERO_AUTH_RETRANSFORM_INTERVAL_SECONDS: String(authRecheckSeconds),
             ZERO_AUTH_REVALIDATE_INTERVAL_SECONDS: String(authRecheckSeconds),
             ZERO_ALLOW_LEGACY_QUERIES: "false",
@@ -96,7 +92,7 @@ export class ZeroCache extends DurableObject<ZeroCacheBindings> {
   }
 }
 
-/** zero-cache takes a few seconds to open its port after the container starts. */
+/** The container counts as running before zero-cache opens its port. */
 const waitUntilListening = (port: Fetcher) =>
   Effect.tryPromise({
     try: async (signal) => {

@@ -1,5 +1,6 @@
 import type { GrenadeLineupDraft } from "@cs-grenade/contracts/grenade-lineups";
 import type { LandingSpot } from "@cs-grenade/sync";
+import type { ServerOutcome } from "@/features/sync/use-mutate";
 
 import * as Effect from "effect/Effect";
 import { useState } from "react";
@@ -18,6 +19,8 @@ import { GrenadeLineupFormDialog } from "@/features/grenade-lineups/grenade-line
 
 import "@/styles.css";
 
+const accepted = { refused: undefined } as ServerOutcome;
+
 vi.mock("@/features/media/convert-to-webp", async (original) => ({
   ...(await original<typeof import("@/features/media/convert-to-webp")>()),
   convertToWebp: (file: File) =>
@@ -26,7 +29,6 @@ vi.mock("@/features/media/convert-to-webp", async (original) => ({
 
 vi.mock("@/features/media/upload-media", async (original) => ({
   ...(await original<typeof import("@/features/media/upload-media")>()),
-  // Each upload's id says how many bytes it got, so a test can tell which file was saved.
   uploadMedia: (_kind: string, bytes: Uint8Array) =>
     Effect.succeed(`00000000-0000-4000-8000-${String(bytes.byteLength).padStart(12, "0")}`),
 }));
@@ -67,7 +69,7 @@ function Harness({
   onSave,
 }: {
   initial: GrenadeLineupFields;
-  onSave: (grenadeLineup: GrenadeLineupDraft) => Promise<string | undefined>;
+  onSave: (grenadeLineup: GrenadeLineupDraft) => Promise<ServerOutcome>;
 }) {
   const [open, setOpen] = useState(true);
   return (
@@ -81,23 +83,20 @@ function Harness({
       radars={radars}
       landingSpots={[window]}
       onSave={async (grenadeLineup) => {
-        const error = await onSave(grenadeLineup);
-        if (error === undefined) setOpen(false);
-        return error;
+        const saved = await onSave(grenadeLineup);
+        if (saved.refused === undefined) setOpen(false);
+        return saved;
       }}
     />
   );
 }
 
 const openForm = (initial = emptyGrenadeLineupFields(defaultFilter)) => {
-  const onSave = vi.fn(
-    async (_grenadeLineup: GrenadeLineupDraft) => undefined as string | undefined,
-  );
+  const onSave = vi.fn(async (_grenadeLineup: GrenadeLineupDraft) => accepted);
   root.render(<Harness initial={initial} onSave={onSave} />);
   return onSave;
 };
 
-/** Leaflet loads lazily and the Radar's image before it shows, then animates its fit. */
 const radarShown = async () => {
   await expect
     .poll(() => document.querySelector("[role=dialog] img.leaflet-image-layer"), { timeout: 5_000 })
@@ -105,7 +104,6 @@ const radarShown = async () => {
   await new Promise((resolve) => setTimeout(resolve, 400));
 };
 
-/** Clicks the Radar at a point given as fractions of its size. */
 const clickRadar = async (x: number, y: number) => {
   const map = document.querySelector<HTMLElement>("[role=dialog] .leaflet-container")!;
   const image = map.querySelector("img.leaflet-image-layer")!.getBoundingClientRect();
@@ -138,7 +136,6 @@ test("adds a Landing Spot and a Throw Position where the Radar is clicked", asyn
   await radarShown();
   await clickRadar(0.5, 0.5);
   await page.getByLabelText("Landing Spot name").fill("Mid");
-  // Placing the Landing Spot moves on to the Throw Position.
   await expect
     .element(page.getByRole("button", { name: "2. Throw Position" }))
     .toHaveAttribute("aria-pressed", "true");
@@ -152,7 +149,6 @@ test("adds a Landing Spot and a Throw Position where the Radar is clicked", asyn
   await expect.element(page.getByRole("listitem", { name: "Image 2" })).toBeVisible();
   await page.getByRole("button", { name: "Move image 2 earlier" }).click();
   await expect.element(page.getByRole("tab", { name: "Images (2)" })).toBeVisible();
-  // The video is on its own tab, and the images stay as they were while it's shown.
   await page.getByRole("tab", { name: "Video" }).click();
   await expect.element(page.getByRole("button", { name: "Choose video" })).toBeVisible();
   await page.getByRole("tab", { name: /^Images/ }).click();
@@ -197,7 +193,6 @@ test("throws to a Landing Spot already on the Map, from another floor too", asyn
 
   await page.getByRole("button", { name: "Show the Radar below" }).click();
   await radarShown();
-  // On the Radar below, Window shows faded where it is above.
   await expect.element(page.getByRole("img", { name: "Window, on Upper" })).toBeVisible();
   await clickRadar(0.4, 0.6);
   await page.getByLabelText("Name", { exact: true }).fill("Window from top mid");

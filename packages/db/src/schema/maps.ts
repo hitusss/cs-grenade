@@ -17,7 +17,6 @@ export const map = pgTable(
   (table) => [uniqueIndex("map_name_unique").on(sql`lower(${table.name})`)],
 );
 
-/** A top-down image of a Map, or of one floor of it. `sortOrder` 0 is the uppermost. */
 export const radar = pgTable(
   "radar",
   {

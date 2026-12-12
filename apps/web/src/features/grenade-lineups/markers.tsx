@@ -5,7 +5,6 @@ import { MapMarker } from "@/features/maps/map-marker";
 import { cn } from "@/lib/utils";
 import { GrenadeIcon } from "./grenade-icon";
 
-/** A Landing Spot: the Grenade's icon in a circle. */
 export function LandingSpotMarker({
   point,
   grenade,
@@ -18,7 +17,6 @@ export function LandingSpotMarker({
   grenade: Grenade;
   label: string;
   selected?: boolean;
-  /** For Landing Spots shown only for reference, such as while placing another. */
   faded?: boolean;
   onSelect?: () => void;
 }) {
@@ -41,10 +39,6 @@ export function LandingSpotMarker({
   );
 }
 
-/**
- * A Throw Position: a small circle. Several Grenade Lineups thrown from the same place
- * share one, showing how many, and choosing it lists them.
- */
 export function ThrowPositionMarker({
   point,
   label,
@@ -57,7 +51,6 @@ export function ThrowPositionMarker({
   label: string;
   selected?: boolean;
   onSelect?: () => void;
-  /** The Grenade Lineups thrown from here, when there are several. */
   grenadeLineups?: ReadonlyArray<{
     readonly id: string;
     readonly name: string;
@@ -98,7 +91,6 @@ export function ThrowPositionMarker({
           : undefined
       }
       zIndexOffset={500}
-      // The circle is small, so the button around it is bigger, to be easy to hit.
       className="group size-6 rounded-full"
     >
       <span

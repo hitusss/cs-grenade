@@ -11,7 +11,6 @@ export const routeToZeroCache = (
   if (request.method !== "GET" || request.headers.get("upgrade")?.toLowerCase() !== "websocket") {
     return new Response("Expected a WebSocket upgrade", { status: 426 });
   }
-  // zero-cache forwards the connection's cookies with every mutation, so only the app may connect.
   if (request.headers.get("origin") !== appOrigin) {
     return new Response("Unexpected Origin", { status: 403 });
   }

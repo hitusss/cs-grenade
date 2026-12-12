@@ -21,7 +21,6 @@ type Editing =
       readonly fields: GrenadeLineupFields;
     };
 
-/** What a Map shows once a Grenade Lineup is saved: it, with its Landing Spot selected. */
 export interface SavedGrenadeLineupView {
   readonly radar: string | undefined;
   readonly grenade: Grenade;
@@ -30,10 +29,6 @@ export interface SavedGrenadeLineupView {
   readonly grenadeLineup: string;
 }
 
-/**
- * Adds and edits a Map's Grenade Lineups, in a dialog to render as `dialog`. Once one is
- * saved, `onSaved` gets what to show so it's in view, the filter allowing.
- */
 export function useGrenadeLineupEditor({
   radars,
   landingSpots,
@@ -41,7 +36,6 @@ export function useGrenadeLineupEditor({
   onSaved,
 }: {
   radars: ReadonlyArray<ViewedRadar>;
-  /** The Landing Spots already on the Map. */
   landingSpots: ReadonlyArray<LandingSpot>;
   filter: GrenadeLineupFilter;
   onSaved: (view: SavedGrenadeLineupView) => void;
@@ -51,12 +45,12 @@ export function useGrenadeLineupEditor({
 
   const save = async (current: Editing, draft: GrenadeLineupDraft) => {
     const id = current.mode === "edit" ? current.grenadeLineupId : crypto.randomUUID();
-    const refused = await mutateConfirmed(
+    const saved = await mutateConfirmed(
       current.mode === "edit"
         ? mutators.grenadeLineups.update({ id, ...draft })
         : mutators.grenadeLineups.create({ id, ...draft }),
     );
-    if (refused !== undefined) return refused;
+    if (saved.refused !== undefined) return saved;
     setEditing(undefined);
     const chosen = draft.landingSpot;
     onSaved({
@@ -69,7 +63,7 @@ export function useGrenadeLineupEditor({
       landingSpot: chosen.id,
       grenadeLineup: id,
     });
-    return undefined;
+    return saved;
   };
 
   const dialog = (
@@ -84,7 +78,10 @@ export function useGrenadeLineupEditor({
       initial={editing?.fields ?? emptyGrenadeLineupFields(filter)}
       radars={radars}
       landingSpots={landingSpots}
-      onSave={async (draft) => (editing === undefined ? undefined : save(editing, draft))}
+      onSave={(draft) => {
+        if (editing === undefined) throw new Error("No Grenade Lineup is being edited");
+        return save(editing, draft);
+      }}
     />
   );
 

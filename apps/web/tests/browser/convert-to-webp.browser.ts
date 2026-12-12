@@ -9,7 +9,6 @@ import { convertToWebp, type ImageKind } from "@/features/media/convert-to-webp"
 const draw = async (width: number, height: number, type: string) => {
   const canvas = new OffscreenCanvas(width, height);
   const context = canvas.getContext("2d")!;
-  // Hard edges and a transparent area, the way Radars look.
   context.fillStyle = "#23314a";
   context.fillRect(0, 0, width / 2, height);
   context.fillStyle = "#f08c00";

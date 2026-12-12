@@ -107,7 +107,6 @@ test(
     const stats = yield* request(`${url}/api/sync/statz`);
     expect(stats.status).toBe(404);
 
-    // The first connection starts the container and waits for the initial replica sync.
     yield* openWebSocket(`${url.replace(/^http/, "ws")}/api/sync/v57/connect`).pipe(
       Effect.timeout("150 seconds"),
     );

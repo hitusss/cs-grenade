@@ -55,7 +55,6 @@ const discordUser = (name: string) => {
   });
 };
 
-/** Signs up through the real OAuth flow and returns where Better Auth redirects. */
 const joinAs = async (name: string, admission: Admission): Promise<URL> => {
   discordUser(name);
   const signIn = await auth.handler(

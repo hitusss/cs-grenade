@@ -2,7 +2,6 @@ import type { RadarPoint } from "@cs-grenade/contracts/maps";
 
 import { createContext, useContext } from "react";
 
-/** Every Radar is laid out this many units wide, so switching Radars keeps the view. */
 export const radarWidth = 1024;
 
 export interface RadarSpace {
@@ -26,7 +25,6 @@ export const latLngOf = (space: RadarSpace, point: RadarPoint): [number, number]
   space.width * point.x,
 ];
 
-/** The point at `lat`/`lng`, or `undefined` when it's off the Radar. */
 export const radarPointOf = (
   space: RadarSpace,
   latLng: { readonly lat: number; readonly lng: number },
@@ -36,7 +34,6 @@ export const radarPointOf = (
   return x < 0 || x > 1 || y < 0 || y > 1 ? undefined : { x, y };
 };
 
-/** The Radar shown, for the overlays drawn on it. */
 export const RadarSpaceContext = createContext<RadarSpace | undefined>(undefined);
 
 export const useRadarSpaceContext = (): RadarSpace => {

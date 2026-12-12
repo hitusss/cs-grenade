@@ -15,11 +15,6 @@ import { acceptedImages, conversionErrorMessage, convertToWebp } from "./convert
 import { formatBytes } from "./format-bytes";
 import { picked, usePreviewUrl, type MediaChoice } from "./media-choice";
 
-/**
- * Picks a JPEG, PNG or WebP and converts it to WebP right away, so the preview shows
- * what will be uploaded and size problems show before saving. `onConvertingChange`
- * tells the form while a conversion runs, so it can't save the image being replaced.
- */
 export function ImagePicker({
   kind,
   label,
@@ -45,8 +40,6 @@ export function ImagePicker({
   const [converting, setConverting] = useState(false);
   const [error, setError] = useState<string>();
 
-  // A conversion still running when the picker goes away, with its Radar or its form,
-  // is stopped and its result dropped, so it can't land on another field.
   useEffect(() => () => conversion.current?.abort(), []);
 
   useEffect(() => {

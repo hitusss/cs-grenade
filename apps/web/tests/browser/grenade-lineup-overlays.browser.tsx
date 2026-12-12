@@ -84,7 +84,6 @@ const landingSpots = [
   ]),
   landingSpotWith("Jungle", "upper", [grenadeLineup("ct-flash", "flash", "ct")]),
   landingSpotWith("Ramp", "lower", [grenadeLineup("lower-smoke", "smoke", "t")]),
-  // Two thrown from the same place, one from elsewhere.
   landingSpotWith("Stairs", "upper", [
     grenadeLineup("stairs-a", "molotov", "t", 0.6),
     grenadeLineup("stairs-b", "molotov", "ct", 0.6),
@@ -154,14 +153,12 @@ test("filters by Side and Grenade, in order, starting from Any Side and Smoke", 
 
   await expect.element(landingSpot("Window")).toHaveAccessibleName("Window, 4 Grenade Lineups");
   await expect.element(landingSpot("Jungle")).not.toBeInTheDocument();
-  // Ramp is on the Radar below.
   await expect.element(landingSpot("Ramp")).not.toBeInTheDocument();
 
   await page.getByRole("button", { name: "Flash" }).click();
   await expect.element(landingSpot("Jungle")).toBeVisible();
   await expect.element(landingSpot("Window")).not.toBeInTheDocument();
 
-  // T shows Grenade Lineups for T and for either Side.
   await page.getByRole("button", { name: "Smoke" }).click();
   await page.getByRole("button", { name: "T", exact: true }).click();
   await expect.element(landingSpot("Window")).toHaveAccessibleName("Window, 3 Grenade Lineups");
@@ -181,7 +178,6 @@ test("selecting a Landing Spot shows only it and its Throw Positions, which open
   await throwPosition("Grenade Lineup any-smoke").click();
   expect(onOpenGrenadeLineup).toHaveBeenCalledWith("any-smoke");
 
-  // Selecting it again shows every Landing Spot again.
   await landingSpot("Window").click();
   await expect.element(throwPosition("Grenade Lineup t-smoke")).not.toBeInTheDocument();
   await expect.poll(lines).toBe(0);
@@ -193,14 +189,12 @@ test("a Landing Spot's Throw Positions on other Radars show there, with it faded
   await expect.element(throwPosition("Grenade Lineup t-smoke")).toBeVisible();
   await expect.element(throwPosition("Grenade Lineup from-below")).not.toBeInTheDocument();
 
-  // It stays selected on the Radar below, where only the Throw Position there shows.
   await page.getByRole("button", { name: "Show the Radar below" }).click();
   await expect.element(throwPosition("Grenade Lineup from-below")).toBeVisible();
   await expect.element(throwPosition("Grenade Lineup t-smoke")).not.toBeInTheDocument();
   await expect.element(landingSpot("Ramp")).not.toBeInTheDocument();
   await expect.poll(lines).toBe(1);
 
-  // Selecting the faded Landing Spot goes back to its own Radar.
   await page.getByRole("button", { name: "Window, on Upper" }).click();
   await expect.element(throwPosition("Grenade Lineup t-smoke")).toBeVisible();
 });
@@ -230,6 +224,5 @@ test("Grenade Lineups thrown from the same place share a Throw Position listing 
   await list.getByRole("button", { name: "Grenade Lineup stairs-b" }).click();
   expect(onOpenGrenadeLineup).toHaveBeenCalledWith("stairs-b");
   await expect.element(list).not.toBeInTheDocument();
-  // Choosing on the Radar beneath the list didn't close the Landing Spot.
   await expect.element(landingSpot("Stairs")).toHaveAttribute("aria-pressed", "true");
 });

@@ -1,4 +1,5 @@
 import type { ReactElement } from "react";
+import type { ServerOutcome } from "@/features/sync/use-mutate";
 
 import { useForm } from "@tanstack/react-form";
 import * as Cause from "effect/Cause";
@@ -43,12 +44,6 @@ export interface SavedMap {
 
 const validator = Schema.toStandardSchemaV1(MapFields);
 
-/**
- * Creates or edits a Map. Images are converted to WebP when picked and uploaded on
- * save; `onSave` then stores the Map and resolves to an error message if it couldn't.
- * It should wait for the server, which alone checks the uploads, so a refusal shows
- * here with the form still filled in.
- */
 export function MapFormDialog({
   title,
   description,
@@ -62,7 +57,7 @@ export function MapFormDialog({
   submitLabel: string;
   trigger: ReactElement;
   initial: () => MapFields;
-  onSave: (map: SavedMap) => Promise<string | undefined>;
+  onSave: (map: SavedMap) => Promise<ServerOutcome>;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -73,16 +68,15 @@ export function MapFormDialog({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
-        {/* Mounted only while open, so each opening starts from `initial`. */}
         {open && (
           <MapForm
             initial={initial()}
             submitLabel={submitLabel}
             onCancel={() => setOpen(false)}
             onSave={async (map) => {
-              const error = await onSave(map);
-              if (error === undefined) setOpen(false);
-              return error;
+              const saved = await onSave(map);
+              if (saved.refused === undefined) setOpen(false);
+              return saved;
             }}
           />
         )}
@@ -100,10 +94,9 @@ function MapForm({
   initial: MapFields;
   submitLabel: string;
   onCancel: () => void;
-  onSave: (map: SavedMap) => Promise<string | undefined>;
+  onSave: (map: SavedMap) => Promise<ServerOutcome>;
 }) {
   const [saveError, setSaveError] = useState<string>();
-  // Images still converting. Until they finish, the fields hold the images they replace.
   const [converting, setConverting] = useState(0);
   const onConvertingChange = useCallback(
     (started: boolean) => setConverting((count) => count + (started ? 1 : -1)),
@@ -123,7 +116,7 @@ function MapForm({
             : "Could not upload the images. Try again.",
         );
       }
-      setSaveError(await onSave(exit.value));
+      setSaveError((await onSave(exit.value)).refused);
     },
   });
 

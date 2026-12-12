@@ -9,10 +9,6 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { cn } from "@/lib/utils";
 import { latLngOf, useRadarSpaceContext } from "./radar-space";
 
-/**
- * A Leaflet marker whose content is React. Leaflet places an empty element at the
- * point; the content renders into it, centered on the point.
- */
 export function MarkerOverlay({
   point,
   label,
@@ -36,7 +32,6 @@ export function MarkerOverlay({
       icon: L.divIcon({ html: container, className: "", iconSize: undefined }),
       // The button inside takes the focus and the keys; Leaflet's own would be a second stop.
       keyboard: false,
-      // Interactive, so a click on it isn't also a click on the Radar beneath.
       interactive,
     });
     marker.current = created;
@@ -69,7 +64,6 @@ export function MarkerOverlay({
           aria-label={label}
           title={label}
           className={buttonClassName}
-          // A click on it isn't also a click on the Radar beneath.
           onClick={(event) => event.stopPropagation()}
         >
           {children}
@@ -106,7 +100,6 @@ export function MarkerOverlay({
   );
 }
 
-/** A dashed line between two points, such as a Throw Position and its Landing Spot. */
 export function LineOverlay({ from, to, className }: MapLineProps) {
   const map = useMap();
   const space = useRadarSpaceContext();
@@ -123,8 +116,6 @@ export function LineOverlay({ from, to, className }: MapLineProps) {
         interactive: false,
         weight: 2,
         dashArray: "6 6",
-        // Leaflet writes colors as SVG attributes, which can't use CSS variables, so the
-        // color comes from a class instead.
         className: cn("stroke-primary", className),
       },
     );

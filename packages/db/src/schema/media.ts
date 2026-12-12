@@ -5,11 +5,6 @@ import { index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 import { user } from "./auth.ts";
 
-/**
- * An uploaded file, stored in R2 under `media/<id>`. It's attached once the Map or
- * other thing using it is saved, and detached when that stops using it. Unattached
- * media are deleted after a while.
- */
 export const media = pgTable(
   "media",
   {

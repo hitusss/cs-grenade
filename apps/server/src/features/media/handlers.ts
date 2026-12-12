@@ -33,7 +33,6 @@ const signedInUser = Effect.fnUntraced(function* (request: HttpServerRequest.Htt
   return userID.value;
 });
 
-/** Uploads a file of `kind`, following that kind's rules. It's unused until saved with something. */
 export const upload = Effect.fn("media.upload")(function* (
   request: HttpServerRequest.HttpServerRequest,
   kind: MediaKind,
@@ -61,13 +60,11 @@ export const upload = Effect.fn("media.upload")(function* (
 const isMediaId = Schema.is(MediaId);
 
 const servingHeaders = {
-  // A Media id always points to the same bytes; a new upload gets a new id.
   "cache-control": "private, max-age=31536000, immutable",
   "x-content-type-options": "nosniff",
   "accept-ranges": "bytes",
 };
 
-/** The file, or the part of it asked for. */
 const mediaResponse = (
   media: StoredMedia,
   wanted: RangeRequest,
@@ -89,7 +86,6 @@ const mediaResponse = (
   });
 };
 
-/** Says the part asked for is past the end, giving the file's size, read only then. */
 const unsatisfiableResponse = Effect.fnUntraced(function* (key: string) {
   const info = yield* (yield* MediaStore).head(key);
   if (Option.isNone(info)) return yield* new MediaNotFound();
@@ -99,11 +95,6 @@ const unsatisfiableResponse = Effect.fnUntraced(function* (key: string) {
   });
 });
 
-/**
- * Serves media to the Members its kind lets see it, and an unused upload only to its
- * uploader. To everyone else, it looks like it doesn't exist. Asked for a part of the
- * file, as browsers do to play and seek videos, it serves only that part.
- */
 export const download = Effect.fn("media.download")(function* (
   request: HttpServerRequest.HttpServerRequest,
   mediaId: string,

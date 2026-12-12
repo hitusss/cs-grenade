@@ -7,7 +7,6 @@ import { Grenade, Side } from "@cs-grenade/contracts/grenade-lineups";
 import { MapBreadcrumb } from "@/features/maps/map-breadcrumb";
 import { MapPage, type MapPageView } from "@/features/maps/map-page";
 
-/** A shared link with a value that no longer makes sense falls back to the default. */
 const lenient = <S extends Schema.Top>(schema: S) =>
   Schema.optional(schema.pipe(Schema.catchDecoding(() => Effect.succeedNone)));
 
@@ -37,7 +36,6 @@ function MapRoute() {
       onViewChange={(change: MapPageView) =>
         void navigate({
           search: (search) => ({ ...search, ...change }),
-          // Opening a guide is a step back can undo; the rest only adjusts the view.
           replace: change.grenadeLineup === undefined,
         })
       }

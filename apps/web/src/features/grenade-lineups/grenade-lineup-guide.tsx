@@ -33,10 +33,6 @@ import { formatAirTime, grenadeLabels, mouseButtonLabels, movementOf, sideLabels
 import { ImageGallery, VideoPlayer } from "./media-gallery";
 import { MediaTab, MediaTabsList, type MediaTabValue } from "./media-tabs";
 
-/**
- * The guide to throwing a Grenade Lineup: its images and video, how to throw, and its
- * description. Members who can change it edit or delete it from here.
- */
 export function GrenadeLineupGuide({
   grenadeLineupId,
   onClose,
@@ -95,8 +91,6 @@ function GuideContent({
     .join(" · ");
   const imageIds = grenadeLineup.images.map((image) => image.mediaId);
   const video = grenadeLineup.videoMediaId;
-  // Media can arrive a moment after the Grenade Lineup, such as right after it's saved,
-  // so the tab shown follows what's there until the Member picks one.
   const tab: MediaTabValue =
     chosenTab === "video" && video !== null
       ? "video"
@@ -131,7 +125,6 @@ function GuideContent({
           {error}
         </p>
       )}
-      {/* The switch sits above both columns, so the media and the details start level. */}
       <Tabs
         value={tab}
         onValueChange={(next: MediaTabValue) => setChosenTab(next)}
@@ -199,11 +192,11 @@ function GuideContent({
                     variant="destructive"
                     onClick={async () => {
                       setDeleting(true);
-                      const failed = await mutateConfirmed(
+                      const { refused } = await mutateConfirmed(
                         mutators.grenadeLineups.delete({ id: grenadeLineup.id }),
                       );
                       setDeleting(false);
-                      if (failed === undefined) onClose();
+                      if (refused === undefined) onClose();
                     }}
                   >
                     Delete Grenade Lineup

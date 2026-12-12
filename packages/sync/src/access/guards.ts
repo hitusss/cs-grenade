@@ -7,10 +7,7 @@ import { can } from "./access.ts";
 export const readable = (ctx: SyncContext, ...anyOf: ReadonlyArray<Permission>): boolean =>
   ctx.location === "client" || anyOf.some((permission) => can(ctx.access, permission));
 
-/**
- * Matches no rows, since primary keys are never null. (An empty `or()` would
- * too, but it compiles to invalid SQL when a query runs against Postgres.)
- */
+/** Zero compiles an empty `or()` to invalid SQL. */
 export const nothing = {
   role: () => zql.role.where("id", "IS", null),
   user: () => zql.user.where("id", "IS", null),

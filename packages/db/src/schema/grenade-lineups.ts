@@ -16,10 +16,6 @@ import { timestamps } from "./columns.ts";
 import { radar } from "./maps.ts";
 import { media } from "./media.ts";
 
-/**
- * Where grenades are meant to end up, shared by every Grenade Lineup that lands there.
- * `x` and `y` are fractions of the Radar's width and height, from its top left corner.
- */
 export const landingSpot = pgTable(
   "landing_spot",
   {
@@ -39,11 +35,6 @@ export const landingSpot = pgTable(
   ],
 );
 
-/**
- * A repeatable way to throw a grenade from a Throw Position to a Landing Spot. The
- * Throw Position is its own, on any Radar of the Landing Spot's Map, such as a floor
- * above it.
- */
 export const grenadeLineup = pgTable(
   "grenade_lineup",
   {
@@ -54,8 +45,6 @@ export const grenadeLineup = pgTable(
     name: text("name").notNull(),
     grenade: text("grenade").$type<Grenade>().notNull(),
     side: text("side").$type<Side>().notNull(),
-    // Not cascaded: the Grenade Lineup would go, and leave its Landing Spot, on another
-    // Radar, behind. Deleting the whole Map still cascades to it through the Landing Spot.
     throwRadarId: text("throw_radar_id")
       .notNull()
       .references(() => radar.id),
@@ -64,11 +53,8 @@ export const grenadeLineup = pgTable(
     mouseButton: text("mouse_button").$type<MouseButton>().notNull(),
     jumpThrow: boolean("jump_throw").notNull(),
     movement: text("movement").$type<Movement>().notNull(),
-    /** The movement in the player's own words, with `other` only. */
     otherMovement: text("other_movement"),
-    /** Seconds from the throw until the grenade lands. */
     airTime: doublePrecision("air_time"),
-    /** Markdown. */
     description: text("description"),
     videoMediaId: text("video_media_id").references(() => media.id),
     createdById: text("created_by_id").references(() => user.id, { onDelete: "set null" }),
@@ -93,7 +79,6 @@ export const grenadeLineup = pgTable(
   ],
 );
 
-/** The images of a Grenade Lineup, shown by `sortOrder`. */
 export const grenadeLineupImage = pgTable(
   "grenade_lineup_image",
   {

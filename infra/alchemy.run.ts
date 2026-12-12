@@ -29,8 +29,6 @@ export default Alchemy.Stack(
   Effect.gen(function* () {
     const { stage } = yield* Alchemy.Stack;
     const local = yield* isLocalRun;
-    // The site's public origin. The Server and Zero need it before the site
-    // exists, so it comes from config rather than the Website's `url`.
     const publicUrl = yield* Config.URL("BETTER_AUTH_URL");
     const appUrl = publicUrl.origin;
 

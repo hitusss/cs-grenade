@@ -26,7 +26,6 @@ interface Request {
   readonly args: ReadonlyJSONValue | undefined;
 }
 
-/** Media the next mutation's Member uploads first, the way the browser uploads before saving. */
 let toUpload: Array<{ readonly id: string; readonly kind: MediaKind }> = [];
 
 const upload = (kind: MediaKind) => {

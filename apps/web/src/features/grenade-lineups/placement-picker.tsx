@@ -23,11 +23,6 @@ const instructions: Record<Step, string> = {
     "Click where the player stands to throw. Switch Radars to throw from another floor.",
 };
 
-/**
- * Places a Grenade Lineup on a Map: first its Landing Spot, picked from those already on
- * the Map or added, then its Throw Position, on any of the Map's Radars. Away from its
- * own Radar, the Landing Spot shows faded, as a guide to where it is below or above.
- */
 export function PlacementPicker({
   radars,
   landingSpots,
@@ -39,7 +34,6 @@ export function PlacementPicker({
   onThrowPositionChange,
 }: {
   radars: ReadonlyArray<ViewedRadar>;
-  /** The Landing Spots already on the Map. */
   landingSpots: ReadonlyArray<LandingSpot>;
   grenade: Grenade;
   landingSpot: LandingSpotField | null;
@@ -62,7 +56,6 @@ export function PlacementPicker({
   const pick = (pickedRadarId: string, point: RadarPoint) => {
     if (step === "landingSpot") {
       return chooseLandingSpot({
-        // A Landing Spot added in this form keeps its id and name when it's moved.
         _tag: "New",
         id: landingSpot?._tag === "New" ? landingSpot.id : crypto.randomUUID(),
         name: landingSpot?._tag === "New" ? landingSpot.name : "",

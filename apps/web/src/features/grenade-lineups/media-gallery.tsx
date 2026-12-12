@@ -7,11 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
-/**
- * A Grenade Lineup's images, one large at a time, with thumbnails of all of them below.
- * The arrow keys move between them while the gallery has focus. Clicking the large one
- * shows it as big as the screen allows.
- */
 export function ImageGallery({
   mediaIds,
   title,
@@ -139,7 +134,6 @@ export function ImageGallery({
   );
 }
 
-/** A Grenade Lineup's video, streamed as it plays. */
 export function VideoPlayer({ mediaId, title }: { mediaId: MediaId; title: string }) {
   return (
     <video

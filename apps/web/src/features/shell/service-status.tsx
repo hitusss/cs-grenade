@@ -28,7 +28,6 @@ const dotColors = {
   down: "bg-destructive",
 } satisfies Record<Tone, string>;
 
-/** Badges for whether the API and sync are reachable, with the details in a tooltip. */
 export function ServiceStatus() {
   const api = apiStates[useApiStatus()];
   const sync = syncStates[useSyncStatus()];

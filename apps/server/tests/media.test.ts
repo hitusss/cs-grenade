@@ -30,7 +30,6 @@ const webp = (size = 64) => {
   return bytes;
 };
 const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
-/** An MP4's `ftyp` box, then bytes counting up, so a part of it shows where it's from. */
 const mp4 = (size = 64) => {
   const bytes = Uint8Array.from({ length: size }, (_, index) => index % 256);
   bytes.set([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70], 0);
@@ -45,7 +44,6 @@ const request = HttpServerRequest.fromWeb(new Request("http://server.test/api/me
 const requestFor = (range: string) =>
   HttpServerRequest.fromWeb(new Request("http://server.test/api/media", { headers: { range } }));
 
-/** R2 and the `media` table, kept in memory. */
 const memoryMedia = () => {
   const files = new Map<string, { bytes: Uint8Array; contentType: string }>();
   const rows = new Map<string, MediaRecord & { readonly createdAt: number }>();
@@ -103,7 +101,6 @@ const memoryMedia = () => {
         return ids;
       }),
   });
-  /** What saving a Map with this media does. */
   const attach = (id: string) => rows.set(id, { ...rows.get(id)!, attached: true });
   return { files, rows, attach, layer: Layer.succeed(MediaRecords, records), store };
 };
@@ -171,6 +168,47 @@ describe("uploading media", () => {
       expect(media.files.size).toBe(0);
       expect(media.rows.size).toBe(0);
     }),
+  );
+
+  it.effect("refuses SVG, since it can carry scripts", () =>
+    Effect.gen(function* () {
+      const media = memoryMedia();
+      const svg = new TextEncoder().encode(
+        '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
+      );
+      for (const kind of ["mapLogo", "radar", "grenadeLineupImage"] as const) {
+        expect(yield* uploadAs("author", [mapper, author], kind, svg, media)).toBe(
+          "UnsupportedMediaType",
+        );
+      }
+      expect(media.files.size).toBe(0);
+    }),
+  );
+
+  it.effect(
+    "records an upload before storing its file, so a failed store still gets cleaned up",
+    () =>
+      Effect.gen(function* () {
+        const media = memoryMedia();
+        const failingStore: MediaStoreService = {
+          ...media.store,
+          put: () => Effect.die(new Error("R2 is down")),
+        };
+        const exit = yield* upload(request, "mapLogo", webp()).pipe(
+          Effect.provide(as("mapper", [mapper], { ...media, store: failingStore })),
+          Effect.exit,
+        );
+        expect(exit._tag).toBe("Failure");
+        expect(media.rows.size).toBe(1);
+        yield* TestClock.adjust("2 days");
+        expect(
+          yield* cleanUpUnusedMedia().pipe(
+            Effect.provide(media.layer),
+            Effect.provideService(MediaStore, media.store),
+          ),
+        ).toBe(1);
+        expect(media.rows.size).toBe(0);
+      }),
   );
 
   it.effect("limits each kind to its size: logos to 1 MiB and Radars to 10 MiB", () =>
@@ -246,7 +284,6 @@ describe("downloading media", () => {
 
       expect(yield* downloadAs(media, "player", id, [viewer])).toBeDefined();
       expect(yield* failure(downloadAs(media, undefined, id))).toBe("SignInRequired");
-      // Without View Maps, the logo looks like it doesn't exist.
       expect(yield* failure(downloadAs(media, "player", id))).toBe("MediaNotFound");
       expect(yield* failure(downloadAs(media, "player", "../secrets", [viewer]))).toBe(
         "MediaNotFound",
@@ -342,6 +379,29 @@ describe("cleaning up media", () => {
       expect([...media.rows.keys()].sort()).toEqual([used, recent].sort());
       expect(media.files.has(mediaKey(abandoned))).toBe(false);
       expect(media.files.has(mediaKey(used))).toBe(true);
+    }),
+  );
+
+  it.effect("forgets an upload before deleting its file, so a Map can't use a deleted file", () =>
+    Effect.gen(function* () {
+      const media = memoryMedia();
+      const id = yield* uploaded(media);
+      yield* TestClock.adjust("2 days");
+      const recordedWhenDeleted: Array<boolean> = [];
+      const exit = yield* cleanUpUnusedMedia().pipe(
+        Effect.provide(media.layer),
+        Effect.provideService(MediaStore, {
+          ...media.store,
+          delete: () =>
+            Effect.suspend(() => {
+              recordedWhenDeleted.push(media.rows.has(id));
+              return Effect.die(new Error("R2 is down"));
+            }),
+        }),
+        Effect.exit,
+      );
+      expect(exit._tag).toBe("Failure");
+      expect(recordedWhenDeleted).toEqual([false]);
     }),
   );
 

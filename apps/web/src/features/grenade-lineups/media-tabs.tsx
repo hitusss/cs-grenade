@@ -5,7 +5,6 @@ import { cn } from "@/lib/utils";
 
 export type MediaTabValue = "images" | "video";
 
-/** The Images / Video switch of a Grenade Lineup, in its guide and its form. */
 export function MediaTabsList({ className, ...props }: ComponentProps<typeof TabsList>) {
   return <TabsList className={cn("h-8! rounded-md bg-secondary p-0", className)} {...props} />;
 }
@@ -16,7 +15,6 @@ export function MediaTab({
   children,
 }: {
   value: MediaTabValue;
-  /** How many there are, shown beside the label when there are any. */
   count?: number | undefined;
   children: ReactNode;
 }) {

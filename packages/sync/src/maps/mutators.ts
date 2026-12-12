@@ -54,8 +54,7 @@ const rejectDuplicateRadars = (radars: ReadonlyArray<RadarDraft>) => {
 };
 
 /**
- * Replaces a Map's Radars with `radars`, in that order. Radars missing from the list
- * are deleted. Zero's insert skips ids that exist, so ids of other Maps' Radars are refused.
+ * Zero's insert skips ids that exist, so ids of other Maps' Radars are refused.
  */
 const saveRadars = async (use: MediaUse, mapId: string, radars: ReadonlyArray<RadarDraft>) => {
   const { tx, now } = use;
@@ -73,7 +72,6 @@ const saveRadars = async (use: MediaUse, mapId: string, radars: ReadonlyArray<Ra
   const kept = new Map(existing.map((radar) => [radar.id, radar]));
   for (const radar of await tx.run(zql.radar.where("mapId", mapId))) {
     if (!radars.some((next) => next.id === radar.id)) {
-      // Grenade Lineups are placed on a Radar, so removing it would lose them unseen.
       if (
         (await tx.run(zql.landingSpot.where("radarId", radar.id).one())) !== undefined ||
         (await tx.run(zql.grenadeLineup.where("throwRadarId", radar.id).one())) !== undefined
@@ -165,7 +163,6 @@ export const mapMutators = {
         landingSpots.map((landingSpot) => landingSpot.id),
       ),
     );
-    // Deleting a Map takes its Grenade Lineups with it, so it needs deleting them too.
     if (
       ctx.location === "server" &&
       grenadeLineups.some(
@@ -176,8 +173,7 @@ export const mapMutators = {
       reject(`${map.name} has Grenade Lineups you can't delete.`);
     }
     // Postgres cascades to the Radars and what's on them, but Zero's client store needs
-    // them deleted too. Grenade Lineups go first: one can be thrown from a Radar other
-    // than its Landing Spot's.
+    // them deleted too.
     const use = { tx, ctx, now: Date.now() };
     for (const grenadeLineup of grenadeLineups) {
       await deleteGrenadeLineupKeepingLandingSpot(use, grenadeLineup);

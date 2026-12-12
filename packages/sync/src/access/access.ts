@@ -38,14 +38,12 @@ const implied: Partial<Record<Permission, ReadonlyArray<Permission>>> = {
   "map.create": ["map.read"],
   "map.update": ["map.read"],
   "map.delete": ["map.read"],
-  // Grenade Lineups sit on Maps, so seeing them means seeing the Maps too.
   "grenadeLineup.read": ["map.read"],
   "grenadeLineup.create": ["grenadeLineup.read"],
   "grenadeLineup.update": ["grenadeLineup.read"],
   "grenadeLineup.delete": ["grenadeLineup.read"],
 };
 
-/** The Permissions granted, with those they imply, and those those imply, and so on. */
 export const effectivePermissions = (granted: Iterable<Permission>): ReadonlySet<Permission> => {
   const held = new Set<Permission>();
   const add = (permission: Permission) => {

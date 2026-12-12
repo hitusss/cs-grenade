@@ -48,7 +48,6 @@ const viewer = vi.hoisted(() => ({
   permissions: [] as Array<string>,
 }));
 
-/** What Zero shows of the Grenade Lineup, set by the test. */
 const zero = vi.hoisted(() => {
   const listeners = new Set<() => void>();
   let shown: unknown;
@@ -115,7 +114,6 @@ test("shows where it lands, how to throw it, and its images, video and descripti
   await expect.element(page.getByRole("img", { name: "Image 3 of 3" })).toBeVisible();
   await expect.element(page.getByRole("button", { name: "Next image" })).toBeDisabled();
 
-  // The large image shows bigger, and moves between images there too.
   await page.getByRole("button", { name: "Enlarge image 3" }).click();
   const enlarged = page.getByRole("dialog", { name: "Awesome Mid Smoke" }).last();
   await expect.element(enlarged.getByRole("img", { name: "Image 3 of 3" })).toBeVisible();

@@ -1,5 +1,6 @@
 import type { LandingSpot } from "@cs-grenade/sync";
 import type { ViewedRadar } from "@/features/maps/map-view";
+import type { ServerOutcome } from "@/features/sync/use-mutate";
 
 import { useForm, useStore } from "@tanstack/react-form";
 import * as Cause from "effect/Cause";
@@ -57,12 +58,6 @@ import { PlacementPicker } from "./placement-picker";
 
 const validator = Schema.toStandardSchemaV1(GrenadeLineupFields);
 
-/**
- * Adds or edits a Grenade Lineup. Images and the video are converted when picked and
- * uploaded on save; `onSave` then stores it and resolves to an error message if it
- * couldn't. It should wait for the server, which alone checks the uploads, so a
- * refusal shows here with the form still filled in.
- */
 export function GrenadeLineupFormDialog({
   open,
   onOpenChange,
@@ -82,7 +77,7 @@ export function GrenadeLineupFormDialog({
   initial: GrenadeLineupFields;
   radars: ReadonlyArray<ViewedRadar>;
   landingSpots: ReadonlyArray<LandingSpot>;
-  onSave: (grenadeLineup: GrenadeLineupDraft) => Promise<string | undefined>;
+  onSave: (grenadeLineup: GrenadeLineupDraft) => Promise<ServerOutcome>;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -91,7 +86,6 @@ export function GrenadeLineupFormDialog({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
-        {/* Mounted only while open, so each opening starts from `initial`. */}
         {open && (
           <GrenadeLineupForm
             initial={initial}
@@ -123,10 +117,9 @@ function GrenadeLineupForm({
   landingSpots: ReadonlyArray<LandingSpot>;
   submitLabel: string;
   onCancel: () => void;
-  onSave: (grenadeLineup: GrenadeLineupDraft) => Promise<string | undefined>;
+  onSave: (grenadeLineup: GrenadeLineupDraft) => Promise<ServerOutcome>;
 }) {
   const [saveError, setSaveError] = useState<string>();
-  // Media still converting. Until they finish, the fields hold what they replace.
   const [converting, setConverting] = useState(0);
   const onConvertingChange = useCallback(
     (started: boolean) => setConverting((count) => count + (started ? 1 : -1)),
@@ -146,7 +139,7 @@ function GrenadeLineupForm({
             : "Could not upload the files. Try again.",
         );
       }
-      setSaveError(await onSave(exit.value));
+      setSaveError((await onSave(exit.value)).refused);
     },
   });
   const grenade = useStore(form.store, (state) => state.values.grenade);
@@ -398,7 +391,6 @@ function GrenadeLineupForm({
                     Video
                   </MediaTab>
                 </MediaTabsList>
-                {/* Kept mounted, so a conversion carries on while the other tab is shown. */}
                 <TabsContent value="images" keepMounted className="pt-2">
                   <form.Field name="media.images" mode="array">
                     {(field) => (

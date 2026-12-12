@@ -18,7 +18,6 @@ import {
 import { useAccess } from "@/features/access/access-provider";
 import { MapLogo } from "./map-logo";
 
-/** Maps, expandable to every Map, for Members who can view Maps. */
 export function NavMaps() {
   const access = useAccess();
   const matchRoute = useMatchRoute();

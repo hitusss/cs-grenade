@@ -8,10 +8,6 @@ export interface UsableInvite {
   readonly roleIds: ReadonlyArray<string>;
 }
 
-/**
- * An Invite works while it hasn't expired and its creator could still create
- * it: they hold Create Invites and could give every Role it grants.
- */
 export const findUsableInvite = async (
   db: QueryRunner,
   inviteId: string,

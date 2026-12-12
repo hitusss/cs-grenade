@@ -27,15 +27,14 @@ import "leaflet/dist/leaflet.css";
 const zoomSnap = 0.25;
 
 /**
- * The zoom that fits the whole Radar in view. (Leaflet's `getBoundsZoom` would clamp
- * it to the current zoom limits, which this sets.) In the simple CRS, zoom 0 draws one
+ * Leaflet's `getBoundsZoom` would clamp
+ * it to the current zoom limits, which this sets. In the simple CRS, zoom 0 draws one
  * unit per pixel and each level doubles that.
  */
 const fitZoomOf = (size: L.Point, space: RadarSpace) =>
   Math.floor(Math.log2(Math.min(size.x / space.width, size.y / space.height)) / zoomSnap) *
   zoomSnap;
 
-/** How far past the fitted view a Member can zoom in, in zoom levels (each doubles the scale). */
 const zoomInLevels = 5;
 
 export default function MapCanvas({
@@ -105,7 +104,6 @@ export default function MapCanvas({
   );
 }
 
-/** Reports clicks on the Radar shown as points on it. Clicks beside the Radar are ignored. */
 function usePick(
   map: L.Map | null,
   radarId: string | undefined,
@@ -127,7 +125,6 @@ function usePick(
   }, [map]);
 }
 
-/** Lays the Radar out once its image has loaded and its proportions are known. */
 function useRadarSpace(radar: ViewedRadar | undefined): RadarSpace | undefined {
   const [loaded, setLoaded] = useState<{ url: string; space: RadarSpace }>();
   const url = radar?.imageUrl;
@@ -147,15 +144,9 @@ function useRadarSpace(radar: ViewedRadar | undefined): RadarSpace | undefined {
       image.onload = null;
     };
   }, [url]);
-  // Keep the last layout while the next Radar loads, so the view doesn't jump.
   return loaded?.space;
 }
 
-/**
- * Fits the Radar in view once the container has a size, and again whenever the
- * container resizes, until the Member zooms or pans away from the fitted view.
- * Returns a function that fits it again on request.
- */
 function useFitRadar(map: L.Map | null, space: RadarSpace | undefined): () => void {
   const fittedShape = useRef<RadarSpace>(undefined);
   const fittedView = useRef<{ zoom: number; center: L.LatLng }>(undefined);
@@ -164,7 +155,6 @@ function useFitRadar(map: L.Map | null, space: RadarSpace | undefined): () => vo
     if (map === null || space === undefined) return;
     const size = map.getSize();
     if (size.x === 0 || size.y === 0) return;
-    // Centered at the zoom the limits are based on, rather than Leaflet's own rounding.
     map.setView(L.latLngBounds(boundsOf(space)).getCenter(), fitZoomOf(size, space), {
       animate: false,
     });
@@ -182,7 +172,6 @@ function useFitRadar(map: L.Map | null, space: RadarSpace | undefined): () => vo
         (map.getZoom() === view.zoom && map.getCenter().equals(view.center, 1e-6))
       );
     };
-    // Zoom limits follow the container, which changes with the window and the sidebar.
     const layout = () => {
       const refit = stillFitted();
       // Leaflet answers `moveend` by panning back inside the max bounds, animated. Firing

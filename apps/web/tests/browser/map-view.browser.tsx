@@ -33,12 +33,11 @@ function Harness() {
   return <MapView className="flex-1" radars={radars} />;
 }
 
-/** Leaflet loads lazily and the Radar's image before it shows, which can take a while. */
 const shown = (name: string) => expect.poll(shownRadar, { timeout: 5_000 }).toBe(name);
 
 const shownRadar = () => container.querySelector("img.leaflet-image-layer")?.getAttribute("alt");
 
-/** Leaflet ignores zoom requests while a zoom animates, as a Member clicking would see. */
+/** Leaflet ignores zoom requests while a zoom animates. */
 const afterZoom = () => new Promise((resolve) => setTimeout(resolve, 350));
 
 test("shows one Radar at a time, switching up and down", async () => {
@@ -67,7 +66,6 @@ test("zooms in and out within limits, and fits the Radar again", async () => {
   await afterZoom();
   await expect.element(zoomOut).toBeEnabled();
   const zoomIn = page.getByRole("button", { name: "Zoom in" });
-  // The limit is 5 levels past the fitted view, half a level per click.
   for (let i = 0; i < 10; i++) {
     await expect.element(zoomIn).toBeEnabled();
     await zoomIn.click();
@@ -89,7 +87,6 @@ test("keeps the Radar centered and fitted while the view resizes, until the Memb
       x: image().left + image().width / 2 - (view().left + view().width / 2),
       y: image().top + image().height / 2 - (view().top + view().height / 2),
     });
-    // The square Radar fills the view's height, rounded down to a quarter zoom level.
     await expect.poll(() => image().height).toBeGreaterThan(view().height / 2 ** 0.25);
     expect(image().height).toBeLessThanOrEqual(view().height);
     await afterZoom();
@@ -109,7 +106,6 @@ test("keeps the Radar centered and fitted while the view resizes, until the Memb
 
 const radarRect = () => container.querySelector("img.leaflet-image-layer")!.getBoundingClientRect();
 
-/** Where the center of `element` is on the Radar, as fractions of its size. */
 const fractionOf = (element: Element) => {
   const box = element.getBoundingClientRect();
   const image = radarRect();

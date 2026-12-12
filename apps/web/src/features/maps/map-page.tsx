@@ -37,15 +37,11 @@ import { MapFormDialog } from "./map-form-dialog";
 import { MapView } from "./map-view";
 import { NoMapAccess } from "./no-map-access";
 
-/** What the Map page shows, kept in its URL so it can be shared and reloaded. */
 export interface MapPageView {
-  /** The Radar shown. The uppermost when not set. */
   readonly radar?: string | undefined;
   readonly side?: Side | undefined;
   readonly grenade?: Grenade | undefined;
-  /** The Landing Spot selected, whose Throw Positions show. */
   readonly landingSpot?: string | undefined;
-  /** The Grenade Lineup whose guide is open. */
   readonly grenadeLineup?: string | undefined;
 }
 
@@ -78,8 +74,6 @@ export function MapPage({
     onSaved: onViewChange,
   });
   const navigate = useNavigate();
-  // The name of the Map being deleted. It disappears locally right away, but this page
-  // stays until the server agrees, so a refusal shows here instead of on the next page.
   const [deleting, setDeleting] = useState<string>();
   const [mapWidth, measureMap] = useWidth();
   const shownMapId = useRef<string | undefined>(mapId);
@@ -111,7 +105,6 @@ export function MapPage({
   const selectedLandingSpot = shownLandingSpots.find(
     (landingSpot) => landingSpot.id === view.landingSpot,
   );
-  // The other Radars its Grenade Lineups are thrown from, such as floors above.
   const otherThrowRadars = radars.filter(
     (radar) =>
       radar.id !== radarId &&
@@ -122,9 +115,7 @@ export function MapPage({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
-      {/* The breadcrumb shows the Map's logo and name. */}
       <h1 className="sr-only">{map.name}</h1>
-      {/* As wide as the Map, like its actions below it, so they line up with it. */}
       <div
         className="mx-auto flex w-full flex-col gap-4 empty:hidden"
         style={{ maxWidth: mapWidth }}
@@ -153,12 +144,7 @@ export function MapPage({
           </div>
         )}
       </div>
-      {/*
-        The largest square that fits the space left, at least 480px. That's the flex basis,
-        not a min-height: when the page's height is open, Chrome sizes `cqh` by the basis.
-      */}
       <div className="@container-size flex-[1_0_480px]">
-        {/* Isolated, so what floats over the Map stays under dialogs, like its own controls. */}
         <div ref={measureMap} className="relative isolate mx-auto w-[min(100cqw,100cqh)]">
           <MapView
             className="w-full"
@@ -238,10 +224,11 @@ export function MapPage({
                     variant="destructive"
                     onClick={async () => {
                       setDeleting(map.name);
-                      const failed = await mutateConfirmed(mutators.maps.delete({ id: map.id }));
+                      const { refused } = await mutateConfirmed(
+                        mutators.maps.delete({ id: map.id }),
+                      );
                       setDeleting(undefined);
-                      // Unless the Member has already moved on to another page.
-                      if (failed === undefined && shownMapId.current === map.id) {
+                      if (refused === undefined && shownMapId.current === map.id) {
                         void navigate({ to: "/maps" });
                       }
                     }}
@@ -269,7 +256,6 @@ export function MapPage({
   );
 }
 
-/** The width of the element given the returned ref, kept up to date as it resizes. */
 function useWidth(): [number | undefined, (element: HTMLElement | null) => () => void] {
   const [width, setWidth] = useState<number>();
   const measure = useCallback((element: HTMLElement | null) => {

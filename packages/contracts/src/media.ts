@@ -6,7 +6,6 @@ import * as HttpApiSchema from "effect/http-api/HttpApiSchema";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-/** Uploaded media, such as a Map's logo or a Radar, are stored under a random UUID. */
 export const MediaId = Schema.String.check(Schema.isUUID(4));
 export type MediaId = typeof MediaId.Type;
 
@@ -14,24 +13,13 @@ export const mediaUrl = (id: MediaId): string => `/api/media/${id}`;
 
 const mebibyte = 1024 * 1024;
 
-/**
- * File types the server stores. The browser converts images to WebP, and videos to MP4
- * with H.264 video and AAC audio, first.
- */
 export const storedTypes = ["image/webp", "video/mp4"] as const;
 export type StoredType = (typeof storedTypes)[number];
 
-/**
- * What one kind of media is for, and who may upload and see it. A feature that lets
- * Members add media declares a kind here; the media endpoints only follow these rules.
- */
 export interface MediaKindRules {
-  /** File types accepted, read from the file's first bytes. */
   readonly types: ReadonlyArray<StoredType>;
   readonly maxBytes: number;
-  /** Uploading needs any one of these. */
   readonly upload: ReadonlyArray<Permission>;
-  /** Seeing media once it's used needs this. Until then, only its uploader sees it. */
   readonly read: Permission;
 }
 
@@ -66,11 +54,9 @@ export const mediaKindRules: Record<MediaKind, MediaKindRules> = {
   },
 };
 
-/** Image types a Member may pick. The browser converts each to WebP before uploading. */
 export const imageTypes = ["image/jpeg", "image/png", "image/webp"] as const;
 export type ImageType = (typeof imageTypes)[number];
 
-/** Video types a Member may pick. The browser converts each to H.264 and AAC before uploading. */
 export const videoTypes = ["video/mp4"] as const;
 export type VideoType = (typeof videoTypes)[number];
 
@@ -98,22 +84,16 @@ const typeOf = (bytes: Uint8Array): Option.Option<ImageType | VideoType> =>
     )?.type,
   );
 
-/**
- * The file type, read from the file's first bytes rather than trusting the name or
- * the type the browser reports. SVG isn't accepted, since it can carry scripts.
- */
 export const imageTypeOf = (bytes: Uint8Array): Option.Option<ImageType> =>
   Option.filter(typeOf(bytes), (type): type is ImageType =>
     (imageTypes as ReadonlyArray<string>).includes(type),
   );
 
-/** Whether a file looks like an MP4, from its first bytes. Its codecs aren't checked. */
 export const videoTypeOf = (bytes: Uint8Array): Option.Option<VideoType> =>
   Option.filter(typeOf(bytes), (type): type is VideoType =>
     (videoTypes as ReadonlyArray<string>).includes(type),
   );
 
-/** The type the server stores `bytes` as, if it stores that type at all. */
 export const storedTypeOf = (bytes: Uint8Array): Option.Option<StoredType> =>
   Option.filter(typeOf(bytes), (type): type is StoredType =>
     (storedTypes as ReadonlyArray<string>).includes(type),

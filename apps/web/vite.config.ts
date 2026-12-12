@@ -17,7 +17,6 @@ export default defineConfig({
   environments: {
     ssr: {
       optimizeDeps: {
-        // Alchemy's worker reload can mix React instances when Vite discovers a new SSR dependency.
         noDiscovery: true,
         include: [
           "react",

@@ -9,9 +9,7 @@ export type AuthTransaction<Relations extends AnyRelations> = Parameters<
 
 /**
  * Better Auth creates a user and their account in one transaction, but its
- * database hooks only see its own adapter. Handing it a database whose
- * transactions are recorded lets the hooks write in that same transaction,
- * so a failed account insert also undoes what the hooks claimed.
+ * database hooks only see its own adapter.
  */
 export const trackAuthTransactions = <Relations extends AnyRelations>(
   database: NodePgDatabase<Relations>,

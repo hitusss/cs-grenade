@@ -18,7 +18,6 @@ import { expect, test } from "vite-plus/test";
 
 import { convertToMp4 } from "@/features/media/convert-to-mp4";
 
-/** A short video of `width` by `height`, with a second of stereo audio, made in the browser. */
 const makeVideo = async (options: {
   width: number;
   height: number;
@@ -61,7 +60,6 @@ const tracksOf = async (bytes: Uint8Array) => {
 
 const convert = (file: Blob) => Effect.runPromise(convertToMp4(file));
 
-/** Chromium encodes H.264 with OpenH264; a browser without it can only copy H.264. */
 const encodesH264 = await canEncodeVideo("avc");
 
 test.runIf(encodesH264)(

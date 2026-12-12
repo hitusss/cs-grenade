@@ -13,10 +13,6 @@ const grenadeIcons: Record<Grenade, string> = { smoke, flash, molotov, he };
 
 const sideIcons: Record<Side, string> = { any: anySide, ct: ctSide, t: tSide };
 
-/**
- * A Grenade's silhouette, in the current text color. The icon is used as a mask, so it
- * follows the color of whatever it sits on.
- */
 export function GrenadeIcon({ grenade, className }: { grenade: Grenade; className?: string }) {
   const mask = `url("${grenadeIcons[grenade]}") center / contain no-repeat`;
   return (
@@ -28,7 +24,6 @@ export function GrenadeIcon({ grenade, className }: { grenade: Grenade; classNam
   );
 }
 
-/** The emblem of a Side, or both halves for a Grenade Lineup either Side can throw. */
 export function SideIcon({ side, className }: { side: Side; className?: string }) {
   return (
     <img src={sideIcons[side]} alt="" className={cn("size-6 shrink-0 rounded-full", className)} />

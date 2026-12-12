@@ -27,7 +27,6 @@ export const movementLabels: Record<Movement, string> = {
   other: "Other",
 };
 
-/** How the player moves, in their own words with Other. */
 export const movementOf = (grenadeLineup: {
   readonly movement: Movement;
   readonly otherMovement: string | null;
@@ -36,6 +35,5 @@ export const movementOf = (grenadeLineup: {
     ? grenadeLineup.otherMovement
     : movementLabels[grenadeLineup.movement];
 
-/** Seconds, with one decimal at most, such as `1.5 s`. */
 export const formatAirTime = (seconds: number): string =>
   `${Number(seconds.toFixed(1)).toLocaleString("en")} s`;
