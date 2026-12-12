@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-const appHeading = /^CS-Grenade$/;
+const appHeading = /^Maps$/;
 const signInHeading = "Sign in to CS-Grenade";
 const sessionEndpoint = "**/api/auth/get-session";
 
@@ -49,7 +49,7 @@ test("signed-out visitors can start Discord sign-in without seeing the app", asy
   await expect(page).toHaveURL("https://discord.com/oauth2/authorize");
 });
 
-test("signed-in visitors see the app and can log out", async ({ page }) => {
+test("signed-in visitors land on Maps, see service status and can log out", async ({ page }) => {
   let signedIn = true;
   await page.route(sessionEndpoint, (route) =>
     route.fulfill({ json: signedIn ? { user, session } : null }),
@@ -62,8 +62,10 @@ test("signed-in visitors see the app and can log out", async ({ page }) => {
   await page.route("**/api/health", (route) => route.fulfill({ json: { status: "ok" } }));
 
   await page.goto("/");
+  await expect(page).toHaveURL(/\/maps$/);
   await expect(page.getByRole("heading", { name: appHeading })).toBeVisible();
-  await expect(page.getByText("API status: ok", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("API status: ok", { exact: true })).toBeVisible();
+  await expect(page.getByLabel(/^Sync status: /)).toBeVisible();
   await expect(page.getByRole("heading", { name: signInHeading })).toHaveCount(0);
   await page.getByRole("button", { name: /Alex Example/ }).click();
   await expect(page.getByRole("menuitem")).toHaveText(["Log out"]);

@@ -17,6 +17,7 @@ import { NavUser } from "@/features/auth/nav-user";
 import { NavMaps } from "@/features/maps/nav-maps";
 import { ModeToggle } from "@/features/theme/mode-toggle";
 import { NavSettings } from "./nav-settings";
+import { ServiceStatus } from "./service-status";
 
 export function AppSidebar({ user, ...props }: ComponentProps<typeof Sidebar> & { user: User }) {
   return (
@@ -36,6 +37,7 @@ export function AppSidebar({ user, ...props }: ComponentProps<typeof Sidebar> & 
         <NavSettings />
       </SidebarContent>
       <SidebarFooter className="mt-auto">
+        <ServiceStatus />
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
           <NavUser user={user} />
           <ModeToggle />
