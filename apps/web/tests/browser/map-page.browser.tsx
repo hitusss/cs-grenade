@@ -70,7 +70,10 @@ vi.mock("@tanstack/react-router", () => ({ useNavigate: () => navigate }));
 vi.mock("@/features/access/access-provider", () => ({
   useAccess: () => resolveAccess({ userID: "owner", ownerID: "owner", roles: [] }),
 }));
-vi.mock("@/features/maps/map-view", () => ({ MapView: () => <div>Radar</div> }));
+// Square, like the real MapView.
+vi.mock("@/features/maps/map-view", () => ({
+  MapView: () => <div className="aspect-square">Radar</div>,
+}));
 
 const container = document.body.appendChild(document.createElement("div"));
 const root = createRoot(container);

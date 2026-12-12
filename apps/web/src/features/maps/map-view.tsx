@@ -36,14 +36,15 @@ const MapCanvas = lazy(() => import("./map-canvas"));
 
 /**
  * A zoomable, pannable CS2 Map, one Radar at a time, with `overlays` such as Landing
- * Spots and Throw Positions drawn on top of the Radar shown.
+ * Spots and Throw Positions drawn on top of the Radar shown. It is always square, like a
+ * Radar, so give it a width and its height follows.
  */
 export function MapView({ className, ...props }: MapViewProps) {
   const fallback = <Skeleton className="absolute inset-0 rounded-none" />;
   return (
     <div
       className={cn(
-        "relative isolate min-h-80 overflow-hidden rounded-lg bg-neutral-800 dark:bg-neutral-900",
+        "relative isolate aspect-square overflow-hidden rounded-lg bg-neutral-800 dark:bg-neutral-900",
         className,
       )}
     >

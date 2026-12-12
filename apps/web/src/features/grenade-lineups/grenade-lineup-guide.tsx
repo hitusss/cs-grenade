@@ -21,6 +21,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -117,59 +118,14 @@ function GuideContent({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-4 pr-8">
-        <DialogHeader className="min-w-0 gap-2">
-          <DialogTitle className="text-2xl font-bold break-words sm:text-3xl">
-            {grenadeLineup.name}
-          </DialogTitle>
-          <DialogDescription className="text-sm font-medium text-foreground">
-            {subtitle}
-          </DialogDescription>
-        </DialogHeader>
-        {(canEdit || canDelete) && (
-          <div className="flex gap-2">
-            {canEdit && (
-              <Button
-                variant="outline"
-                onClick={() => onEdit(grenadeLineup.id, grenadeLineupFieldsOf(grenadeLineup))}
-              >
-                <PencilIcon /> Edit
-              </Button>
-            )}
-            {canDelete && (
-              <AlertDialog>
-                <AlertDialogTrigger render={<Button variant="destructive" />}>
-                  <TrashIcon /> Delete
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>Delete {grenadeLineup.name}?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      Its images and video are deleted with it. This can’t be undone.
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction
-                      variant="destructive"
-                      onClick={async () => {
-                        setDeleting(true);
-                        const failed = await mutateConfirmed(
-                          mutators.grenadeLineups.delete({ id: grenadeLineup.id }),
-                        );
-                        setDeleting(false);
-                        if (failed === undefined) onClose();
-                      }}
-                    >
-                      Delete Grenade Lineup
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
-            )}
-          </div>
-        )}
-      </div>
+      <DialogHeader className="min-w-0 gap-2 pr-8">
+        <DialogTitle className="text-2xl font-bold break-words sm:text-3xl">
+          {grenadeLineup.name}
+        </DialogTitle>
+        <DialogDescription className="text-sm font-medium text-foreground">
+          {subtitle}
+        </DialogDescription>
+      </DialogHeader>
       {error !== undefined && (
         <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {error}
@@ -215,6 +171,49 @@ function GuideContent({
           </div>
         </div>
       </Tabs>
+      {(canEdit || canDelete) && (
+        <DialogFooter>
+          {canEdit && (
+            <Button
+              variant="outline"
+              onClick={() => onEdit(grenadeLineup.id, grenadeLineupFieldsOf(grenadeLineup))}
+            >
+              <PencilIcon /> Edit
+            </Button>
+          )}
+          {canDelete && (
+            <AlertDialog>
+              <AlertDialogTrigger render={<Button variant="destructive" />}>
+                <TrashIcon /> Delete
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Delete {grenadeLineup.name}?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Its images and video are deleted with it. This can’t be undone.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction
+                    variant="destructive"
+                    onClick={async () => {
+                      setDeleting(true);
+                      const failed = await mutateConfirmed(
+                        mutators.grenadeLineups.delete({ id: grenadeLineup.id }),
+                      );
+                      setDeleting(false);
+                      if (failed === undefined) onClose();
+                    }}
+                  >
+                    Delete Grenade Lineup
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          )}
+        </DialogFooter>
+      )}
     </div>
   );
 }

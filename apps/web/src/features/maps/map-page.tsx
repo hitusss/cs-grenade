@@ -3,7 +3,7 @@ import type { Grenade, Side } from "@cs-grenade/contracts/grenade-lineups";
 import { useQuery } from "@rocicorp/zero/react";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowLeftIcon, PencilIcon, PlusIcon, TrashIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { mediaUrl } from "@cs-grenade/contracts/media";
 import { can, mutators, queries } from "@cs-grenade/sync";
@@ -81,6 +81,7 @@ export function MapPage({
   // The name of the Map being deleted. It disappears locally right away, but this page
   // stays until the server agrees, so a refusal shows here instead of on the next page.
   const [deleting, setDeleting] = useState<string>();
+  const [mapWidth, measureMap] = useWidth();
   const shownMapId = useRef<string | undefined>(mapId);
   useEffect(() => {
     shownMapId.current = mapId;
@@ -123,8 +124,84 @@ export function MapPage({
     <div className="flex min-h-0 flex-1 flex-col gap-4">
       {/* The breadcrumb shows the Map's logo and name. */}
       <h1 className="sr-only">{map.name}</h1>
+      {/* As wide as the Map, like its actions below it, so they line up with it. */}
+      <div
+        className="mx-auto flex w-full flex-col gap-4 empty:hidden"
+        style={{ maxWidth: mapWidth }}
+      >
+        {error !== undefined && (
+          <p
+            role="alert"
+            className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive"
+          >
+            {error}
+          </p>
+        )}
+        {showsGrenadeLineups && (
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <GrenadeLineupFilterBar
+              filter={filter}
+              onChange={(next) => onViewChange({ ...next, grenadeLineup: undefined })}
+            />
+            {can(access, "grenadeLineup.create") && (
+              <Button onClick={grenadeLineupEditor.add}>
+                <PlusIcon /> Add Grenade Lineup
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+      {/*
+        The largest square that fits the space left, at least 480px. That's the flex basis,
+        not a min-height: when the page's height is open, Chrome sizes `cqh` by the basis.
+      */}
+      <div className="@container-size flex-[1_0_480px]">
+        {/* Isolated, so what floats over the Map stays under dialogs, like its own controls. */}
+        <div ref={measureMap} className="relative isolate mx-auto w-[min(100cqw,100cqh)]">
+          <MapView
+            className="w-full"
+            radars={radars}
+            radarId={radarId}
+            onRadarChange={(radar) => onViewChange({ radar })}
+            onPick={
+              selectedLandingSpot === undefined
+                ? undefined
+                : () => onViewChange({ landingSpot: undefined })
+            }
+            overlays={(shownRadarId) => (
+              <GrenadeLineupOverlays
+                radarId={shownRadarId}
+                radars={radars}
+                landingSpots={shownLandingSpots}
+                filter={filter}
+                selectedLandingSpotId={selectedLandingSpot?.id}
+                onSelectLandingSpot={(landingSpot) => onViewChange({ landingSpot })}
+                onShowRadar={(radar) => onViewChange({ radar })}
+                onOpenGrenadeLineup={(grenadeLineup) => onViewChange({ grenadeLineup })}
+              />
+            )}
+          />
+          {selectedLandingSpot !== undefined && (
+            <div className="absolute bottom-3 left-3 z-1000 flex items-center gap-2">
+              <Button
+                variant="secondary"
+                size="lg"
+                className="shadow-md"
+                onClick={() => onViewChange({ landingSpot: undefined })}
+              >
+                <ArrowLeftIcon /> All Landing Spots
+              </Button>
+              <span className="rounded-md bg-black/70 px-2 py-1 text-xs text-white">
+                {selectedLandingSpot.name}: pick a Throw Position
+                {otherThrowRadars.length > 0 &&
+                  `, also on ${otherThrowRadars.map((radar) => radar.name).join(", ")}`}
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
       {(can(access, "map.update") || can(access, "map.delete")) && (
-        <div className="flex justify-end gap-2">
+        <div className="mx-auto flex w-full justify-end gap-2" style={{ maxWidth: mapWidth }}>
           {can(access, "map.update") && (
             <MapFormDialog
               title={`Edit ${map.name}`}
@@ -175,67 +252,6 @@ export function MapPage({
           )}
         </div>
       )}
-      {error !== undefined && (
-        <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {error}
-        </p>
-      )}
-      {showsGrenadeLineups && (
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <GrenadeLineupFilterBar
-            filter={filter}
-            onChange={(next) => onViewChange({ ...next, grenadeLineup: undefined })}
-          />
-          {can(access, "grenadeLineup.create") && (
-            <Button onClick={grenadeLineupEditor.add}>
-              <PlusIcon /> Add Grenade Lineup
-            </Button>
-          )}
-        </div>
-      )}
-      {/* Isolated, so what floats over the Map stays under dialogs, like its own controls. */}
-      <div className="relative isolate flex min-h-[480px] flex-1 flex-col">
-        <MapView
-          className="flex-1"
-          radars={radars}
-          radarId={radarId}
-          onRadarChange={(radar) => onViewChange({ radar })}
-          onPick={
-            selectedLandingSpot === undefined
-              ? undefined
-              : () => onViewChange({ landingSpot: undefined })
-          }
-          overlays={(shownRadarId) => (
-            <GrenadeLineupOverlays
-              radarId={shownRadarId}
-              radars={radars}
-              landingSpots={shownLandingSpots}
-              filter={filter}
-              selectedLandingSpotId={selectedLandingSpot?.id}
-              onSelectLandingSpot={(landingSpot) => onViewChange({ landingSpot })}
-              onShowRadar={(radar) => onViewChange({ radar })}
-              onOpenGrenadeLineup={(grenadeLineup) => onViewChange({ grenadeLineup })}
-            />
-          )}
-        />
-        {selectedLandingSpot !== undefined && (
-          <div className="absolute bottom-3 left-3 z-1000 flex items-center gap-2">
-            <Button
-              variant="secondary"
-              size="lg"
-              className="shadow-md"
-              onClick={() => onViewChange({ landingSpot: undefined })}
-            >
-              <ArrowLeftIcon /> All Landing Spots
-            </Button>
-            <span className="rounded-md bg-black/70 px-2 py-1 text-xs text-white">
-              {selectedLandingSpot.name}: pick a Throw Position
-              {otherThrowRadars.length > 0 &&
-                `, also on ${otherThrowRadars.map((radar) => radar.name).join(", ")}`}
-            </span>
-          </div>
-        )}
-      </div>
       {view.grenadeLineup !== undefined && showsGrenadeLineups && (
         <GrenadeLineupGuide
           grenadeLineupId={view.grenadeLineup}
@@ -249,4 +265,18 @@ export function MapPage({
       {grenadeLineupEditor.dialog}
     </div>
   );
+}
+
+/** The width of the element given the returned ref, kept up to date as it resizes. */
+function useWidth(): [number | undefined, (element: HTMLElement | null) => () => void] {
+  const [width, setWidth] = useState<number>();
+  const measure = useCallback((element: HTMLElement | null) => {
+    if (element === null) return () => {};
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry !== undefined) setWidth(entry.borderBoxSize[0]?.inlineSize);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  return [width, measure];
 }

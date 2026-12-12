@@ -9,6 +9,7 @@ import { useState } from "react";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { MapLine } from "@/features/maps/map-marker";
 import { MapView } from "@/features/maps/map-view";
+import { cn } from "@/lib/utils";
 import { LandingSpotMarker, ThrowPositionMarker } from "./markers";
 
 type Step = "landingSpot" | "throwPosition";
@@ -111,7 +112,7 @@ export function PlacementPicker({
         <p className="text-xs text-muted-foreground">{instructions[step]}</p>
       </div>
       <MapView
-        className={invalid ? "h-96 ring-2 ring-destructive" : "h-96"}
+        className={cn("mx-auto w-full max-w-md", invalid && "ring-2 ring-destructive")}
         radars={radars}
         radarId={radarId}
         onRadarChange={setRadarId}
