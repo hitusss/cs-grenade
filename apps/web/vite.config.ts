@@ -7,8 +7,13 @@ import { playwright } from "vite-plus/test/browser-playwright";
 
 export default defineConfig({
   resolve: { tsconfigPaths: true },
-  // jsquash loads its WebAssembly from a URL next to its module, which prebundling would break.
-  optimizeDeps: { exclude: ["@jsquash/webp"] },
+  optimizeDeps: {
+    // Scan every source file at startup. Without an index.html, Vite only finds a route's dependencies when the
+    // route first loads, and the re-optimization that follows can leave the page with two React instances.
+    entries: ["src/**/*.{ts,tsx}"],
+    // jsquash loads its WebAssembly from a URL next to its module, which prebundling would break.
+    exclude: ["@jsquash/webp"],
+  },
   environments: {
     ssr: {
       optimizeDeps: {
