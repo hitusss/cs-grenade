@@ -10,10 +10,12 @@ import { markdownConfig } from "./markdown-config";
 export function MarkdownView({ markdown, className }: { markdown: string; className?: string }) {
   return (
     <LexicalComposer key={markdown} initialConfig={markdownConfig("MarkdownView", markdown, false)}>
-      <RichTextPlugin
-        contentEditable={<ContentEditable className={cn("outline-none", className)} />}
-        ErrorBoundary={LexicalErrorBoundary}
-      />
+      <div>
+        <RichTextPlugin
+          contentEditable={<ContentEditable className={cn("outline-none", className)} />}
+          ErrorBoundary={LexicalErrorBoundary}
+        />
+      </div>
       <ClickableLinkPlugin newTab />
     </LexicalComposer>
   );
