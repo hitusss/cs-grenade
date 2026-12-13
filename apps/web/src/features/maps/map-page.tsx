@@ -31,7 +31,7 @@ import {
   GrenadeLineupOverlays,
 } from "@/features/grenade-lineups/grenade-lineup-overlays";
 import { useGrenadeLineupEditor } from "@/features/grenade-lineups/use-grenade-lineup-editor";
-import { usePreloadGrenadeLineupImages } from "@/features/grenade-lineups/use-preload-grenade-lineup-images";
+import { usePreloadGrenadeLineupMedia } from "@/features/grenade-lineups/use-preload-grenade-lineup-media";
 import { useMutate } from "@/features/sync/use-mutate";
 import { mapFieldsOf } from "./map-form";
 import { MapFormDialog } from "./map-form-dialog";
@@ -91,7 +91,7 @@ export function MapPage({
   const selectedLandingSpot = shownLandingSpots.find(
     (landingSpot) => landingSpot.id === view.landingSpot,
   );
-  usePreloadGrenadeLineupImages(selectedLandingSpot?.grenadeLineups);
+  usePreloadGrenadeLineupMedia(selectedLandingSpot?.grenadeLineups);
 
   if (!can(access, "map.read")) return <NoMapAccess />;
 

@@ -120,6 +120,7 @@ test("what floats over the Map stays under dialogs", async () => {
           side: "t",
           throwRadarId: "upper",
           images: [{ mediaId: "00000000-0000-4000-8000-000000000003" }],
+          videoMediaId: "00000000-0000-4000-8000-000000000004",
         },
       ],
     },

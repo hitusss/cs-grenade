@@ -2,11 +2,14 @@ import type { MediaId } from "@cs-grenade/contracts/media";
 
 import { useEffect } from "react";
 
-import { preloadImage, savesData } from "@/features/media/preload-image";
+import { preloadImage, preloadVideo, savesData } from "@/features/media/preload-media";
 
-export function usePreloadGrenadeLineupImages(
+export function usePreloadGrenadeLineupMedia(
   grenadeLineups:
-    | ReadonlyArray<{ readonly images: ReadonlyArray<{ readonly mediaId: MediaId }> }>
+    | ReadonlyArray<{
+        readonly images: ReadonlyArray<{ readonly mediaId: MediaId }>;
+        readonly videoMediaId: MediaId | null;
+      }>
     | undefined,
 ) {
   useEffect(() => {
@@ -14,5 +17,7 @@ export function usePreloadGrenadeLineupImages(
     const imageIds = grenadeLineups.map(({ images }) => images.map((image) => image.mediaId));
     for (const [first] of imageIds) if (first !== undefined) preloadImage(first, "auto");
     for (const [, ...rest] of imageIds) for (const id of rest) preloadImage(id);
+    for (const { videoMediaId } of grenadeLineups)
+      if (videoMediaId !== null) preloadVideo(videoMediaId);
   }, [grenadeLineups]);
 }

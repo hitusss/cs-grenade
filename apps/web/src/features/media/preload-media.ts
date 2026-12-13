@@ -11,5 +11,18 @@ export function preloadImage(mediaId: MediaId, priority: "auto" | "low" = "low")
   preloadedImages.set(mediaId, image);
 }
 
+const preloadedVideos = new Set<MediaId>();
+
+export function preloadVideo(mediaId: MediaId) {
+  if (preloadedVideos.has(mediaId)) return;
+  preloadedVideos.add(mediaId);
+  fetch(mediaUrl(mediaId), { priority: "low" })
+    .then((response) => {
+      if (!response.ok || response.body === null) throw new Error(`HTTP ${response.status}`);
+      return response.body.pipeTo(new WritableStream());
+    })
+    .catch(() => preloadedVideos.delete(mediaId));
+}
+
 export const savesData = (): boolean =>
   (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
