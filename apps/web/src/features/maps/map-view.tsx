@@ -25,7 +25,10 @@ export interface MapViewProps {
 }
 
 // Leaflet reads `window` when it loads, so it only loads in the browser.
-const MapCanvas = lazy(() => import("./map-canvas"));
+const loadMapCanvas = () => import("./map-canvas");
+const MapCanvas = lazy(loadMapCanvas);
+
+export const preloadMapCanvas = (): Promise<unknown> => loadMapCanvas();
 
 export function MapView({ className, ...props }: MapViewProps) {
   const fallback = <Skeleton className="absolute inset-0 rounded-none" />;

@@ -6,6 +6,7 @@ import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AccessProvider } from "@/features/access/access-provider";
 import { SessionGate } from "@/features/auth/session-gate";
+import { PreloadMaps } from "@/features/maps/preload-maps";
 import { AppBreadcrumb } from "@/features/shell/app-breadcrumb";
 import { AppSidebar } from "@/features/shell/app-sidebar";
 import { SyncProvider } from "@/features/sync/sync-provider";
@@ -28,6 +29,7 @@ function AppLayout() {
       {(user) => (
         <SyncProvider userID={user.id}>
           <AccessProvider userID={user.id}>
+            <PreloadMaps />
             <SidebarProvider>
               <AppSidebar user={user} />
               <SidebarInset>
