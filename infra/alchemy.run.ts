@@ -34,7 +34,7 @@ export default Alchemy.Stack(
 
     const { hyperdrive, replicationUrl } = yield* Database;
     const media = yield* MediaBucket;
-    const zero = yield* ZeroCacheBindings({ replicationUrl, appUrl, local });
+    const zero = yield* ZeroCacheBindings({ replicationUrl, appUrl });
     const ownerSetupToken = yield* Alchemy.makeRandom("OwnerSetupToken");
     const server = yield* ServerWorker({
       hyperdrive,
