@@ -113,7 +113,14 @@ test("what floats over the Map stays under dialogs", async () => {
       x: 0.5,
       y: 0.5,
       grenadeLineups: [
-        { id: "smoke", name: "Outside smoke", grenade: "smoke", side: "t", throwRadarId: "upper" },
+        {
+          id: "smoke",
+          name: "Outside smoke",
+          grenade: "smoke",
+          side: "t",
+          throwRadarId: "upper",
+          images: [{ mediaId: "00000000-0000-4000-8000-000000000003" }],
+        },
       ],
     },
   ];

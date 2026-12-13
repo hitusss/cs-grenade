@@ -31,6 +31,7 @@ import {
   GrenadeLineupOverlays,
 } from "@/features/grenade-lineups/grenade-lineup-overlays";
 import { useGrenadeLineupEditor } from "@/features/grenade-lineups/use-grenade-lineup-editor";
+import { usePreloadGrenadeLineupImages } from "@/features/grenade-lineups/use-preload-grenade-lineup-images";
 import { useMutate } from "@/features/sync/use-mutate";
 import { mapFieldsOf } from "./map-form";
 import { MapFormDialog } from "./map-form-dialog";
@@ -85,6 +86,13 @@ export function MapPage({
     };
   }, [mapId]);
 
+  const showsGrenadeLineups = can(access, "grenadeLineup.read");
+  const shownLandingSpots = showsGrenadeLineups ? filterLandingSpots(landingSpots, filter) : [];
+  const selectedLandingSpot = shownLandingSpots.find(
+    (landingSpot) => landingSpot.id === view.landingSpot,
+  );
+  usePreloadGrenadeLineupImages(selectedLandingSpot?.grenadeLineups);
+
   if (!can(access, "map.read")) return <NoMapAccess />;
 
   if (map === undefined && deleting !== undefined) {
@@ -102,11 +110,6 @@ export function MapPage({
 
   const radarId =
     radars.find((radar) => radar.id === view.radar)?.id ?? uppermostRadarOf(radars)?.id;
-  const showsGrenadeLineups = can(access, "grenadeLineup.read");
-  const shownLandingSpots = showsGrenadeLineups ? filterLandingSpots(landingSpots, filter) : [];
-  const selectedLandingSpot = shownLandingSpots.find(
-    (landingSpot) => landingSpot.id === view.landingSpot,
-  );
   const otherThrowRadars = radars.filter(
     (radar) =>
       radar.id !== radarId &&

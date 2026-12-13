@@ -10,10 +10,12 @@ export type LandingSpotWithGrenadeLineups = LandingSpot & {
   readonly grenadeLineups: ReadonlyArray<GrenadeLineup>;
 };
 
-export const filterLandingSpots = (
-  landingSpots: ReadonlyArray<LandingSpotWithGrenadeLineups>,
+export const filterLandingSpots = <
+  T extends LandingSpot & { readonly grenadeLineups: ReadonlyArray<GrenadeLineup> },
+>(
+  landingSpots: ReadonlyArray<T>,
   filter: GrenadeLineupFilter,
-): ReadonlyArray<LandingSpotWithGrenadeLineups> =>
+): ReadonlyArray<T> =>
   landingSpots.flatMap((landingSpot) => {
     const grenadeLineups = landingSpot.grenadeLineups.filter((grenadeLineup) =>
       matchesFilter(grenadeLineup, filter),

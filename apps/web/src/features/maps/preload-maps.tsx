@@ -3,10 +3,10 @@ import type { SyncContext, SyncSchema } from "@cs-grenade/sync";
 import { useQuery, useZero } from "@rocicorp/zero/react";
 import { useEffect } from "react";
 
-import { mediaUrl, type MediaId } from "@cs-grenade/contracts/media";
 import { can, queries } from "@cs-grenade/sync";
 
 import { useAccess } from "@/features/access/access-provider";
+import { preloadImage } from "@/features/media/preload-image";
 import { preloadMapCanvas } from "./map-view";
 
 export function PreloadMaps() {
@@ -36,15 +36,4 @@ export function PreloadMaps() {
   }, [maps, canReadMaps]);
 
   return null;
-}
-
-const preloadedImages = new Map<MediaId, HTMLImageElement>();
-
-function preloadImage(mediaId: MediaId) {
-  if (preloadedImages.has(mediaId)) return;
-  const image = new Image();
-  image.decoding = "async";
-  image.fetchPriority = "low";
-  image.src = mediaUrl(mediaId);
-  preloadedImages.set(mediaId, image);
 }

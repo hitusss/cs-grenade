@@ -224,6 +224,40 @@ describe("Grenade Lineups", () => {
     await mutateAs("author", mutators.grenadeLineups.delete({ id: "inferno-a" }));
   });
 
+  test("Landing Spots come with their Grenade Lineups' images, in order", async () => {
+    const [first, second] = [upload("grenadeLineupImage"), upload("grenadeLineupImage")];
+    await mutateAs(
+      "author",
+      mutators.grenadeLineups.create(
+        grenadeLineupArgs("ordered", existingLandingSpot("window"), {
+          imageMediaIds: [second, first],
+          videoMediaId: null,
+        }),
+      ),
+    );
+    const imagesOf = (
+      landingSpots: ReadonlyArray<{
+        readonly grenadeLineups: ReadonlyArray<{
+          readonly id: string;
+          readonly images: ReadonlyArray<{ readonly mediaId: string }>;
+        }>;
+      }>,
+    ) =>
+      landingSpots
+        .flatMap((landingSpot) => landingSpot.grenadeLineups)
+        .find((grenadeLineup) => grenadeLineup.id === "ordered")
+        ?.images.map((image) => image.mediaId);
+    const everyLandingSpot = await zql.run(
+      queries.grenadeLineups.landingSpots.fn({
+        args: undefined,
+        ctx: { location: "client", userID: "owner" },
+      }),
+    );
+    expect(imagesOf(everyLandingSpot)).toEqual([second, first]);
+    expect(imagesOf(await landingSpotsOfMirage())).toEqual([second, first]);
+    await mutateAs("author", mutators.grenadeLineups.delete({ id: "ordered" }));
+  });
+
   test("a Grenade Lineup needs an image or a video, and at most 8 images", async () => {
     expect(
       await rejectionOf(
