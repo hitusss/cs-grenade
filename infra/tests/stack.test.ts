@@ -93,6 +93,52 @@ test(
 );
 
 test(
+  "Web accepts bounded browser telemetry without forwarding request data",
+  Effect.gen(function* () {
+    const { url } = yield* stack;
+    const response = yield* request(`${url}/api/telemetry/browser`, {
+      method: "POST",
+      headers: {
+        origin: url,
+        "content-type": "application/json",
+        cookie: "session=private-canary",
+      },
+      body: JSON.stringify([
+        { type: "LCP", value: 1200 },
+        { type: "INP", value: 100 },
+        { type: "CLS", value: 0.1 },
+        { type: "exception", kind: "react" },
+        { type: "connection", state: "connected" },
+        { type: "conversion", format: "webp", outcome: "success", durationMs: 200 },
+      ]),
+    });
+    expect(response.status).toBe(204);
+    yield* Effect.promise(() =>
+      vi.waitFor(
+        () => {
+          const browser = axiom.requests.filter(({ body }) => body.includes("browser"));
+          const metrics = browser.find(({ path }) => path === "/v1/metrics");
+          for (const name of [
+            "lcp",
+            "inp",
+            "cls",
+            "exceptions",
+            "zero.connection.states",
+            "media.conversion.duration",
+          ]) {
+            expect(metrics?.body.includes(`browser.${name}`)).toBe(true);
+          }
+          expect(browser.some(({ body }) => body.includes("Browser exception"))).toBe(true);
+          expect(browser.some(({ body }) => body.includes("private-canary"))).toBe(false);
+        },
+        { timeout: 5000 },
+      ),
+    );
+  }),
+  { timeout: 30_000 },
+);
+
+test(
   "Alchemy creates scoped Axiom resources and the Workers export safe OTLP to the assigned edge",
   Effect.gen(function* () {
     const { url } = yield* stack;

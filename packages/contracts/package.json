@@ -11,7 +11,8 @@
     "./invites": "./src/invites.ts",
     "./maps": "./src/maps.ts",
     "./media": "./src/media.ts",
-    "./ownership": "./src/ownership.ts"
+    "./ownership": "./src/ownership.ts",
+    "./observability": "./src/observability.ts"
   },
   "scripts": {
     "typecheck": "effect-tsgo tsrs --noEmit",

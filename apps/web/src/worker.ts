@@ -1,23 +1,22 @@
 import start from "@tanstack/react-start/server-entry";
 import * as Effect from "effect/Effect";
 
-import {
-  runRequest,
-  traceparent,
-  workerTelemetry,
-  type Lifetime,
-  type TelemetryBindings,
-} from "@cs-grenade/observability";
+import { browserTelemetryPath } from "@cs-grenade/contracts/observability";
+import { runRequest, traceparent, workerTelemetry, type Lifetime } from "@cs-grenade/observability";
+
+import { collectBrowserTelemetry, type BrowserBindings } from "./features/observability/collect";
 
 const telemetry = workerTelemetry("web");
 
-interface WebBindings extends TelemetryBindings {
+interface WebBindings extends BrowserBindings {
   SERVER: { fetch(request: Request): Promise<Response> };
 }
 
 export default {
   fetch(request: Request, env: WebBindings, context: Lifetime) {
-    const api = new URL(request.url).pathname.startsWith("/api/");
+    const path = new URL(request.url).pathname;
+    if (path === browserTelemetryPath) return collectBrowserTelemetry(request, env, context);
+    const api = path.startsWith("/api/");
     return runRequest(telemetry, env, context, request, api ? "/api/*" : "ssr", (span) =>
       Effect.promise(async () => {
         if (!api) return start.fetch(request);

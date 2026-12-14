@@ -17,6 +17,13 @@ export const WebSite = Effect.fn("WebSite")(function* (props: {
     dev: { port: props.devPort, strictPort: true },
     assets: { runWorkerFirst: ["/api/*"] },
     observability: workerObservability,
-    env: { SERVER: props.server, ...props.telemetry },
+    env: {
+      SERVER: props.server,
+      ...props.telemetry,
+      BROWSER_LIMIT: Cloudflare.Workers.RateLimit("BROWSER_LIMIT", {
+        namespaceId: 6101,
+        simple: { limit: 60, period: 60 },
+      }),
+    },
   });
 });

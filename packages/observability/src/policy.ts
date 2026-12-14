@@ -25,7 +25,10 @@ interface Policy {
   errors?: Readonly<Record<string, "configuration" | "auth" | "database" | "storage" | "sync">>;
 }
 
-export const workerTelemetry = (service: "web" | "server" | "zero-cache", policy: Policy = {}) => {
+export const workerTelemetry = (
+  service: "web" | "server" | "zero-cache" | "browser",
+  policy: Policy = {},
+) => {
   const categories = new Map(Object.entries(policy.errors ?? {}));
   const requestSpan = `${service}.fetch`;
   const fields = new Set([...Object.values(requestFields), ...(policy.fields ?? [])]);

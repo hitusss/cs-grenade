@@ -1,9 +1,27 @@
 import type { ReactNode } from "react";
 
-import { ZeroProvider } from "@rocicorp/zero/react";
-import { useMemo } from "react";
+import { useZero, ZeroProvider } from "@rocicorp/zero/react";
+import { useEffect, useMemo } from "react";
 
 import { mutators, schema, type SyncContext } from "@cs-grenade/sync";
+
+import { recordBrowserEvent } from "../observability/browser";
+
+function ConnectionTelemetry() {
+  const zero = useZero();
+  useEffect(() => {
+    const { state } = zero.connection;
+    let previous: string | undefined;
+    const report = ({ name }: typeof state.current) => {
+      if (previous === name) return;
+      previous = name;
+      recordBrowserEvent({ type: "connection", state: name });
+    };
+    report(state.current);
+    return state.subscribe(report);
+  }, [zero]);
+  return null;
+}
 
 export function SyncProvider({ userID, children }: { userID: string; children: ReactNode }) {
   const context = useMemo<SyncContext>(() => ({ location: "client", userID }), [userID]);
@@ -15,6 +33,7 @@ export function SyncProvider({ userID, children }: { userID: string; children: R
       schema={schema}
       mutators={mutators}
     >
+      <ConnectionTelemetry />
       {children}
     </ZeroProvider>
   );

@@ -4,6 +4,7 @@ import * as Schema from "effect/Schema";
 
 import { mediaKindRules, videoTypeOf } from "@cs-grenade/contracts/media";
 
+import { observeConversion } from "../observability/conversion";
 import { formatBytes } from "./format-bytes";
 
 export class UnsupportedVideo extends Schema.TaggedError<
@@ -121,7 +122,7 @@ export const convertToMp4 = Effect.fn("convertToMp4")(function* (
     (input) => convertInput(mediabunny, input, onProgress),
     (input) => Effect.sync(() => input.dispose()),
   );
-});
+}, observeConversion("mp4"));
 
 export const videoConversionErrorMessage = (error: VideoConversionError): string => {
   switch (error._tag) {

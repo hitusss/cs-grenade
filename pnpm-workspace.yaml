@@ -53,6 +53,7 @@ catalog:
   "@lexical/utils": ^0.54.0
   mediabunny: ^1.66.7
   "@mediabunny/aac-encoder": ^1.66.7
+  web-vitals: ^6.2.3
 
 overrides:
   vite@*: "catalog:"

@@ -6,6 +6,7 @@ import * as Schema from "effect/Schema";
 
 import { imageTypeOf, mediaKindRules, type MediaKind } from "@cs-grenade/contracts/media";
 
+import { observeConversion } from "../observability/conversion";
 import { formatBytes } from "./format-bytes";
 
 export class UnsupportedImage extends Schema.TaggedError<
@@ -70,7 +71,7 @@ export const convertToWebp = Effect.fn("convertToWebp")(function* (file: Blob, k
     return yield* new ImageTooLarge({ maxBytes: mediaKindRules[kind].maxBytes });
   }
   return webp;
-});
+}, observeConversion("webp"));
 
 export const conversionErrorMessage = (
   error: UnsupportedImage | ImageTooLarge | ImageConversionFailed,
