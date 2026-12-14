@@ -27,6 +27,7 @@ import {
 } from "@cs-grenade/sync";
 
 import { zeroApiKey } from "../../config.ts";
+import { observeOperation } from "../../operation-telemetry.ts";
 import { fields, messages, metrics, operations } from "../../telemetry-names.ts";
 import { MemberAccess } from "../access/member-access.ts";
 import { Auth } from "../auth/auth.ts";
@@ -69,27 +70,65 @@ const signedInRequest = Effect.gen(function* () {
 
 const syncFailures = Metric.counter(metrics.syncFailures, { incremental: true });
 
-const recordSync = Effect.fnUntraced(function* (body: QueryResponse | MutateResponse) {
-  if (!("kind" in body)) return;
-  const failures =
-    body.kind === "QueryResponse"
-      ? body.queries.filter((query) => "error" in query).length
-      : body.kind === "MutateResponse"
-        ? body.mutations.filter(({ result }) => "error" in result).length
-        : 1;
-  if (failures === 0) return;
-  const reason = "reason" in body ? body.reason : "app";
-  const attributes = { [fields.syncKind]: body.kind, [requestFields.errorType]: reason };
-  yield* Metric.update(Metric.withAttributes(syncFailures, attributes), failures);
-  yield* Effect.annotateCurrentSpan({ ...attributes, [fields.syncFailures]: failures });
+const syncOperations = Metric.counter(metrics.syncOperations, { incremental: true });
+const batchFailures = Metric.counter(metrics.syncBatchFailures, { incremental: true });
+type SyncOperation = typeof operations.query | typeof operations.mutate;
+
+const recordBatchFailure = Effect.fnUntraced(function* (operation: SyncOperation, reason: string) {
+  const attributes = { [fields.operation]: operation, [requestFields.errorType]: reason };
+  yield* Metric.update(Metric.withAttributes(batchFailures, attributes), 1);
+  yield* Effect.annotateCurrentSpan({ ...attributes, [fields.outcome]: "failure" });
   if (reason === "database" || reason === "internal" || reason === "timeout") {
     yield* Effect.logError(messages.syncFailed).pipe(Effect.annotateLogs(attributes));
   }
 });
 
-const tryZero = <A extends QueryResponse | MutateResponse>(run: () => Promise<A>) =>
+const recordSync = Effect.fnUntraced(function* (
+  operation: SyncOperation,
+  body: QueryResponse | MutateResponse,
+) {
+  if ("reason" in body) return yield* recordBatchFailure(operation, body.reason);
+  if ("error" in body) return yield* recordBatchFailure(operation, body.error);
+  if (Array.isArray(body) && body[0] === "transformFailed")
+    return yield* recordBatchFailure(operation, body[1].reason);
+  const results =
+    "queries" in body
+      ? body.queries
+      : "mutations" in body
+        ? body.mutations.map(({ result }) => result)
+        : body[1];
+  const kind = "mutations" in body ? "MutateResponse" : "QueryResponse";
+  const counts = new Map<string, number>();
+  let failures = 0;
+  for (const result of results) {
+    if (!("error" in result)) continue;
+    counts.set(result.error, (counts.get(result.error) ?? 0) + 1);
+    failures++;
+  }
+  yield* Metric.update(
+    Metric.withAttributes(syncOperations, { [fields.syncKind]: kind }),
+    results.length,
+  );
+  for (const [reason, count] of counts) {
+    yield* Metric.update(
+      Metric.withAttributes(syncFailures, {
+        [fields.syncKind]: kind,
+        [requestFields.errorType]: reason,
+      }),
+      count,
+    );
+  }
+  yield* Effect.annotateCurrentSpan({ [fields.syncKind]: kind, [fields.syncFailures]: failures });
+});
+
+const tryZero = <A extends QueryResponse | MutateResponse>(
+  operation: SyncOperation,
+  run: () => Promise<A>,
+) =>
   Effect.tryPromise({ try: run, catch: (cause) => new SyncError({ cause }) }).pipe(
-    Effect.tap(recordSync),
+    observeOperation(operation),
+    Effect.tapError(() => recordBatchFailure(operation, "internal")),
+    Effect.tap((body) => recordSync(operation, body)),
   );
 
 const respondToSignedIn = <A, E, R>(
@@ -105,7 +144,7 @@ export const syncQuery = respondToSignedIn(
   Effect.fnUntraced(function* ({ request, userID }) {
     const access = yield* (yield* MemberAccess).load(userID);
     const ctx: ServerSyncContext = { location: "server", userID, access };
-    return yield* tryZero(() =>
+    return yield* tryZero(operations.query, () =>
       handleQueryRequest({
         handler: (name, args) => {
           const query: AnyCustomQuery = mustGetQuery(queries, name);
@@ -124,7 +163,7 @@ export const syncMutate = respondToSignedIn(
   Effect.fnUntraced(function* ({ request, userID }) {
     const database = yield* Database;
     const runFork = Effect.runForkWith(yield* Effect.context<never>());
-    return yield* tryZero(() =>
+    return yield* tryZero(operations.mutate, () =>
       handleMutateRequest({
         dbProvider: zeroDrizzle(schema, database),
         logLevel: "error",

@@ -11,6 +11,7 @@ export const requestFields = {
   status: "http.response.status_code",
   scheme: "url.scheme",
   errorType: "error.type",
+  errorCategory: "error.category",
   durationMs: "duration_ms",
   interrupted: "effect.fiber.interrupted",
 } as const;
@@ -21,10 +22,11 @@ interface Policy {
   messages?: readonly string[];
   metrics?: readonly string[];
   expected?: ReadonlySet<string>;
-  errors?: readonly string[];
+  errors?: Readonly<Record<string, "configuration" | "auth" | "database" | "storage" | "sync">>;
 }
 
 export const workerTelemetry = (service: "web" | "server" | "zero-cache", policy: Policy = {}) => {
+  const categories = new Map(Object.entries(policy.errors ?? {}));
   const requestSpan = `${service}.fetch`;
   const fields = new Set([...Object.values(requestFields), ...(policy.fields ?? [])]);
   const messages = new Set([requestFailed, slowRequest, ...(policy.messages ?? [])]);
@@ -37,9 +39,12 @@ export const workerTelemetry = (service: "web" | "server" | "zero-cache", policy
     expected: policy.expected ?? new Set<string>(),
     message: (value: unknown) =>
       Predicate.isString(value) && messages.has(value) ? value : "Application event",
+    errorCategory: (type: unknown) =>
+      Predicate.isString(type) ? (categories.get(type) ?? "internal") : "internal",
     errorType: (cause: Cause.Cause<unknown>) => {
       const error = Cause.squash(cause);
-      return policy.errors?.find((tag) => Predicate.isTagged(error, tag)) ?? "internal";
+      for (const tag of categories.keys()) if (Predicate.isTagged(error, tag)) return tag;
+      return "internal";
     },
   };
 };

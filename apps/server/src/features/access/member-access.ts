@@ -7,6 +7,7 @@ import * as Schema from "effect/Schema";
 import { Database } from "@cs-grenade/db";
 import { loadAccess, schema, type Access } from "@cs-grenade/sync";
 
+import { observeOperation } from "../../operation-telemetry.ts";
 import { operations } from "../../telemetry-names.ts";
 
 export class MemberAccessError extends Schema.TaggedError<
@@ -27,7 +28,7 @@ export class MemberAccess extends Context.Service<
           try: () => loadAccess(db, userID),
           catch: (cause) => new MemberAccessError({ cause }),
         });
-      });
+      }, observeOperation(operations.access));
       return MemberAccess.of({ load });
     }),
   );

@@ -1,4 +1,5 @@
 import * as Axiom from "@alchemy.run/axiom";
+import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Alchemy from "alchemy";
 import * as Output from "alchemy/Output";
 import * as RemovalPolicy from "alchemy/RemovalPolicy";
@@ -8,13 +9,10 @@ import * as Schema from "effect/Schema";
 
 import { isLocalRun, isPersistentStage } from "./stage.ts";
 
-export const workerObservability = (bindings: ObservabilityBindings) => {
-  const enabled = !("AXIOM" in bindings);
-  return {
-    enabled,
-    logs: { enabled, invocationLogs: false },
-    traces: { enabled: false },
-  };
+export const workerObservability = {
+  enabled: true,
+  logs: { enabled: true, invocationLogs: false },
+  traces: { enabled: false },
 };
 
 export const AxiomBindings = Effect.gen(function* () {
@@ -41,6 +39,7 @@ export const AxiomBindings = Effect.gen(function* () {
   });
 
   return {
+    CF_VERSION_METADATA: Cloudflare.Workers.VersionMetadata(),
     AXIOM_INGEST_TOKEN: ingest.token,
     AXIOM: Output.map(
       Output.all(

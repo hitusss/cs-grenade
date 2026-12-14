@@ -23,6 +23,8 @@ describe("Server HTTP", () => {
     expect(telemetry.expected.has(new InviteNotFound().name)).toBe(true);
     expect(telemetry.expected.has(failure.name)).toBe(false);
     expect(telemetry.errorType(Cause.fail(failure))).toBe(failure._tag);
+    expect(telemetry.errorCategory(failure._tag)).toBe("database");
+    expect(telemetry.errorCategory("private-canary")).toBe("internal");
   });
 
   test("unsampled requests still get the route template and a bounded failure category", async () => {

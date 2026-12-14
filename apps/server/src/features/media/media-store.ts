@@ -5,6 +5,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import { observeOperation } from "../../operation-telemetry.ts";
 import { operations } from "../../telemetry-names.ts";
 
 export class MediaStoreError extends Schema.TaggedError<
@@ -111,14 +112,14 @@ export const mediaStoreFromBucket = (bucket: MediaBucket): MediaStoreService => 
       try: () => bucket.put(key, bytes, { httpMetadata: { contentType } }),
       catch: (cause) => new MediaStoreError({ cause }),
     });
-  }),
+  }, observeOperation(operations.put)),
   head: Effect.fn(operations.head)(function* (key) {
     const object = yield* Effect.tryPromise({
       try: () => bucket.head(key),
       catch: (cause) => new MediaStoreError({ cause }),
     });
     return Option.map(Option.fromNullishOr(object), infoOf);
-  }),
+  }, observeOperation(operations.head)),
   get: Effect.fn(operations.get)(function* (key, range) {
     const bucketRange = bucketRangeOf(range);
     const object = yield* Effect.tryPromise({
@@ -130,7 +131,7 @@ export const mediaStoreFromBucket = (bucket: MediaBucket): MediaStoreService => 
       ...infoOf(found),
       body: found.body,
     }));
-  }),
+  }, observeOperation(operations.get)),
   delete: Effect.fn(operations.delete)(function* (keys) {
     for (let start = 0; start < keys.length; start += r2MaxDeleteKeys) {
       yield* Effect.tryPromise({
@@ -138,5 +139,5 @@ export const mediaStoreFromBucket = (bucket: MediaBucket): MediaStoreService => 
         catch: (cause) => new MediaStoreError({ cause }),
       });
     }
-  }),
+  }, observeOperation(operations.delete)),
 });

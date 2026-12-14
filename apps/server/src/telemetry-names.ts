@@ -17,9 +17,10 @@ export const operations = {
   record: "MediaRecords.record",
   find: "MediaRecords.find",
   forgetUnused: "MediaRecords.forgetUnused",
-};
+} as const;
 
 export const messages = {
+  slowOperation: "Slow dependency operation",
   cleanupFailed: "Media cleanup failed",
   cleanedUp: "Cleaned up unused media",
   authError: "Authentication provider error",
@@ -28,18 +29,30 @@ export const messages = {
 };
 
 export const metrics = {
+  databaseDuration: "db.client.operation.duration",
+  mediaDuration: "media.operation.duration",
+  authSessions: "auth.session.lookups",
+  syncDuration: "sync.batch.duration",
+  syncOperations: "sync.operations",
+  syncBatchFailures: "sync.batch.failures",
   syncFailures: "sync.failures",
   deleted: "media.deleted",
   cleanupRuns: "media.cleanup.runs",
 } as const;
 
 export const fields = {
+  operation: "operation",
   outcome: "outcome",
   deleted: metrics.deleted,
   mediaKind: "media.kind",
   mediaBytes: "media.bytes",
   syncKind: "sync.kind",
   syncFailures: metrics.syncFailures,
+} as const;
+
+export const zeroMetrics = {
+  starts: "zero.container.starts",
+  readiness: "zero.readiness.duration",
 } as const;
 
 export const zeroFields = {

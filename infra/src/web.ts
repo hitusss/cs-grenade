@@ -16,7 +16,7 @@ export const WebSite = Effect.fn("WebSite")(function* (props: {
     main: "./src/worker.ts",
     dev: { port: props.devPort, strictPort: true },
     assets: { runWorkerFirst: ["/api/*"] },
-    observability: workerObservability(props.telemetry),
+    observability: workerObservability,
     env: { SERVER: props.server, ...props.telemetry },
   });
 });

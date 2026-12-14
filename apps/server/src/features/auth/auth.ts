@@ -1,6 +1,8 @@
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
+import * as Metric from "effect/Metric";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
@@ -9,7 +11,9 @@ import { createAuth } from "@cs-grenade/auth";
 import { Database } from "@cs-grenade/db";
 
 import { authConfig } from "../../config.ts";
-import { messages, operations } from "../../telemetry-names.ts";
+import { fields, messages, metrics, operations } from "../../telemetry-names.ts";
+
+const sessions = Metric.counter(metrics.authSessions, { incremental: true });
 
 export class AuthError extends Schema.TaggedError<AuthError, { readonly brand: unique symbol }>()(
   "AuthError",
@@ -42,13 +46,23 @@ export class Auth extends Context.Service<
         },
       });
 
-      const userID = Effect.fn(operations.session)(function* (headers: Headers) {
-        const session = yield* Effect.tryPromise({
-          try: () => auth.api.getSession({ headers }),
-          catch: (cause) => new AuthError({ cause }),
-        });
-        return Option.fromNullishOr(session?.user.id);
-      });
+      const userID = Effect.fn(operations.session)(
+        function* (headers: Headers) {
+          const session = yield* Effect.tryPromise({
+            try: () => auth.api.getSession({ headers }),
+            catch: (cause) => new AuthError({ cause }),
+          });
+          return Option.fromNullishOr(session?.user.id);
+        },
+        Effect.onExit((exit) => {
+          const outcome = Exit.isFailure(exit)
+            ? "failure"
+            : Option.isSome(exit.value)
+              ? "signed_in"
+              : "signed_out";
+          return Metric.update(Metric.withAttributes(sessions, { [fields.outcome]: outcome }), 1);
+        }),
+      );
 
       return Auth.of({ handler: auth.handler, userID });
     }),

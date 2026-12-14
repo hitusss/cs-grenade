@@ -22,7 +22,7 @@ export const ServerWorker = Effect.fn("ServerWorker")(function* (props: {
     main: join(import.meta.dirname, "../../apps/server/src/worker.ts"),
     workersDev: false,
     crons: ["0 4 * * *"],
-    observability: workerObservability(props.telemetry),
+    observability: workerObservability,
     env: {
       ...props.telemetry,
       HYPERDRIVE: props.hyperdrive,

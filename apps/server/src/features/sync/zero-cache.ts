@@ -2,12 +2,13 @@
 
 import { DurableObject } from "cloudflare:workers";
 import * as Effect from "effect/Effect";
+import * as Metric from "effect/Metric";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 
 import { runRequest, workerTelemetry, type TelemetryBindings } from "@cs-grenade/observability";
 
-import { zeroFields } from "../../telemetry-names.ts";
+import { fields, zeroFields, zeroMetrics } from "../../telemetry-names.ts";
 import { Readiness, waitSpan } from "./readiness.ts";
 
 const zeroPort = 4848;
@@ -30,13 +31,15 @@ export interface ZeroCacheBindings extends TelemetryBindings {
   ZERO_MUTATE_URL: string;
 }
 
+const starts = Metric.counter(zeroMetrics.starts, { incremental: true });
 const starting = "Starting zero-cache";
 const proxy = "ZeroCache.proxy";
 const telemetry = workerTelemetry("zero-cache", {
   operations: [proxy, waitSpan],
   messages: [starting],
-  fields: Object.values(zeroFields),
-  errors: [ZeroCacheError.identifier],
+  fields: [...Object.values(zeroFields), fields.outcome],
+  metrics: Object.values(zeroMetrics),
+  errors: { [ZeroCacheError.identifier]: "sync" },
 });
 
 export class ZeroCache extends DurableObject<ZeroCacheBindings> {
@@ -83,6 +86,7 @@ export class ZeroCache extends DurableObject<ZeroCacheBindings> {
           },
         });
         this.readiness.reset();
+        yield* Metric.update(starts, 1);
         yield* Effect.tryPromise({
           try: () => container.setInactivityTimeout(idleTimeoutMs),
           catch: (cause) =>

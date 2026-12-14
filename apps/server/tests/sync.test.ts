@@ -82,6 +82,28 @@ describe("Zero query endpoint", () => {
     }),
   );
 
+  it.effect("counts a malformed batch separately from individual operations", () =>
+    Effect.gen(function* () {
+      const registry: Metric.MetricRegistry = new Map();
+      yield* respond(
+        syncQuery,
+        syncRequest("query", ["transform", null]),
+        Option.some("user-1"),
+      ).pipe(Effect.provideService(Metric.MetricRegistry, registry));
+      const snapshot = yield* Metric.snapshot.pipe(
+        Effect.provideService(Metric.MetricRegistry, registry),
+      );
+      expect(snapshot).toContainEqual(
+        expect.objectContaining({
+          id: "sync.batch.failures",
+          state: expect.objectContaining({ count: 1 }),
+        }),
+      );
+      expect(snapshot.map(({ id }) => id)).not.toContain("sync.operations");
+      expect(snapshot.map(({ id }) => id)).not.toContain("sync.failures");
+    }),
+  );
+
   it.effect("answers for the signed-in user and reports unknown queries per query", () =>
     Effect.gen(function* () {
       const registry: Metric.MetricRegistry = new Map();
@@ -93,6 +115,14 @@ describe("Zero query endpoint", () => {
       const metrics = yield* Metric.snapshot.pipe(
         Effect.provideService(Metric.MetricRegistry, registry),
       );
+      expect(metrics).toContainEqual(
+        expect.objectContaining({
+          id: "sync.operations",
+          attributes: { "sync.kind": "QueryResponse" },
+          state: expect.objectContaining({ count: 1 }),
+        }),
+      );
+      expect(metrics).toContainEqual(expect.objectContaining({ id: "sync.batch.duration" }));
       expect(metrics).toContainEqual(
         expect.objectContaining({
           id: "sync.failures",

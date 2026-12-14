@@ -10,6 +10,7 @@ import * as Schema from "effect/Schema";
 import { Database } from "@cs-grenade/db";
 import { media } from "@cs-grenade/db/schema/media";
 
+import { observeOperation } from "../../operation-telemetry.ts";
 import { operations } from "../../telemetry-names.ts";
 
 export class MediaRecordsError extends Schema.TaggedError<
@@ -49,7 +50,7 @@ export class MediaRecords extends Context.Service<MediaRecords, MediaRecordsServ
       return MediaRecords.of({
         record: Effect.fn(operations.record)(function* (upload) {
           yield* query(() => db.insert(media).values(upload));
-        }),
+        }, observeOperation(operations.record)),
         find: Effect.fn(operations.find)(function* (id) {
           const [row] = yield* query(() => db.select().from(media).where(eq(media.id, id)));
           return Option.map(Option.fromNullishOr(row), (found) => ({
@@ -58,7 +59,7 @@ export class MediaRecords extends Context.Service<MediaRecords, MediaRecordsServ
             uploadedById: found.uploadedById,
             attached: found.attachedAt !== null,
           }));
-        }),
+        }, observeOperation(operations.find)),
         forgetUnused: Effect.fn(operations.forgetUnused)(function* (before, limit) {
           const unused = and(isNull(media.attachedAt), lt(media.createdAt, before));
           const rows = yield* query(() =>
@@ -76,7 +77,7 @@ export class MediaRecords extends Context.Service<MediaRecords, MediaRecordsServ
               .returning({ id: media.id }),
           );
           return rows.map((row) => row.id);
-        }),
+        }, observeOperation(operations.forgetUnused)),
       });
     }),
   );

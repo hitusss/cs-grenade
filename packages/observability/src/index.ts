@@ -14,7 +14,7 @@ import * as Option from "effect/Option";
 import * as References from "effect/References";
 import * as Scope from "effect/Scope";
 
-import { exporters } from "./exporters.ts";
+import { exporters, reportExportIssue } from "./exporters.ts";
 import {
   requestDuration,
   requestFailed,
@@ -59,13 +59,17 @@ export const runWorker = async <A, E>(
         Effect.provideService(Logger.CurrentLoggers, new Set([fallbackLogger(telemetry)])),
       ),
     );
-  if (!env.AXIOM || !env.AXIOM_INGEST_TOKEN) return withoutExport();
+  if (!env.AXIOM) return withoutExport();
+  if (!env.AXIOM_INGEST_TOKEN) {
+    reportExportIssue(env, telemetry, "unknown", "missing_token");
+    return withoutExport();
+  }
   const scope = Scope.makeUnsafe("parallel");
   try {
-    const layer = exporters(telemetry, env.AXIOM, env.AXIOM_INGEST_TOKEN);
+    const layer = exporters(telemetry, env.AXIOM, env.AXIOM_INGEST_TOKEN, env);
     const built = await Effect.runPromiseExit(Layer.buildWithScope(layer, scope));
     if (Exit.isFailure(built)) {
-      console.warn("Axiom exporter initialization failed");
+      reportExportIssue(env, telemetry, "unknown", "initialization");
       return await withoutExport();
     }
     return await Effect.runPromiseWith(built.value)(program);
@@ -130,7 +134,12 @@ const recordRequest = Effect.fnUntraced(function* (
   const details = {
     ...attributes,
     [requestFields.status]: status,
-    ...(status >= 500 ? { [requestFields.errorType]: failure } : {}),
+    ...(status >= 500
+      ? {
+          [requestFields.errorType]: failure,
+          [requestFields.errorCategory]: telemetry.errorCategory(failure),
+        }
+      : {}),
   };
   yield* Effect.annotateCurrentSpan(details);
   if (route === "/api/*" && Exit.isSuccess(exit)) return;

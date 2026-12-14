@@ -149,7 +149,11 @@ test("a rejected handler still flushes, and unavailable ingestion cannot change 
   const response = Deferred.makeUnsafe<Response>();
   const { lifetime, batches, flush } = collect(() => Effect.runPromise(Deferred.await(response)));
   const request = new Request("https://web.test/setup?token=private-canary");
-  const successful = await runRequest(webTelemetry, env, lifetime, request, "ssr", () =>
+  const monitored = {
+    ...env,
+    CF_VERSION_METADATA: { id: "release-42" },
+  };
+  const successful = await runRequest(webTelemetry, monitored, lifetime, request, "ssr", () =>
     Effect.succeed({ status: 200 }),
   );
   expect(successful.status).toBe(200);
@@ -161,7 +165,16 @@ test("a rejected handler still flushes, and unavailable ingestion cannot change 
   await Effect.runPromise(Deferred.succeed(response, new Response(null, { status: 403 })));
   await flush();
   expect(batches).toHaveLength(5);
-  expect(warning).toHaveBeenCalledWith("Axiom export failed");
+  for (const signal of ["metrics", "traces", "logs"]) {
+    expect(warning).toHaveBeenCalledWith({
+      message: "Axiom export issue",
+      stage: "test",
+      service: "web",
+      signal,
+      issue: "export_failed",
+    });
+  }
+  expect(batches.filter(({ body }) => body.includes("release-42"))).toHaveLength(2);
   expect(JSON.stringify(warning.mock.calls)).not.toContain("private-");
 });
 

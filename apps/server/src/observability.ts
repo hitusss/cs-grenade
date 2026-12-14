@@ -31,13 +31,13 @@ export const telemetry = workerTelemetry("server", {
   messages: [...Object.values(messages), ...Object.values(databaseMessages)],
   metrics: Object.values(metrics),
   fields: Object.values(fields),
-  errors: [
-    "ConfigError",
-    AuthError.identifier,
-    MemberAccessError.identifier,
-    MediaRecordsError.identifier,
-    MediaStoreError.identifier,
-    SyncError.identifier,
-  ],
+  errors: {
+    ConfigError: "configuration",
+    [AuthError.identifier]: "auth",
+    [MemberAccessError.identifier]: "database",
+    [MediaRecordsError.identifier]: "database",
+    [MediaStoreError.identifier]: "storage",
+    [SyncError.identifier]: "sync",
+  },
   expected,
 });

@@ -9,6 +9,7 @@ import * as OtlpLogger from "effect/observability/OtlpLogger";
 import * as OtlpMetrics from "effect/observability/OtlpMetrics";
 import * as OtlpSerialization from "effect/observability/OtlpSerialization";
 import * as OtlpTracer from "effect/observability/OtlpTracer";
+import * as References from "effect/References";
 
 import { requestFields, type WorkerTelemetry } from "./policy.ts";
 
@@ -18,6 +19,7 @@ interface Dataset {
 }
 
 export interface TelemetryBindings {
+  CF_VERSION_METADATA?: { id: string };
   AXIOM?: {
     stage: string;
     traceRatio: number;
@@ -88,32 +90,56 @@ const safeSerialization = ({ fields, operations, metrics, expected, message }: W
     }),
   ).pipe(Layer.provide(OtlpSerialization.layerProtobuf));
 
+type Signal = "logs" | "metrics" | "traces" | "unknown";
+
+export const reportExportIssue = (
+  env: TelemetryBindings,
+  telemetry: WorkerTelemetry,
+  signal: Signal,
+  issue: "initialization" | "queue_full" | "export_failed" | "missing_token",
+) => {
+  console.warn({
+    message: "Axiom export issue",
+    stage: env.AXIOM?.stage,
+    service: telemetry.service,
+    signal,
+    issue,
+  });
+};
+
 export const exporters = (
   telemetry: WorkerTelemetry,
   config: NonNullable<TelemetryBindings["AXIOM"]>,
   token: string,
+  env: TelemetryBindings,
 ) => {
-  let reportedDrop = false;
-  const options = ({ url, name }: Dataset, header = "X-Axiom-Dataset") => ({
-    url,
-    resource: {
-      serviceName: telemetry.service,
-      attributes: { "deployment.environment.name": config.stage },
-    },
-    headers: { authorization: `Bearer ${token}`, [header]: name },
-    exportInterval: Duration.infinity,
-    shutdownTimeout: Duration.seconds(2),
-    maxQueueSize: 128,
-    onDrop: () => {
-      if (!reportedDrop) console.warn("Axiom export queue full");
-      reportedDrop = true;
-    },
-  });
+  const reportedDrops = new Set<Signal>();
+  const options = (signal: "logs" | "traces" | "metrics") => {
+    const { url, name } = config[signal];
+    const header = signal === "metrics" ? "X-Axiom-Metrics-Dataset" : "X-Axiom-Dataset";
+    return {
+      url,
+      resource: {
+        serviceName: telemetry.service,
+        serviceVersion: env.CF_VERSION_METADATA?.id,
+        attributes: { "deployment.environment.name": config.stage, "cloud.provider": "cloudflare" },
+      },
+      headers: { authorization: `Bearer ${token}`, [header]: name },
+      exportInterval: Duration.infinity,
+      shutdownTimeout: Duration.seconds(2),
+      maxQueueSize: 128,
+      onDrop: () => {
+        if (reportedDrops.has(signal)) return;
+        reportedDrops.add(signal);
+        reportExportIssue(env, telemetry, signal, "queue_full");
+      },
+    };
+  };
   return Layer.mergeAll(
-    OtlpTracer.layer({ ...options(config.traces), sampler: { ratio: config.traceRatio } }),
-    OtlpLogger.layer({ ...options(config.logs), mergeWithExisting: false }),
+    OtlpTracer.layer({ ...options("traces"), sampler: { ratio: config.traceRatio } }),
+    OtlpLogger.layer({ ...options("logs"), mergeWithExisting: false }),
     OtlpMetrics.layer({
-      ...options(config.metrics, "X-Axiom-Metrics-Dataset"),
+      ...options("metrics"),
       temporality: "delta",
     }),
   ).pipe(
@@ -124,7 +150,20 @@ export const exporters = (
         Layer.provide(Layer.succeed(FetchHttpClient.RequestInit, { redirect: "manual" })),
       ),
       ConfigProvider.layer(ConfigProvider.fromUnknown({})),
-      Logger.layer([Logger.make(() => console.warn("Axiom export failed"))]),
+      Logger.layer([
+        Logger.make(({ fiber }) => {
+          const source = fiber.getRef(References.CurrentLogAnnotations).module;
+          const signal =
+            source === "OtlpMetrics"
+              ? "metrics"
+              : source === "OtlpLogger"
+                ? "logs"
+                : source === "OtlpTracer"
+                  ? "traces"
+                  : "unknown";
+          reportExportIssue(env, telemetry, signal, "export_failed");
+        }),
+      ]),
     ]),
   );
 };
