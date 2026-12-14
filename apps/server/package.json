@@ -10,6 +10,7 @@
     "@cs-grenade/auth": "workspace:*",
     "@cs-grenade/contracts": "workspace:*",
     "@cs-grenade/db": "workspace:*",
+    "@cs-grenade/observability": "workspace:*",
     "@cs-grenade/sync": "workspace:*",
     "@rocicorp/zero": "catalog:",
     "drizzle-orm": "catalog:",

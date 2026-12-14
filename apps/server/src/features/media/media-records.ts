@@ -10,6 +10,8 @@ import * as Schema from "effect/Schema";
 import { Database } from "@cs-grenade/db";
 import { media } from "@cs-grenade/db/schema/media";
 
+import { operations } from "../../telemetry-names.ts";
+
 export class MediaRecordsError extends Schema.TaggedError<
   MediaRecordsError,
   { readonly brand: unique symbol }
@@ -45,10 +47,10 @@ export class MediaRecords extends Context.Service<MediaRecords, MediaRecordsServ
       const query = <A>(run: () => Promise<A>) =>
         Effect.tryPromise({ try: run, catch: (cause) => new MediaRecordsError({ cause }) });
       return MediaRecords.of({
-        record: Effect.fn("MediaRecords.record")(function* (upload) {
+        record: Effect.fn(operations.record)(function* (upload) {
           yield* query(() => db.insert(media).values(upload));
         }),
-        find: Effect.fn("MediaRecords.find")(function* (id) {
+        find: Effect.fn(operations.find)(function* (id) {
           const [row] = yield* query(() => db.select().from(media).where(eq(media.id, id)));
           return Option.map(Option.fromNullishOr(row), (found) => ({
             id: found.id,
@@ -57,7 +59,7 @@ export class MediaRecords extends Context.Service<MediaRecords, MediaRecordsServ
             attached: found.attachedAt !== null,
           }));
         }),
-        forgetUnused: Effect.fn("MediaRecords.forgetUnused")(function* (before, limit) {
+        forgetUnused: Effect.fn(operations.forgetUnused)(function* (before, limit) {
           const unused = and(isNull(media.attachedAt), lt(media.createdAt, before));
           const rows = yield* query(() =>
             db

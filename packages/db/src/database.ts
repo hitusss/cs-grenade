@@ -8,13 +8,19 @@ import { Pool } from "pg";
 
 import { relations } from "./relations.ts";
 
+export const databaseMessages = {
+  idleConnectionLost: "Idle PostgreSQL connection lost",
+  shutdownFailed: "PostgreSQL pool shutdown failed",
+};
+
 export class Database extends Context.Service<Database, NodePgDatabase<typeof relations>>()(
   "@cs-grenade/db/Database",
 ) {
+  static readonly urlKey = "DATABASE_URL";
   static readonly layer = Layer.effect(
     Database,
     Effect.gen(function* () {
-      const url = yield* Config.Redacted("DATABASE_URL");
+      const url = yield* Config.Redacted(Database.urlKey);
       const runFork = Effect.runForkWith(yield* Effect.context<never>());
       const pool = yield* Effect.acquireRelease(
         Effect.sync(() => {
@@ -24,12 +30,15 @@ export class Database extends Context.Service<Database, NodePgDatabase<typeof re
             connectionTimeoutMillis: 5_000,
           });
           // Idle socket failures otherwise emit an unhandled EventEmitter error.
-          pool.on("error", (error) => {
-            if (!pool.ending) runFork(Effect.logError("Idle PostgreSQL connection lost", error));
+          pool.on("error", () => {
+            if (!pool.ending) runFork(Effect.logError(databaseMessages.idleConnectionLost));
           });
           return pool;
         }),
-        (pool) => Effect.tryPromise(() => pool.end()).pipe(Effect.ignore({ log: true })),
+        (pool) =>
+          Effect.tryPromise(() => pool.end()).pipe(
+            Effect.catch(() => Effect.logWarning(databaseMessages.shutdownFailed)),
+          ),
       );
       return drizzle({ client: pool, relations });
     }),

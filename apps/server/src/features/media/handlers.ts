@@ -20,6 +20,7 @@ import {
 import { can } from "@cs-grenade/sync";
 
 import { RequestServices } from "../../http/request-services.ts";
+import { fields, operations } from "../../telemetry-names.ts";
 import { MemberAccess } from "../access/member-access.ts";
 import { Auth } from "../auth/auth.ts";
 import { rangeRequestOf, servedRange, type RangeRequest } from "./byte-range.ts";
@@ -33,12 +34,16 @@ const signedInUser = Effect.fnUntraced(function* (request: HttpServerRequest.Htt
   return userID.value;
 });
 
-export const upload = Effect.fn("media.upload")(function* (
+export const upload = Effect.fn(operations.upload)(function* (
   request: HttpServerRequest.HttpServerRequest,
   kind: MediaKind,
   bytes: Uint8Array,
 ) {
   const userID = yield* signedInUser(request);
+  yield* Effect.annotateCurrentSpan({
+    [fields.mediaKind]: kind,
+    [fields.mediaBytes]: bytes.byteLength,
+  });
   const rules = mediaKindRules[kind];
   const access = yield* (yield* MemberAccess).load(userID);
   if (!rules.upload.some((permission) => can(access, permission))) {
@@ -95,7 +100,7 @@ const unsatisfiableResponse = Effect.fnUntraced(function* (key: string) {
   });
 });
 
-export const download = Effect.fn("media.download")(function* (
+export const download = Effect.fn(operations.download)(function* (
   request: HttpServerRequest.HttpServerRequest,
   mediaId: string,
 ) {

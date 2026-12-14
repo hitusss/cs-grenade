@@ -7,6 +7,8 @@ import * as Schema from "effect/Schema";
 import { Database } from "@cs-grenade/db";
 import { loadAccess, schema, type Access } from "@cs-grenade/sync";
 
+import { operations } from "../../telemetry-names.ts";
+
 export class MemberAccessError extends Schema.TaggedError<
   MemberAccessError,
   { readonly brand: unique symbol }
@@ -20,7 +22,7 @@ export class MemberAccess extends Context.Service<
     MemberAccess,
     Effect.gen(function* () {
       const db = zeroDrizzle(schema, yield* Database);
-      const load = Effect.fn("MemberAccess.load")(function* (userID: string) {
+      const load = Effect.fn(operations.access)(function* (userID: string) {
         return yield* Effect.tryPromise({
           try: () => loadAccess(db, userID),
           catch: (cause) => new MemberAccessError({ cause }),

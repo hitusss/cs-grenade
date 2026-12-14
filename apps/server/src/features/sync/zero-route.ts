@@ -6,6 +6,7 @@ export const routeToZeroCache = (
   request: Request,
   zeroCache: DurableObjectNamespace<ZeroCache>,
   appOrigin: string,
+  traceparent?: string,
 ): Promise<Response> | Response | undefined => {
   if (!connectPath.test(new URL(request.url).pathname)) return undefined;
   if (request.method !== "GET" || request.headers.get("upgrade")?.toLowerCase() !== "websocket") {
@@ -14,5 +15,7 @@ export const routeToZeroCache = (
   if (request.headers.get("origin") !== appOrigin) {
     return new Response("Unexpected Origin", { status: 403 });
   }
-  return zeroCache.getByName("primary").fetch(request);
+  const headers = new Headers(request.headers);
+  if (traceparent) headers.set("traceparent", traceparent);
+  return zeroCache.getByName("primary").fetch(request, { headers });
 };

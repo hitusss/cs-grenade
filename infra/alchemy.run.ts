@@ -1,3 +1,4 @@
+import * as Axiom from "@alchemy.run/axiom";
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Docker from "@alchemy.run/docker";
 import * as Neon from "@alchemy.run/neon";
@@ -10,6 +11,7 @@ import * as Redacted from "effect/Redacted";
 
 import { Database } from "./src/database.ts";
 import { MediaBucket } from "./src/media.ts";
+import { Observability } from "./src/observability.ts";
 import { ServerWorker } from "./src/server.ts";
 import { isLocalRun, stageState } from "./src/stage.ts";
 import { WebSite } from "./src/web.ts";
@@ -19,6 +21,7 @@ export default Alchemy.Stack(
   "CSGrenade",
   {
     providers: Layer.mergeAll(
+      Axiom.providers(),
       Cloudflare.providers(),
       Neon.providers(),
       Docker.providers(),
@@ -32,6 +35,7 @@ export default Alchemy.Stack(
     const publicUrl = yield* Config.URL("BETTER_AUTH_URL");
     const appUrl = publicUrl.origin;
 
+    const telemetry = yield* Observability;
     const { hyperdrive, replicationUrl } = yield* Database;
     const media = yield* MediaBucket;
     const zero = yield* ZeroCacheBindings({ replicationUrl, appUrl });
@@ -42,8 +46,10 @@ export default Alchemy.Stack(
       zero,
       appUrl,
       ownerSetupToken,
+      telemetry,
     });
     const web = yield* WebSite({
+      telemetry,
       server,
       devPort: Number(publicUrl.port || 3000),
       name: local ? undefined : `cs-grenade-${stage}`,

@@ -5,6 +5,8 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import { operations } from "../../telemetry-names.ts";
+
 export class MediaStoreError extends Schema.TaggedError<
   MediaStoreError,
   { readonly brand: unique symbol }
@@ -104,20 +106,20 @@ const bucketRangeOf = (range: RangeRequest) => {
 };
 
 export const mediaStoreFromBucket = (bucket: MediaBucket): MediaStoreService => ({
-  put: Effect.fn("MediaStore.put")(function* (key, bytes, contentType) {
+  put: Effect.fn(operations.put)(function* (key, bytes, contentType) {
     yield* Effect.tryPromise({
       try: () => bucket.put(key, bytes, { httpMetadata: { contentType } }),
       catch: (cause) => new MediaStoreError({ cause }),
     });
   }),
-  head: Effect.fn("MediaStore.head")(function* (key) {
+  head: Effect.fn(operations.head)(function* (key) {
     const object = yield* Effect.tryPromise({
       try: () => bucket.head(key),
       catch: (cause) => new MediaStoreError({ cause }),
     });
     return Option.map(Option.fromNullishOr(object), infoOf);
   }),
-  get: Effect.fn("MediaStore.get")(function* (key, range) {
+  get: Effect.fn(operations.get)(function* (key, range) {
     const bucketRange = bucketRangeOf(range);
     const object = yield* Effect.tryPromise({
       try: () => bucket.get(key, bucketRange === undefined ? undefined : { range: bucketRange }),
@@ -129,7 +131,7 @@ export const mediaStoreFromBucket = (bucket: MediaBucket): MediaStoreService => 
       body: found.body,
     }));
   }),
-  delete: Effect.fn("MediaStore.delete")(function* (keys) {
+  delete: Effect.fn(operations.delete)(function* (keys) {
     for (let start = 0; start < keys.length; start += r2MaxDeleteKeys) {
       yield* Effect.tryPromise({
         try: () => bucket.delete(keys.slice(start, start + r2MaxDeleteKeys)),

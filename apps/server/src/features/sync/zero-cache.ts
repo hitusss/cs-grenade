@@ -2,9 +2,13 @@
 
 import { DurableObject } from "cloudflare:workers";
 import * as Effect from "effect/Effect";
-import * as Fiber from "effect/Fiber";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
+
+import { runRequest, workerTelemetry, type TelemetryBindings } from "@cs-grenade/observability";
+
+import { zeroFields } from "../../telemetry-names.ts";
+import { Readiness, waitSpan } from "./readiness.ts";
 
 const zeroPort = 4848;
 const idleTimeoutMs = 15 * 60_000;
@@ -18,7 +22,7 @@ export class ZeroCacheError extends Schema.TaggedError<
   cause: Schema.optional(Schema.Defect()),
 }) {}
 
-export interface ZeroCacheBindings {
+export interface ZeroCacheBindings extends TelemetryBindings {
   ZERO_UPSTREAM_DB: string;
   ZERO_ADMIN_PASSWORD: string;
   ZERO_API_KEY: string;
@@ -26,11 +30,22 @@ export interface ZeroCacheBindings {
   ZERO_MUTATE_URL: string;
 }
 
+const starting = "Starting zero-cache";
+const proxy = "ZeroCache.proxy";
+const telemetry = workerTelemetry("zero-cache", {
+  operations: [proxy, waitSpan],
+  messages: [starting],
+  fields: Object.values(zeroFields),
+  errors: [ZeroCacheError.identifier],
+});
+
 export class ZeroCache extends DurableObject<ZeroCacheBindings> {
-  private listening: Fiber.Fiber<void, ZeroCacheError> | undefined;
+  private readonly readiness = new Readiness<ZeroCacheError>();
 
   override fetch(request: Request): Promise<Response> {
-    return Effect.runPromise(this.proxy(request));
+    return runRequest(telemetry, this.env, this.ctx, request, "/api/sync/:version/connect", () =>
+      this.proxy(request),
+    );
   }
 
   private proxy(request: Request) {
@@ -41,8 +56,9 @@ export class ZeroCache extends DurableObject<ZeroCacheBindings> {
           message: "ZeroCache has no container attached",
         });
       }
+      yield* Effect.annotateCurrentSpan(zeroFields.coldStart, !container.running);
       if (!container.running) {
-        this.listening = undefined;
+        yield* Effect.logInfo(starting);
         container.start({
           enableInternet: true,
           env: {
@@ -66,6 +82,7 @@ export class ZeroCache extends DurableObject<ZeroCacheBindings> {
             ZERO_NUM_SYNC_WORKERS: "1",
           },
         });
+        this.readiness.reset();
         yield* Effect.tryPromise({
           try: () => container.setInactivityTimeout(idleTimeoutMs),
           catch: (cause) =>
@@ -75,20 +92,13 @@ export class ZeroCache extends DurableObject<ZeroCacheBindings> {
             }),
         });
       }
+      yield* this.readiness.wait(() => waitUntilListening(container.getTcpPort(zeroPort)));
       const port = container.getTcpPort(zeroPort);
-      const listening = (this.listening ??= yield* Effect.forkDetach(waitUntilListening(port)));
-      yield* Fiber.join(listening).pipe(
-        Effect.tapError(() =>
-          Effect.sync(() => {
-            if (this.listening === listening) this.listening = undefined;
-          }),
-        ),
-      );
       return yield* Effect.tryPromise({
         try: () => port.fetch(request.url.replace(/^https:/, "http:"), request),
         catch: (cause) => new ZeroCacheError({ message: "Could not reach zero-cache", cause }),
       });
-    }).pipe(Effect.withSpan("ZeroCache.proxy"));
+    }).pipe(Effect.withSpan(proxy));
   }
 }
 

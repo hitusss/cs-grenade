@@ -5,13 +5,15 @@ import { ServerApi } from "@cs-grenade/contracts/api";
 import { Database } from "@cs-grenade/db";
 import { instance } from "@cs-grenade/db/schema";
 
+import { operations } from "../../telemetry-names.ts";
+
 const setupStatus = Effect.gen(function* () {
   const database = yield* Database;
   const owners = yield* Effect.promise(() =>
     database.select({ id: instance.id }).from(instance).limit(1),
   );
   return { claimed: owners.length > 0 };
-}).pipe(Effect.provide(Database.layer), Effect.orDie, Effect.withSpan("setupStatus"));
+}).pipe(Effect.provide(Database.layer), Effect.orDie, Effect.withSpan(operations.setup));
 
 export const OwnershipHandlers = HttpApiBuilder.group(ServerApi, "ownership", (handlers) =>
   handlers.handle("setupStatus", () => setupStatus),

@@ -1,4 +1,3 @@
-import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -8,6 +7,9 @@ import * as Schema from "effect/Schema";
 
 import { createAuth } from "@cs-grenade/auth";
 import { Database } from "@cs-grenade/db";
+
+import { authConfig } from "../../config.ts";
+import { messages, operations } from "../../telemetry-names.ts";
 
 export class AuthError extends Schema.TaggedError<AuthError, { readonly brand: unique symbol }>()(
   "AuthError",
@@ -26,25 +28,21 @@ export class Auth extends Context.Service<
   static readonly layer = Layer.effect(
     Auth,
     Effect.gen(function* () {
-      const config = yield* Config.all({
-        baseURL: Config.URL("BETTER_AUTH_URL"),
-        secret: Config.Redacted("BETTER_AUTH_SECRET"),
-        ownerSetupToken: Config.Redacted("OWNER_SETUP_TOKEN"),
-        discordClientId: Config.String("DISCORD_CLIENT_ID"),
-        discordClientSecret: Config.Redacted("DISCORD_CLIENT_SECRET"),
-      });
+      const config = yield* authConfig;
+      const runFork = Effect.runForkWith(yield* Effect.context<never>());
       const auth = createAuth({
+        onError: () => runFork(Effect.logError(messages.authError)),
         database: yield* Database,
-        baseURL: config.baseURL.origin,
-        secret: Redacted.value(config.secret),
-        ownerSetupToken: Redacted.value(config.ownerSetupToken),
+        baseURL: config.BETTER_AUTH_URL.origin,
+        secret: Redacted.value(config.BETTER_AUTH_SECRET),
+        ownerSetupToken: Redacted.value(config.OWNER_SETUP_TOKEN),
         discord: {
-          clientId: config.discordClientId,
-          clientSecret: Redacted.value(config.discordClientSecret),
+          clientId: config.DISCORD_CLIENT_ID,
+          clientSecret: Redacted.value(config.DISCORD_CLIENT_SECRET),
         },
       });
 
-      const userID = Effect.fn("Auth.userID")(function* (headers: Headers) {
+      const userID = Effect.fn(operations.session)(function* (headers: Headers) {
         const session = yield* Effect.tryPromise({
           try: () => auth.api.getSession({ headers }),
           catch: (cause) => new AuthError({ cause }),

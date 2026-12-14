@@ -14,6 +14,7 @@ export { secretsMatch } from "./admission.ts";
 export interface AuthOptions<Relations extends AnyRelations> {
   readonly database: NodePgDatabase<Relations>;
   readonly baseURL: string;
+  readonly onError?: () => void;
   readonly secret: string;
   readonly ownerSetupToken: string;
   readonly discord: {
@@ -26,6 +27,10 @@ export function createAuth<Relations extends AnyRelations>(options: AuthOptions<
   const { database, currentTransaction } = trackAuthTransactions(options.database);
   return betterAuth({
     baseURL: options.baseURL,
+    logger: {
+      level: "error",
+      log: () => options.onError?.(),
+    },
     secret: options.secret,
     database: drizzleAdapter(database, {
       provider: "pg",

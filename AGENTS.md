@@ -13,6 +13,7 @@ Use TypeScript and Effect v4 everywhere, including infrastructure.
 - **Contracts** (`packages/contracts`): shared Effect schemas and HTTP endpoint contracts.
 - **Database** (`packages/db`): Drizzle schema and migrations.
 - **Sync** (`packages/sync`): Rocicorp Zero schema, queries and mutators.
+- **Observability** (`packages/observability`): shared Worker telemetry and OTLP export. Each Worker defines its own telemetry policy.
 - **Shared utilities** (`packages/utils`): helpers that more than one workspace needs.
 
 ## Where changes belong
@@ -31,7 +32,7 @@ Group product code by feature, using the same feature name in every workspace. F
 
 This project is using Vite+, a unified toolchain built on top of Vite, Rolldown, Vitest, tsdown, Oxlint, Oxfmt, and Vite Task. Vite+ wraps runtime management, package management, and frontend tooling in a single global CLI called `vp`. Vite+ is distinct from Vite, and it invokes Vite through `vp dev` and `vp build`. Run `vp help` to print a list of commands and `vp <command> --help` for information about a specific command.
 
-Docs are local at `node_modules/vite-plus/docs` or online at <https://viteplus.dev/guide/>.
+Docs are local at `node_modules/vite-plus/docs` or online at https://viteplus.dev/guide/.
 
 ## Built-in Commands vs Scripts
 

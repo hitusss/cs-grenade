@@ -5,6 +5,7 @@ import * as Effect from "effect/Effect";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Layer from "effect/Layer";
+import * as Metric from "effect/Metric";
 import * as Option from "effect/Option";
 
 import { Database } from "@cs-grenade/db";
@@ -83,10 +84,21 @@ describe("Zero query endpoint", () => {
 
   it.effect("answers for the signed-in user and reports unknown queries per query", () =>
     Effect.gen(function* () {
+      const registry: Metric.MetricRegistry = new Map();
       const response = yield* respond(
         syncQuery,
         queryRequest([{ id: "q1", name: "lineups.all" }]),
         Option.some("user-1"),
+      ).pipe(Effect.provideService(Metric.MetricRegistry, registry));
+      const metrics = yield* Metric.snapshot.pipe(
+        Effect.provideService(Metric.MetricRegistry, registry),
+      );
+      expect(metrics).toContainEqual(
+        expect.objectContaining({
+          id: "sync.failures",
+          attributes: { "sync.kind": "QueryResponse", "error.type": "app" },
+          state: expect.objectContaining({ count: 1 }),
+        }),
       );
 
       expect(response.status).toBe(200);

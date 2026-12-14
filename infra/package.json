@@ -7,6 +7,7 @@
     "test": "ALCHEMY_TEST_DEV=1 vp test --passWithNoTests"
   },
   "dependencies": {
+    "@alchemy.run/axiom": "catalog:",
     "@alchemy.run/cloudflare": "catalog:",
     "@alchemy.run/docker": "catalog:",
     "@alchemy.run/neon": "catalog:",

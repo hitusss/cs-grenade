@@ -2,7 +2,10 @@ import { join } from "node:path";
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Effect from "effect/Effect";
 
+import { workerObservability, type ObservabilityBindings } from "./observability.ts";
+
 export const WebSite = Effect.fn("WebSite")(function* (props: {
+  telemetry: ObservabilityBindings;
   server: Cloudflare.Worker;
   devPort: number;
   name: string | undefined;
@@ -13,6 +16,7 @@ export const WebSite = Effect.fn("WebSite")(function* (props: {
     main: "./src/worker.ts",
     dev: { port: props.devPort, strictPort: true },
     assets: { runWorkerFirst: ["/api/*"] },
-    env: { SERVER: props.server },
+    observability: workerObservability(props.telemetry),
+    env: { SERVER: props.server, ...props.telemetry },
   });
 });

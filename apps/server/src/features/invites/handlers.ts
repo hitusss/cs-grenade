@@ -8,7 +8,9 @@ import { InviteNotFound } from "@cs-grenade/contracts/invites";
 import { Database } from "@cs-grenade/db";
 import { findUsableInvite, schema } from "@cs-grenade/sync";
 
-const preview = Effect.fn("invites.preview")(function* (inviteId: string) {
+import { operations } from "../../telemetry-names.ts";
+
+const preview = Effect.fn(operations.invite)(function* (inviteId: string) {
   const db = zeroDrizzle(schema, yield* Database);
   const found = yield* Effect.promise(() => findUsableInvite(db, inviteId, Date.now()));
   if (found === undefined) return yield* new InviteNotFound();

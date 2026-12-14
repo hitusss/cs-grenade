@@ -8,7 +8,10 @@ import * as Alchemy from "alchemy";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 
+import { workerObservability, type ObservabilityBindings } from "./observability.ts";
+
 export const ServerWorker = Effect.fn("ServerWorker")(function* (props: {
+  telemetry: ObservabilityBindings;
   hyperdrive: Cloudflare.Hyperdrive.Connection;
   media: Cloudflare.R2.Bucket;
   zero: Effect.Success<ReturnType<typeof ZeroCacheBindings>>;
@@ -19,7 +22,9 @@ export const ServerWorker = Effect.fn("ServerWorker")(function* (props: {
     main: join(import.meta.dirname, "../../apps/server/src/worker.ts"),
     workersDev: false,
     crons: ["0 4 * * *"],
+    observability: workerObservability(props.telemetry),
     env: {
+      ...props.telemetry,
       HYPERDRIVE: props.hyperdrive,
       MEDIA: props.media,
       ...props.zero,

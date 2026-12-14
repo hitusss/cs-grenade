@@ -1,1 +1,1 @@
-export { Database } from "./database.ts";
+export { Database, databaseMessages } from "./database.ts";
