@@ -1,7 +1,7 @@
 import type { RadarPoint } from "@cs-grenade/contracts/maps";
 import type { ReactNode } from "react";
 
-import { lazy, Suspense } from "react";
+import { lazyRouteComponent } from "@tanstack/react-router";
 
 export interface MapMarkerProps {
   readonly point: RadarPoint;
@@ -20,26 +20,6 @@ export interface MapLineProps {
   readonly className?: string | undefined;
 }
 
-// Leaflet reads `window` when it loads, so the overlays load in the browser.
-const MarkerOverlay = lazy(() =>
-  import("./map-overlays").then((overlays) => ({ default: overlays.MarkerOverlay })),
-);
-const LineOverlay = lazy(() =>
-  import("./map-overlays").then((overlays) => ({ default: overlays.LineOverlay })),
-);
-
-export function MapMarker(props: MapMarkerProps) {
-  return (
-    <Suspense fallback={null}>
-      <MarkerOverlay {...props} />
-    </Suspense>
-  );
-}
-
-export function MapLine(props: MapLineProps) {
-  return (
-    <Suspense fallback={null}>
-      <LineOverlay {...props} />
-    </Suspense>
-  );
-}
+const loadOverlays = () => import("./map-overlays");
+export const MapMarker = lazyRouteComponent(loadOverlays, "MarkerOverlay");
+export const MapLine = lazyRouteComponent(loadOverlays, "LineOverlay");

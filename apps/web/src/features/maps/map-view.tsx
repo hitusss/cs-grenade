@@ -2,11 +2,12 @@ import type { RadarPoint } from "@cs-grenade/contracts/maps";
 import type { ReactNode } from "react";
 import type { RadarsUpperFloorFirst } from "./radar-order";
 
-import { ClientOnly } from "@tanstack/react-router";
-import { lazy, Suspense } from "react";
+import { ClientOnly, lazyRouteComponent } from "@tanstack/react-router";
+import { Suspense } from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { MapLine, MapMarker } from "./map-marker";
 
 export interface ViewedRadar {
   readonly id: string;
@@ -25,10 +26,16 @@ export interface MapViewProps {
 }
 
 // Leaflet reads `window` when it loads, so it only loads in the browser.
-const loadMapCanvas = () => import("./map-canvas");
-const MapCanvas = lazy(loadMapCanvas);
+const MapCanvas = lazyRouteComponent(async () => {
+  const [canvas] = await Promise.all([
+    import("./map-canvas"),
+    MapMarker.preload?.(),
+    MapLine.preload?.(),
+  ]);
+  return canvas;
+});
 
-export const preloadMapCanvas = (): Promise<unknown> => loadMapCanvas();
+export const preloadMapCanvas = () => MapCanvas.preload?.();
 
 export function MapView({ className, ...props }: MapViewProps) {
   const fallback = <Skeleton className="absolute inset-0 rounded-none" />;

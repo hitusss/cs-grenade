@@ -2,6 +2,7 @@ import type { GrenadeLineup } from "@cs-grenade/sync";
 import type { LandingSpotWithGrenadeLineups } from "@/features/grenade-lineups/grenade-lineup-overlays";
 
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
@@ -15,7 +16,7 @@ import {
   filterLandingSpots,
   GrenadeLineupOverlays,
 } from "@/features/grenade-lineups/grenade-lineup-overlays";
-import { MapView } from "@/features/maps/map-view";
+import { MapView, preloadMapCanvas } from "@/features/maps/map-view";
 
 import "@/styles.css";
 
@@ -133,6 +134,19 @@ function Harness({ onOpenGrenadeLineup }: { onOpenGrenadeLineup: (id: string) =>
 const landingSpot = (name: string) => page.getByRole("button", { name: new RegExp(`^${name}, `) });
 const lines = () => container.querySelectorAll("path.stroke-primary").length;
 const throwPosition = (name: string) => page.getByRole("button", { name, exact: true });
+
+test("a preloaded Map renders without suspending on its first markers or lines", async () => {
+  await preloadMapCanvas();
+  flushSync(() => root.render(<Harness onOpenGrenadeLineup={() => {}} />));
+  expect(container.querySelector(".leaflet-container")).not.toBeNull();
+  await expect.poll(() => container.querySelector("img.leaflet-image-layer")).not.toBeNull();
+  const windowMarker = landingSpot("Window").element();
+  if (!(windowMarker instanceof HTMLButtonElement))
+    throw new Error("Expected a Landing Spot button");
+  flushSync(() => windowMarker.click());
+  expect(throwPosition("Grenade Lineup t-smoke").elements()).toHaveLength(1);
+  expect(lines()).toBe(3);
+});
 
 test("filters by Side and Grenade, in order, starting from Any Side and Smoke", async () => {
   root.render(<Harness onOpenGrenadeLineup={() => {}} />);

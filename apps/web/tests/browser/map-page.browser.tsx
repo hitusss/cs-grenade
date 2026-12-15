@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
@@ -63,7 +64,10 @@ vi.mock("@rocicorp/zero/react", () => ({
     },
   }),
 }));
-vi.mock("@tanstack/react-router", () => ({ useNavigate: () => navigate }));
+vi.mock(import("@tanstack/react-router"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  useNavigate: () => navigate,
+}));
 vi.mock("@/features/access/access-provider", () => ({
   useAccess: () => resolveAccess({ userID: "owner", ownerID: "owner", roles: [] }),
 }));
@@ -76,6 +80,26 @@ const root = createRoot(container);
 afterEach(() => {
   root.render(null);
   navigate.mockReset();
+});
+
+test("controls align with the Radar on the first frame after switching Maps", () => {
+  container.style.cssText = "display:flex;width:1100px;height:720px";
+  try {
+    for (const id of ["nuke", "mirage"]) {
+      zero.map = { ...nuke, id };
+      flushSync(() =>
+        root.render(<MapPage key={id} mapId={id} view={{}} onViewChange={() => {}} />),
+      );
+      const radar = page.getByText("Radar", { exact: true }).element().getBoundingClientRect();
+      for (const name of ["Add Grenade Lineup", "Delete Map"]) {
+        expect(
+          page.getByRole("button", { name }).element().getBoundingClientRect().right,
+        ).toBeCloseTo(radar.right, 0);
+      }
+    }
+  } finally {
+    container.style.cssText = "";
+  }
 });
 
 const deleteNuke = async () => {
