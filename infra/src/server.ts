@@ -15,7 +15,7 @@ export const ServerWorker = Effect.fn("ServerWorker")(function* (props: {
   hyperdrive: Cloudflare.Hyperdrive.Connection;
   media: Cloudflare.R2.Bucket;
   zero: Effect.Success<ReturnType<typeof ZeroCacheBindings>>;
-  appUrl: Output.Output<string>;
+  appOrigin: Output.Output<string>;
   ownerSetupToken: Output.Output<Redacted.Redacted<string>>;
 }) {
   return yield* Cloudflare.Worker(serverId, {
@@ -28,7 +28,7 @@ export const ServerWorker = Effect.fn("ServerWorker")(function* (props: {
       HYPERDRIVE: props.hyperdrive,
       MEDIA: props.media,
       ...props.zero,
-      BETTER_AUTH_URL: props.appUrl,
+      APP_ORIGIN: props.appOrigin,
       BETTER_AUTH_SECRET: yield* Alchemy.makeRandom("BetterAuthSecret"),
       OWNER_SETUP_TOKEN: props.ownerSetupToken,
       DISCORD_CLIENT_ID: yield* Config.String("DISCORD_CLIENT_ID"),

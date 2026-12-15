@@ -38,7 +38,7 @@ export default {
           return yield* zero.pipe(
             Effect.provideService(
               ConfigProvider.ConfigProvider,
-              ConfigProvider.fromUnknown({ BETTER_AUTH_URL: env.BETTER_AUTH_URL }),
+              ConfigProvider.fromUnknown({ APP_ORIGIN: env.APP_ORIGIN }),
             ),
           );
         }

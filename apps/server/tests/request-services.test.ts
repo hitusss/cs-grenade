@@ -38,7 +38,7 @@ afterAll(() => app.dispose());
 
 const bindings = {
   AXIOM_INGEST_TOKEN: "private-canary",
-  BETTER_AUTH_URL: "http://server.test",
+  APP_ORIGIN: "http://server.test",
   BETTER_AUTH_SECRET: "test-secret-that-is-long-enough-for-better-auth",
   OWNER_SETUP_TOKEN: "test-setup-token",
   ZERO_API_KEY: "test-zero-api-key",

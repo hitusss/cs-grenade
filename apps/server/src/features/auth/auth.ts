@@ -30,7 +30,7 @@ export class Auth extends Context.Service<
       const auth = createAuth({
         onError: () => runFork(Effect.logError(messages.authError)),
         database: yield* Database,
-        baseURL: config.BETTER_AUTH_URL.origin,
+        baseURL: config.APP_ORIGIN.origin,
         secret: Redacted.value(config.BETTER_AUTH_SECRET),
         ownerSetupToken: Redacted.value(config.OWNER_SETUP_TOKEN),
         discord: {

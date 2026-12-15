@@ -42,22 +42,22 @@ export default Alchemy.Stack(
       devPort,
       name: local ? undefined : `cs-grenade-${stage}`,
     });
-    const appUrl = web.url.pipe(Output.map(originOf));
+    const appOrigin = web.url.pipe(Output.map(originOf));
 
-    const zero = yield* ZeroCacheBindings({ replicationUrl, appUrl });
+    const zero = yield* ZeroCacheBindings({ replicationUrl, appOrigin });
     const ownerSetupToken = yield* Alchemy.makeRandom("OwnerSetupToken");
     yield* ServerWorker({
       hyperdrive,
       media,
       zero,
-      appUrl,
+      appOrigin,
       ownerSetupToken,
       telemetry,
     });
 
     return {
       url: web.url,
-      setupUrl: Output.all(appUrl, ownerSetupToken).pipe(
+      setupUrl: Output.all(appOrigin, ownerSetupToken).pipe(
         Output.map(
           ([app, token]) => `${app}/setup?token=${encodeURIComponent(Redacted.value(token))}`,
         ),

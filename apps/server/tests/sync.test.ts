@@ -181,7 +181,7 @@ describe("Zero connections", () => {
     return route.pipe(
       Effect.provideService(
         ConfigProvider.ConfigProvider,
-        ConfigProvider.fromUnknown({ BETTER_AUTH_URL: "http://server.test" }),
+        ConfigProvider.fromUnknown({ APP_ORIGIN: "http://server.test" }),
       ),
     );
   };

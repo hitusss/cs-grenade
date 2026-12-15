@@ -17,7 +17,7 @@ const forward = Effect.fn(operations.forward)(function* (
   if (request.method !== "GET" || request.headers.get("upgrade")?.toLowerCase() !== "websocket") {
     return new Response("Expected a WebSocket upgrade", { status: 426 });
   }
-  const app = yield* Config.URL("BETTER_AUTH_URL");
+  const app = yield* Config.URL("APP_ORIGIN");
   if (request.headers.get("origin") !== app.origin) {
     return new Response("Unexpected Origin", { status: 403 });
   }

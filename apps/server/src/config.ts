@@ -3,7 +3,7 @@ import { Config, ConfigProvider, Schema, Struct } from "effect";
 import { Database } from "@cs-grenade/db";
 
 const auth = Schema.Struct({
-  BETTER_AUTH_URL: Schema.URLFromString,
+  APP_ORIGIN: Schema.URLFromString,
   BETTER_AUTH_SECRET: Schema.Redacted(Schema.String),
   OWNER_SETUP_TOKEN: Schema.Redacted(Schema.String),
   DISCORD_CLIENT_ID: Schema.String,
