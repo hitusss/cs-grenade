@@ -3,7 +3,7 @@ import type { RadarsUpperFloorFirst } from "./radar-order";
 
 import L from "leaflet";
 import { ChevronDownIcon, ChevronUpIcon, MinusIcon, PlusIcon, ScanIcon } from "lucide-react";
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { ImageOverlay, MapContainer } from "react-leaflet";
 
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { cachedImageSize, loadImageSize } from "@/features/media/preload-media";
 import { cn } from "@/lib/utils";
 import { uppermostRadarOf } from "./radar-order";
 import {
@@ -129,25 +130,23 @@ function usePick(
 }
 
 function useRadarSpace(radar: ViewedRadar | undefined): RadarSpace | undefined {
-  const [loaded, setLoaded] = useState<{ url: string; space: RadarSpace }>();
   const url = radar?.imageUrl;
-  useEffect(() => {
-    if (url === undefined) return;
-    const image = new Image();
-    image.onload = () =>
-      setLoaded({
-        url,
-        space: radarSpaceOf({
-          width: image.naturalWidth,
-          height: image.naturalHeight,
-        }),
-      });
-    image.src = url;
-    return () => {
-      image.onload = null;
-    };
+  const [loaded, setLoaded] = useState<{ url: string; space: RadarSpace }>();
+  const cached = useMemo(() => {
+    const size = url === undefined ? undefined : cachedImageSize(url);
+    return size === undefined ? undefined : radarSpaceOf(size);
   }, [url]);
-  return loaded?.space;
+  useEffect(() => {
+    if (url === undefined || cached !== undefined) return;
+    let active = true;
+    void loadImageSize(url).then((size) => {
+      if (active && size !== undefined) setLoaded({ url, space: radarSpaceOf(size) });
+    });
+    return () => {
+      active = false;
+    };
+  }, [url, cached]);
+  return cached ?? (loaded?.url === url ? loaded?.space : undefined);
 }
 
 function useFitRadar(map: L.Map | null, space: RadarSpace | undefined): () => void {

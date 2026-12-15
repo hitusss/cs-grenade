@@ -1,5 +1,6 @@
 import type { ComponentProps } from "react";
 
+import { lazyRouteComponent } from "@tanstack/react-router";
 import { lazy, Suspense } from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
@@ -7,9 +8,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 const LexicalEditor = lazy(() =>
   import("./markdown-editor").then((module) => ({ default: module.MarkdownEditor })),
 );
-const LexicalView = lazy(() =>
-  import("./markdown-view").then((module) => ({ default: module.MarkdownView })),
-);
+const LexicalView = lazyRouteComponent(() => import("./markdown-view"), "MarkdownView");
+
+export const preloadMarkdownView = () => LexicalView.preload?.();
 
 export function MarkdownEditor(props: ComponentProps<typeof LexicalEditor>) {
   return (
