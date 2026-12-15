@@ -101,7 +101,17 @@ const memoryMedia = () => {
         return ids;
       }),
   });
-  const attach = (id: string) => rows.set(id, { ...rows.get(id)!, attached: true });
+  const attach = (id: string) => {
+    const row = rows.get(id);
+    if (!row) throw new Error(`Unknown media: ${id}`);
+    rows.set(id, {
+      id,
+      kind: row.kind,
+      uploadedById: row.uploadedById,
+      createdAt: row.createdAt,
+      attached: true,
+    });
+  };
   return { files, rows, attach, layer: Layer.succeed(MediaRecords, records), store };
 };
 

@@ -179,18 +179,36 @@ describe("Zero connections", () => {
     });
   const zeroCache = {
     getByName: () => ({ fetch: () => Promise.resolve(new Response("connected")) }),
-  } as unknown as Parameters<typeof routeToZeroCache>[1];
+  };
+  const forward = (origin: string, cache = zeroCache) => {
+    const route = routeToZeroCache(connect(origin), cache);
+    if (!route) throw new Error("Unmatched connect route");
+    return route.pipe(
+      Effect.provideService(
+        ConfigProvider.ConfigProvider,
+        ConfigProvider.fromUnknown({ BETTER_AUTH_URL: "http://server.test" }),
+      ),
+    );
+  };
+
+  it.effect("reports forwarding failures as SyncError", () =>
+    Effect.gen(function* () {
+      const failure = new Error("unavailable");
+      const result = yield* Effect.flip(
+        forward("http://server.test", {
+          getByName: () => ({ fetch: () => Promise.reject(failure) }),
+        }),
+      );
+      expect(result).toMatchObject({ _tag: "SyncError", cause: failure });
+    }),
+  );
 
   it.effect("come only from the app's own origin", () =>
     Effect.gen(function* () {
-      const sibling = yield* Effect.promise(async () =>
-        routeToZeroCache(connect("http://evil.server.test"), zeroCache, "http://server.test"),
-      );
-      expect(sibling?.status).toBe(403);
-      const app = yield* Effect.promise(async () =>
-        routeToZeroCache(connect("http://server.test"), zeroCache, "http://server.test"),
-      );
-      expect(app?.status).toBe(200);
+      const sibling = yield* forward("http://evil.server.test");
+      expect(sibling.status).toBe(403);
+      const app = yield* forward("http://server.test");
+      expect(app.status).toBe(200);
     }),
   );
 });

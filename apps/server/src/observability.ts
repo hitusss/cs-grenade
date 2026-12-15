@@ -7,8 +7,10 @@ import { workerTelemetry } from "@cs-grenade/observability";
 
 import { MemberAccessError } from "@/features/access/member-access";
 import { AuthError } from "@/features/auth/auth";
+import { InviteLookupError } from "@/features/invites/handlers";
 import { MediaRecordsError } from "@/features/media/media-records";
 import { MediaStoreError, RangeNotSatisfiable } from "@/features/media/media-store";
+import { SetupStatusError } from "@/features/ownership/handlers";
 import { SyncError } from "@/features/sync/handlers";
 import { fields, messages, metrics, operations } from "./telemetry-names.ts";
 
@@ -34,6 +36,8 @@ export const telemetry = workerTelemetry("server", {
   errors: {
     ConfigError: "configuration",
     [AuthError.identifier]: "auth",
+    [InviteLookupError.identifier]: "database",
+    [SetupStatusError.identifier]: "database",
     [MemberAccessError.identifier]: "database",
     [MediaRecordsError.identifier]: "database",
     [MediaStoreError.identifier]: "storage",

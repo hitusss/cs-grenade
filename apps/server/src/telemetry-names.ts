@@ -9,6 +9,8 @@ export const operations = {
   mutate: "syncMutate",
   upload: "media.upload",
   download: "media.download",
+  visibleMedia: "media.visible",
+  forward: "ZeroCache.forward",
   cleanup: "media.cleanUpUnused",
   put: "MediaStore.put",
   head: "MediaStore.head",

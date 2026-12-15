@@ -72,19 +72,9 @@ export interface MediaBucket {
 
 export const mediaKey = (id: string) => `media/${id}`;
 
-const missing = Effect.die(new Error("No media bucket is bound to this request"));
-
-export const MediaStore = Context.Reference<MediaStoreService>(
+export class MediaStore extends Context.Service<MediaStore, MediaStoreService>()(
   "@cs-grenade/server/features/media/MediaStore",
-  {
-    defaultValue: () => ({
-      put: () => missing,
-      head: () => missing,
-      get: () => missing,
-      delete: () => missing,
-    }),
-  },
-);
+) {}
 
 /** R2 rejects a range it can't satisfy with an error whose message ends in this code. */
 /** R2 deletes up to 1,000 keys at a time. */
@@ -106,38 +96,39 @@ const bucketRangeOf = (range: RangeRequest) => {
   }
 };
 
-export const mediaStoreFromBucket = (bucket: MediaBucket): MediaStoreService => ({
-  put: Effect.fn(operations.put)(function* (key, bytes, contentType) {
-    yield* Effect.tryPromise({
-      try: () => bucket.put(key, bytes, { httpMetadata: { contentType } }),
-      catch: (cause) => new MediaStoreError({ cause }),
-    });
-  }, observeOperation(operations.put)),
-  head: Effect.fn(operations.head)(function* (key) {
-    const object = yield* Effect.tryPromise({
-      try: () => bucket.head(key),
-      catch: (cause) => new MediaStoreError({ cause }),
-    });
-    return Option.map(Option.fromNullishOr(object), infoOf);
-  }, observeOperation(operations.head)),
-  get: Effect.fn(operations.get)(function* (key, range) {
-    const bucketRange = bucketRangeOf(range);
-    const object = yield* Effect.tryPromise({
-      try: () => bucket.get(key, bucketRange === undefined ? undefined : { range: bucketRange }),
-      catch: (cause) =>
-        isUnsatisfiableRange(cause) ? new RangeNotSatisfiable() : new MediaStoreError({ cause }),
-    });
-    return Option.map(Option.fromNullishOr(object), (found) => ({
-      ...infoOf(found),
-      body: found.body,
-    }));
-  }, observeOperation(operations.get)),
-  delete: Effect.fn(operations.delete)(function* (keys) {
-    for (let start = 0; start < keys.length; start += r2MaxDeleteKeys) {
+export const mediaStoreFromBucket = (bucket: MediaBucket) =>
+  MediaStore.of({
+    put: Effect.fn(operations.put)(function* (key, bytes, contentType) {
       yield* Effect.tryPromise({
-        try: () => bucket.delete(keys.slice(start, start + r2MaxDeleteKeys)),
+        try: () => bucket.put(key, bytes, { httpMetadata: { contentType } }),
         catch: (cause) => new MediaStoreError({ cause }),
       });
-    }
-  }, observeOperation(operations.delete)),
-});
+    }, observeOperation(operations.put)),
+    head: Effect.fn(operations.head)(function* (key) {
+      const object = yield* Effect.tryPromise({
+        try: () => bucket.head(key),
+        catch: (cause) => new MediaStoreError({ cause }),
+      });
+      return Option.map(Option.fromNullishOr(object), infoOf);
+    }, observeOperation(operations.head)),
+    get: Effect.fn(operations.get)(function* (key, range) {
+      const bucketRange = bucketRangeOf(range);
+      const object = yield* Effect.tryPromise({
+        try: () => bucket.get(key, bucketRange === undefined ? undefined : { range: bucketRange }),
+        catch: (cause) =>
+          isUnsatisfiableRange(cause) ? new RangeNotSatisfiable() : new MediaStoreError({ cause }),
+      });
+      return Option.map(Option.fromNullishOr(object), (found) => ({
+        ...infoOf(found),
+        body: found.body,
+      }));
+    }, observeOperation(operations.get)),
+    delete: Effect.fn(operations.delete)(function* (keys) {
+      for (let start = 0; start < keys.length; start += r2MaxDeleteKeys) {
+        yield* Effect.tryPromise({
+          try: () => bucket.delete(keys.slice(start, start + r2MaxDeleteKeys)),
+          catch: (cause) => new MediaStoreError({ cause }),
+        });
+      }
+    }, observeOperation(operations.delete)),
+  });

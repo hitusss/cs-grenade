@@ -1,11 +1,15 @@
 /// <reference types="@cloudflare/workers-types" />
 
 import { DurableObject } from "cloudflare:workers";
+import * as Config from "effect/Config";
+import * as ConfigProvider from "effect/ConfigProvider";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Metric from "effect/Metric";
+import * as Redacted from "effect/Redacted";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
+import * as Struct from "effect/Struct";
 
 import { runRequest, workerTelemetry, type TelemetryBindings } from "@cs-grenade/observability";
 
@@ -24,13 +28,17 @@ export class ZeroCacheError extends Schema.TaggedError<
   cause: Schema.optional(Schema.Defect()),
 }) {}
 
-export interface ZeroCacheBindings extends TelemetryBindings {
-  ZERO_UPSTREAM_DB: string;
-  ZERO_ADMIN_PASSWORD: string;
-  ZERO_API_KEY: string;
-  ZERO_QUERY_URL: string;
-  ZERO_MUTATE_URL: string;
-}
+const containerSettings = Schema.Struct({
+  ZERO_UPSTREAM_DB: Schema.Redacted(Schema.String),
+  ZERO_ADMIN_PASSWORD: Schema.Redacted(Schema.String),
+  ZERO_API_KEY: Schema.Redacted(Schema.String),
+  ZERO_QUERY_URL: Schema.URLFromString,
+  ZERO_MUTATE_URL: Schema.URLFromString,
+});
+const containerKeys = Struct.keys(containerSettings.fields);
+const containerConfig = Config.schema(containerSettings);
+export interface ZeroCacheBindings
+  extends TelemetryBindings, Record<(typeof containerKeys)[number], string> {}
 
 const starts = Metric.counter(zeroMetrics.starts, { incremental: true });
 const starting = "Starting zero-cache";
@@ -41,22 +49,37 @@ const telemetry = workerTelemetry("zero-cache", {
   messages: [starting, allocationFailed],
   fields: [...Object.values(zeroFields), fields.outcome],
   metrics: Object.values(zeroMetrics),
-  errors: { [ZeroCacheError.identifier]: "sync" },
+  errors: { [ZeroCacheError.identifier]: "sync", ConfigError: "configuration" },
 });
 
 export class ZeroCache extends DurableObject<ZeroCacheBindings> {
-  private readonly readiness = new Readiness<ZeroCacheError>();
-  private startup: Deferred.Deferred<void, ZeroCacheError> | undefined;
+  private readonly connections = new ZeroCacheProxy();
 
   override fetch(request: Request): Promise<Response> {
     return runRequest(telemetry, this.env, this.ctx, request, "/api/sync/:version/connect", () =>
-      this.proxy(request),
+      this.connections
+        .connect(request, this.ctx.container)
+        .pipe(
+          Effect.provideService(
+            ConfigProvider.ConfigProvider,
+            ConfigProvider.fromUnknown(Struct.pick(this.env, containerKeys)),
+          ),
+        ),
     );
   }
+}
 
-  private proxy(request: Request) {
-    return Effect.gen({ self: this }, function* () {
-      const container = this.ctx.container;
+interface CacheContainer extends Pick<Container, "running" | "start" | "setInactivityTimeout"> {
+  getTcpPort(port: number): Pick<Fetcher, "fetch">;
+}
+
+export class ZeroCacheProxy {
+  private readonly readiness = new Readiness<ZeroCacheError>();
+  private startup: Deferred.Deferred<void, ZeroCacheError | Config.ConfigError> | undefined;
+
+  readonly connect = Effect.fn(proxy)(
+    { self: this },
+    function* (request: Request, container: CacheContainer | undefined) {
       if (container === undefined) {
         return yield* new ZeroCacheError({
           message: "ZeroCache has no container attached",
@@ -70,20 +93,20 @@ export class ZeroCache extends DurableObject<ZeroCacheBindings> {
         try: () => port.fetch(request.url.replace(/^https:/, "http:"), request),
         catch: (cause) => new ZeroCacheError({ message: "Could not reach zero-cache", cause }),
       });
-    }).pipe(Effect.withSpan(proxy));
-  }
+    },
+  );
 
-  private ensureRunning(container: Container) {
+  private ensureRunning(container: CacheContainer) {
     return Effect.suspend(() => {
       if (this.startup) return Deferred.await(this.startup);
       if (container.running) return Effect.void;
-      const pending = Deferred.makeUnsafe<void, ZeroCacheError>();
+      const pending = Deferred.makeUnsafe<void, ZeroCacheError | Config.ConfigError>();
       this.startup = pending;
       return this.startContainer(container).pipe(
         Effect.retry({
           schedule: Schedule.exponential("500 millis"),
           times: 3,
-          while: () => !container.running,
+          while: (error) => error._tag === "ZeroCacheError" && !container.running,
         }),
         Effect.onExit((exit) => {
           this.startup = undefined;
@@ -93,19 +116,20 @@ export class ZeroCache extends DurableObject<ZeroCacheBindings> {
     });
   }
 
-  private startContainer(container: Container) {
+  private startContainer(container: CacheContainer) {
     return Effect.gen({ self: this }, function* () {
       if (container.running) return;
+      const config = yield* containerConfig;
       yield* Effect.logInfo(starting);
       container.start({
         enableInternet: true,
         env: {
-          ZERO_UPSTREAM_DB: this.env.ZERO_UPSTREAM_DB,
-          ZERO_ADMIN_PASSWORD: this.env.ZERO_ADMIN_PASSWORD,
-          ZERO_QUERY_URL: this.env.ZERO_QUERY_URL,
-          ZERO_MUTATE_URL: this.env.ZERO_MUTATE_URL,
-          ZERO_QUERY_API_KEY: this.env.ZERO_API_KEY,
-          ZERO_MUTATE_API_KEY: this.env.ZERO_API_KEY,
+          ZERO_UPSTREAM_DB: Redacted.value(config.ZERO_UPSTREAM_DB),
+          ZERO_ADMIN_PASSWORD: Redacted.value(config.ZERO_ADMIN_PASSWORD),
+          ZERO_QUERY_URL: config.ZERO_QUERY_URL.href,
+          ZERO_MUTATE_URL: config.ZERO_MUTATE_URL.href,
+          ZERO_QUERY_API_KEY: Redacted.value(config.ZERO_API_KEY),
+          ZERO_MUTATE_API_KEY: Redacted.value(config.ZERO_API_KEY),
           ZERO_QUERY_FORWARD_COOKIES: "true",
           ZERO_MUTATE_FORWARD_COOKIES: "true",
           ZERO_AUTH_REQUIRE_SERVER_USER_ID: "true",
@@ -139,7 +163,7 @@ export class ZeroCache extends DurableObject<ZeroCacheBindings> {
 }
 
 /** The container counts as running before zero-cache opens its port. */
-const waitUntilListening = (port: Fetcher) =>
+const waitUntilListening = (port: Pick<Fetcher, "fetch">) =>
   Effect.tryPromise({
     try: async (signal) => {
       const response = await port.fetch("http://zero-cache/", { signal });

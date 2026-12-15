@@ -35,15 +35,15 @@ export default {
   fetch(request: Request, env: ServerBindings, context: ExecutionContext) {
     return runRequest(telemetry, env, context, request, "unmatched", (span) =>
       Effect.gen(function* () {
-        const zero = routeToZeroCache(
-          request,
-          env.ZERO_CACHE,
-          new URL(env.BETTER_AUTH_URL).origin,
-          traceparent(span),
-        );
+        const zero = routeToZeroCache(request, env.ZERO_CACHE, traceparent(span));
         if (zero !== undefined) {
           yield* Effect.annotateCurrentSpan(requestFields.route, "/api/sync/:version/connect");
-          return yield* Effect.promise(async () => zero);
+          return yield* zero.pipe(
+            Effect.provideService(
+              ConfigProvider.ConfigProvider,
+              ConfigProvider.fromUnknown({ BETTER_AUTH_URL: env.BETTER_AUTH_URL }),
+            ),
+          );
         }
         const services = (yield* Effect.context<never>()).pipe(
           Context.merge(bindingsOf(env)),

@@ -1,5 +1,3 @@
-import type { MediaKind } from "@cs-grenade/contracts/media";
-
 import { and, eq, inArray, isNull, lt } from "drizzle-orm";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -7,6 +5,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import { MediaId, MediaKind } from "@cs-grenade/contracts/media";
 import { Database } from "@cs-grenade/db";
 import { media } from "@cs-grenade/db/schema/media";
 
@@ -18,12 +17,16 @@ export class MediaRecordsError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("MediaRecordsError", { cause: Schema.Defect() }) {}
 
-export interface MediaRecord {
-  readonly id: string;
-  readonly kind: MediaKind;
-  readonly uploadedById: string | null;
-  readonly attached: boolean;
-}
+export const MediaRecord = Schema.Struct({
+  id: MediaId,
+  kind: MediaKind,
+  uploadedById: Schema.NullOr(Schema.String),
+  attached: Schema.Boolean,
+});
+export interface MediaRecord extends Schema.Schema.Type<typeof MediaRecord> {}
+
+const decodeRecord = Schema.decodeUnknownEffect(MediaRecord);
+const recordsError = (cause: unknown) => new MediaRecordsError({ cause });
 
 export interface MediaRecordsService {
   readonly record: (upload: {
@@ -46,19 +49,18 @@ export class MediaRecords extends Context.Service<MediaRecords, MediaRecordsServ
     Effect.gen(function* () {
       const db = yield* Database;
       const query = <A>(run: () => Promise<A>) =>
-        Effect.tryPromise({ try: run, catch: (cause) => new MediaRecordsError({ cause }) });
+        Effect.tryPromise({ try: run, catch: recordsError });
       return MediaRecords.of({
         record: Effect.fn(operations.record)(function* (upload) {
           yield* query(() => db.insert(media).values(upload));
         }, observeOperation(operations.record)),
         find: Effect.fn(operations.find)(function* (id) {
           const [row] = yield* query(() => db.select().from(media).where(eq(media.id, id)));
-          return Option.map(Option.fromNullishOr(row), (found) => ({
-            id: found.id,
-            kind: found.kind,
-            uploadedById: found.uploadedById,
-            attached: found.attachedAt !== null,
-          }));
+          if (!row) return Option.none();
+          const record = yield* decodeRecord({ ...row, attached: row.attachedAt !== null }).pipe(
+            Effect.mapError(recordsError),
+          );
+          return Option.some(record);
         }, observeOperation(operations.find)),
         forgetUnused: Effect.fn(operations.forgetUnused)(function* (before, limit) {
           const unused = and(isNull(media.attachedAt), lt(media.createdAt, before));

@@ -8,24 +8,17 @@ import * as Schema from "effect/Schema";
 import { ServerApi } from "@cs-grenade/contracts/api";
 import {
   MediaId,
-  mediaKindRules,
   MediaNotFound,
-  MediaTooLarge,
   SignInRequired,
-  storedTypeOf,
-  UnsupportedMediaType,
-  UploadNotAllowed,
   type MediaKind,
 } from "@cs-grenade/contracts/media";
-import { can } from "@cs-grenade/sync";
 
-import { MemberAccess } from "@/features/access/member-access";
 import { Auth } from "@/features/auth/auth";
 import { RequestServices } from "@/http/request-services";
-import { fields, operations } from "@/telemetry-names";
+import { operations } from "@/telemetry-names";
 import { rangeRequestOf, servedRange, type RangeRequest } from "./byte-range.ts";
-import { MediaRecords } from "./media-records.ts";
-import { MediaStore, mediaKey, type StoredMedia } from "./media-store.ts";
+import { MediaStore, type StoredMedia } from "./media-store.ts";
+import { uploadMedia, visibleMedia } from "./media.ts";
 
 const signedInUser = Effect.fnUntraced(function* (request: HttpServerRequest.HttpServerRequest) {
   const web = yield* Effect.orDie(HttpServerRequest.toWeb(request));
@@ -34,32 +27,12 @@ const signedInUser = Effect.fnUntraced(function* (request: HttpServerRequest.Htt
   return userID.value;
 });
 
-export const upload = Effect.fn(operations.upload)(function* (
+export const upload = Effect.fnUntraced(function* (
   request: HttpServerRequest.HttpServerRequest,
   kind: MediaKind,
   bytes: Uint8Array,
 ) {
-  const userID = yield* signedInUser(request);
-  yield* Effect.annotateCurrentSpan({
-    [fields.mediaKind]: kind,
-    [fields.mediaBytes]: bytes.byteLength,
-  });
-  const rules = mediaKindRules[kind];
-  const access = yield* (yield* MemberAccess).load(userID);
-  if (!rules.upload.some((permission) => can(access, permission))) {
-    return yield* new UploadNotAllowed();
-  }
-  if (bytes.byteLength > rules.maxBytes) {
-    return yield* new MediaTooLarge({ maxBytes: rules.maxBytes });
-  }
-  const type = storedTypeOf(bytes);
-  if (Option.isNone(type) || !rules.types.includes(type.value)) {
-    return yield* new UnsupportedMediaType();
-  }
-  const id = MediaId.make(crypto.randomUUID());
-  yield* (yield* MediaRecords).record({ id, kind, uploadedById: userID });
-  yield* (yield* MediaStore).put(mediaKey(id), bytes, type.value);
-  return { id };
+  return yield* uploadMedia(yield* signedInUser(request), kind, bytes);
 });
 
 const isMediaId = Schema.is(MediaId);
@@ -106,20 +79,13 @@ export const download = Effect.fn(operations.download)(function* (
 ) {
   const userID = yield* signedInUser(request);
   if (!isMediaId(mediaId)) return yield* new MediaNotFound();
-  const record = yield* (yield* MediaRecords).find(mediaId);
-  if (Option.isNone(record)) return yield* new MediaNotFound();
-  const rules = mediaKindRules[record.value.kind];
-  const visible = record.value.attached
-    ? can(yield* (yield* MemberAccess).load(userID), rules.read)
-    : record.value.uploadedById === userID;
-  if (!visible) return yield* new MediaNotFound();
-  const key = mediaKey(mediaId);
+  const { key, fallbackType } = yield* visibleMedia(userID, mediaId);
   const wanted = rangeRequestOf(request.headers["range"]);
   return yield* (yield* MediaStore).get(key, wanted).pipe(
     Effect.flatMap(
       Option.match({
         onNone: () => Effect.fail(new MediaNotFound()),
-        onSome: (media) => Effect.succeed(mediaResponse(media, wanted, rules.types[0])),
+        onSome: (media) => Effect.succeed(mediaResponse(media, wanted, fallbackType)),
       }),
     ),
     Effect.catchTag("RangeNotSatisfiable", () => unsatisfiableResponse(key)),
