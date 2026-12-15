@@ -1,6 +1,6 @@
 # CS-Grenade
 
-Name product concepts with the terms in [GLOSSARY.md](GLOSSARY.md), and never use the words in its _Avoid_ lists.
+Name product concepts with the terms in [GLOSSARY.md](GLOSSARY.md), never with the words in their _Avoid_ lists.
 
 ## Technology stack
 
@@ -9,22 +9,22 @@ Use TypeScript and Effect v4 everywhere, including infrastructure.
 - **Infrastructure** (`infra`): Alchemy. Web and Server run on Cloudflare Workers, Postgres is reached through Hyperdrive, media lives in R2, and zero-cache runs in a Cloudflare Container behind a Durable Object. Postgres is Neon when hosted and Docker locally.
 - **HTTP API** (`apps/server`): handlers are wired into `src/http/router.ts`.
 - **Web UI** (`apps/web`): React, TanStack Start, shadcn/ui, Tailwind CSS.
-- **Authentication** (`packages/auth`): Better Auth.
+- **Authentication** (`packages/auth`): Better Auth. Its `user` is the sign-in record and keeps that name; the person becomes a Member only after joining.
 - **Contracts** (`packages/contracts`): shared Effect schemas and HTTP endpoint contracts.
 - **Database** (`packages/db`): Drizzle schema and migrations.
 - **Sync** (`packages/sync`): Rocicorp Zero schema, queries and mutators.
 - **Observability** (`packages/observability`): shared Worker telemetry and OTLP export. Each Worker defines its own telemetry policy.
-- **Shared utilities** (`packages/utils`): helpers that more than one workspace needs.
+- **Shared utilities** (`packages/utils`): helpers that more than one package needs.
 
 ## Where changes belong
 
-Group product code by feature, using the same feature name in every workspace. For example, auth lives in `apps/web/src/features/auth/` and `apps/server/src/features/auth/`. HTTP contracts, sync queries and sync mutators are grouped by the feature they serve. Database tables are grouped by the domain that owns them.
+Group product code by feature, using the same feature name in every app and package. For example, auth lives in `apps/web/src/features/auth/` and `apps/server/src/features/auth/`. HTTP contracts, sync queries and sync mutators are grouped by the feature they serve. Database tables are grouped by the domain that owns them.
 
 ## Workflow
 
 - `vp run dev` starts the Alchemy dev stack. It needs Docker and a `.env` copied from `.env.example`. `vp run dev:destroy` deletes that stack and its data.
 - After changing `packages/db/src/schema/`, run `vp run db:generate`. It writes the Drizzle migration, then regenerates the Zero schema and adds the publication migration. Generated files (`*.gen.ts`, `packages/db/migrations/`) change only through their generators.
-- Before finishing, run `vp run ready`. It replaces the Vite+ checklist's `vp check` and `vp test`: it runs check, the Effect type check, all tests including infra and Playwright, and the builds.
+- Before finishing, run `vp run ready`. It supersedes the Vite+ checklist's `vp check` and `vp test`.
 
 <!--VITE PLUS START-->
 
