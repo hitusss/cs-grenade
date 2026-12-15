@@ -8,15 +8,17 @@ import { Config, Effect, type Redacted } from "effect";
 
 import { workerObservability, type ObservabilityBindings } from "./observability.ts";
 
+export const serverId = "Server";
+
 export const ServerWorker = Effect.fn("ServerWorker")(function* (props: {
   telemetry: ObservabilityBindings;
   hyperdrive: Cloudflare.Hyperdrive.Connection;
   media: Cloudflare.R2.Bucket;
   zero: Effect.Success<ReturnType<typeof ZeroCacheBindings>>;
-  appUrl: string;
+  appUrl: Output.Output<string>;
   ownerSetupToken: Output.Output<Redacted.Redacted<string>>;
 }) {
-  return yield* Cloudflare.Worker("Server", {
+  return yield* Cloudflare.Worker(serverId, {
     main: join(import.meta.dirname, "../../apps/server/src/worker.ts"),
     workersDev: false,
     crons: ["0 4 * * *"],

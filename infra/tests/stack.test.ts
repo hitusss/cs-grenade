@@ -22,11 +22,12 @@ onFinish(() => {
   axiom.close();
 });
 const stage = `test_${randomUUID().slice(0, 8)}`;
-const appUrl = "http://localhost:3999";
+const devPort = 3999;
+const appUrl = `http://localhost:${devPort}`;
 const config = ConfigProvider.layerAdd(
   ConfigProvider.fromUnknown({
     AXIOM_TRACE_RATIO: 1,
-    BETTER_AUTH_URL: appUrl,
+    WEB_DEV_PORT: devPort,
     DISCORD_CLIENT_ID: "test-client",
     DISCORD_CLIENT_SECRET: "test-secret",
   }),

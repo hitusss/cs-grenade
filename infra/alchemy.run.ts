@@ -10,9 +10,9 @@ import { FetchHttpClient } from "effect/http";
 import { Database } from "./src/database.ts";
 import { MediaBucket } from "./src/media.ts";
 import { Observability } from "./src/observability.ts";
-import { ServerWorker } from "./src/server.ts";
+import { ServerWorker, serverId } from "./src/server.ts";
 import { isLocalRun, stageState } from "./src/stage.ts";
-import { WebSite } from "./src/web.ts";
+import { originOf, WebSite } from "./src/web.ts";
 import { ZeroCacheBindings } from "./src/zero.ts";
 
 export default Alchemy.Stack(
@@ -30,15 +30,23 @@ export default Alchemy.Stack(
   Effect.gen(function* () {
     const { stage } = yield* Alchemy.Stack;
     const local = yield* isLocalRun;
-    const publicUrl = yield* Config.URL("BETTER_AUTH_URL");
-    const appUrl = publicUrl.origin;
+    const devPort = yield* Config.Port("WEB_DEV_PORT").pipe(Config.withDefault(3000));
 
     const telemetry = yield* Observability;
     const { hyperdrive, replicationUrl } = yield* Database;
     const media = yield* MediaBucket;
+
+    const web = yield* WebSite({
+      telemetry,
+      server: yield* Cloudflare.Worker.ref(serverId),
+      devPort,
+      name: local ? undefined : `cs-grenade-${stage}`,
+    });
+    const appUrl = web.url.pipe(Output.map(originOf));
+
     const zero = yield* ZeroCacheBindings({ replicationUrl, appUrl });
     const ownerSetupToken = yield* Alchemy.makeRandom("OwnerSetupToken");
-    const server = yield* ServerWorker({
+    yield* ServerWorker({
       hyperdrive,
       media,
       zero,
@@ -46,18 +54,13 @@ export default Alchemy.Stack(
       ownerSetupToken,
       telemetry,
     });
-    const web = yield* WebSite({
-      telemetry,
-      server,
-      devPort: Number(publicUrl.port || 3000),
-      name: local ? undefined : `cs-grenade-${stage}`,
-    });
 
     return {
       url: web.url,
-      setupUrl: Output.map(
-        ownerSetupToken,
-        (token) => `${appUrl}/setup?token=${encodeURIComponent(Redacted.value(token))}`,
+      setupUrl: Output.all(appUrl, ownerSetupToken).pipe(
+        Output.map(
+          ([app, token]) => `${app}/setup?token=${encodeURIComponent(Redacted.value(token))}`,
+        ),
       ),
     };
   }),

@@ -4,6 +4,11 @@ import { Effect } from "effect";
 
 import { workerObservability, type ObservabilityBindings } from "./observability.ts";
 
+export const originOf = (url: string | undefined) => {
+  if (url === undefined) throw new Error("The Web Worker has no public URL");
+  return new URL(url).origin;
+};
+
 export const WebSite = Effect.fn("WebSite")(function* (props: {
   telemetry: ObservabilityBindings;
   server: Cloudflare.Worker;
