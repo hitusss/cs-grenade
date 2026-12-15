@@ -6,6 +6,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { zeroDrizzle } from "@rocicorp/zero/server/adapters/drizzle";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
+import * as Effect from "effect/Effect";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 
 import { relations } from "@cs-grenade/db/relations";
@@ -34,7 +35,9 @@ const upload = async (kind: MediaKind) => {
 
 const mutate = (request: Request) =>
   zql.transaction((tx) =>
-    runMutationWithFreshAccess(tx, "owner", request.mutator.mutatorName, request.args),
+    Effect.runPromise(
+      runMutationWithFreshAccess(tx, "owner", request.mutator.mutatorName, request.args),
+    ),
   );
 
 const longAgo = new Date("2000-01-01T00:00:00Z");

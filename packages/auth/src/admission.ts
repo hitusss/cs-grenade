@@ -6,20 +6,37 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { zeroDrizzle } from "@rocicorp/zero/server/adapters/drizzle";
 import { APIError, getOAuthState } from "better-auth/api";
 import { eq } from "drizzle-orm";
+import * as Clock from "effect/Clock";
+import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import { everyoneRoleId, everyoneRoleName, everyoneRoleRank } from "@cs-grenade/contracts/access";
-import { type Admission, type AdmissionError, AdmissionState } from "@cs-grenade/contracts/auth";
+import { AdmissionError, AdmissionState } from "@cs-grenade/contracts/auth";
 import { instance, invite, memberRole, role } from "@cs-grenade/db/schema";
 import { findUsableInvite, schema } from "@cs-grenade/sync";
 
-const decodeAdmission = Schema.decodeUnknownOption(AdmissionState);
+class AdmissionRefused extends Schema.TaggedError<
+  AdmissionRefused,
+  { readonly brand: unique symbol }
+>()("AdmissionRefused", { code: AdmissionError }) {}
 
-const currentAdmission = async (): Promise<Admission | undefined> =>
-  Option.getOrUndefined(
-    Option.map(decodeAdmission(await getOAuthState()), (state) => state.admission),
-  );
+class AdmissionFailed extends Schema.TaggedError<
+  AdmissionFailed,
+  { readonly brand: unique symbol }
+>()("AdmissionFailed", { operation: Schema.String, cause: Schema.Defect() }) {}
+
+const attempt = <A>(operation: string, run: () => Promise<A>) =>
+  Effect.tryPromise({
+    try: run,
+    catch: (cause) => new AdmissionFailed({ operation, cause }),
+  });
+
+const decodeAdmission = Schema.decodeUnknownOption(AdmissionState);
+const currentAdmission = Effect.fn("Admission.current")(function* () {
+  const state = yield* attempt("Admission.getOAuthState", () => getOAuthState());
+  return Option.getOrUndefined(Option.map(decodeAdmission(state), (value) => value.admission));
+});
 
 const messages: Record<AdmissionError, string> = {
   INVITE_REQUIRED: "You need an Invite to join.",
@@ -28,48 +45,21 @@ const messages: Record<AdmissionError, string> = {
   SETUP_TOKEN_INVALID: "This setup link is not valid.",
 };
 
-const refuse = (code: AdmissionError) =>
-  new APIError("FORBIDDEN", { code, message: messages[code] });
+const runHook = <E>(hook: Effect.Effect<void, E | AdmissionRefused>) =>
+  Effect.runPromise(
+    hook.pipe(
+      Effect.mapError((error) =>
+        error instanceof AdmissionRefused
+          ? new APIError("FORBIDDEN", { code: error.code, message: messages[error.code] })
+          : error,
+      ),
+    ),
+  );
 
 const sha256 = (value: string) => createHash("sha256").update(value).digest();
 
 export const secretsMatch = (given: string, expected: string): boolean =>
   timingSafeEqual(sha256(given), sha256(expected));
-
-const claimOwnership = async <Relations extends AnyRelations>(
-  tx: AuthTransaction<Relations>,
-  userId: string,
-): Promise<"claimed" | "SETUP_CLAIMED"> => {
-  const claimed = await tx
-    .insert(instance)
-    .values({ id: "instance", ownerId: userId })
-    .onConflictDoNothing()
-    .returning({ id: instance.id });
-  if (claimed.length === 0) return "SETUP_CLAIMED";
-  await tx
-    .insert(role)
-    .values({ id: everyoneRoleId, name: everyoneRoleName, rank: everyoneRoleRank })
-    .onConflictDoNothing();
-  return "claimed";
-};
-
-const consumeInvite = async <Relations extends AnyRelations>(
-  tx: AuthTransaction<Relations>,
-  userId: string,
-  inviteId: string,
-): Promise<"consumed" | "INVITE_INVALID"> => {
-  const usable = await findUsableInvite(zeroDrizzle(schema, tx), inviteId, Date.now());
-  if (usable === undefined) return "INVITE_INVALID";
-  const deleted = await tx
-    .delete(invite)
-    .where(eq(invite.id, usable.id))
-    .returning({ id: invite.id });
-  if (deleted.length === 0) return "INVITE_INVALID";
-  if (usable.roleIds.length > 0) {
-    await tx.insert(memberRole).values(usable.roleIds.map((roleId) => ({ userId, roleId })));
-  }
-  return "consumed";
-};
 
 export const admissionHooks = <Relations extends AnyRelations>(options: {
   readonly database: NodePgDatabase<Relations>;
@@ -78,50 +68,93 @@ export const admissionHooks = <Relations extends AnyRelations>(options: {
 }) => {
   const { database, currentTransaction, ownerSetupToken } = options;
 
-  const check = async (admission: Admission) => {
+  const requireInvite = Effect.fn("Admission.requireInvite")(function* (
+    db: NodePgDatabase<Relations> | AuthTransaction<Relations>,
+    inviteId: string,
+  ) {
+    const usable = yield* findUsableInvite(
+      zeroDrizzle(schema, db),
+      inviteId,
+      yield* Clock.currentTimeMillis,
+    );
+    if (!usable) return yield* new AdmissionRefused({ code: "INVITE_INVALID" });
+    return usable;
+  });
+
+  const requireSetupToken = (token: string) =>
+    secretsMatch(token, ownerSetupToken)
+      ? Effect.void
+      : Effect.fail(new AdmissionRefused({ code: "SETUP_TOKEN_INVALID" }));
+
+  const check = Effect.fn("Admission.check")(function* () {
+    const admission = yield* currentAdmission();
+    if (!admission) return yield* new AdmissionRefused({ code: "INVITE_REQUIRED" });
     const db = currentTransaction() ?? database;
     if (admission.kind === "setup") {
-      if (!secretsMatch(admission.token, ownerSetupToken)) throw refuse("SETUP_TOKEN_INVALID");
-      const claimed = await db.select({ id: instance.id }).from(instance).limit(1);
-      if (claimed.length > 0) throw refuse("SETUP_CLAIMED");
+      yield* requireSetupToken(admission.token);
+      const claimed = yield* attempt("Admission.lookupOwner", () =>
+        db.select({ id: instance.id }).from(instance).limit(1),
+      );
+      if (claimed.length > 0) return yield* new AdmissionRefused({ code: "SETUP_CLAIMED" });
       return;
     }
-    const usable = await findUsableInvite(zeroDrizzle(schema, db), admission.inviteId, Date.now());
-    if (usable === undefined) throw refuse("INVITE_INVALID");
-  };
+    yield* requireInvite(db, admission.inviteId);
+  });
 
-  const claim = async (tx: AuthTransaction<Relations>, userId: string, admission: Admission) => {
-    if (admission.kind === "setup") {
-      if (!secretsMatch(admission.token, ownerSetupToken)) throw refuse("SETUP_TOKEN_INVALID");
-      const outcome = await claimOwnership(tx, userId);
-      if (outcome !== "claimed") throw refuse(outcome);
-      return;
+  const claimOwnership = Effect.fn("Admission.claimOwnership")(function* (
+    tx: AuthTransaction<Relations>,
+    userId: string,
+  ) {
+    const claimed = yield* attempt("Admission.insertOwner", () =>
+      tx
+        .insert(instance)
+        .values({ id: "instance", ownerId: userId })
+        .onConflictDoNothing()
+        .returning({ id: instance.id }),
+    );
+    if (claimed.length === 0) return yield* new AdmissionRefused({ code: "SETUP_CLAIMED" });
+    yield* attempt("Admission.createEveryone", () =>
+      tx
+        .insert(role)
+        .values({ id: everyoneRoleId, name: everyoneRoleName, rank: everyoneRoleRank })
+        .onConflictDoNothing(),
+    );
+  });
+
+  const consumeInvite = Effect.fn("Admission.consumeInvite")(function* (
+    tx: AuthTransaction<Relations>,
+    userId: string,
+    inviteId: string,
+  ) {
+    const usable = yield* requireInvite(tx, inviteId);
+    const deleted = yield* attempt("Admission.deleteInvite", () =>
+      tx.delete(invite).where(eq(invite.id, usable.id)).returning({ id: invite.id }),
+    );
+    if (deleted.length === 0) return yield* new AdmissionRefused({ code: "INVITE_INVALID" });
+    if (usable.roleIds.length > 0) {
+      yield* attempt("Admission.grantRoles", () =>
+        tx.insert(memberRole).values(usable.roleIds.map((roleId) => ({ userId, roleId }))),
+      );
     }
-    const outcome = await consumeInvite(tx, userId, admission.inviteId);
-    if (outcome !== "consumed") throw refuse(outcome);
-  };
+  });
+
+  const claim = Effect.fn("Admission.claim")(function* (userId: string) {
+    const admission = yield* currentAdmission();
+    if (admission === undefined) return;
+    const tx = currentTransaction();
+    if (tx === undefined)
+      return yield* Effect.die(new Error("Admissions are claimed in the signup transaction"));
+    if (admission.kind === "setup") {
+      yield* requireSetupToken(admission.token);
+      return yield* claimOwnership(tx, userId);
+    }
+    yield* consumeInvite(tx, userId, admission.inviteId);
+  });
 
   return {
-    user: {
-      create: {
-        before: async () => {
-          const admission = await currentAdmission();
-          if (admission === undefined) throw refuse("INVITE_REQUIRED");
-          await check(admission);
-        },
-      },
-    },
+    user: { create: { before: () => runHook(check()) } },
     account: {
-      create: {
-        before: async (account: { readonly userId: string }) => {
-          const admission = await currentAdmission();
-          const isAccountLink = admission === undefined;
-          if (isAccountLink) return;
-          const tx = currentTransaction();
-          if (tx === undefined) throw new Error("Admissions are claimed in the signup transaction");
-          await claim(tx, account.userId, admission);
-        },
-      },
+      create: { before: (account: { readonly userId: string }) => runHook(claim(account.userId)) },
     },
   };
 };

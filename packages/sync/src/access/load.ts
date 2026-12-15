@@ -1,10 +1,13 @@
 import type { HumanReadable, Query } from "@rocicorp/zero";
 import type { SyncSchema } from "../schema.ts";
 
+import * as Effect from "effect/Effect";
+
 import { everyoneRoleId } from "@cs-grenade/contracts/access";
 
+import { query } from "../errors.ts";
 import { zql } from "../schema.ts";
-import { permissionsOf, rankOf, resolveAccess, type Access, type MemberRank } from "./access.ts";
+import { permissionsOf, rankOf, resolveAccess } from "./access.ts";
 
 export interface QueryRunner {
   run<TTable extends Extract<keyof SyncSchema["tables"], string>, TReturn>(
@@ -24,28 +27,30 @@ export const rolesOfMember = (userID: string) =>
     )
     .related("rolePermissions");
 
-export const loadAccess = async (db: QueryRunner, userID: string): Promise<Access> => {
-  const member = await db.run(zql.user.where("id", userID).one());
+export const loadAccess = Effect.fn("Access.load")(function* (db: QueryRunner, userID: string) {
+  const member = yield* query("Access.member", () => db.run(zql.user.where("id", userID).one()));
   if (member === undefined) return resolveAccess({ userID, ownerID: undefined, roles: [] });
-  const instance = await db.run(instanceQuery);
-  const roles = await db.run(rolesOfMember(userID));
+  const instance = yield* query("Access.owner", () => db.run(instanceQuery));
+  const roles = yield* query("Access.roles", () => db.run(rolesOfMember(userID)));
   return resolveAccess({
     userID,
     ownerID: instance?.ownerId,
     roles: roles.map((role) => ({ ...role, permissions: permissionsOf(role) })),
   });
-};
+});
 
-export const loadMemberRank = async (
+export const loadMemberRank = Effect.fn("Access.loadMemberRank")(function* (
   db: QueryRunner,
   userID: string,
-): Promise<MemberRank | undefined> => {
-  const instance = await db.run(instanceQuery);
-  const member = await db.run(
-    zql.user
-      .where("id", userID)
-      .related("memberRoles", (memberRole) => memberRole.related("role"))
-      .one(),
+) {
+  const instance = yield* query("Access.owner", () => db.run(instanceQuery));
+  const member = yield* query("Access.memberRoles", () =>
+    db.run(
+      zql.user
+        .where("id", userID)
+        .related("memberRoles", (memberRole) => memberRole.related("role"))
+        .one(),
+    ),
   );
   if (member === undefined) return undefined;
   const isOwner = instance?.ownerId === userID;
@@ -56,4 +61,4 @@ export const loadMemberRank = async (
       ? Number.POSITIVE_INFINITY
       : rankOf(member.memberRoles.flatMap((memberRole) => memberRole.role ?? [])),
   };
-};
+});

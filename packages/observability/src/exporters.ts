@@ -1,3 +1,6 @@
+import type * as HttpClient from "effect/http/HttpClient";
+
+import * as Config from "effect/Config";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -9,26 +12,31 @@ import * as OtlpLogger from "effect/observability/OtlpLogger";
 import * as OtlpMetrics from "effect/observability/OtlpMetrics";
 import * as OtlpSerialization from "effect/observability/OtlpSerialization";
 import * as OtlpTracer from "effect/observability/OtlpTracer";
+import * as Redacted from "effect/Redacted";
 import * as References from "effect/References";
+import * as Schema from "effect/Schema";
+import * as Struct from "effect/Struct";
 
 import { requestFields, type WorkerTelemetry } from "./policy.ts";
 
-interface Dataset {
-  name: string;
-  url: string;
-}
-
-export interface TelemetryBindings {
-  CF_VERSION_METADATA?: { id: string };
-  AXIOM?: {
-    stage: string;
-    traceRatio: number;
-    logs: Dataset;
-    traces: Dataset;
-    metrics: Dataset;
-  };
-  AXIOM_INGEST_TOKEN?: string;
-}
+const Dataset = Schema.Struct({ name: Schema.NonEmptyString, url: Schema.URLFromString });
+const Axiom = Schema.Struct({
+  stage: Schema.NonEmptyString,
+  traceRatio: Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 1 })),
+  logs: Dataset,
+  traces: Dataset,
+  metrics: Dataset,
+});
+const Settings = Schema.Struct({
+  CF_VERSION_METADATA: Schema.optionalKey(Schema.Struct({ id: Schema.String })),
+  AXIOM: Schema.optionalKey(Axiom),
+  AXIOM_INGEST_TOKEN: Schema.optionalKey(Schema.RedactedFromValue(Schema.String)),
+});
+export interface TelemetryBindings extends Schema.Codec.Encoded<typeof Settings> {}
+const settings = Config.schema(Settings);
+const keys = Struct.keys(Settings.fields);
+export const telemetryConfig = (env: TelemetryBindings) =>
+  settings.parse(ConfigProvider.fromUnknown(Struct.pick(env, keys)));
 
 // Effect's default OTLP records include exception messages, stacks and log arguments.
 const safeSerialization = ({ fields, operations, metrics, expected, message }: WorkerTelemetry) =>
@@ -93,14 +101,14 @@ const safeSerialization = ({ fields, operations, metrics, expected, message }: W
 type Signal = "logs" | "metrics" | "traces" | "unknown";
 
 export const reportExportIssue = (
-  env: TelemetryBindings,
+  stage: string | undefined,
   telemetry: WorkerTelemetry,
   signal: Signal,
   issue: "initialization" | "queue_full" | "export_failed" | "missing_token",
 ) => {
   console.warn({
     message: "Axiom export issue",
-    stage: env.AXIOM?.stage,
+    stage,
     service: telemetry.service,
     signal,
     issue,
@@ -109,29 +117,30 @@ export const reportExportIssue = (
 
 export const exporters = (
   telemetry: WorkerTelemetry,
-  config: NonNullable<TelemetryBindings["AXIOM"]>,
-  token: string,
-  env: TelemetryBindings,
+  config: typeof Axiom.Type,
+  token: Redacted.Redacted<string>,
+  version: string | undefined,
+  transport: Layer.Layer<HttpClient.HttpClient>,
 ) => {
   const reportedDrops = new Set<Signal>();
   const options = (signal: "logs" | "traces" | "metrics") => {
     const { url, name } = config[signal];
     const header = signal === "metrics" ? "X-Axiom-Metrics-Dataset" : "X-Axiom-Dataset";
     return {
-      url,
+      url: url.href,
       resource: {
         serviceName: telemetry.service,
-        serviceVersion: env.CF_VERSION_METADATA?.id,
+        serviceVersion: version,
         attributes: { "deployment.environment.name": config.stage, "cloud.provider": "cloudflare" },
       },
-      headers: { authorization: `Bearer ${token}`, [header]: name },
+      headers: { authorization: `Bearer ${Redacted.value(token)}`, [header]: name },
       exportInterval: Duration.infinity,
       shutdownTimeout: Duration.seconds(2),
       maxQueueSize: 128,
       onDrop: () => {
         if (reportedDrops.has(signal)) return;
         reportedDrops.add(signal);
-        reportExportIssue(env, telemetry, signal, "queue_full");
+        reportExportIssue(config.stage, telemetry, signal, "queue_full");
       },
     };
   };
@@ -146,7 +155,7 @@ export const exporters = (
     Layer.provideMerge(Layer.sync(Metric.MetricRegistry, () => new Map())),
     Layer.provide([
       safeSerialization(telemetry),
-      FetchHttpClient.layer.pipe(
+      transport.pipe(
         Layer.provide(Layer.succeed(FetchHttpClient.RequestInit, { redirect: "manual" })),
       ),
       ConfigProvider.layer(ConfigProvider.fromUnknown({})),
@@ -161,7 +170,7 @@ export const exporters = (
                 : source === "OtlpTracer"
                   ? "traces"
                   : "unknown";
-          reportExportIssue(env, telemetry, signal, "export_failed");
+          reportExportIssue(config.stage, telemetry, signal, "export_failed");
         }),
       ]),
     ]),

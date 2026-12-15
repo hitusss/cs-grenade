@@ -44,7 +44,7 @@ export interface SavedMap {
   readonly radars: ReadonlyArray<{ id: string; name: string; imageMediaId: string }>;
 }
 
-const validator = Schema.toStandardSchemaV1(MapFields);
+const validator = Schema.toStandardSchemaV1(Schema.toType(MapFields));
 
 export function MapFormDialog({
   title,

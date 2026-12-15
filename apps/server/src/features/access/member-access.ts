@@ -24,10 +24,9 @@ export class MemberAccess extends Context.Service<
     Effect.gen(function* () {
       const db = zeroDrizzle(schema, yield* Database);
       const load = Effect.fn(operations.access)(function* (userID: string) {
-        return yield* Effect.tryPromise({
-          try: () => loadAccess(db, userID),
-          catch: (cause) => new MemberAccessError({ cause }),
-        });
+        return yield* loadAccess(db, userID).pipe(
+          Effect.mapError((cause) => new MemberAccessError({ cause })),
+        );
       }, observeOperation(operations.access));
       return MemberAccess.of({ load });
     }),

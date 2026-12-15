@@ -8,6 +8,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { zeroDrizzle } from "@rocicorp/zero/server/adapters/drizzle";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
+import * as Effect from "effect/Effect";
 import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
 
 import { relations } from "@cs-grenade/db/relations";
@@ -49,7 +50,9 @@ const uploadAs = async (userID: string) => {
 const mutateAs = async (userID: string, request: Request) => {
   await uploadAs(userID);
   return zql.transaction((tx) =>
-    runMutationWithFreshAccess(tx, userID, request.mutator.mutatorName, request.args),
+    Effect.runPromise(
+      runMutationWithFreshAccess(tx, userID, request.mutator.mutatorName, request.args),
+    ),
   );
 };
 
@@ -536,7 +539,11 @@ describe("a Grenade Lineup thrown from another Radar than its Landing Spot's", (
 describe("viewing Grenade Lineups", () => {
   test("needs View Grenade Lineups, which adding, editing or deleting them implies", async () => {
     const serverQueryAs = async (userID: string) => {
-      const ctx = { location: "server", userID, access: await loadAccess(zql, userID) } as const;
+      const ctx = {
+        location: "server",
+        userID,
+        access: await Effect.runPromise(loadAccess(zql, userID)),
+      } as const;
       return zql.run(queries.grenadeLineups.byId.fn({ args: { id: "visible" }, ctx }));
     };
     await mutateAs(
@@ -555,7 +562,11 @@ describe("viewing Grenade Lineups", () => {
       ),
     );
     const serverLandingSpotsAs = async (userID: string) => {
-      const ctx = { location: "server", userID, access: await loadAccess(zql, userID) } as const;
+      const ctx = {
+        location: "server",
+        userID,
+        access: await Effect.runPromise(loadAccess(zql, userID)),
+      } as const;
       return zql.run(queries.grenadeLineups.landingSpots.fn({ args: undefined, ctx }));
     };
     expect(await serverQueryAs("player")).toBeUndefined();

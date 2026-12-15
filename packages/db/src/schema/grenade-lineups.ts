@@ -1,4 +1,5 @@
 import type { Grenade, MouseButton, Movement, Side } from "@cs-grenade/contracts/grenade-lineups";
+import type { MediaId } from "@cs-grenade/contracts/media";
 
 import { sql } from "drizzle-orm";
 import {
@@ -56,7 +57,9 @@ export const grenadeLineup = pgTable(
     otherMovement: text("other_movement"),
     airTime: doublePrecision("air_time"),
     description: text("description"),
-    videoMediaId: text("video_media_id").references(() => media.id),
+    videoMediaId: text("video_media_id")
+      .$type<MediaId>()
+      .references(() => media.id),
     createdById: text("created_by_id").references(() => user.id, { onDelete: "set null" }),
     ...timestamps,
   },
@@ -83,6 +86,7 @@ export const grenadeLineupImage = pgTable(
   "grenade_lineup_image",
   {
     mediaId: text("media_id")
+      .$type<MediaId>()
       .primaryKey()
       .references(() => media.id),
     grenadeLineupId: text("grenade_lineup_id")

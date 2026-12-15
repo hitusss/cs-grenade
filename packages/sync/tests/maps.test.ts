@@ -7,6 +7,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { zeroDrizzle } from "@rocicorp/zero/server/adapters/drizzle";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
+import * as Effect from "effect/Effect";
 import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
 
 import { relations } from "@cs-grenade/db/relations";
@@ -48,7 +49,9 @@ const uploadAs = async (userID: string) => {
 const mutateAs = async (userID: string, request: Request) => {
   await uploadAs(userID);
   return zql.transaction((tx) =>
-    runMutationWithFreshAccess(tx, userID, request.mutator.mutatorName, request.args),
+    Effect.runPromise(
+      runMutationWithFreshAccess(tx, userID, request.mutator.mutatorName, request.args),
+    ),
   );
 };
 
@@ -197,7 +200,11 @@ describe("Maps", () => {
 
 describe("viewing Maps", () => {
   const serverQueryAs = async (userID: string) => {
-    const ctx = { location: "server", userID, access: await loadAccess(zql, userID) } as const;
+    const ctx = {
+      location: "server",
+      userID,
+      access: await Effect.runPromise(loadAccess(zql, userID)),
+    } as const;
     return {
       list: await zql.run(queries.maps.list.fn({ args: undefined, ctx })),
       one: await zql.run(queries.maps.byId.fn({ args: { id: "mirage" }, ctx })),

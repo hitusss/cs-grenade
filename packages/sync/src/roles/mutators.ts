@@ -15,7 +15,7 @@ import {
   canEditRole,
   permissionsOf,
   reorderRoles,
-  type Reorder,
+  Reorder,
 } from "../access/access.ts";
 import { defineMutator } from "../define.ts";
 import { reject } from "../errors.ts";
@@ -127,18 +127,16 @@ export const roleMutators = {
     const reorder: Reorder =
       ctx.location === "server"
         ? reorderRoles(ctx.access, current, args.order)
-        : { _tag: "Reordered", ranks: ranksOf(args.order) };
-    switch (reorder._tag) {
-      case "NotAllowed":
-        return reject("You can't edit Roles.");
-      case "OutOfDate":
-        return reject("The Roles changed meanwhile. Try again.");
-      case "MovesHigherRole":
-        return reject("You can only move Roles below your highest Role.");
-    }
+        : Reorder.Reordered({ ranks: ranksOf(args.order) });
+    const ordered = Reorder.$match(reorder, {
+      Reordered: ({ ranks }) => ranks,
+      NotAllowed: () => reject("You can't edit Roles."),
+      OutOfDate: () => reject("The Roles changed meanwhile. Try again."),
+      MovesHigherRole: () => reject("You can only move Roles below your highest Role."),
+    });
     const ranks = new Map(current.map((role) => [role.id, role.rank]));
     const now = Date.now();
-    for (const role of reorder.ranks) {
+    for (const role of ordered) {
       if (ranks.has(role.id) && ranks.get(role.id) !== role.rank) {
         await tx.mutate.role.update({ ...role, updatedAt: now });
       }

@@ -7,7 +7,8 @@ const inviteIdMinLength = Math.ceil((inviteIdBytes * 8) / 6);
 
 export const InviteId = Schema.String.check(
   Schema.isPattern(new RegExp(`^[A-Za-z0-9_-]{${inviteIdMinLength},64}$`)),
-);
+).pipe(Schema.brand("InviteId"));
+export type InviteId = typeof InviteId.Type;
 
 export const inviteLifetimes = ["30m", "1h", "6h", "12h", "1d", "7d", "never"] as const;
 export const InviteLifetime = Schema.Literals(inviteLifetimes);

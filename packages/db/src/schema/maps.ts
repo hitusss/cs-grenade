@@ -1,3 +1,5 @@
+import type { MediaId } from "@cs-grenade/contracts/media";
+
 import { sql } from "drizzle-orm";
 import { index, integer, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core";
 
@@ -10,6 +12,7 @@ export const map = pgTable(
     id: text("id").primaryKey(),
     name: text("name").notNull(),
     logoMediaId: text("logo_media_id")
+      .$type<MediaId>()
       .notNull()
       .references(() => media.id),
     ...timestamps,
@@ -26,6 +29,7 @@ export const radar = pgTable(
       .references(() => map.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     imageMediaId: text("image_media_id")
+      .$type<MediaId>()
       .notNull()
       .references(() => media.id),
     sortOrder: integer("sort_order").notNull(),

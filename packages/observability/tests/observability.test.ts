@@ -1,9 +1,11 @@
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as Layer from "effect/Layer";
 import * as Metric from "effect/Metric";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
-import { runRequest, runWorker, traceparent, workerTelemetry } from "../src/index.ts";
+import { makeWorkerRuntime, traceparent, workerTelemetry } from "../src/index.ts";
 
 const webTelemetry = workerTelemetry("web");
 const serverTelemetry = workerTelemetry("server", {
@@ -27,25 +29,27 @@ const collect = (respond = () => Promise.resolve(new Response(null))) => {
   const pending: Promise<unknown>[] = [];
   const lifetime = { waitUntil: (promise: Promise<unknown>) => pending.push(promise) };
   const batches: Array<{ path: string; body: Buffer; headers: Headers }> = [];
-  vi.stubGlobal("fetch", async (input: URL, init: RequestInit) => {
+  const fetch: typeof globalThis.fetch = async (input, init) => {
     const request = new Request(input, init);
     batches.push({
-      path: input.pathname,
+      path: new URL(request.url).pathname,
       body: Buffer.from(await request.arrayBuffer()),
       headers: request.headers,
     });
     return respond();
-  });
-  return { lifetime, batches, flush: () => Promise.all(pending) };
+  };
+  const runtime = makeWorkerRuntime(
+    FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.Fetch, fetch))),
+  );
+  return { ...runtime, lifetime, batches, flush: () => Promise.all(pending) };
 };
 
 afterEach(() => {
-  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
 test("Web rejects public trace context; internal hops, Effect functions and errors share a trace", async () => {
-  const { lifetime, batches, flush } = collect();
+  const { runRequest, lifetime, batches, flush } = collect();
   const publicId = "a".repeat(32);
   const request = new Request("https://web.test/api/media/private-canary?token=private-canary", {
     headers: { traceparent: `00-${publicId}-0123456789abcdef-00`, cookie: "private-canary" },
@@ -104,7 +108,7 @@ test("Web rejects public trace context; internal hops, Effect functions and erro
 
 test("without Axiom, console logs retain severity and safe fields but discard arbitrary data", async () => {
   const error = vi.spyOn(console, "error").mockImplementation(() => {});
-  const { lifetime, batches } = collect();
+  const { runRequest, lifetime, batches } = collect();
   const request = new Request("https://example.test/private-canary");
   await runRequest(serverTelemetry, {}, lifetime, request, "unmatched", () =>
     Effect.logError("private-canary", new Error("private-canary")).pipe(
@@ -119,8 +123,27 @@ test("without Axiom, console logs retain severity and safe fields but discard ar
   expect(JSON.stringify(error.mock.calls)).not.toContain("private-canary");
 });
 
+test("invalid exporter settings and missing credentials fall back without exporting or rerunning the work", async () => {
+  const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const { runWorker, lifetime, batches, flush } = collect();
+  const work = vi.fn(() => "done");
+  for (const settings of [
+    { ...env, AXIOM: { ...env.AXIOM, traceRatio: 2 } },
+    { ...env, AXIOM: { ...env.AXIOM, logs: { name: "logs", url: "not a URL" } } },
+    { AXIOM: env.AXIOM },
+  ]) {
+    expect(await runWorker(webTelemetry, settings, lifetime, Effect.sync(work))).toBe("done");
+  }
+  await flush();
+  expect(work).toHaveBeenCalledTimes(3);
+  expect(batches).toHaveLength(0);
+  expect(warning).toHaveBeenCalledTimes(3);
+  expect(warning).toHaveBeenLastCalledWith(expect.objectContaining({ issue: "missing_token" }));
+  expect(JSON.stringify(warning.mock.calls)).not.toContain(env.AXIOM_INGEST_TOKEN);
+});
+
 test("unsampled concurrent requests keep independent metrics and retain errors", async () => {
-  const { lifetime, batches, flush } = collect();
+  const { runRequest, lifetime, batches, flush } = collect();
   const unsampled = { ...env, AXIOM: { ...env.AXIOM, traceRatio: 0 } };
   const request = new Request("https://example.test/secret", {
     headers: { traceparent: "malformed" },
@@ -147,7 +170,9 @@ test("unsampled concurrent requests keep independent metrics and retain errors",
 test("a rejected handler still flushes, and unavailable ingestion cannot change the result", async () => {
   const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
   const response = Deferred.makeUnsafe<Response>();
-  const { lifetime, batches, flush } = collect(() => Effect.runPromise(Deferred.await(response)));
+  const { runRequest, lifetime, batches, flush } = collect(() =>
+    Effect.runPromise(Deferred.await(response)),
+  );
   const request = new Request("https://web.test/setup?token=private-canary");
   const monitored = {
     ...env,
@@ -179,7 +204,7 @@ test("a rejected handler still flushes, and unavailable ingestion cannot change 
 });
 
 test("scheduled work flushes its metrics, logs and spans, and local work never exports", async () => {
-  const { lifetime, batches, flush } = collect();
+  const { runWorker, lifetime, batches, flush } = collect();
   await runWorker(serverTelemetry, {}, lifetime, Effect.void);
   expect(batches).toHaveLength(0);
   const cleanup = Effect.gen(function* () {

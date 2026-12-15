@@ -6,11 +6,13 @@ import { PGlite } from "@electric-sql/pglite";
 import { zeroDrizzle } from "@rocicorp/zero/server/adapters/drizzle";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
+import * as Effect from "effect/Effect";
 import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
 
 import { relations } from "@cs-grenade/db/relations";
 
-import { loadAccess } from "../src/access/load.ts";
+import { loadAccess, loadMemberRank } from "../src/access/load.ts";
+import { findUsableInvite } from "../src/invites/usable.ts";
 import { mutators } from "../src/mutators.ts";
 import { queries } from "../src/queries.ts";
 import { runMutationWithFreshAccess } from "../src/run-mutation.ts";
@@ -27,7 +29,9 @@ interface Request {
 
 const mutateAs = (userID: string, request: Request) =>
   zql.transaction((tx) =>
-    runMutationWithFreshAccess(tx, userID, request.mutator.mutatorName, request.args),
+    Effect.runPromise(
+      runMutationWithFreshAccess(tx, userID, request.mutator.mutatorName, request.args),
+    ),
   );
 
 const rejectionOf = (userID: string, request: Request) =>
@@ -117,6 +121,21 @@ describe("database", () => {
 });
 
 describe("server queries", () => {
+  test("database failures identify the operation without masquerading as missing rows", async () => {
+    const cause = new Error("offline");
+    const unavailable = { run: () => Promise.reject(cause) };
+    for (const [operation, lookup] of [
+      ["Access.member", Effect.asVoid(loadAccess(unavailable, "member"))],
+      ["Access.owner", Effect.asVoid(loadMemberRank(unavailable, "member"))],
+      ["Invites.lookup", Effect.asVoid(findUsableInvite(unavailable, "invite", 0))],
+    ] as const) {
+      const failure = await Effect.runPromise(Effect.flip(lookup));
+      expect(failure._tag).toBe("SyncOperationError");
+      expect(failure.operation).toBe(operation);
+      expect(failure.cause).toBe(cause);
+    }
+  });
+
   const reachableRolePermissions = (value: unknown): Array<string> => {
     if (Array.isArray(value)) return value.flatMap(reachableRolePermissions);
     if (typeof value !== "object" || value === null) return [];
@@ -128,7 +147,7 @@ describe("server queries", () => {
   };
 
   test("lists show a Member the Permissions of their own Roles only, without View Roles", async () => {
-    const access = await loadAccess(zql, "viewer");
+    const access = await Effect.runPromise(loadAccess(zql, "viewer"));
     const ctx = { location: "server", userID: "viewer", access } as const;
     const args = undefined;
     const results = [

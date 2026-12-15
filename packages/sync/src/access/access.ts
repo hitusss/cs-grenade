@@ -1,3 +1,4 @@
+import * as Data from "effect/Data";
 import * as Schema from "effect/Schema";
 
 import {
@@ -139,18 +140,20 @@ export const canEditRole = (access: Access, role: Pick<RoleGrant, "rank">): bool
 export const canDeleteRole = (access: Access, role: Pick<RoleGrant, "id" | "rank">): boolean =>
   can(access, "role.delete") && role.id !== everyoneRoleId && outranksRole(access, role);
 
-export type Reorder =
-  | { readonly _tag: "Reordered"; readonly ranks: ReadonlyArray<{ id: string; rank: number }> }
-  | { readonly _tag: "NotAllowed" }
-  | { readonly _tag: "OutOfDate" }
-  | { readonly _tag: "MovesHigherRole" };
+export type Reorder = Data.TaggedEnum<{
+  Reordered: { readonly ranks: ReadonlyArray<{ id: string; rank: number }> };
+  NotAllowed: {};
+  OutOfDate: {};
+  MovesHigherRole: {};
+}>;
+export const Reorder = Data.taggedEnum<Reorder>();
 
 export const reorderRoles = (
   access: Access,
   current: ReadonlyArray<Pick<RoleGrant, "id" | "rank">>,
   order: RoleIdsHighestFirst,
 ): Reorder => {
-  if (!can(access, "role.update")) return { _tag: "NotAllowed" };
+  if (!can(access, "role.update")) return Reorder.NotAllowed();
   const ranked = current
     .filter((role) => role.id !== everyoneRoleId)
     .sort((a, b) => b.rank - a.rank);
@@ -159,10 +162,10 @@ export const reorderRoles = (
     ranked.length === order.length &&
     new Set(order).size === order.length &&
     order.every((id) => known.has(id));
-  if (!sameRoles) return { _tag: "OutOfDate" };
+  if (!sameRoles) return Reorder.OutOfDate();
   const fixed = ranked.every(
     (role, index) => outranksRole(access, role) || order[index] === role.id,
   );
-  if (!fixed) return { _tag: "MovesHigherRole" };
-  return { _tag: "Reordered", ranks: ranksOf(order) };
+  if (!fixed) return Reorder.MovesHigherRole();
+  return Reorder.Reordered({ ranks: ranksOf(order) });
 };

@@ -59,7 +59,7 @@ import { grenadeLabels, mouseButtonLabels, movementLabels } from "./labels";
 import { MediaTab, MediaTabsList } from "./media-tabs";
 import { PlacementPicker } from "./placement-picker";
 
-const validator = Schema.toStandardSchemaV1(GrenadeLineupFields);
+const validator = Schema.toStandardSchemaV1(Schema.toType(GrenadeLineupFields));
 
 export function GrenadeLineupFormDialog({
   open,

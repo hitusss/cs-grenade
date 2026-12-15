@@ -1,3 +1,4 @@
+import type { MediaId } from "@cs-grenade/contracts/media";
 import type { Access } from "../access/access.ts";
 import type { MediaUse } from "../media/attach.ts";
 
@@ -16,7 +17,9 @@ import { attachMedia, detachMedia, replaceMedia } from "../media/attach.ts";
 import { rejectExistingId } from "../reject-existing-id.ts";
 import { zql } from "../schema.ts";
 
-const GrenadeLineupId = Schema.String.check(Schema.isNonEmpty());
+const GrenadeLineupId = Schema.String.check(Schema.isNonEmpty()).pipe(
+  Schema.brand("GrenadeLineupId"),
+);
 
 const SaveGrenadeLineup = Schema.Struct({
   id: GrenadeLineupId,
@@ -24,7 +27,7 @@ const SaveGrenadeLineup = Schema.Struct({
 }).check(describesOtherMovement);
 type SaveGrenadeLineup = typeof SaveGrenadeLineup.Type;
 
-const DeleteGrenadeLineup = Schema.Struct({ id: Schema.String });
+const DeleteGrenadeLineup = Schema.Struct({ id: GrenadeLineupId });
 
 export const canChangeGrenadeLineup = (
   access: Access,
@@ -88,7 +91,7 @@ const removeLandingSpotIfUnused = async ({ tx }: MediaUse, landingSpotId: string
 const saveImages = async (
   use: MediaUse,
   grenadeLineupId: string,
-  mediaIds: ReadonlyArray<string>,
+  mediaIds: ReadonlyArray<MediaId>,
 ) => {
   const { tx } = use;
   const current = await tx.run(zql.grenadeLineupImage.where("grenadeLineupId", grenadeLineupId));

@@ -5,6 +5,8 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
+import { MediaId } from "@cs-grenade/contracts/media";
+
 import { emptyMapFields, type MapFields } from "@/features/maps/map-form";
 import { MapFormDialog, type SavedMap } from "@/features/maps/map-form-dialog";
 
@@ -35,7 +37,7 @@ beforeEach(() => {
 
 const stored = (n: number) => ({
   _tag: "Stored" as const,
-  mediaId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
+  mediaId: MediaId.make(`00000000-0000-4000-8000-${String(n).padStart(12, "0")}`),
 });
 
 const savedMap = (): MapFields => ({

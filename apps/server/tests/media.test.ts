@@ -105,7 +105,7 @@ const memoryMedia = () => {
     const row = rows.get(id);
     if (!row) throw new Error(`Unknown media: ${id}`);
     rows.set(id, {
-      id,
+      id: row.id,
       kind: row.kind,
       uploadedById: row.uploadedById,
       createdAt: row.createdAt,

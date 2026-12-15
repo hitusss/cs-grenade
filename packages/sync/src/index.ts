@@ -17,13 +17,13 @@ export {
   resolveAccess,
   type Access,
   type MemberRank,
-  type Reorder,
+  Reorder,
   type RoleGrant,
 } from "./access/access.ts";
 export { loadAccess, loadMemberRank, type QueryRunner } from "./access/load.ts";
 export type { ServerSyncContext, SyncContext } from "./context.ts";
 export { defineMutator, defineQuery } from "./define.ts";
-export { MutationRejected } from "./errors.ts";
+export { MutationRejected, SyncOperationError } from "./errors.ts";
 export { canChangeGrenadeLineup } from "./grenade-lineups/mutators.ts";
 export { findUsableInvite, type UsableInvite } from "./invites/usable.ts";
 export {

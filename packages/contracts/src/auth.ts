@@ -1,9 +1,9 @@
 import * as Schema from "effect/Schema";
 
 export const Admission = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("invite"), inviteId: Schema.String }),
-  Schema.Struct({ kind: Schema.Literal("setup"), token: Schema.String }),
-]);
+  Schema.Struct({ kind: Schema.tag("invite"), inviteId: Schema.String }),
+  Schema.Struct({ kind: Schema.tag("setup"), token: Schema.String }),
+]).pipe(Schema.toTaggedUnion("kind"));
 export type Admission = typeof Admission.Type;
 
 export const AdmissionState = Schema.Struct({ admission: Admission });

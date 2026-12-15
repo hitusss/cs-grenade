@@ -1,10 +1,10 @@
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
-import { mediaUrl } from "@cs-grenade/contracts/media";
+import { MediaId, mediaUrl } from "@cs-grenade/contracts/media";
 
 import { cachedImageSize, loadImageSize, preloadImage } from "@/features/media/preload-media";
 
-const radar = "00000000-0000-4000-8000-000000000001";
+const radar = MediaId.make("00000000-0000-4000-8000-000000000001");
 const url = mediaUrl(radar);
 
 afterEach(() => vi.unstubAllGlobals());

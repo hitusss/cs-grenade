@@ -162,14 +162,18 @@ export const syncQuery = respondToSignedIn(
 export const syncMutate = respondToSignedIn(
   Effect.fnUntraced(function* ({ request, userID }) {
     const database = yield* Database;
-    const runFork = Effect.runForkWith(yield* Effect.context<never>());
+    const context = yield* Effect.context<never>();
+    const runFork = Effect.runForkWith(context);
+    const runMutation = Effect.runPromiseWith(context);
     return yield* tryZero(operations.mutate, () =>
       handleMutateRequest({
         dbProvider: zeroDrizzle(schema, database),
         logLevel: "error",
         logSink: { log: () => runFork(Effect.logError(messages.mutationError)) },
         handler: (transact) =>
-          transact((tx, name, args) => runMutationWithFreshAccess(tx, userID, name, args)),
+          transact((tx, name, args) =>
+            runMutation(runMutationWithFreshAccess(tx, userID, name, args)),
+          ),
         request,
         userID,
       }),

@@ -19,7 +19,7 @@ import { rejectExistingId } from "../reject-existing-id.ts";
 import { zql } from "../schema.ts";
 import { radarSortOrder } from "./radar-order.ts";
 
-const MapId = Schema.String.check(Schema.isNonEmpty());
+const MapId = Schema.String.check(Schema.isNonEmpty()).pipe(Schema.brand("MapId"));
 
 const CreateMap = Schema.Struct({
   id: MapId,
@@ -29,13 +29,13 @@ const CreateMap = Schema.Struct({
 });
 
 const UpdateMap = Schema.Struct({
-  id: Schema.String,
+  id: MapId,
   name: Schema.optionalKey(MapName),
   logoMediaId: Schema.optionalKey(MediaId),
   radars: Schema.optionalKey(Radars),
 });
 
-const DeleteMap = Schema.Struct({ id: Schema.String });
+const DeleteMap = Schema.Struct({ id: MapId });
 
 const sameName = (a: string, b: string) => a.toLocaleLowerCase() === b.toLocaleLowerCase();
 

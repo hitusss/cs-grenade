@@ -21,10 +21,10 @@ export class InviteLookupError extends Schema.TaggedError<
 const preview = Effect.fn(operations.invite)(function* (inviteId: string) {
   const db = zeroDrizzle(schema, yield* Database);
   const now = yield* Clock.currentTimeMillis;
-  const found = yield* Effect.tryPromise({
-    try: () => findUsableInvite(db, inviteId, now),
-    catch: (cause) => new InviteLookupError({ cause }),
-  }).pipe(observeOperation(operations.invite));
+  const found = yield* findUsableInvite(db, inviteId, now).pipe(
+    Effect.mapError((cause) => new InviteLookupError({ cause })),
+    observeOperation(operations.invite),
+  );
   if (found === undefined) return yield* new InviteNotFound();
   return {
     expiresAt: found.expiresAt === null ? null : DateTime.makeUnsafe(found.expiresAt),

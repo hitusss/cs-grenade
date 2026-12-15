@@ -1,3 +1,4 @@
+import type * as HttpClient from "effect/http/HttpClient";
 import type * as Tracer from "effect/Tracer";
 import type { TelemetryBindings } from "./exporters.ts";
 
@@ -5,16 +6,18 @@ import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Headers from "effect/http/Headers";
 import * as HttpTraceContext from "effect/http/HttpTraceContext";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
 import * as Metric from "effect/Metric";
 import * as Option from "effect/Option";
+import * as Redacted from "effect/Redacted";
 import * as References from "effect/References";
 import * as Scope from "effect/Scope";
 
-import { exporters, reportExportIssue } from "./exporters.ts";
+import { exporters, reportExportIssue, telemetryConfig } from "./exporters.ts";
 import {
   requestDuration,
   requestFailed,
@@ -46,37 +49,49 @@ const fallbackLogger = (telemetry: WorkerTelemetry) =>
     else console.info(event);
   });
 
-export const runWorker = async <A, E>(
-  telemetry: WorkerTelemetry,
-  env: TelemetryBindings,
-  lifetime: Lifetime,
-  program: Effect.Effect<A, E>,
-): Promise<A> => {
-  const withoutExport = () =>
-    Effect.runPromise(
-      program.pipe(
-        Effect.provideService(Metric.MetricRegistry, new Map()),
-        Effect.provideService(Logger.CurrentLoggers, new Set([fallbackLogger(telemetry)])),
-      ),
-    );
-  if (!env.AXIOM) return withoutExport();
-  if (!env.AXIOM_INGEST_TOKEN) {
-    reportExportIssue(env, telemetry, "unknown", "missing_token");
-    return withoutExport();
-  }
-  const scope = Scope.makeUnsafe("parallel");
-  try {
-    const layer = exporters(telemetry, env.AXIOM, env.AXIOM_INGEST_TOKEN, env);
-    const built = await Effect.runPromiseExit(Layer.buildWithScope(layer, scope));
-    if (Exit.isFailure(built)) {
-      reportExportIssue(env, telemetry, "unknown", "initialization");
-      return await withoutExport();
+const makeRunWorker =
+  (transport: Layer.Layer<HttpClient.HttpClient>) =>
+  async <A, E>(
+    telemetry: WorkerTelemetry,
+    env: TelemetryBindings,
+    lifetime: Lifetime,
+    program: Effect.Effect<A, E>,
+  ): Promise<A> => {
+    const withoutExport = () =>
+      Effect.runPromise(
+        program.pipe(
+          Effect.provideService(Metric.MetricRegistry, new Map()),
+          Effect.provideService(Logger.CurrentLoggers, new Set([fallbackLogger(telemetry)])),
+        ),
+      );
+    const settings = await Effect.runPromiseExit(telemetryConfig(env));
+    if (Exit.isFailure(settings)) {
+      reportExportIssue(undefined, telemetry, "unknown", "initialization");
+      return withoutExport();
     }
-    return await Effect.runPromiseWith(built.value)(program);
-  } finally {
-    lifetime.waitUntil(Effect.runPromise(Scope.close(scope, Exit.void)));
-  }
-};
+    const {
+      AXIOM: config,
+      AXIOM_INGEST_TOKEN: token,
+      CF_VERSION_METADATA: version,
+    } = settings.value;
+    if (!config) return withoutExport();
+    if (!token || Redacted.value(token) === "") {
+      reportExportIssue(config.stage, telemetry, "unknown", "missing_token");
+      return withoutExport();
+    }
+    const scope = Scope.makeUnsafe("parallel");
+    try {
+      const layer = exporters(telemetry, config, token, version?.id, transport);
+      const built = await Effect.runPromiseExit(Layer.buildWithScope(layer, scope));
+      if (Exit.isFailure(built)) {
+        reportExportIssue(config.stage, telemetry, "unknown", "initialization");
+        return await withoutExport();
+      }
+      return await Effect.runPromiseWith(built.value)(program);
+    } finally {
+      lifetime.waitUntil(Effect.runPromise(Scope.close(scope, Exit.void)));
+    }
+  };
 
 const methods = new Set([
   "GET",
@@ -149,29 +164,35 @@ const recordRequest = Effect.fnUntraced(function* (
   }
 });
 
-export const runRequest = <A extends { status: number }, E>(
-  telemetry: WorkerTelemetry,
-  env: TelemetryBindings,
-  lifetime: Lifetime,
-  request: HttpRequest,
-  route: Route,
-  handle: (span: Tracer.Span) => Effect.Effect<A, E>,
-) => {
-  const parent =
-    telemetry.service === "web"
-      ? undefined
-      : Option.getOrUndefined(
-          HttpTraceContext.w3c(
-            Headers.fromInput({ traceparent: request.headers.get("traceparent") ?? "" }),
-          ),
+export const makeWorkerRuntime = (transport: Layer.Layer<HttpClient.HttpClient>) => {
+  const runWorker = makeRunWorker(transport);
+  const runRequest = <A extends { status: number }, E>(
+    telemetry: WorkerTelemetry,
+    env: TelemetryBindings,
+    lifetime: Lifetime,
+    request: HttpRequest,
+    route: Route,
+    handle: (span: Tracer.Span) => Effect.Effect<A, E>,
+  ) => {
+    const parent =
+      telemetry.service === "web"
+        ? undefined
+        : Option.getOrUndefined(
+            HttpTraceContext.w3c(
+              Headers.fromInput({ traceparent: request.headers.get("traceparent") ?? "" }),
+            ),
+          );
+    const program = Effect.useSpan(telemetry.requestSpan, { kind: "server", parent }, (span) =>
+      Effect.gen(function* () {
+        const start = yield* Clock.currentTimeMillis;
+        return yield* Effect.suspend(() => handle(span)).pipe(
+          Effect.onExit((exit) => recordRequest(telemetry, span, request, route, start, exit)),
         );
-  const program = Effect.useSpan(telemetry.requestSpan, { kind: "server", parent }, (span) =>
-    Effect.gen(function* () {
-      const start = yield* Clock.currentTimeMillis;
-      return yield* Effect.suspend(() => handle(span)).pipe(
-        Effect.onExit((exit) => recordRequest(telemetry, span, request, route, start, exit)),
-      );
-    }).pipe(Effect.withParentSpan(span, { captureStackTrace: false })),
-  );
-  return runWorker(telemetry, env, lifetime, program);
+      }).pipe(Effect.withParentSpan(span, { captureStackTrace: false })),
+    );
+    return runWorker(telemetry, env, lifetime, program);
+  };
+  return { runWorker, runRequest };
 };
+
+export const { runWorker, runRequest } = makeWorkerRuntime(FetchHttpClient.layer);

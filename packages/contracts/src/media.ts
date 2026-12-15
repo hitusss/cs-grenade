@@ -6,7 +6,7 @@ import * as HttpApiSchema from "effect/http-api/HttpApiSchema";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-export const MediaId = Schema.String.check(Schema.isUUID(4));
+export const MediaId = Schema.String.check(Schema.isUUID(4)).pipe(Schema.brand("MediaId"));
 export type MediaId = typeof MediaId.Type;
 
 export const mediaUrl = (id: MediaId): string => `/api/media/${id}`;

@@ -109,6 +109,13 @@ const setup: Admission = { kind: "setup", token: ownerSetupToken };
 const inviteOf = (inviteId: string): Admission => ({ kind: "invite", inviteId });
 
 describe("claiming Ownership", () => {
+  test("an invalid setup token refuses signup before writing anything", async () => {
+    const redirect = await joinAs("refused", { kind: "setup", token: "wrong" });
+    expect(redirect.searchParams.get("error")).toBe("SETUP_TOKEN_INVALID");
+    expect(await rows(`select * from instance`)).toEqual([]);
+    expect(await rows(`select * from "user"`)).toEqual([]);
+  });
+
   test("a failed account insert leaves setup unclaimed", async () => {
     await failAccountInsertFor("ghost");
     const redirect = await joinAs("ghost", setup);

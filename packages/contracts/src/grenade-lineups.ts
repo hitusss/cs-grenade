@@ -64,15 +64,15 @@ const Id = Schema.String.check(Schema.isNonEmpty());
 export const ThrowPosition = Schema.Struct({ radarId: Id, ...RadarPoint.fields });
 export type ThrowPosition = typeof ThrowPosition.Type;
 
-export const LandingSpotChoice = Schema.Union([
-  Schema.TaggedStruct("Existing", { id: Id }),
-  Schema.TaggedStruct("New", {
+export const LandingSpotChoice = Schema.TaggedUnion({
+  Existing: { id: Id },
+  New: {
     id: Id,
     radarId: Id,
     name: LandingSpotName,
     ...RadarPoint.fields,
-  }),
-]);
+  },
+});
 export type LandingSpotChoice = typeof LandingSpotChoice.Type;
 
 export const showsHowToThrow = (imageCount: number, hasVideo: boolean): true | string =>

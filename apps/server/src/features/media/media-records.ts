@@ -30,7 +30,7 @@ const recordsError = (cause: unknown) => new MediaRecordsError({ cause });
 
 export interface MediaRecordsService {
   readonly record: (upload: {
-    readonly id: string;
+    readonly id: MediaId;
     readonly kind: MediaKind;
     readonly uploadedById: string;
   }) => Effect.Effect<void, MediaRecordsError>;
