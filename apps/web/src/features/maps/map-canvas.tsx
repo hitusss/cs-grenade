@@ -85,7 +85,7 @@ export default function MapCanvas({
         attributionControl={false}
         maxBoundsViscosity={1}
         className={cn(
-          "size-full bg-transparent! outline-none",
+          "size-full bg-transparent! outline-none border-4 rounded-lg",
           picking && "[&.leaflet-grab]:cursor-crosshair",
         )}
       >
