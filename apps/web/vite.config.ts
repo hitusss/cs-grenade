@@ -2,7 +2,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { devtools } from "@tanstack/devtools-vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
-import { defineConfig, defineProject, lazyPlugins } from "vite-plus";
+import { defineConfig, lazyPlugins } from "vite-plus";
 import { playwright } from "vite-plus/test/browser-playwright";
 
 export default defineConfig({
@@ -34,17 +34,15 @@ export default defineConfig({
   plugins: lazyPlugins(() => [devtools(), tailwindcss(), tanstackStart(), viteReact()]) ?? [],
   test: {
     projects: [
-      defineProject({
-        // @ts-expect-error
+      {
         extends: true,
         test: {
           name: "unit",
           include: ["tests/unit/**/*.test.{ts,tsx}"],
           environment: "node",
         },
-      }),
-      defineProject({
-        // @ts-expect-error
+      },
+      {
         extends: true,
         test: {
           name: "browser",
@@ -57,7 +55,7 @@ export default defineConfig({
             screenshotDirectory: ".vitest/screenshots",
           },
         },
-      }),
+      },
     ],
   },
 });

@@ -30,9 +30,8 @@ import "leaflet/dist/leaflet.css";
 const zoomSnap = 0.25;
 
 /**
- * Leaflet's `getBoundsZoom` would clamp
- * it to the current zoom limits, which this sets. In the simple CRS, zoom 0 draws one
- * unit per pixel and each level doubles that.
+ * Not Leaflet's `getBoundsZoom`, which clamps to the current zoom limits that this sets.
+ * In the simple CRS, zoom 0 draws one unit per pixel and each level doubles that.
  */
 const fitZoomOf = (size: L.Point, space: RadarSpace) =>
   Math.floor(Math.log2(Math.min(size.x / space.width, size.y / space.height)) / zoomSnap) *
