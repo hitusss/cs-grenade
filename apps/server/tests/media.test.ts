@@ -292,7 +292,9 @@ describe("downloading media", () => {
       const response = HttpServerResponse.toWeb(yield* downloadAs(media, "mapper", id));
       expect(response.headers.get("content-type")).toBe("image/webp");
       expect(response.headers.get("x-content-type-options")).toBe("nosniff");
-      expect(new Uint8Array(yield* Effect.promise(() => response.arrayBuffer()))).toEqual(webp());
+      expect(new Uint8Array(yield* Effect.tryPromise(() => response.arrayBuffer()))).toEqual(
+        webp(),
+      );
 
       expect(yield* failure(downloadAs(media, "owner", id))).toBe("MediaNotFound");
     }),
@@ -332,7 +334,7 @@ describe("downloading parts of media", () => {
       const response = HttpServerResponse.toWeb(
         yield* download(requestFor(range), id).pipe(Effect.provide(as("author", [author], media))),
       );
-      const body = new Uint8Array(yield* Effect.promise(() => response.arrayBuffer()));
+      const body = new Uint8Array(yield* Effect.tryPromise(() => response.arrayBuffer()));
       return {
         status: response.status,
         contentRange: response.headers.get("content-range"),

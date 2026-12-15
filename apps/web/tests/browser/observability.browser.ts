@@ -2,7 +2,30 @@ import * as Effect from "effect/Effect";
 import { expect, test, vi } from "vite-plus/test";
 
 import { convertToWebp } from "@/features/media/convert-to-webp";
-import { recordBrowserEvent, startBrowserTelemetry } from "@/features/observability/browser";
+import {
+  recordBrowserEvent,
+  sendBrowserBatch,
+  startBrowserTelemetry,
+} from "@/features/observability/browser";
+
+test("browser telemetry classifies HTTP and network failures without retrying", async () => {
+  const send = vi
+    .spyOn(window, "fetch")
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockRejectedValueOnce(new TypeError("offline"));
+  try {
+    for (const message of ["HTTP 503", "offline"]) {
+      const failure = await Effect.runPromise(
+        Effect.flip(sendBrowserBatch([{ type: "exception", kind: "react" }])),
+      );
+      expect(failure._tag).toBe("BrowserDeliveryFailed");
+      expect(failure.cause).toMatchObject({ message });
+    }
+    expect(send).toHaveBeenCalledTimes(2);
+  } finally {
+    send.mockRestore();
+  }
+});
 
 test("page exit flushes a bounded anonymous batch without conversion inputs or error details", async () => {
   const send = vi.spyOn(window, "fetch").mockResolvedValue(new Response(null, { status: 204 }));

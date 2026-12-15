@@ -23,6 +23,7 @@ import {
   Side,
   ThrowPosition,
   type GrenadeLineupDraft,
+  LandingSpotChoice,
 } from "@cs-grenade/contracts/grenade-lineups";
 
 import { MediaChoice, mediaIdOf } from "@/features/media/media-choice";
@@ -200,6 +201,11 @@ export const uploadGrenadeLineupMedia = Effect.fn("uploadGrenadeLineupMedia")(fu
   if (otherMovement !== null && describeOtherMovement(otherMovement) !== undefined) {
     return yield* incomplete("a valid description of the movement");
   }
+  const choice = yield* Schema.decodeEffect(LandingSpotChoice)(
+    landingSpot._tag === "Existing"
+      ? { _tag: "Existing", id: landingSpot.id }
+      : { ...landingSpot, _tag: "New", name: landingSpot.name.trim() },
+  );
   const [imageMediaIds, videoMediaId] = yield* Effect.all(
     [
       Effect.forEach(fields.media.images, (image) => mediaIdOf(image, "grenadeLineupImage"), {
@@ -213,17 +219,7 @@ export const uploadGrenadeLineupMedia = Effect.fn("uploadGrenadeLineupMedia")(fu
   );
   const description = fields.description.trim();
   const saved: GrenadeLineupDraft = {
-    landingSpot:
-      landingSpot._tag === "Existing"
-        ? { _tag: "Existing", id: landingSpot.id }
-        : {
-            _tag: "New",
-            id: landingSpot.id,
-            radarId: landingSpot.radarId,
-            name: landingSpot.name.trim(),
-            x: landingSpot.x,
-            y: landingSpot.y,
-          },
+    landingSpot: choice,
     name: fields.name.trim(),
     grenade: fields.grenade,
     side: fields.side,

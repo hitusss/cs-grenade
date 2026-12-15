@@ -132,7 +132,7 @@ describe("Zero query endpoint", () => {
       );
 
       expect(response.status).toBe(200);
-      expect(yield* Effect.promise(() => response.json())).toEqual({
+      expect(yield* Effect.tryPromise(() => response.json())).toEqual({
         kind: "QueryResponse",
         // zero-cache refuses the client group if this differs from the client's userID.
         userID: "user-1",

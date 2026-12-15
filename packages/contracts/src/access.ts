@@ -25,11 +25,14 @@ export const permissions = [
 export const Permission = Schema.Literals(permissions);
 export type Permission = typeof Permission.Type;
 
-export const everyoneRoleId = "everyone";
+export const RoleId = Schema.String.check(Schema.isNonEmpty()).pipe(Schema.brand("RoleId"));
+export type RoleId = typeof RoleId.Type;
+
+export const everyoneRoleId = RoleId.make("everyone");
 export const everyoneRoleName = "@everyone";
 export const everyoneRoleRank = 0;
 
-export const RoleIdsHighestFirst = Schema.Array(Schema.String);
+export const RoleIdsHighestFirst = Schema.Array(RoleId);
 export type RoleIdsHighestFirst = typeof RoleIdsHighestFirst.Type;
 
 export const ranksOf = (order: RoleIdsHighestFirst) =>

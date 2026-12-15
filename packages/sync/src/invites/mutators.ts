@@ -2,6 +2,7 @@ import type { SyncContext } from "../context.ts";
 
 import * as Schema from "effect/Schema";
 
+import { RoleId } from "@cs-grenade/contracts/access";
 import { InviteId, inviteExpiresAt, InviteLifetime } from "@cs-grenade/contracts/invites";
 
 import { can, canGiveRoleByInvite, permissionsOf } from "../access/access.ts";
@@ -13,7 +14,7 @@ import { zql } from "../schema.ts";
 const CreateInvite = Schema.Struct({
   id: InviteId,
   lifetime: InviteLifetime,
-  roleIds: Schema.Array(Schema.String),
+  roleIds: Schema.Array(RoleId),
 });
 
 const RevokeInvite = Schema.Struct({ id: Schema.String });

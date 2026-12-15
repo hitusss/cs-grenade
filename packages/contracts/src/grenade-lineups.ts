@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 
-import { RadarPoint } from "./maps.ts";
+import { RadarId, RadarPoint } from "./maps.ts";
 import { MediaId } from "./media.ts";
 
 export const grenades = ["smoke", "flash", "molotov", "he"] as const;
@@ -59,16 +59,19 @@ export const AirTime = Schema.Finite.check(
   Schema.isLessThanOrEqualTo(maxAirTime),
 );
 
-const Id = Schema.String.check(Schema.isNonEmpty());
+export const LandingSpotId = Schema.String.check(Schema.isNonEmpty()).pipe(
+  Schema.brand("LandingSpotId"),
+);
+export type LandingSpotId = typeof LandingSpotId.Type;
 
-export const ThrowPosition = Schema.Struct({ radarId: Id, ...RadarPoint.fields });
+export const ThrowPosition = Schema.Struct({ radarId: RadarId, ...RadarPoint.fields });
 export type ThrowPosition = typeof ThrowPosition.Type;
 
 export const LandingSpotChoice = Schema.TaggedUnion({
-  Existing: { id: Id },
+  Existing: { id: LandingSpotId },
   New: {
-    id: Id,
-    radarId: Id,
+    id: LandingSpotId,
+    radarId: RadarId,
     name: LandingSpotName,
     ...RadarPoint.fields,
   },

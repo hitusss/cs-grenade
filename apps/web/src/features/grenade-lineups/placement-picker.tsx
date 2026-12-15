@@ -6,6 +6,8 @@ import type { RadarsUpperFloorFirst } from "@/features/maps/radar-order";
 
 import { useState } from "react";
 
+import { RadarId } from "@cs-grenade/contracts/maps";
+
 import { SegmentedControl } from "@/components/segmented-control";
 import { MapLine } from "@/features/maps/map-marker";
 import { MapView } from "@/features/maps/map-view";
@@ -74,7 +76,7 @@ export function PlacementPicker({
       return setProblem("Place the Landing Spot first.");
     }
     setProblem(undefined);
-    onThrowPositionChange({ radarId: pickedRadarId, ...point });
+    onThrowPositionChange({ radarId: RadarId.make(pickedRadarId), ...point });
   };
 
   return (

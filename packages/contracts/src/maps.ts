@@ -21,8 +21,11 @@ export const RadarFraction = Schema.Finite.check(Schema.isBetween({ minimum: 0, 
 export const RadarPoint = Schema.Struct({ x: RadarFraction, y: RadarFraction });
 export type RadarPoint = typeof RadarPoint.Type;
 
+export const RadarId = Schema.String.check(Schema.isNonEmpty()).pipe(Schema.brand("RadarId"));
+export type RadarId = typeof RadarId.Type;
+
 export const RadarDraft = Schema.Struct({
-  id: Schema.String.check(Schema.isNonEmpty()),
+  id: RadarId,
   name: RadarName,
   imageMediaId: MediaId,
 });

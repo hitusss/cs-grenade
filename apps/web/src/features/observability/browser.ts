@@ -1,3 +1,5 @@
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 import { onCLS, onINP, onLCP } from "web-vitals";
 
 import {
@@ -8,29 +10,51 @@ import {
 
 const pending: BrowserEvent[] = [];
 let started = false;
-let timer: number | undefined;
+let cancelFlush: (() => void) | undefined;
+
+class BrowserDeliveryFailed extends Schema.TaggedError<
+  BrowserDeliveryFailed,
+  { readonly brand: unique symbol }
+>()("BrowserDeliveryFailed", { cause: Schema.Defect() }) {}
+
+export const sendBrowserBatch = Effect.fn("BrowserTelemetry.send")(function* (
+  events: ReadonlyArray<BrowserEvent>,
+) {
+  const response = yield* Effect.tryPromise({
+    try: (signal) =>
+      fetch(browserTelemetryPath, {
+        signal,
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(events),
+        credentials: "omit",
+        referrerPolicy: "origin",
+        mode: "same-origin",
+        redirect: "error",
+        keepalive: true,
+      }),
+    catch: (cause) => new BrowserDeliveryFailed({ cause }),
+  });
+  if (!response.ok)
+    return yield* new BrowserDeliveryFailed({ cause: new Error(`HTTP ${response.status}`) });
+});
 
 function flush() {
-  window.clearTimeout(timer);
-  timer = undefined;
+  cancelFlush?.();
+  cancelFlush = undefined;
   if (!pending.length) return;
-  const body = JSON.stringify(pending.splice(0));
-  void fetch(browserTelemetryPath, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body,
-    credentials: "omit",
-    referrerPolicy: "origin",
-    mode: "same-origin",
-    redirect: "error",
-    keepalive: true,
-  }).catch(() => {});
+  Effect.runFork(sendBrowserBatch(pending.splice(0)).pipe(Effect.ignore));
 }
+
+const delayedFlush = Effect.sync(() => {
+  cancelFlush = undefined;
+  flush();
+}).pipe(Effect.delay("10 seconds"));
 
 export function recordBrowserEvent(event: BrowserEvent) {
   if (!started || pending.length >= maxBrowserEvents) return;
   pending.push(event);
-  timer ??= window.setTimeout(flush, 10_000);
+  cancelFlush ??= Effect.runCallback(delayedFlush);
 }
 
 export function startBrowserTelemetry() {

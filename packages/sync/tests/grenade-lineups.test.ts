@@ -1,5 +1,4 @@
 import type { Permission } from "@cs-grenade/contracts/access";
-import type { LandingSpotChoice } from "@cs-grenade/contracts/grenade-lineups";
 import type { MediaKind } from "@cs-grenade/contracts/media";
 import type { ReadonlyJSONValue } from "@rocicorp/zero";
 
@@ -11,6 +10,8 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import * as Effect from "effect/Effect";
 import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
 
+import { LandingSpotId, type LandingSpotChoice } from "@cs-grenade/contracts/grenade-lineups";
+import { RadarId } from "@cs-grenade/contracts/maps";
 import { relations } from "@cs-grenade/db/relations";
 
 import { loadAccess } from "../src/access/load.ts";
@@ -72,14 +73,17 @@ const attached = async (mediaId: string) =>
 
 const newLandingSpot = (id: string, radarId = "mirage-main"): LandingSpotChoice => ({
   _tag: "New",
-  id,
-  radarId,
+  id: LandingSpotId.make(id),
+  radarId: RadarId.make(radarId),
   name: `Landing Spot ${id}`,
   x: 0.5,
   y: 0.25,
 });
 
-const existingLandingSpot = (id: string): LandingSpotChoice => ({ _tag: "Existing", id });
+const existingLandingSpot = (id: string): LandingSpotChoice => ({
+  _tag: "Existing",
+  id: LandingSpotId.make(id),
+});
 
 const grenadeLineupArgs = (
   id: string,

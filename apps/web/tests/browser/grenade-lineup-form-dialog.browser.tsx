@@ -8,6 +8,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
+import { RadarId } from "@cs-grenade/contracts/maps";
 import { MediaId } from "@cs-grenade/contracts/media";
 
 import { defaultFilter } from "@/features/grenade-lineups/grenade-lineup-filter";
@@ -24,7 +25,7 @@ const accepted = { refused: undefined } as ServerOutcome;
 vi.mock("@/features/media/convert-to-webp", async (original) => ({
   ...(await original<typeof import("@/features/media/convert-to-webp")>()),
   convertToWebp: (file: File) =>
-    Effect.promise(async () => new Uint8Array(await file.arrayBuffer())),
+    Effect.tryPromise(async () => new Uint8Array(await file.arrayBuffer())),
 }));
 
 vi.mock("@/features/media/upload-media", async (original) => ({
@@ -210,7 +211,7 @@ test("describes a movement the options don't cover in the Member's own words", a
   const onSave = openForm({
     ...emptyGrenadeLineupFields(defaultFilter),
     landingSpot: { _tag: "Existing" as const, ...window },
-    throwPosition: { radarId: "upper", x: 0.2, y: 0.8 },
+    throwPosition: { radarId: RadarId.make("upper"), x: 0.2, y: 0.8 },
     name: "Window crouch-jump",
     media: {
       images: [{ _tag: "Stored", mediaId: MediaId.make("00000000-0000-4000-8000-000000000001") }],

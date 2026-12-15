@@ -1,13 +1,15 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
+import { RoleId } from "@cs-grenade/contracts/access";
+
 import { can, canGiveRole, canRemoveMember, canTakeRole, permissionsOf } from "../access/access.ts";
 import { loadMemberRank } from "../access/load.ts";
 import { defineMutator } from "../define.ts";
 import { reject } from "../errors.ts";
 import { zql } from "../schema.ts";
 
-const MemberRoleChange = Schema.Struct({ userId: Schema.String, roleId: Schema.String });
+const MemberRoleChange = Schema.Struct({ userId: Schema.String, roleId: RoleId });
 
 const RemoveMember = Schema.Struct({ userId: Schema.String });
 

@@ -6,6 +6,7 @@ export {
   Permission,
   permissions,
   ranksOf,
+  RoleId,
   RoleIdsHighestFirst,
 } from "./access.ts";
 export {
@@ -17,6 +18,7 @@ export {
   GrenadeLineupName,
   grenades,
   LandingSpotChoice,
+  LandingSpotId,
   LandingSpotName,
   describesOtherMovement,
   maxAirTime,
@@ -51,6 +53,7 @@ export {
   maxRadarNameLength,
   maxRadarsPerMap,
   RadarDraft,
+  RadarId,
   RadarFraction,
   RadarName,
   RadarPoint,

@@ -11,20 +11,21 @@ import {
   dropTargetForElements,
   monitorForElements,
 } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
-import * as Predicate from "effect/Predicate";
+import * as Schema from "effect/Schema";
 import { ChevronDownIcon, ChevronUpIcon, GripVerticalIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { everyoneRoleId, type RoleIdsHighestFirst } from "@cs-grenade/contracts";
+import { everyoneRoleId, RoleId, type RoleIdsHighestFirst } from "@cs-grenade/contracts";
 
 import { cn } from "@/lib/utils";
 import { RoleDot } from "./role-badge";
 
-const roleIdOf = (data: Record<string | symbol, unknown>): string | undefined =>
-  data["type"] === "role" && Predicate.isString(data["roleId"]) ? data["roleId"] : undefined;
+const isRoleId = Schema.is(RoleId);
+const roleIdOf = (data: Record<string | symbol, unknown>): RoleId | undefined =>
+  data["type"] === "role" && isRoleId(data["roleId"]) ? data["roleId"] : undefined;
 
 const step = (order: RoleIdsHighestFirst, roleId: string, by: -1 | 1): RoleIdsHighestFirst => {
-  const index = order.indexOf(roleId);
+  const index = order.findIndex((id) => id === roleId);
   const next = [...order];
   const [moved] = next.splice(index, 1);
   if (moved !== undefined) next.splice(index + by, 0, moved);
@@ -46,7 +47,7 @@ export function RoleList({
 }) {
   const ranked = roles.filter((role) => role.id !== everyoneRoleId);
   const everyone = roles.find((role) => role.id === everyoneRoleId);
-  const order = ranked.map((role) => role.id);
+  const order = ranked.map((role) => RoleId.make(role.id));
   const latest = useRef({ order, onReorder });
   latest.current = { order, onReorder };
 

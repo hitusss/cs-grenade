@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 
-import { everyoneRoleId, permissions } from "@cs-grenade/contracts/access";
+import { everyoneRoleId, permissions, RoleId } from "@cs-grenade/contracts/access";
 
 import {
   canGiveRole,
@@ -16,6 +16,7 @@ import {
   type RoleGrant,
 } from "../src/access/access.ts";
 
+const order = (...ids: string[]) => ids.map((id) => RoleId.make(id));
 const everyone: RoleGrant = { id: everyoneRoleId, rank: 0, permissions: [] };
 const admin: RoleGrant = { id: "admin", rank: 3, permissions: ["administrator"] };
 const moderator: RoleGrant = {
@@ -168,7 +169,7 @@ describe("reordering Roles", () => {
       { id: "a", rank: 2 },
       { id: "b", rank: 1 },
     ];
-    expect(reorderRoles(access, current, ["mod2", "b", "a"])).toEqual({
+    expect(reorderRoles(access, current, order("mod2", "b", "a"))).toEqual({
       _tag: "Reordered",
       ranks: [
         { id: "mod2", rank: 3 },
@@ -176,12 +177,16 @@ describe("reordering Roles", () => {
         { id: "a", rank: 1 },
       ],
     });
-    expect(reorderRoles(access, current, ["b", "mod2", "a"])).toEqual({ _tag: "MovesHigherRole" });
+    expect(reorderRoles(access, current, order("b", "mod2", "a"))).toEqual({
+      _tag: "MovesHigherRole",
+    });
   });
 
   test("Members without Edit Roles reorder nothing", () => {
     const current = roles.map(({ id, rank }) => ({ id, rank }));
-    expect(reorderRoles(member("pat", player), current, ["admin", "moderator", "player"])).toEqual({
+    expect(
+      reorderRoles(member("pat", player), current, order("admin", "moderator", "player")),
+    ).toEqual({
       _tag: "NotAllowed",
     });
   });
@@ -189,10 +194,10 @@ describe("reordering Roles", () => {
   test("the order must list exactly the current Roles", () => {
     const current = roles.map(({ id, rank }) => ({ id, rank }));
     const outOfDate = { _tag: "OutOfDate" };
-    expect(reorderRoles(owner, current, ["admin", "moderator"])).toEqual(outOfDate);
-    expect(reorderRoles(owner, current, ["admin", "moderator", "x"])).toEqual(outOfDate);
-    expect(reorderRoles(owner, current, ["admin", "admin", "player"])).toEqual(outOfDate);
-    expect(reorderRoles(owner, current, ["player", "admin", "moderator"])).toEqual({
+    expect(reorderRoles(owner, current, order("admin", "moderator"))).toEqual(outOfDate);
+    expect(reorderRoles(owner, current, order("admin", "moderator", "x"))).toEqual(outOfDate);
+    expect(reorderRoles(owner, current, order("admin", "admin", "player"))).toEqual(outOfDate);
+    expect(reorderRoles(owner, current, order("player", "admin", "moderator"))).toEqual({
       _tag: "Reordered",
       ranks: [
         { id: "player", rank: 3 },

@@ -44,8 +44,11 @@ const starts = Metric.counter(zeroMetrics.starts, { incremental: true });
 const starting = "Starting zero-cache";
 const allocationFailed = "Zero-cache stopped during startup";
 const proxy = "ZeroCache.proxy";
+const ensureRunning = "ZeroCache.ensureRunning";
+const startContainer = "ZeroCache.startContainer";
+const probe = "ZeroCache.probe";
 const telemetry = workerTelemetry("zero-cache", {
-  operations: [proxy, waitSpan],
+  operations: [proxy, waitSpan, ensureRunning, startContainer, probe],
   messages: [starting, allocationFailed],
   fields: [...Object.values(zeroFields), fields.outcome],
   metrics: Object.values(zeroMetrics),
@@ -96,13 +99,14 @@ export class ZeroCacheProxy {
     },
   );
 
-  private ensureRunning(container: CacheContainer) {
-    return Effect.suspend(() => {
-      if (this.startup) return Deferred.await(this.startup);
-      if (container.running) return Effect.void;
+  private readonly ensureRunning = Effect.fn(ensureRunning)(
+    { self: this },
+    function* (container: CacheContainer) {
+      if (this.startup) return yield* Deferred.await(this.startup);
+      if (container.running) return;
       const pending = Deferred.makeUnsafe<void, ZeroCacheError | Config.ConfigError>();
       this.startup = pending;
-      return this.startContainer(container).pipe(
+      return yield* this.startContainer(container).pipe(
         Effect.retry({
           schedule: Schedule.exponential("500 millis"),
           times: 3,
@@ -113,11 +117,12 @@ export class ZeroCacheProxy {
           return Deferred.done(pending, exit);
         }),
       );
-    });
-  }
+    },
+  );
 
-  private startContainer(container: CacheContainer) {
-    return Effect.gen({ self: this }, function* () {
+  private readonly startContainer = Effect.fn(startContainer)(
+    { self: this },
+    function* (container: CacheContainer) {
       if (container.running) return;
       const config = yield* containerConfig;
       yield* Effect.logInfo(starting);
@@ -158,16 +163,17 @@ export class ZeroCacheProxy {
           container.running ? Effect.void : Effect.logWarning(allocationFailed),
         ),
       );
-    });
-  }
+    },
+  );
 }
 
 /** The container counts as running before zero-cache opens its port. */
-const waitUntilListening = (port: Pick<Fetcher, "fetch">) =>
-  Effect.tryPromise({
+const waitUntilListening = Effect.fn(probe)(function* (port: Pick<Fetcher, "fetch">) {
+  yield* Effect.tryPromise({
     try: async (signal) => {
       const response = await port.fetch("http://zero-cache/", { signal });
       await response.body?.cancel();
     },
     catch: (cause) => new ZeroCacheError({ message: "zero-cache is not listening", cause }),
   }).pipe(Effect.retry({ schedule: Schedule.spaced("500 millis"), times: 119 }));
+});

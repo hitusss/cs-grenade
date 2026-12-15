@@ -4,6 +4,7 @@ import {
   everyoneRoleId,
   everyoneRoleRank,
   Permission,
+  RoleId,
   RoleIdsHighestFirst,
   ranksOf,
 } from "@cs-grenade/contracts/access";
@@ -25,16 +26,16 @@ import { zql } from "../schema.ts";
 export const RoleName = Schema.String.check(Schema.isTrimmed(), Schema.isBetweenLength(1, 100));
 export const RoleColor = Schema.NullOr(Schema.String.check(Schema.isPattern(/^#[0-9a-f]{6}$/)));
 
-const CreateRole = Schema.Struct({ id: Schema.String.check(Schema.isNonEmpty()), name: RoleName });
+const CreateRole = Schema.Struct({ id: RoleId, name: RoleName });
 
 const UpdateRole = Schema.Struct({
-  id: Schema.String,
+  id: RoleId,
   name: Schema.optionalKey(RoleName),
   color: Schema.optionalKey(RoleColor),
   permissions: Schema.optionalKey(Schema.Array(Permission)),
 });
 
-const DeleteRole = Schema.Struct({ id: Schema.String });
+const DeleteRole = Schema.Struct({ id: RoleId });
 
 const ReorderRoles = Schema.Struct({ order: RoleIdsHighestFirst });
 
