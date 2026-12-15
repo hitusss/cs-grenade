@@ -10,18 +10,18 @@ import * as TestClock from "effect/testing/TestClock";
 import { mediaKindRules, type MediaKind } from "@cs-grenade/contracts/media";
 import { resolveAccess, type RoleGrant } from "@cs-grenade/sync";
 
-import { MemberAccess } from "../src/features/access/member-access.ts";
-import { Auth } from "../src/features/auth/auth.ts";
-import { servedRange } from "../src/features/media/byte-range.ts";
-import { cleanUpUnusedMedia } from "../src/features/media/clean-up.ts";
-import { download, upload } from "../src/features/media/handlers.ts";
-import { MediaRecords, type MediaRecord } from "../src/features/media/media-records.ts";
+import { MemberAccess } from "@/features/access/member-access";
+import { Auth } from "@/features/auth/auth";
+import { servedRange } from "@/features/media/byte-range";
+import { cleanUpUnusedMedia } from "@/features/media/clean-up";
+import { download, upload } from "@/features/media/handlers";
+import { MediaRecords, type MediaRecord } from "@/features/media/media-records";
 import {
   MediaStore,
   mediaKey,
   RangeNotSatisfiable,
   type MediaStoreService,
-} from "../src/features/media/media-store.ts";
+} from "@/features/media/media-store";
 
 const webp = (size = 64) => {
   const bytes = new Uint8Array(size);

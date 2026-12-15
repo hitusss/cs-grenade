@@ -9,7 +9,7 @@ import * as Schema from "effect/Schema";
 
 import { runRequest, workerTelemetry, type TelemetryBindings } from "@cs-grenade/observability";
 
-import { fields, zeroFields, zeroMetrics } from "../../telemetry-names.ts";
+import { fields, zeroFields, zeroMetrics } from "@/telemetry-names";
 import { Readiness, waitSpan } from "./readiness.ts";
 
 const zeroPort = 4848;

@@ -9,9 +9,9 @@ import { afterAll, describe, expect, test } from "vite-plus/test";
 
 import { InviteNotFound } from "@cs-grenade/contracts/invites";
 
-import { MemberAccessError } from "../src/features/access/member-access.ts";
-import { ServerRoutes } from "../src/http/router.ts";
-import { telemetry } from "../src/observability.ts";
+import { MemberAccessError } from "@/features/access/member-access";
+import { ServerRoutes } from "@/http/router";
+import { telemetry } from "@/observability";
 
 const app = HttpRouter.toWebHandler(ServerRoutes, { disableLogger: true });
 

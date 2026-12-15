@@ -7,8 +7,8 @@ import * as Schema from "effect/Schema";
 import { Database } from "@cs-grenade/db";
 import { loadAccess, schema, type Access } from "@cs-grenade/sync";
 
-import { observeOperation } from "../../operation-telemetry.ts";
-import { operations } from "../../telemetry-names.ts";
+import { observeOperation } from "@/operation-telemetry";
+import { operations } from "@/telemetry-names";
 
 export class MemberAccessError extends Schema.TaggedError<
   MemberAccessError,

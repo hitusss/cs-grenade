@@ -5,8 +5,8 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-import { observeOperation } from "../../operation-telemetry.ts";
-import { operations } from "../../telemetry-names.ts";
+import { observeOperation } from "@/operation-telemetry";
+import { operations } from "@/telemetry-names";
 
 export class MediaStoreError extends Schema.TaggedError<
   MediaStoreError,

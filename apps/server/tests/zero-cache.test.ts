@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vite-plus/test";
 
-import { ZeroCache } from "../src/features/sync/zero-cache.ts";
+import { ZeroCache } from "@/features/sync/zero-cache";
 
 vi.mock("cloudflare:workers", () => ({
   DurableObject: class {

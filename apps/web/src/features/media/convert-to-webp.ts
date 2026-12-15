@@ -6,7 +6,7 @@ import * as Schema from "effect/Schema";
 
 import { imageTypeOf, mediaKindRules, type MediaKind } from "@cs-grenade/contracts/media";
 
-import { observeConversion } from "../observability/conversion";
+import { observeConversion } from "@/features/observability/conversion";
 import { formatBytes } from "./format-bytes";
 
 export class UnsupportedImage extends Schema.TaggedError<

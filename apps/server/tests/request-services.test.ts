@@ -5,8 +5,8 @@ import * as Effect from "effect/Effect";
 import * as HttpRouter from "effect/http/HttpRouter";
 import { afterAll, describe, expect, test, vi } from "vite-plus/test";
 
-import { requestConfig } from "../src/config.ts";
-import { ServerRoutes } from "../src/http/router.ts";
+import { requestConfig } from "@/config";
+import { ServerRoutes } from "@/http/router";
 
 const pools = vi.hoisted(() => ({ created: 0, ended: 0 }));
 

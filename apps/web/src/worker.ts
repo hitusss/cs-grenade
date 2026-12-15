@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect";
 import { browserTelemetryPath } from "@cs-grenade/contracts/observability";
 import { runRequest, traceparent, workerTelemetry, type Lifetime } from "@cs-grenade/observability";
 
-import { collectBrowserTelemetry, type BrowserBindings } from "./features/observability/collect";
+import { collectBrowserTelemetry, type BrowserBindings } from "@/features/observability/collect";
 
 const telemetry = workerTelemetry("web");
 

@@ -19,10 +19,10 @@ import {
 } from "@cs-grenade/contracts/media";
 import { can } from "@cs-grenade/sync";
 
-import { RequestServices } from "../../http/request-services.ts";
-import { fields, operations } from "../../telemetry-names.ts";
-import { MemberAccess } from "../access/member-access.ts";
-import { Auth } from "../auth/auth.ts";
+import { MemberAccess } from "@/features/access/member-access";
+import { Auth } from "@/features/auth/auth";
+import { RequestServices } from "@/http/request-services";
+import { fields, operations } from "@/telemetry-names";
 import { rangeRequestOf, servedRange, type RangeRequest } from "./byte-range.ts";
 import { MediaRecords } from "./media-records.ts";
 import { MediaStore, mediaKey, type StoredMedia } from "./media-store.ts";

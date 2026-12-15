@@ -10,8 +10,8 @@ import * as Schema from "effect/Schema";
 import { Database } from "@cs-grenade/db";
 import { media } from "@cs-grenade/db/schema/media";
 
-import { observeOperation } from "../../operation-telemetry.ts";
-import { operations } from "../../telemetry-names.ts";
+import { observeOperation } from "@/operation-telemetry";
+import { operations } from "@/telemetry-names";
 
 export class MediaRecordsError extends Schema.TaggedError<
   MediaRecordsError,

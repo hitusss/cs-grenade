@@ -1,6 +1,6 @@
 import { createRouter as createTanStackRouter } from "@tanstack/react-router";
 
-import { recordBrowserEvent, startBrowserTelemetry } from "./features/observability/browser";
+import { recordBrowserEvent, startBrowserTelemetry } from "@/features/observability/browser";
 import { routeTree } from "./routeTree.gen";
 
 export function getRouter() {

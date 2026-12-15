@@ -7,7 +7,7 @@ import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import logo from "@/assets/logo.svg?url&no-inline";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/features/theme/theme-provider";
-import appCss from "../styles.css?url";
+import appCss from "@/styles.css?url";
 
 export const Route = createRootRoute({
   head: () => ({

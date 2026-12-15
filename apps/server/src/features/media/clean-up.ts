@@ -8,8 +8,8 @@ import * as Metric from "effect/Metric";
 import { Database } from "@cs-grenade/db";
 import { requestFields } from "@cs-grenade/observability";
 
-import { telemetry } from "../../observability.ts";
-import { fields, messages, metrics, operations } from "../../telemetry-names.ts";
+import { telemetry } from "@/observability";
+import { fields, messages, metrics, operations } from "@/telemetry-names";
 import { MediaRecords } from "./media-records.ts";
 import { MediaStore, mediaKey } from "./media-store.ts";
 

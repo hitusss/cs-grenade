@@ -5,7 +5,7 @@ import * as Metric from "effect/Metric";
 import * as Option from "effect/Option";
 import { expect, test, vi } from "vite-plus/test";
 
-import { Readiness } from "../src/features/sync/readiness.ts";
+import { Readiness } from "@/features/sync/readiness";
 
 test("disconnecting a client leaves the shared probe running outside its request context", async () => {
   const readiness = new Readiness<never>();

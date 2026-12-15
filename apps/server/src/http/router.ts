@@ -10,13 +10,13 @@ import * as Path from "effect/Path";
 import { ServerApi } from "@cs-grenade/contracts/api";
 import { requestFields } from "@cs-grenade/observability";
 
-import { AuthRoutes } from "../features/auth/routes.ts";
-import { InviteHandlers } from "../features/invites/handlers.ts";
-import { MediaHandlers } from "../features/media/handlers.ts";
-import { OwnershipHandlers } from "../features/ownership/handlers.ts";
-import { SyncRoutes } from "../features/sync/routes.ts";
-import { SystemHandlers } from "../features/system/handlers.ts";
-import { telemetry } from "../observability.ts";
+import { AuthRoutes } from "@/features/auth/routes";
+import { InviteHandlers } from "@/features/invites/handlers";
+import { MediaHandlers } from "@/features/media/handlers";
+import { OwnershipHandlers } from "@/features/ownership/handlers";
+import { SyncRoutes } from "@/features/sync/routes";
+import { SystemHandlers } from "@/features/system/handlers";
+import { telemetry } from "@/observability";
 
 const routeTelemetry = HttpRouter.middleware((handler) =>
   Effect.gen(function* () {

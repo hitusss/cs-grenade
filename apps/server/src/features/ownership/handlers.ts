@@ -5,8 +5,8 @@ import { ServerApi } from "@cs-grenade/contracts/api";
 import { Database } from "@cs-grenade/db";
 import { instance } from "@cs-grenade/db/schema";
 
-import { observeOperation } from "../../operation-telemetry.ts";
-import { operations } from "../../telemetry-names.ts";
+import { observeOperation } from "@/operation-telemetry";
+import { operations } from "@/telemetry-names";
 
 const setupStatus = Effect.gen(function* () {
   const database = yield* Database;

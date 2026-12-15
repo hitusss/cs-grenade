@@ -8,8 +8,8 @@ import { InviteNotFound } from "@cs-grenade/contracts/invites";
 import { Database } from "@cs-grenade/db";
 import { findUsableInvite, schema } from "@cs-grenade/sync";
 
-import { observeOperation } from "../../operation-telemetry.ts";
-import { operations } from "../../telemetry-names.ts";
+import { observeOperation } from "@/operation-telemetry";
+import { operations } from "@/telemetry-names";
 
 const preview = Effect.fn(operations.invite)(function* (inviteId: string) {
   const db = zeroDrizzle(schema, yield* Database);

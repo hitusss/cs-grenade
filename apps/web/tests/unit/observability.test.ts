@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vite-plus/test";
 
-import { collectBrowserTelemetry } from "../../src/features/observability/collect";
+import { collectBrowserTelemetry } from "@/features/observability/collect";
 
 const origin = "https://web.test";
 const dataset = { name: "test", url: "https://edge.test" };

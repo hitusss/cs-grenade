@@ -1,4 +1,4 @@
-import type { ZeroCache, ZeroCacheBindings } from "./features/sync/zero-cache.ts";
+import type { ZeroCache, ZeroCacheBindings } from "@/features/sync/zero-cache";
 
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Context from "effect/Context";
@@ -8,14 +8,14 @@ import * as HttpRouter from "effect/http/HttpRouter";
 
 import { requestFields, runRequest, runWorker, traceparent } from "@cs-grenade/observability";
 
+import { scheduledCleanup } from "@/features/media/clean-up";
+import { MediaStore, mediaStoreFromBucket } from "@/features/media/media-store";
+import { routeToZeroCache } from "@/features/sync/zero-route";
+import { ServerRoutes } from "@/http/router";
 import { requestConfig, type ConfigBindings } from "./config.ts";
-import { scheduledCleanup } from "./features/media/clean-up.ts";
-import { MediaStore, mediaStoreFromBucket } from "./features/media/media-store.ts";
-import { routeToZeroCache } from "./features/sync/zero-route.ts";
-import { ServerRoutes } from "./http/router.ts";
 import { telemetry } from "./observability.ts";
 
-export { ZeroCache } from "./features/sync/zero-cache.ts";
+export { ZeroCache } from "@/features/sync/zero-cache";
 
 interface ServerBindings extends ZeroCacheBindings, ConfigBindings {
   HYPERDRIVE: Hyperdrive;

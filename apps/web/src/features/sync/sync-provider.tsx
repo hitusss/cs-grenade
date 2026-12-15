@@ -5,7 +5,7 @@ import { useEffect, useMemo } from "react";
 
 import { mutators, schema, type SyncContext } from "@cs-grenade/sync";
 
-import { recordBrowserEvent } from "../observability/browser";
+import { recordBrowserEvent } from "@/features/observability/browser";
 
 function ConnectionTelemetry() {
   const zero = useZero();

@@ -12,10 +12,10 @@ import { Database } from "@cs-grenade/db";
 import { relations } from "@cs-grenade/db/relations";
 import { resolveAccess } from "@cs-grenade/sync";
 
-import { MemberAccess } from "../src/features/access/member-access.ts";
-import { Auth } from "../src/features/auth/auth.ts";
-import { syncMutate, syncQuery } from "../src/features/sync/handlers.ts";
-import { routeToZeroCache } from "../src/features/sync/zero-route.ts";
+import { MemberAccess } from "@/features/access/member-access";
+import { Auth } from "@/features/auth/auth";
+import { syncMutate, syncQuery } from "@/features/sync/handlers";
+import { routeToZeroCache } from "@/features/sync/zero-route";
 
 const zeroApiKey = "test-zero-api-key";
 

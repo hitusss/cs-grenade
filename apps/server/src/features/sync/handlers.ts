@@ -26,11 +26,11 @@ import {
   type ServerSyncContext,
 } from "@cs-grenade/sync";
 
-import { zeroApiKey } from "../../config.ts";
-import { observeOperation } from "../../operation-telemetry.ts";
-import { fields, messages, metrics, operations } from "../../telemetry-names.ts";
-import { MemberAccess } from "../access/member-access.ts";
-import { Auth } from "../auth/auth.ts";
+import { zeroApiKey } from "@/config";
+import { MemberAccess } from "@/features/access/member-access";
+import { Auth } from "@/features/auth/auth";
+import { observeOperation } from "@/operation-telemetry";
+import { fields, messages, metrics, operations } from "@/telemetry-names";
 
 export class SyncError extends Schema.TaggedError<SyncError, { readonly brand: unique symbol }>()(
   "SyncError",

@@ -4,7 +4,7 @@ import * as Schema from "effect/Schema";
 
 import { mediaKindRules, videoTypeOf } from "@cs-grenade/contracts/media";
 
-import { observeConversion } from "../observability/conversion";
+import { observeConversion } from "@/features/observability/conversion";
 import { formatBytes } from "./format-bytes";
 
 export class UnsupportedVideo extends Schema.TaggedError<

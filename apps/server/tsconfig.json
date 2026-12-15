@@ -1,7 +1,12 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "bundler",
     "lib": ["ES2022"],
+    "paths": {
+      "@/*": ["./src/*"]
+    },
     "types": [],
     "plugins": [
       {

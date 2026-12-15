@@ -10,8 +10,8 @@ import * as Schema from "effect/Schema";
 import { createAuth } from "@cs-grenade/auth";
 import { Database } from "@cs-grenade/db";
 
-import { authConfig } from "../../config.ts";
-import { fields, messages, metrics, operations } from "../../telemetry-names.ts";
+import { authConfig } from "@/config";
+import { fields, messages, metrics, operations } from "@/telemetry-names";
 
 const sessions = Metric.counter(metrics.authSessions, { incremental: true });
 

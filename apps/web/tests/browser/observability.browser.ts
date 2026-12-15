@@ -1,11 +1,8 @@
 import * as Effect from "effect/Effect";
 import { expect, test, vi } from "vite-plus/test";
 
-import { convertToWebp } from "../../src/features/media/convert-to-webp";
-import {
-  recordBrowserEvent,
-  startBrowserTelemetry,
-} from "../../src/features/observability/browser";
+import { convertToWebp } from "@/features/media/convert-to-webp";
+import { recordBrowserEvent, startBrowserTelemetry } from "@/features/observability/browser";
 
 test("page exit flushes a bounded anonymous batch without conversion inputs or error details", async () => {
   const send = vi.spyOn(window, "fetch").mockResolvedValue(new Response(null, { status: 204 }));

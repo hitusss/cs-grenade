@@ -5,11 +5,11 @@ import { ServerApi } from "@cs-grenade/contracts/api";
 import { databaseMessages } from "@cs-grenade/db";
 import { workerTelemetry } from "@cs-grenade/observability";
 
-import { MemberAccessError } from "./features/access/member-access.ts";
-import { AuthError } from "./features/auth/auth.ts";
-import { MediaRecordsError } from "./features/media/media-records.ts";
-import { MediaStoreError, RangeNotSatisfiable } from "./features/media/media-store.ts";
-import { SyncError } from "./features/sync/handlers.ts";
+import { MemberAccessError } from "@/features/access/member-access";
+import { AuthError } from "@/features/auth/auth";
+import { MediaRecordsError } from "@/features/media/media-records";
+import { MediaStoreError, RangeNotSatisfiable } from "@/features/media/media-store";
+import { SyncError } from "@/features/sync/handlers";
 import { fields, messages, metrics, operations } from "./telemetry-names.ts";
 
 const expected = new Set([RangeNotSatisfiable.identifier]);

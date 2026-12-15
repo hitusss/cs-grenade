@@ -6,7 +6,9 @@ import { lazy, Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const LexicalEditor = lazy(() =>
-  import("./markdown-editor").then((module) => ({ default: module.MarkdownEditor })),
+  import("./markdown-editor").then((module) => ({
+    default: module.MarkdownEditor,
+  })),
 );
 const LexicalView = lazyRouteComponent(() => import("./markdown-view"), "MarkdownView");
 

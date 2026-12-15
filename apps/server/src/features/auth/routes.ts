@@ -2,8 +2,8 @@ import * as Effect from "effect/Effect";
 import * as HttpEffect from "effect/http/HttpEffect";
 import * as HttpRouter from "effect/http/HttpRouter";
 
-import { RequestServices } from "../../http/request-services.ts";
-import { operations } from "../../telemetry-names.ts";
+import { RequestServices } from "@/http/request-services";
+import { operations } from "@/telemetry-names";
 import { Auth } from "./auth.ts";
 
 export const AuthRoutes = HttpRouter.add(
