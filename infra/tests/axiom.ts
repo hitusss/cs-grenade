@@ -4,27 +4,33 @@ import { buffer } from "node:stream/consumers";
 import * as Axiom from "@alchemy.run/axiom";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Queue from "effect/Queue";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
 const resource = Schema.fromJsonString(
   Schema.Struct({
     name: Schema.String,
-    description: Schema.optional(Schema.String),
-    kind: Schema.optional(Schema.String),
-    datasetCapabilities: Schema.optional(Schema.Unknown),
-    orgCapabilities: Schema.optional(Schema.Unknown),
+    description: Schema.optionalKey(Schema.String),
+    kind: Schema.optionalKey(Schema.String),
+    datasetCapabilities: Schema.optionalKey(Schema.Unknown),
+    orgCapabilities: Schema.optionalKey(Schema.Unknown),
   }),
 );
 
 export async function localAxiom() {
   const resources = new Map<string, typeof resource.Type>();
   const requests: Array<{ path: string; headers: IncomingHttpHeaders; body: Buffer }> = [];
+  const received = Effect.runSync(Queue.sliding<void>(1));
+  const waitFor = Effect.fn("LocalAxiom.waitFor")(function* (ready: () => boolean) {
+    while (!ready()) yield* Queue.take(received);
+  }, Effect.timeout("5 seconds"));
   const server = createServer(async (req, res) => {
     const path = req.url ?? "";
     const body = await buffer(req);
     if (path.startsWith("/v1/")) {
       requests.push({ path, headers: req.headers, body });
+      Queue.offerUnsafe(received, undefined);
       res.writeHead(200, { "content-type": "application/x-protobuf" }).end();
       return;
     }
@@ -70,5 +76,5 @@ export async function localAxiom() {
     Axiom.Credentials,
     Effect.succeed({ apiBaseUrl, apiKey: Redacted.make("deploy-only") }),
   );
-  return { resources, requests, credentials, close: () => server.close() };
+  return { resources, requests, credentials, waitFor, close: () => server.close() };
 }

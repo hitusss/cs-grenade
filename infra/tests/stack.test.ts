@@ -6,8 +6,10 @@ import * as Neon from "@alchemy.run/neon";
 import * as Test from "@alchemy.run/test/Vitest";
 import { expect } from "@effect/vitest";
 import * as Alchemy from "alchemy";
+import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import { vi, afterAll as onFinish } from "vite-plus/test";
 
@@ -23,12 +25,16 @@ onFinish(() => {
   axiom.close();
 });
 const stage = `test_${randomUUID().slice(0, 8)}`;
-vi.stubEnv("AXIOM_TRACE_RATIO", "1");
-
 const appUrl = "http://localhost:3999";
-vi.stubEnv("BETTER_AUTH_URL", appUrl);
-vi.stubEnv("DISCORD_CLIENT_ID", "test-client");
-vi.stubEnv("DISCORD_CLIENT_SECRET", "test-secret");
+const config = ConfigProvider.layerAdd(
+  ConfigProvider.fromUnknown({
+    AXIOM_TRACE_RATIO: 1,
+    BETTER_AUTH_URL: appUrl,
+    DISCORD_CLIENT_ID: "test-client",
+    DISCORD_CLIENT_SECRET: "test-secret",
+  }),
+  { asPrimary: true },
+);
 
 const { test, beforeAll, afterAll, deploy, destroy } = Test.make({
   dev: true,
@@ -42,12 +48,15 @@ const { test, beforeAll, afterAll, deploy, destroy } = Test.make({
   ),
 });
 
-class StackTestError extends Schema.TaggedError<StackTestError>()("StackTestError", {
+class StackTestError extends Schema.TaggedError<
+  StackTestError,
+  { readonly brand: unique symbol }
+>()("StackTestError", {
   message: Schema.String,
   cause: Schema.optional(Schema.Defect()),
 }) {}
 
-const deployed = beforeAll(deploy(Stack.pipe(Effect.provide(axiom.credentials))), {
+const deployed = beforeAll(deploy(Stack.pipe(Effect.provide([config, axiom.credentials]))), {
   timeout: 300_000,
 });
 const stack = deployed.pipe(
@@ -57,12 +66,16 @@ const stack = deployed.pipe(
   Effect.mapError(() => new StackTestError({ message: "The stack has no Web URL" })),
 );
 
-const request = (url: string, init?: RequestInit) =>
-  Effect.tryPromise({
+const request = Effect.fn("StackTest.request")(function* (url: string, init?: RequestInit) {
+  return yield* Effect.tryPromise({
     try: (signal) => fetch(url, { ...init, signal }),
     catch: (cause) => new StackTestError({ message: `${url} failed`, cause }),
   });
-afterAll(destroy(Stack).pipe(Effect.provide(axiom.credentials)));
+});
+const setupStatus = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(Schema.Struct({ claimed: Schema.Boolean })),
+);
+afterAll(destroy(Stack).pipe(Effect.provide([config, axiom.credentials])));
 
 const openWebSocket = (url: string) =>
   Effect.callback<void, StackTestError>((resume) => {
@@ -113,27 +126,25 @@ test(
       ]),
     });
     expect(response.status).toBe(204);
-    yield* Effect.promise(() =>
-      vi.waitFor(
-        () => {
-          const browser = axiom.requests.filter(({ body }) => body.includes("browser"));
-          const metrics = browser.find(({ path }) => path === "/v1/metrics");
-          for (const name of [
-            "lcp",
-            "inp",
-            "cls",
-            "exceptions",
-            "zero.connection.states",
-            "media.conversion.duration",
-          ]) {
-            expect(metrics?.body.includes(`browser.${name}`)).toBe(true);
-          }
-          expect(browser.some(({ body }) => body.includes("Browser exception"))).toBe(true);
-          expect(browser.some(({ body }) => body.includes("private-canary"))).toBe(false);
-        },
-        { timeout: 5000 },
-      ),
+    const browser = () => axiom.requests.filter(({ body }) => body.includes("browser"));
+    yield* axiom.waitFor(
+      () =>
+        browser().some(({ path }) => path === "/v1/metrics") &&
+        browser().some(({ path }) => path === "/v1/logs"),
     );
+    const metrics = browser().find(({ path }) => path === "/v1/metrics");
+    for (const name of [
+      "lcp",
+      "inp",
+      "cls",
+      "exceptions",
+      "zero.connection.states",
+      "media.conversion.duration",
+    ]) {
+      expect(metrics?.body.includes(`browser.${name}`)).toBe(true);
+    }
+    expect(browser().some(({ body }) => body.includes("Browser exception"))).toBe(true);
+    expect(browser().some(({ body }) => body.includes("private-canary"))).toBe(false);
   }),
   { timeout: 30_000 },
 );
@@ -157,23 +168,18 @@ test(
       },
     );
     expect(response.status).toBe(404);
-    yield* Effect.promise(() =>
-      vi.waitFor(
-        () => {
-          for (const signal of ["traces", "metrics"]) {
-            const exports = axiom.requests
-              .slice(start)
-              .filter(({ path }) => path === `/v1/${signal}`);
-            expect(exports.some(({ body }) => body.includes("/api/invites/:inviteId"))).toBe(true);
-            expect(exports.some(({ body }) => body.includes("/api/*"))).toBe(true);
-            if (signal === "traces") {
-              expect(exports.some(({ body }) => body.includes("invites.preview"))).toBe(true);
-            }
-          }
-        },
-        { timeout: 5000 },
-      ),
-    );
+    for (const signal of ["traces", "metrics"]) {
+      const exports = () =>
+        axiom.requests.slice(start).filter(({ path }) => path === `/v1/${signal}`);
+      yield* axiom.waitFor(
+        () =>
+          exports().some(({ body }) => body.includes("/api/invites/:inviteId")) &&
+          exports().some(({ body }) => body.includes("/api/*")),
+      );
+      if (signal === "traces") {
+        expect(exports().some(({ body }) => body.includes("invites.preview"))).toBe(true);
+      }
+    }
     for (const signal of signals) {
       expect(axiom.resources.get(`/v2/datasets/${prefix}-${signal}`)?.kind).toBe(
         `otel:${signal}:v1`,
@@ -227,19 +233,17 @@ test(
     yield* openWebSocket(`${url.replace(/^http/, "ws")}/api/sync/v57/connect`).pipe(
       Effect.timeout("150 seconds"),
     );
-    yield* Effect.promise(() =>
-      vi.waitFor(
-        () => {
-          const startup = axiom.requests.find(
-            ({ path, body }) => path === "/v1/logs" && body.includes("Starting zero-cache"),
-          );
-          expect(startup?.headers.authorization).toBe("Bearer ingest-only");
-          expect(startup?.headers["x-axiom-dataset"]).toBe(`cs-grenade-${stage}-logs`);
-          expect(axiom.requests.some(({ body }) => body.includes("ZeroCache.proxy"))).toBe(true);
-        },
-        { timeout: 5000 },
-      ),
+    const startup = () =>
+      axiom.requests.find(
+        ({ path, body }) => path === "/v1/logs" && body.includes("Starting zero-cache"),
+      );
+    yield* axiom.waitFor(
+      () =>
+        startup() !== undefined &&
+        axiom.requests.some(({ body }) => body.includes("ZeroCache.proxy")),
     );
+    expect(startup()?.headers.authorization).toBe("Bearer ingest-only");
+    expect(startup()?.headers["x-axiom-dataset"]).toBe(`cs-grenade-${stage}-logs`);
   }),
   { timeout: 180_000 },
 );
@@ -248,10 +252,18 @@ test(
   "an unclaimed installation offers its setup link, and unknown Invites are not found",
   Effect.gen(function* () {
     const { url, setupUrl } = yield* stack;
-    expect(setupUrl).toMatch(new RegExp(`^${url}/setup\\?token=[0-9a-f]{64}$`));
+    expect(Redacted.isRedacted(setupUrl)).toBe(true);
+    const link = new URL(Redacted.value(setupUrl));
+    expect(link.origin + link.pathname).toBe(`${url}/setup`);
+    expect(/^[0-9a-f]{64}$/.test(link.searchParams.get("token") ?? "")).toBe(true);
 
     const setup = yield* request(`${url}/api/setup`);
-    expect(yield* Effect.promise(() => setup.json())).toEqual({ claimed: false });
+    expect(setup.status).toBe(200);
+    const body = yield* Effect.tryPromise({
+      try: () => setup.text(),
+      catch: (cause) => new StackTestError({ message: "Could not read setup status", cause }),
+    });
+    expect(yield* setupStatus(body)).toEqual({ claimed: false });
 
     const invite = yield* request(`${url}/api/invites/aaaaaaaaaaaaaaaaaaaaaa`);
     expect(invite.status).toBe(404);
