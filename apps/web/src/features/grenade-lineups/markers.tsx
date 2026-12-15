@@ -14,7 +14,7 @@ export function LandingSpotMarker({
   onSelect,
 }: {
   point: RadarPoint;
-  grenade: Grenade;
+  grenade?: Grenade;
   label: string;
   selected?: boolean;
   faded?: boolean;
@@ -34,7 +34,7 @@ export function LandingSpotMarker({
         faded && "opacity-50",
       )}
     >
-      <GrenadeIcon grenade={grenade} className="size-5" />
+      {grenade !== undefined && <GrenadeIcon grenade={grenade} className="size-5" />}
     </MapMarker>
   );
 }

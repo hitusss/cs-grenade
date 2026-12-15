@@ -1,4 +1,4 @@
-import type { Grenade, ThrowPosition } from "@cs-grenade/contracts/grenade-lineups";
+import type { ThrowPosition } from "@cs-grenade/contracts/grenade-lineups";
 import type { RadarPoint } from "@cs-grenade/contracts/maps";
 import type { LandingSpot } from "@cs-grenade/sync";
 import type { LandingSpotField } from "./grenade-lineup-form";
@@ -35,7 +35,6 @@ const instructions: Record<Step, string> = {
 export function PlacementPicker({
   radars,
   landingSpots,
-  grenade,
   landingSpot,
   throwPosition,
   invalid,
@@ -44,7 +43,6 @@ export function PlacementPicker({
 }: {
   radars: RadarsUpperFloorFirst;
   landingSpots: ReadonlyArray<LandingSpot>;
-  grenade: Grenade;
   landingSpot: LandingSpotField | null;
   throwPosition: ThrowPosition | null;
   invalid: boolean;
@@ -114,7 +112,6 @@ export function PlacementPicker({
                   <LandingSpotMarker
                     key={existing.id}
                     point={existing}
-                    grenade={grenade}
                     label={existing.name}
                     faded={landingSpot !== null}
                     onSelect={() =>
@@ -136,7 +133,6 @@ export function PlacementPicker({
                 )}
                 <LandingSpotMarker
                   point={landingSpot}
-                  grenade={grenade}
                   label={
                     landingSpot.radarId === shownRadarId
                       ? nameOf(landingSpot)

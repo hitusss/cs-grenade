@@ -2,7 +2,7 @@ import type { LandingSpot } from "@cs-grenade/sync";
 import type { RadarsUpperFloorFirst } from "@/features/maps/radar-order";
 import type { ServerOutcome } from "@/features/sync/use-mutate";
 
-import { useForm, useStore } from "@tanstack/react-form";
+import { useForm } from "@tanstack/react-form";
 import { Cause, Exit, Option, Schema } from "effect";
 import { useState } from "react";
 
@@ -141,7 +141,6 @@ function GrenadeLineupForm({
       setSaveError((await onSave(exit.value)).refused);
     },
   });
-  const grenade = useStore(form.store, (state) => state.values.grenade);
 
   return (
     <form
@@ -167,7 +166,6 @@ function GrenadeLineupForm({
                       <PlacementPicker
                         radars={radars}
                         landingSpots={landingSpots}
-                        grenade={grenade}
                         landingSpot={landingSpot}
                         throwPosition={throwField.state.value}
                         invalid={invalid}
