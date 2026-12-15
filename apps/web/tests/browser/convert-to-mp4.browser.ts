@@ -5,6 +5,7 @@ import {
   BufferSource,
   BufferTarget,
   CanvasSource,
+  Conversion,
   canEncodeVideo,
   Input,
   Mp4OutputFormat,
@@ -14,7 +15,7 @@ import {
   type OutputFormat,
   type VideoCodec,
 } from "mediabunny";
-import { expect, test } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
 
 import { convertToMp4 } from "@/features/media/convert-to-mp4";
 
@@ -97,6 +98,19 @@ test("refuses anything but an MP4, even another video format", async () => {
 
   const fake = new Blob([new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 1, 2, 3])]);
   expect((await Effect.runPromise(Effect.flip(convertToMp4(fake))))._tag).toBe("UnsupportedVideo");
+});
+
+test("an unexpected initialization failure preserves the cause instead of blaming the file", async () => {
+  const cause = new Error("Decoder unavailable");
+  const init = vi.spyOn(Conversion, "init").mockRejectedValueOnce(cause);
+  try {
+    const file = new Blob([new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 1, 2, 3])]);
+    const error = await Effect.runPromise(Effect.flip(convertToMp4(file)));
+    expect(error._tag).toBe("VideoConversionFailed");
+    expect(error.cause).toBe(cause);
+  } finally {
+    init.mockRestore();
+  }
 });
 
 test.runIf(encodesH264)("an H.264 video already small enough keeps its size", async () => {

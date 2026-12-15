@@ -1,11 +1,12 @@
 import type { JoinError } from "./join-error";
 
+import * as Effect from "effect/Effect";
 import { useState } from "react";
 
-import { admissionErrors, type Admission, type AdmissionState } from "@cs-grenade/contracts";
+import { admissionErrors, type Admission } from "@cs-grenade/contracts";
 
 import { Button } from "@/components/ui/button";
-import { authClient } from "@/lib/auth-client";
+import { signInWithDiscord } from "./actions";
 
 const errorMessages: Record<JoinError, string> = {
   [admissionErrors.inviteRequired]: "You need an Invite to join.",
@@ -32,16 +33,8 @@ export function JoinWithDiscord({
   async function join() {
     setIsJoining(true);
     setFailed(false);
-    try {
-      const { data, error } = await authClient.signIn.social({
-        provider: "discord",
-        callbackURL: "/",
-        errorCallbackURL,
-        requestSignUp: true,
-        additionalData: { admission } satisfies AdmissionState,
-      });
-      if (!error && data?.redirect && data.url) return;
-    } catch {}
+    if (await Effect.runPromise(Effect.isSuccess(signInWithDiscord(errorCallbackURL, admission))))
+      return;
     setFailed(true);
     setIsJoining(false);
   }

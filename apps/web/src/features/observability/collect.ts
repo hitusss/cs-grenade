@@ -73,6 +73,21 @@ const record = Effect.fnUntraced(function* (event: BrowserEvent) {
 const decode = Schema.decodeUnknownOption(BrowserBatch, { onExcessProperty: "error" });
 const empty = (status: number) => new Response(null, { status });
 
+class RateLimiterUnavailable extends Schema.TaggedError<
+  RateLimiterUnavailable,
+  { readonly brand: unique symbol }
+>()("RateLimiterUnavailable", { cause: Schema.Defect() }) {}
+
+const checkLimit = Effect.fn("BrowserTelemetry.checkLimit")(function* (
+  limiter: BrowserBindings["BROWSER_LIMIT"],
+  key: string,
+) {
+  return yield* Effect.tryPromise({
+    try: () => limiter.limit({ key }),
+    catch: (cause) => new RateLimiterUnavailable({ cause }),
+  });
+});
+
 export async function collectBrowserTelemetry(
   request: Request,
   env: BrowserBindings,
@@ -89,8 +104,15 @@ export async function collectBrowserTelemetry(
   const length = Number(request.headers.get("content-length"));
   if (!Number.isInteger(length) || length < 1 || length > 4096) return empty(413);
   const key = request.headers.get("cf-connecting-ip") ?? "unknown";
-  const allowed = await env.BROWSER_LIMIT.limit({ key }).catch(() => ({ success: false }));
-  if (!allowed.success) return empty(429);
+  const denial = await Effect.runPromise(
+    checkLimit(env.BROWSER_LIMIT, key).pipe(
+      Effect.match({
+        onFailure: () => empty(503),
+        onSuccess: ({ success }) => (success ? undefined : empty(429)),
+      }),
+    ),
+  );
+  if (denial) return denial;
   const batch = decode(await request.text().catch(() => ""));
   if (Option.isNone(batch)) return empty(400);
   await runWorker(telemetry, env, lifetime, Effect.forEach(batch.value, record, { discard: true }));

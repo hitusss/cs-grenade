@@ -1,25 +1,56 @@
 import type { SyncContext, SyncSchema } from "@cs-grenade/sync";
-import type { MutateRequest, ReadonlyJSONValue } from "@rocicorp/zero";
+import type {
+  MutateRequest,
+  MutatorResult,
+  MutatorResultDetails,
+  ReadonlyJSONValue,
+} from "@rocicorp/zero";
 
 import { useZero } from "@rocicorp/zero/react";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 import { useCallback, useState } from "react";
 
 export type SyncMutate = <TInput extends ReadonlyJSONValue | undefined>(
   request: MutateRequest<TInput, SyncSchema, SyncContext, unknown>,
 ) => void;
 
-declare const confirmedByServer: unique symbol;
+const confirmedByServer = Symbol("confirmedByServer");
 
 export interface ServerOutcome {
   readonly [confirmedByServer]: true;
   readonly refused: string | undefined;
 }
 
-const outcome = (refused: string | undefined) => ({ refused }) as ServerOutcome;
+const outcome = (refused: string | undefined): ServerOutcome => ({
+  [confirmedByServer]: true,
+  refused,
+});
 
 export type SyncMutateConfirmed = <TInput extends ReadonlyJSONValue | undefined>(
   request: MutateRequest<TInput, SyncSchema, SyncContext, unknown>,
 ) => Promise<ServerOutcome>;
+
+class MutationFailed extends Schema.TaggedError<
+  MutationFailed,
+  { readonly brand: unique symbol }
+>()("MutationFailed", { message: Schema.String, cause: Schema.Defect() }) {}
+
+const mutationFailed = (cause: unknown) =>
+  new MutationFailed({ message: "Could not save changes. Try again.", cause });
+
+const checkResult = Effect.fnUntraced(function* (result: Promise<MutatorResultDetails>) {
+  const details = yield* Effect.tryPromise({ try: () => result, catch: mutationFailed });
+  if (details.type === "error")
+    return yield* new MutationFailed({ message: details.error.message, cause: details.error });
+});
+
+const submitMutation = Effect.fn("Sync.mutate")(function* (submit: () => MutatorResult) {
+  const result = yield* Effect.try({ try: submit, catch: mutationFailed });
+  yield* Effect.all([checkResult(result.client), checkResult(result.server)], {
+    concurrency: "unbounded",
+  });
+});
 
 export function useMutate() {
   const zero = useZero<SyncSchema, undefined, SyncContext>();
@@ -30,38 +61,27 @@ export function useMutate() {
       request: MutateRequest<TInput, SyncSchema, SyncContext, unknown>,
     ) => {
       setError(undefined);
-      const result = zero.mutate(request);
-      const report = (details: Awaited<typeof result.client>) => {
-        if (details.type === "error") setError(details.error.message);
-      };
-      void result.server.then(report);
-      return result;
+      return Effect.runPromise(
+        submitMutation(() => zero.mutate(request)).pipe(
+          Effect.match({
+            onSuccess: () => outcome(undefined),
+            onFailure: (failure) => {
+              setError(failure.message);
+              return outcome(failure.message);
+            },
+          }),
+        ),
+      );
     },
     [zero],
   );
 
   const mutate = useCallback<SyncMutate>(
     (request) => {
-      void run(request).client.then((details) => {
-        if (details.type === "error") setError(details.error.message);
-      });
+      void run(request);
     },
     [run],
   );
 
-  const mutateConfirmed = useCallback<SyncMutateConfirmed>(
-    async (request) => {
-      const result = run(request);
-      const client = await result.client;
-      if (client.type === "error") {
-        setError(client.error.message);
-        return outcome(client.error.message);
-      }
-      const server = await result.server;
-      return outcome(server.type === "error" ? server.error.message : undefined);
-    },
-    [run],
-  );
-
-  return { mutate, mutateConfirmed, error };
+  return { mutate, mutateConfirmed: run, error };
 }

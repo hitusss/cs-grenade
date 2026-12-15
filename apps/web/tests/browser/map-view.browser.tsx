@@ -1,4 +1,5 @@
 import { createRoot } from "react-dom/client";
+import { useMapEvents } from "react-leaflet";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
@@ -29,16 +30,27 @@ afterEach(() => {
   root = createRoot(container);
 });
 
+const zoomEnded = vi.fn();
+const resized = vi.fn();
+
+function ObserveMap() {
+  useMapEvents({ zoomend: zoomEnded, resize: resized });
+  return null;
+}
+
 function Harness() {
-  return <MapView className="flex-1" radars={radars} />;
+  return <MapView className="flex-1" radars={radars} overlays={() => <ObserveMap />} />;
 }
 
 const shown = (name: string) => expect.poll(shownRadar, { timeout: 5_000 }).toBe(name);
 
 const shownRadar = () => container.querySelector("img.leaflet-image-layer")?.getAttribute("alt");
 
-/** Leaflet ignores zoom requests while a zoom animates. */
-const afterZoom = () => new Promise((resolve) => setTimeout(resolve, 350));
+const zoom = async (button: { click(): Promise<void> }) => {
+  const before = zoomEnded.mock.calls.length;
+  await button.click();
+  await expect.poll(() => zoomEnded.mock.calls.length).toBeGreaterThan(before);
+};
 
 test("shows one Radar at a time, switching up and down", async () => {
   root.render(<Harness />);
@@ -58,18 +70,15 @@ test("zooms in and out within limits, and fits the Radar again", async () => {
   const zoomOut = page.getByRole("button", { name: "Zoom out" });
   await expect.element(zoomOut).toBeEnabled();
   for (let i = 0; i < 2; i++) {
-    await zoomOut.click();
-    await afterZoom();
+    await zoom(zoomOut);
   }
   await expect.element(zoomOut).toBeDisabled();
-  await page.getByRole("button", { name: "Fit the Radar" }).click();
-  await afterZoom();
+  await zoom(page.getByRole("button", { name: "Fit the Radar" }));
   await expect.element(zoomOut).toBeEnabled();
   const zoomIn = page.getByRole("button", { name: "Zoom in" });
   for (let i = 0; i < 10; i++) {
     await expect.element(zoomIn).toBeEnabled();
-    await zoomIn.click();
-    await afterZoom();
+    await zoom(zoomIn);
   }
   await expect.element(zoomIn).toBeDisabled();
 });
@@ -89,15 +98,14 @@ test("keeps the Radar centered and fitted while the view resizes, until the Memb
     });
     await expect.poll(() => image().height).toBeGreaterThan(view().height / 2 ** 0.25);
     expect(image().height).toBeLessThanOrEqual(view().height);
-    await afterZoom();
-    expect(Math.abs(centerOffset().x)).toBeLessThan(2);
-    expect(Math.abs(centerOffset().y)).toBeLessThan(2);
+    await expect.poll(() => Math.abs(centerOffset().x)).toBeLessThan(2);
+    await expect.poll(() => Math.abs(centerOffset().y)).toBeLessThan(2);
 
-    await page.getByRole("button", { name: "Zoom in" }).click();
-    await afterZoom();
+    await zoom(page.getByRole("button", { name: "Zoom in" }));
     const zoomed = image().width;
+    const before = resized.mock.calls.length;
     container.style.cssText = "width: 380px; height: 290px; display: flex;";
-    await afterZoom();
+    await expect.poll(() => resized.mock.calls.length).toBeGreaterThan(before);
     expect(image().width).toBe(zoomed);
   } finally {
     container.style.cssText = "width: 400px; height: 400px; display: flex;";
@@ -139,10 +147,8 @@ test("draws markers where they sit on the Radar shown, and clicking one selects 
   await shown("Upper");
   const marker = page.getByRole("button", { name: "Window" });
   await expect.element(marker).toBeVisible();
-  await afterZoom();
-  const at = fractionOf(marker.element());
-  expect(at.x).toBeCloseTo(0.25, 2);
-  expect(at.y).toBeCloseTo(0.75, 2);
+  await expect.poll(() => fractionOf(marker.element()).x).toBeCloseTo(0.25, 2);
+  await expect.poll(() => fractionOf(marker.element()).y).toBeCloseTo(0.75, 2);
   await expect.element(page.getByRole("img", { name: "Shown only" })).toBeVisible();
   expect(container.querySelectorAll("path.stroke-primary")).toHaveLength(1);
 
@@ -172,7 +178,7 @@ test("clicking the Radar picks a point as fractions of its size, but not through
     />,
   );
   await shown("Upper");
-  await afterZoom();
+  await expect.element(page.getByRole("button", { name: "Jungle" })).toBeVisible();
   const image = radarRect();
   await page.elementLocator(container.querySelector(".leaflet-container")!).click({
     position: {

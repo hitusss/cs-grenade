@@ -1,5 +1,6 @@
 import type { User } from "better-auth";
 
+import * as Effect from "effect/Effect";
 import { ChevronsUpDownIcon, LogOutIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -19,7 +20,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { MemberAvatar } from "@/features/members/member-avatar";
-import { authClient } from "@/lib/auth-client";
+import { signOut as endSession } from "./actions";
 
 export function NavUser({ user }: { user: User }) {
   const { isMobile } = useSidebar();
@@ -29,10 +30,7 @@ export function NavUser({ user }: { user: User }) {
   async function signOut() {
     setIsSigningOut(true);
     setSignOutFailed(false);
-    try {
-      const { error } = await authClient.signOut();
-      if (!error) return;
-    } catch {}
+    if (await Effect.runPromise(Effect.isSuccess(endSession()))) return;
     setIsSigningOut(false);
     setSignOutFailed(true);
   }

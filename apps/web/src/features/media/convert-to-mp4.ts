@@ -1,4 +1,6 @@
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
@@ -42,22 +44,19 @@ const tryConversion = <A>(run: (signal: AbortSignal) => Promise<A>) =>
 
 type Mediabunny = typeof import("mediabunny");
 
-let loading: Promise<Mediabunny> | undefined;
-
-const loadMediabunny = () => {
-  loading ??= (async () => {
-    const mediabunny = await import("mediabunny");
-    if (!(await mediabunny.canEncodeAudio("aac"))) {
-      const { registerAacEncoder } = await import("@mediabunny/aac-encoder");
-      registerAacEncoder();
-    }
-    return mediabunny;
-  })().catch((cause: unknown) => {
-    loading = undefined;
-    throw cause;
-  });
-  return loading;
-};
+const loadMediabunny = Effect.runSync(
+  Effect.cachedWithTTL(
+    tryConversion(async () => {
+      const mediabunny = await import("mediabunny");
+      if (!(await mediabunny.canEncodeAudio("aac"))) {
+        const { registerAacEncoder } = await import("@mediabunny/aac-encoder");
+        registerAacEncoder();
+      }
+      return mediabunny;
+    }),
+    (exit) => (Exit.isSuccess(exit) ? Duration.infinity : Duration.zero),
+  ),
+);
 
 const convertInput = Effect.fnUntraced(function* (
   mediabunny: Mediabunny,
@@ -81,7 +80,13 @@ const convertInput = Effect.fnUntraced(function* (
       tags: {},
       showWarnings: false,
     }),
-  ).pipe(Effect.catchTag("VideoConversionFailed", () => Effect.fail(new UnsupportedVideo())));
+  ).pipe(
+    Effect.mapError((error) =>
+      error.cause instanceof mediabunny.UnsupportedInputFormatError
+        ? new UnsupportedVideo()
+        : error,
+    ),
+  );
   const video = conversion.utilizedTracks.some((track) => track.isVideoTrack());
   if (!video) {
     const unencodable = conversion.discardedTracks.some(
@@ -110,7 +115,7 @@ export const convertToMp4 = Effect.fn("convertToMp4")(function* (
 ) {
   const head = new Uint8Array(yield* tryConversion(() => file.slice(0, 16).arrayBuffer()));
   if (Option.isNone(videoTypeOf(head))) return yield* new UnsupportedVideo();
-  const mediabunny = yield* tryConversion(loadMediabunny);
+  const mediabunny = yield* loadMediabunny;
   return yield* Effect.acquireUseRelease(
     Effect.sync(
       () =>

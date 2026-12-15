@@ -101,7 +101,9 @@ const radarShown = async () => {
   await expect
     .poll(() => document.querySelector("[role=dialog] img.leaflet-image-layer"), { timeout: 5_000 })
     .not.toBeNull();
-  await new Promise((resolve) => setTimeout(resolve, 400));
+  const dialog = page.getByRole("dialog").element();
+  await Promise.all(dialog.getAnimations().map((animation) => animation.finished));
+  await expect.element(page.getByRole("button", { name: "Fit the Radar" })).toBeEnabled();
 };
 
 const clickRadar = async (x: number, y: number) => {

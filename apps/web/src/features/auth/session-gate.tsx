@@ -1,9 +1,11 @@
 import type { User } from "better-auth";
 
+import * as Effect from "effect/Effect";
 import { useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
+import { signInWithDiscord } from "./actions";
 import { AuthHeading, AuthLayout } from "./auth-layout";
 
 export function SessionGate({
@@ -44,14 +46,7 @@ function SignIn({ signInFailed }: { signInFailed: boolean }) {
   async function signIn() {
     setIsSigningIn(true);
     setHasError(false);
-    try {
-      const { data, error } = await authClient.signIn.social({
-        provider: "discord",
-        callbackURL: "/",
-        errorCallbackURL: "/?signIn=failed",
-      });
-      if (!error && data?.redirect && data.url) return;
-    } catch {}
+    if (await Effect.runPromise(Effect.isSuccess(signInWithDiscord("/?signIn=failed")))) return;
     setHasError(true);
     setIsSigningIn(false);
   }

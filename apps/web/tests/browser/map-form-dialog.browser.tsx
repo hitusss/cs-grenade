@@ -139,9 +139,7 @@ test("previews of picked images are released when replaced, removed or the dialo
     await page.getByRole("button", { name: "Cancel" }).click();
     await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
     conversions[4]!(new Uint8Array(8));
-    await new Promise((resolve) => setTimeout(resolve, 50));
-
-    expect(new Set(created)).toEqual(revoked);
+    await expect.poll(() => new Set(revoked)).toEqual(new Set(created));
   } finally {
     createObjectURL.mockRestore();
     revokeObjectURL.mockRestore();

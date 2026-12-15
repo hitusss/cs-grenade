@@ -7,7 +7,7 @@ const dataset = { name: "test", url: "https://edge.test" };
 const config = { stage: "test", traceRatio: 1, logs: dataset, traces: dataset, metrics: dataset };
 const valid = { type: "exception", kind: "error" };
 
-async function collect(events: unknown, from = origin, success = true) {
+async function collect(events: unknown, from = origin, success: boolean | Error = true) {
   const body = JSON.stringify(events);
   const request = new Request(`${origin}/api/telemetry/browser`, {
     method: "POST",
@@ -24,7 +24,10 @@ async function collect(events: unknown, from = origin, success = true) {
     {
       AXIOM: config,
       AXIOM_INGEST_TOKEN: "test",
-      BROWSER_LIMIT: { limit: () => Promise.resolve({ success }) },
+      BROWSER_LIMIT: {
+        limit: () =>
+          success instanceof Error ? Promise.reject(success) : Promise.resolve({ success }),
+      },
     },
     { waitUntil },
   );
@@ -35,6 +38,7 @@ async function collect(events: unknown, from = origin, success = true) {
 test("browser telemetry rejects cross-origin, oversized and throttled reports before export", async () => {
   expect(await collect([valid], "https://other.test")).toBe(403);
   expect(await collect([valid], origin, false)).toBe(429);
+  expect(await collect([valid], origin, new Error("offline"))).toBe(503);
   expect(await collect(["x".repeat(4096)])).toBe(413);
 });
 

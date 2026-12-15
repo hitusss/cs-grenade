@@ -25,6 +25,8 @@ test("a Radar shares its preload, retries a failure and reuses the loaded dimens
   preloadImage(radar);
   const first = loadImageSize(url);
   expect(images).toHaveLength(1);
+  expect(images[0]?.fetchPriority).toBe("low");
+  expect(cachedImageSize(url)).toBeUndefined();
   images[0]!.dispatchEvent(new Event("error"));
   expect(await first).toBeUndefined();
   expect(cachedImageSize(url)).toBeUndefined();
