@@ -6,7 +6,7 @@ Name product concepts with the terms in [GLOSSARY.md](GLOSSARY.md), never with t
 
 Use TypeScript and Effect v4 everywhere, including infrastructure. Before writing Effect code, read `node_modules/effect/AGENTS.md` completely; for APIs it doesn't cover, search `node_modules/effect/src`.
 
-- **Infrastructure** (`infra`): Alchemy. Web and Server run on Cloudflare Workers, Postgres is reached through Hyperdrive, media lives in R2, and zero-cache runs in a Cloudflare Container behind a Durable Object. Postgres is Neon when hosted and Docker locally.
+- **Infrastructure** (`infra`): Alchemy v2. Before writing Alchemy code, find the page you need in https://alchemy.run/llms.txt; where it disagrees with the installed version, `infra/node_modules/alchemy/src` and `infra/node_modules/@alchemy.run/*/src` win. Web and Server run on Cloudflare Workers, Postgres is reached through Hyperdrive, media lives in R2, and zero-cache runs in a Cloudflare Container behind a Durable Object. Postgres is Neon when hosted and Docker locally.
 - **HTTP API** (`apps/server`): handlers are wired into `src/http/router.ts`.
 - **Web UI** (`apps/web`): React, TanStack Start, shadcn/ui, Tailwind CSS.
 - **Authentication** (`packages/auth`): Better Auth. Its `user` is the sign-in record and keeps that name; the person becomes a Member only after joining.
