@@ -15,7 +15,7 @@
     "test": "vp run --filter './apps/*' --filter './packages/*' test && vp run @cs-grenade/infra#test",
     "test:infra": "vp run --no-cache @cs-grenade/infra#test",
     "ready": "vp check && vp run typecheck && vp run test && vp run -r build",
-    "prepare": "vp config && effect-tsgo patch --typescript --oxlint"
+    "prepare": "vp config --no-agent && effect-tsgo patch --typescript --oxlint"
   },
   "devDependencies": {
     "@effect/tsgo": "catalog:",
