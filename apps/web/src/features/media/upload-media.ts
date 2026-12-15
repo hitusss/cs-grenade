@@ -1,6 +1,6 @@
 import type { MediaKind } from "@cs-grenade/contracts/media";
 
-import * as Effect from "effect/Effect";
+import { Effect } from "effect";
 
 import { ApiClient } from "@/lib/api";
 import { formatBytes } from "./format-bytes";

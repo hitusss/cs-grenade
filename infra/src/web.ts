@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import * as Cloudflare from "@alchemy.run/cloudflare";
-import * as Effect from "effect/Effect";
+import { Effect } from "effect";
 
 import { workerObservability, type ObservabilityBindings } from "./observability.ts";
 

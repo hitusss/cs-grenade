@@ -1,7 +1,7 @@
 import type { JoinError } from "@/features/auth/join-error";
 
 import { Link } from "@tanstack/react-router";
-import * as DateTime from "effect/DateTime";
+import { DateTime } from "effect";
 
 import { buttonVariants } from "@/components/ui/button";
 import { AuthHeading, AuthLayout } from "@/features/auth/auth-layout";

@@ -1,6 +1,5 @@
-import * as Effect from "effect/Effect";
-import * as HttpRouter from "effect/http/HttpRouter";
-import * as Layer from "effect/Layer";
+import { Effect, Layer } from "effect";
+import { HttpRouter } from "effect/http";
 
 import { RequestServices } from "@/http/request-services";
 import { syncMutate, syncQuery } from "./handlers.ts";

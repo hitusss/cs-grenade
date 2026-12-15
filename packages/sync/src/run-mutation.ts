@@ -3,7 +3,7 @@ import type { SyncContext } from "./context.ts";
 import type { SyncSchema } from "./schema.ts";
 
 import { InputValidationError, mustGetMutator } from "@rocicorp/zero";
-import * as Effect from "effect/Effect";
+import { Effect } from "effect";
 
 import { loadAccess } from "./access/load.ts";
 import { MutationRejected, SyncOperationError } from "./errors.ts";

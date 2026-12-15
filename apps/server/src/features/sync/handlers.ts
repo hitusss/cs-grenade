@@ -8,13 +8,8 @@ import {
   type QueryResponse,
 } from "@rocicorp/zero/server";
 import { zeroDrizzle } from "@rocicorp/zero/server/adapters/drizzle";
-import * as Effect from "effect/Effect";
-import * as HttpServerRequest from "effect/http/HttpServerRequest";
-import * as HttpServerResponse from "effect/http/HttpServerResponse";
-import * as Metric from "effect/Metric";
-import * as Option from "effect/Option";
-import * as Redacted from "effect/Redacted";
-import * as Schema from "effect/Schema";
+import { Effect, Metric, Option, Redacted, Schema } from "effect";
+import { HttpServerRequest, HttpServerResponse } from "effect/http";
 
 import { secretsMatch } from "@cs-grenade/auth";
 import { Database } from "@cs-grenade/db";

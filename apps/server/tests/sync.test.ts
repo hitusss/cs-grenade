@@ -1,12 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import { drizzle } from "drizzle-orm/node-postgres";
-import * as ConfigProvider from "effect/ConfigProvider";
-import * as Effect from "effect/Effect";
-import * as HttpServerRequest from "effect/http/HttpServerRequest";
-import * as HttpServerResponse from "effect/http/HttpServerResponse";
-import * as Layer from "effect/Layer";
-import * as Metric from "effect/Metric";
-import * as Option from "effect/Option";
+import { ConfigProvider, Effect, Layer, Metric, Option } from "effect";
+import { HttpServerRequest, HttpServerResponse } from "effect/http";
 
 import { Database } from "@cs-grenade/db";
 import { relations } from "@cs-grenade/db/relations";

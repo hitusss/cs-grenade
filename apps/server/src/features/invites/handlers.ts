@@ -1,9 +1,6 @@
 import { zeroDrizzle } from "@rocicorp/zero/server/adapters/drizzle";
-import * as Clock from "effect/Clock";
-import * as DateTime from "effect/DateTime";
-import * as Effect from "effect/Effect";
-import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
-import * as Schema from "effect/Schema";
+import { Clock, DateTime, Effect, Schema } from "effect";
+import { HttpApiBuilder } from "effect/http-api";
 
 import { ServerApi } from "@cs-grenade/contracts/api";
 import { InviteNotFound } from "@cs-grenade/contracts/invites";

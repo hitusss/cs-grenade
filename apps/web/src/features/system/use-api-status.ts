@@ -1,5 +1,4 @@
-import * as Effect from "effect/Effect";
-import * as Schedule from "effect/Schedule";
+import { Effect, Schedule } from "effect";
 import { useEffect, useState } from "react";
 
 import { recordBrowserEvent } from "@/features/observability/browser";

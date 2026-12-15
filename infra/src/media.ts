@@ -1,7 +1,7 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Alchemy from "alchemy";
 import * as RemovalPolicy from "alchemy/RemovalPolicy";
-import * as Effect from "effect/Effect";
+import { Effect } from "effect";
 
 import { isPersistentStage } from "./stage.ts";
 

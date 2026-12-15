@@ -1,6 +1,6 @@
 import type { PostgresOrigin } from "@alchemy.run/neon";
 
-import * as Redacted from "effect/Redacted";
+import { Redacted } from "effect";
 
 export const postgresUrl = (origin: PostgresOrigin, params: Record<string, string> = {}) => {
   const url = new URL(`postgres://${origin.host}:${origin.port}/${origin.database}`);

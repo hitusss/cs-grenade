@@ -1,6 +1,6 @@
 import type { ServerOutcome } from "@/features/sync/use-mutate";
 
-import * as Effect from "effect/Effect";
+import { Effect } from "effect";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";

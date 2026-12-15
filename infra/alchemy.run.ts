@@ -4,10 +4,7 @@ import * as Docker from "@alchemy.run/docker";
 import * as Neon from "@alchemy.run/neon";
 import * as Alchemy from "alchemy";
 import * as Output from "alchemy/Output";
-import * as Config from "effect/Config";
-import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
-import * as Redacted from "effect/Redacted";
+import { Config, Effect, Layer, Redacted } from "effect";
 
 import { Database } from "./src/database.ts";
 import { MediaBucket } from "./src/media.ts";

@@ -7,8 +7,7 @@ import type {
 } from "@rocicorp/zero";
 
 import { useZero } from "@rocicorp/zero/react";
-import * as Effect from "effect/Effect";
-import * as Schema from "effect/Schema";
+import { Effect, Schema } from "effect";
 import { useCallback, useState } from "react";
 
 export type SyncMutate = <TInput extends ReadonlyJSONValue | undefined>(

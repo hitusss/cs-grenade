@@ -3,7 +3,7 @@ import * as Neon from "@alchemy.run/neon";
 import * as Alchemy from "alchemy";
 import * as Output from "alchemy/Output";
 import * as RemovalPolicy from "alchemy/RemovalPolicy";
-import * as Effect from "effect/Effect";
+import { Effect } from "effect";
 
 import { LocalDatabase } from "./database.local.ts";
 import { migrationHashes, migrationsDir } from "./migrations.ts";

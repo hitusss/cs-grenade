@@ -1,10 +1,7 @@
 import type { Permission } from "./access.ts";
 
-import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
-import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
-import * as HttpApiSchema from "effect/http-api/HttpApiSchema";
-import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
+import { Option, Schema } from "effect";
+import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 
 export const MediaId = Schema.String.check(Schema.isUUID(4)).pipe(Schema.brand("MediaId"));
 export type MediaId = typeof MediaId.Type;

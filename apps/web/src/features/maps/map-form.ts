@@ -1,8 +1,7 @@
 import type { MediaKind } from "@cs-grenade/contracts/media";
 import type { Map, Radar } from "@cs-grenade/sync";
 
-import * as Effect from "effect/Effect";
-import * as Schema from "effect/Schema";
+import { Effect, Schema } from "effect";
 
 import { maxMapNameLength, maxRadarNameLength, maxRadarsPerMap } from "@cs-grenade/contracts/maps";
 

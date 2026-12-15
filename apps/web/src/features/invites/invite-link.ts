@@ -1,4 +1,4 @@
-import * as Base64Url from "effect/encoding/Base64Url";
+import { Base64Url } from "effect/encoding";
 
 import { inviteIdBytes } from "@cs-grenade/contracts";
 

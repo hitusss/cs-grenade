@@ -1,6 +1,6 @@
 import type { SyncContext } from "../context.ts";
 
-import * as Schema from "effect/Schema";
+import { Schema } from "effect";
 
 import { RoleId } from "@cs-grenade/contracts/access";
 import { InviteId, inviteExpiresAt, InviteLifetime } from "@cs-grenade/contracts/invites";

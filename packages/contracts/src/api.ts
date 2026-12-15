@@ -1,4 +1,4 @@
-import * as HttpApi from "effect/http-api/HttpApi";
+import { HttpApi } from "effect/http-api";
 
 import { Invites } from "./invites.ts";
 import { Media } from "./media.ts";

@@ -1,7 +1,4 @@
-import * as Effect from "effect/Effect";
-import * as Metric from "effect/Metric";
-import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
+import { Effect, Metric, Option, Schema } from "effect";
 
 import { BrowserBatch, type BrowserEvent } from "@cs-grenade/contracts/observability";
 import {

@@ -1,5 +1,4 @@
-import * as Cause from "effect/Cause";
-import * as Predicate from "effect/Predicate";
+import { Cause, Predicate } from "effect";
 
 export const requestDuration = "http.server.request.duration";
 export const requestFailed = "Worker request failed";

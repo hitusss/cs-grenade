@@ -3,10 +3,7 @@ import type { RadarsUpperFloorFirst } from "@/features/maps/radar-order";
 import type { ServerOutcome } from "@/features/sync/use-mutate";
 
 import { useForm, useStore } from "@tanstack/react-form";
-import * as Cause from "effect/Cause";
-import * as Exit from "effect/Exit";
-import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
+import { Cause, Exit, Option, Schema } from "effect";
 import { useState } from "react";
 
 import {

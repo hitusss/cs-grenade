@@ -1,7 +1,4 @@
-import * as Cause from "effect/Cause";
-import * as Clock from "effect/Clock";
-import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
+import { Cause, Clock, Effect, Exit } from "effect";
 
 import { recordBrowserEvent } from "./browser";
 

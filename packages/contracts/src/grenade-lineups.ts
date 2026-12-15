@@ -1,4 +1,4 @@
-import * as Schema from "effect/Schema";
+import { Schema } from "effect";
 
 import { RadarId, RadarPoint } from "./maps.ts";
 import { MediaId } from "./media.ts";

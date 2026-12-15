@@ -6,10 +6,7 @@ import * as Neon from "@alchemy.run/neon";
 import * as Test from "@alchemy.run/test/Vitest";
 import { expect } from "@effect/vitest";
 import * as Alchemy from "alchemy";
-import * as ConfigProvider from "effect/ConfigProvider";
-import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
-import * as Schema from "effect/Schema";
+import { ConfigProvider, Effect, Layer, Schema } from "effect";
 import { vi, afterAll as onFinish } from "vite-plus/test";
 
 import Stack from "../alchemy.run.ts";

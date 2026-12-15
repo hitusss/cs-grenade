@@ -1,4 +1,4 @@
-import * as Schema from "effect/Schema";
+import { Schema } from "effect";
 
 import { defineMutator } from "../define.ts";
 import { reject } from "../errors.ts";

@@ -1,4 +1,4 @@
-import * as Layer from "effect/Layer";
+import { Layer } from "effect";
 
 import { Database } from "@cs-grenade/db";
 

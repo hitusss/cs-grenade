@@ -1,8 +1,5 @@
-import * as Deferred from "effect/Deferred";
-import * as Effect from "effect/Effect";
-import * as FetchHttpClient from "effect/http/FetchHttpClient";
-import * as Layer from "effect/Layer";
-import * as Metric from "effect/Metric";
+import { Deferred, Effect, Layer, Metric } from "effect";
+import { FetchHttpClient } from "effect/http";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
 import { makeWorkerRuntime, traceparent, workerTelemetry } from "../src/index.ts";

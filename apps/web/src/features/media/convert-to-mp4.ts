@@ -1,8 +1,4 @@
-import * as Duration from "effect/Duration";
-import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
-import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
+import { Duration, Effect, Exit, Option, Schema } from "effect";
 
 import { mediaKindRules, videoTypeOf } from "@cs-grenade/contracts/media";
 

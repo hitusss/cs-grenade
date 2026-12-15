@@ -1,6 +1,5 @@
 import start from "@tanstack/react-start/server-entry";
-import * as Effect from "effect/Effect";
-import * as Schema from "effect/Schema";
+import { Effect, Schema } from "effect";
 
 import { browserTelemetryPath } from "@cs-grenade/contracts/observability";
 import { runRequest, traceparent, workerTelemetry, type Lifetime } from "@cs-grenade/observability";

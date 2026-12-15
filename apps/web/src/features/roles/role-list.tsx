@@ -11,7 +11,7 @@ import {
   dropTargetForElements,
   monitorForElements,
 } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
-import * as Schema from "effect/Schema";
+import { Schema } from "effect";
 import { ChevronDownIcon, ChevronUpIcon, GripVerticalIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 

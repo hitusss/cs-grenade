@@ -1,7 +1,7 @@
 import type { HumanReadable, Query } from "@rocicorp/zero";
 import type { SyncSchema } from "../schema.ts";
 
-import * as Effect from "effect/Effect";
+import { Effect } from "effect";
 
 import { everyoneRoleId } from "@cs-grenade/contracts/access";
 

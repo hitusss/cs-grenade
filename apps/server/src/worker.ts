@@ -1,10 +1,7 @@
 import type { ZeroCache, ZeroCacheBindings } from "@/features/sync/zero-cache";
 
-import * as ConfigProvider from "effect/ConfigProvider";
-import * as Context from "effect/Context";
-import * as Effect from "effect/Effect";
-import * as HttpMiddleware from "effect/http/HttpMiddleware";
-import * as HttpRouter from "effect/http/HttpRouter";
+import { ConfigProvider, Context, Effect } from "effect";
+import { HttpMiddleware, HttpRouter } from "effect/http";
 
 import { requestFields, runRequest, runWorker, traceparent } from "@cs-grenade/observability";
 

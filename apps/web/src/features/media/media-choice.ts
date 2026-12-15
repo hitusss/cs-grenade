@@ -1,7 +1,6 @@
 import type { MediaKind } from "@cs-grenade/contracts/media";
 
-import * as Effect from "effect/Effect";
-import * as Schema from "effect/Schema";
+import { Effect, Schema } from "effect";
 import { useEffect, useState } from "react";
 
 import { MediaId, mediaUrl } from "@cs-grenade/contracts/media";

@@ -1,15 +1,17 @@
 /// <reference types="@cloudflare/workers-types" />
 
 import { DurableObject } from "cloudflare:workers";
-import * as Config from "effect/Config";
-import * as ConfigProvider from "effect/ConfigProvider";
-import * as Deferred from "effect/Deferred";
-import * as Effect from "effect/Effect";
-import * as Metric from "effect/Metric";
-import * as Redacted from "effect/Redacted";
-import * as Schedule from "effect/Schedule";
-import * as Schema from "effect/Schema";
-import * as Struct from "effect/Struct";
+import {
+  Config,
+  ConfigProvider,
+  Deferred,
+  Effect,
+  Metric,
+  Redacted,
+  Schedule,
+  Schema,
+  Struct,
+} from "effect";
 
 import { runRequest, workerTelemetry, type TelemetryBindings } from "@cs-grenade/observability";
 

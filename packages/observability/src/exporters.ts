@@ -1,21 +1,18 @@
-import type * as HttpClient from "effect/http/HttpClient";
-
-import * as Config from "effect/Config";
-import * as ConfigProvider from "effect/ConfigProvider";
-import * as Duration from "effect/Duration";
-import * as Effect from "effect/Effect";
-import * as FetchHttpClient from "effect/http/FetchHttpClient";
-import * as Layer from "effect/Layer";
-import * as Logger from "effect/Logger";
-import * as Metric from "effect/Metric";
-import * as OtlpLogger from "effect/observability/OtlpLogger";
-import * as OtlpMetrics from "effect/observability/OtlpMetrics";
-import * as OtlpSerialization from "effect/observability/OtlpSerialization";
-import * as OtlpTracer from "effect/observability/OtlpTracer";
-import * as Redacted from "effect/Redacted";
-import * as References from "effect/References";
-import * as Schema from "effect/Schema";
-import * as Struct from "effect/Struct";
+import {
+  Config,
+  ConfigProvider,
+  Duration,
+  Effect,
+  Layer,
+  Logger,
+  Metric,
+  Redacted,
+  References,
+  Schema,
+  Struct,
+} from "effect";
+import { FetchHttpClient, type HttpClient } from "effect/http";
+import { OtlpLogger, OtlpMetrics, OtlpSerialization, OtlpTracer } from "effect/observability";
 
 import { requestFields, type WorkerTelemetry } from "./policy.ts";
 

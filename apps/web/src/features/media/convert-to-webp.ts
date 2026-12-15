@@ -1,8 +1,6 @@
 import type { EncodeOptions } from "@jsquash/webp/meta";
 
-import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
+import { Effect, Option, Schema } from "effect";
 
 import { imageTypeOf, mediaKindRules, type MediaKind } from "@cs-grenade/contracts/media";
 

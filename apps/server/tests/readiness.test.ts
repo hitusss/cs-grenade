@@ -1,8 +1,4 @@
-import * as Deferred from "effect/Deferred";
-import * as Effect from "effect/Effect";
-import * as Fiber from "effect/Fiber";
-import * as Metric from "effect/Metric";
-import * as Option from "effect/Option";
+import { Deferred, Effect, Fiber, Metric, Option } from "effect";
 import { expect, test, vi } from "vite-plus/test";
 
 import { Readiness } from "@/features/sync/readiness";

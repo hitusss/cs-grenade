@@ -1,5 +1,5 @@
 import { createSchema, string, table } from "@rocicorp/zero";
-import * as Option from "effect/Option";
+import { Option } from "effect";
 import { expect, test } from "vite-plus/test";
 
 import { publicationMigration } from "../scripts/publication-sql.ts";

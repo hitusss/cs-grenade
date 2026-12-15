@@ -1,7 +1,6 @@
 import type { Admission, AdmissionState } from "@cs-grenade/contracts";
 
-import * as Effect from "effect/Effect";
-import * as Schema from "effect/Schema";
+import { Effect, Schema } from "effect";
 
 import { authClient } from "@/lib/auth-client";
 

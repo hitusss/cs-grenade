@@ -1,11 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
-import * as Clock from "effect/Clock";
-import * as Effect from "effect/Effect";
-import * as HttpServerRequest from "effect/http/HttpServerRequest";
-import * as HttpServerResponse from "effect/http/HttpServerResponse";
-import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
-import * as TestClock from "effect/testing/TestClock";
+import { Clock, Effect, Layer, Option } from "effect";
+import { HttpServerRequest, HttpServerResponse } from "effect/http";
+import { TestClock } from "effect/testing";
 
 import { mediaKindRules, type MediaKind } from "@cs-grenade/contracts/media";
 import { resolveAccess, type RoleGrant } from "@cs-grenade/sync";

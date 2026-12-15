@@ -1,11 +1,6 @@
 import { it } from "@effect/vitest";
-import * as Config from "effect/Config";
-import * as ConfigProvider from "effect/ConfigProvider";
-import * as Context from "effect/Context";
-import * as Effect from "effect/Effect";
-import * as HttpRouter from "effect/http/HttpRouter";
-import * as Layer from "effect/Layer";
-import * as Tracer from "effect/Tracer";
+import { Config, ConfigProvider, Context, Effect, Layer, Tracer } from "effect";
+import { HttpRouter } from "effect/http";
 import { afterAll, describe, expect, test, vi } from "vite-plus/test";
 
 import { Database } from "@cs-grenade/db";

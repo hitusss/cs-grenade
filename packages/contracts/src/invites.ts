@@ -1,6 +1,5 @@
-import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
-import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
-import * as Schema from "effect/Schema";
+import { Schema } from "effect";
+import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 
 export const inviteIdBytes = 16;
 const inviteIdMinLength = Math.ceil((inviteIdBytes * 8) / 6);

@@ -6,10 +6,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { zeroDrizzle } from "@rocicorp/zero/server/adapters/drizzle";
 import { APIError, getOAuthState } from "better-auth/api";
 import { eq } from "drizzle-orm";
-import * as Clock from "effect/Clock";
-import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
+import { Clock, Effect, Option, Schema } from "effect";
 
 import { everyoneRoleId, everyoneRoleName, everyoneRoleRank } from "@cs-grenade/contracts/access";
 import { AdmissionError, AdmissionState } from "@cs-grenade/contracts/auth";

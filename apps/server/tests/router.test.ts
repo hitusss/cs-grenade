@@ -1,11 +1,5 @@
-import * as Cause from "effect/Cause";
-import * as ConfigProvider from "effect/ConfigProvider";
-import * as Context from "effect/Context";
-import * as Effect from "effect/Effect";
-import * as HttpMiddleware from "effect/http/HttpMiddleware";
-import * as HttpRouter from "effect/http/HttpRouter";
-import * as Layer from "effect/Layer";
-import * as Tracer from "effect/Tracer";
+import { Cause, ConfigProvider, Context, Effect, Layer, Tracer } from "effect";
+import { HttpMiddleware, HttpRouter } from "effect/http";
 import { afterAll, describe, expect, test } from "vite-plus/test";
 
 import { InviteNotFound } from "@cs-grenade/contracts/invites";

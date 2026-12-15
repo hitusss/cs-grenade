@@ -1,4 +1,4 @@
-import * as Effect from "effect/Effect";
+import { Effect } from "effect";
 
 import { can, canGiveRoleByInvite, permissionsOf } from "../access/access.ts";
 import { loadAccess, type QueryRunner } from "../access/load.ts";

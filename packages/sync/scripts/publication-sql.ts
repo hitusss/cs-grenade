@@ -1,6 +1,6 @@
 import type { Schema } from "@rocicorp/zero";
 
-import * as Option from "effect/Option";
+import { Option } from "effect";
 
 export const zeroPublication = "cs_grenade_zero";
 

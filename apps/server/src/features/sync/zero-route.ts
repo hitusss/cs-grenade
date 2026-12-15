@@ -1,5 +1,4 @@
-import * as Config from "effect/Config";
-import * as Effect from "effect/Effect";
+import { Config, Effect } from "effect";
 
 import { operations } from "@/telemetry-names";
 import { SyncError } from "./handlers.ts";

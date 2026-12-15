@@ -1,9 +1,5 @@
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
-import * as Config from "effect/Config";
-import * as Context from "effect/Context";
-import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
-import * as Redacted from "effect/Redacted";
+import { Config, Context, Effect, Layer, Redacted } from "effect";
 import { Pool } from "pg";
 
 import { relations } from "./relations.ts";

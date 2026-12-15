@@ -8,8 +8,7 @@ import {
 } from "@alchemy.run/sql/Migrations";
 import * as Alchemy from "alchemy";
 import * as Output from "alchemy/Output";
-import * as Effect from "effect/Effect";
-import * as Redacted from "effect/Redacted";
+import { Effect, Redacted } from "effect";
 
 import { migrationsDir } from "./migrations.ts";
 import { postgresUrl } from "./postgres-url.ts";

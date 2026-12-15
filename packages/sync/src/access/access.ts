@@ -1,5 +1,4 @@
-import * as Data from "effect/Data";
-import * as Schema from "effect/Schema";
+import { Data, Schema } from "effect";
 
 import {
   everyoneRoleId,

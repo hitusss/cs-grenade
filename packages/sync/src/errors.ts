@@ -1,5 +1,4 @@
-import * as Effect from "effect/Effect";
-import * as Schema from "effect/Schema";
+import { Effect, Schema } from "effect";
 
 export class SyncOperationError extends Schema.TaggedError<
   SyncOperationError,

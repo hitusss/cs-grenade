@@ -1,6 +1,6 @@
 import type { JoinError } from "./join-error";
 
-import * as Effect from "effect/Effect";
+import { Effect } from "effect";
 import { useState } from "react";
 
 import { admissionErrors, type Admission } from "@cs-grenade/contracts";

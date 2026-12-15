@@ -1,6 +1,5 @@
-import * as Effect from "effect/Effect";
-import * as HttpEffect from "effect/http/HttpEffect";
-import * as HttpRouter from "effect/http/HttpRouter";
+import { Effect } from "effect";
+import { HttpEffect, HttpRouter } from "effect/http";
 
 import { RequestServices } from "@/http/request-services";
 import { operations } from "@/telemetry-names";

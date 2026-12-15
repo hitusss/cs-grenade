@@ -2,7 +2,7 @@ import type { Transaction } from "@rocicorp/zero";
 import type { MediaUse } from "../media/attach.ts";
 import type { GrenadeLineup, LandingSpot, Radar, SyncSchema } from "../schema.ts";
 
-import * as Schema from "effect/Schema";
+import { Schema } from "effect";
 
 import { MapName, Radars, type RadarDraft } from "@cs-grenade/contracts/maps";
 import { MediaId } from "@cs-grenade/contracts/media";

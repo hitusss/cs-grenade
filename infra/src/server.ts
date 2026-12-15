@@ -1,12 +1,10 @@
 import type * as Output from "alchemy/Output";
-import type * as Redacted from "effect/Redacted";
 import type { ZeroCacheBindings } from "./zero.ts";
 
 import { join } from "node:path";
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Alchemy from "alchemy";
-import * as Config from "effect/Config";
-import * as Effect from "effect/Effect";
+import { Config, Effect, type Redacted } from "effect";
 
 import { workerObservability, type ObservabilityBindings } from "./observability.ts";
 

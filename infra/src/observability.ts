@@ -3,9 +3,7 @@ import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Alchemy from "alchemy";
 import * as Output from "alchemy/Output";
 import * as RemovalPolicy from "alchemy/RemovalPolicy";
-import * as Config from "effect/Config";
-import * as Effect from "effect/Effect";
-import * as Schema from "effect/Schema";
+import { Config, Effect, Schema } from "effect";
 
 import { isLocalRun, isPersistentStage } from "./stage.ts";
 

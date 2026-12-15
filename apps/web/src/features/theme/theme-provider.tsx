@@ -1,5 +1,5 @@
 import { ScriptOnce } from "@tanstack/react-router";
-import * as Schema from "effect/Schema";
+import { Schema } from "effect";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
 const themes = ["dark", "light", "system"] as const;

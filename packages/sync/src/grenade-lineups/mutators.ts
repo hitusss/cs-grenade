@@ -2,7 +2,7 @@ import type { MediaId } from "@cs-grenade/contracts/media";
 import type { Access } from "../access/access.ts";
 import type { MediaUse } from "../media/attach.ts";
 
-import * as Schema from "effect/Schema";
+import { Schema } from "effect";
 
 import {
   describesOtherMovement,

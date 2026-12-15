@@ -1,4 +1,4 @@
-import * as Schema from "effect/Schema";
+import { Schema } from "effect";
 
 import { nothing, readable } from "../access/guards.ts";
 import { defineQuery } from "../define.ts";

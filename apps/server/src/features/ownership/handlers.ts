@@ -1,6 +1,5 @@
-import * as Effect from "effect/Effect";
-import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
-import * as Schema from "effect/Schema";
+import { Effect, Schema } from "effect";
+import { HttpApiBuilder } from "effect/http-api";
 
 import { ServerApi } from "@cs-grenade/contracts/api";
 import { Database } from "@cs-grenade/db";

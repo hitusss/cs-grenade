@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import * as Schema from "effect/Schema";
+import { Schema } from "effect";
 
 import { JoinError } from "@/features/auth/join-error";
 import { SetupPage } from "@/features/ownership/setup-page";

@@ -1,10 +1,4 @@
-import * as Cache from "effect/Cache";
-import * as Context from "effect/Context";
-import * as Duration from "effect/Duration";
-import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
-import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
+import { Cache, Context, Duration, Effect, Exit, Option, Schema } from "effect";
 
 import { mediaUrl, type MediaId } from "@cs-grenade/contracts/media";
 

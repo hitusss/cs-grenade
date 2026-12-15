@@ -2,7 +2,7 @@ import type { GrenadeLineupDraft } from "@cs-grenade/contracts/grenade-lineups";
 import type { LandingSpot } from "@cs-grenade/sync";
 import type { ServerOutcome } from "@/features/sync/use-mutate";
 
-import * as Effect from "effect/Effect";
+import { Effect } from "effect";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vite-plus/test";

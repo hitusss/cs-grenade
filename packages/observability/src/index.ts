@@ -1,21 +1,20 @@
-import type * as HttpClient from "effect/http/HttpClient";
-import type * as Tracer from "effect/Tracer";
 import type { TelemetryBindings } from "./exporters.ts";
 
-import * as Cause from "effect/Cause";
-import * as Clock from "effect/Clock";
-import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
-import * as FetchHttpClient from "effect/http/FetchHttpClient";
-import * as Headers from "effect/http/Headers";
-import * as HttpTraceContext from "effect/http/HttpTraceContext";
-import * as Layer from "effect/Layer";
-import * as Logger from "effect/Logger";
-import * as Metric from "effect/Metric";
-import * as Option from "effect/Option";
-import * as Redacted from "effect/Redacted";
-import * as References from "effect/References";
-import * as Scope from "effect/Scope";
+import {
+  Cause,
+  Clock,
+  Effect,
+  Exit,
+  Layer,
+  Logger,
+  Metric,
+  Option,
+  Redacted,
+  References,
+  Scope,
+  type Tracer,
+} from "effect";
+import { FetchHttpClient, Headers, type HttpClient, HttpTraceContext } from "effect/http";
 
 import { exporters, reportExportIssue, telemetryConfig } from "./exporters.ts";
 import {

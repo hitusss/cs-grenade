@@ -1,7 +1,4 @@
-import * as Config from "effect/Config";
-import * as ConfigProvider from "effect/ConfigProvider";
-import * as Schema from "effect/Schema";
-import * as Struct from "effect/Struct";
+import { Config, ConfigProvider, Schema, Struct } from "effect";
 
 import { Database } from "@cs-grenade/db";
 

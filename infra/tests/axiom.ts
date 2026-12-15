@@ -2,11 +2,7 @@ import { once } from "node:events";
 import { createServer, type IncomingHttpHeaders } from "node:http";
 import { buffer } from "node:stream/consumers";
 import * as Axiom from "@alchemy.run/axiom";
-import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
-import * as Queue from "effect/Queue";
-import * as Redacted from "effect/Redacted";
-import * as Schema from "effect/Schema";
+import { Effect, Layer, Queue, Redacted, Schema } from "effect";
 
 const resource = Schema.fromJsonString(
   Schema.Struct({

@@ -1,5 +1,5 @@
-import * as HttpApi from "effect/http-api/HttpApi";
-import * as SchemaAST from "effect/SchemaAST";
+import { SchemaAST } from "effect";
+import { HttpApi } from "effect/http-api";
 
 import { ServerApi } from "@cs-grenade/contracts/api";
 import { databaseMessages } from "@cs-grenade/db";

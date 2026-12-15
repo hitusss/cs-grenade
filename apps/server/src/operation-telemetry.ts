@@ -1,8 +1,4 @@
-import * as Cause from "effect/Cause";
-import * as Clock from "effect/Clock";
-import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
-import * as Metric from "effect/Metric";
+import { Cause, Clock, Effect, Exit, Metric } from "effect";
 
 import { requestFields } from "@cs-grenade/observability";
 

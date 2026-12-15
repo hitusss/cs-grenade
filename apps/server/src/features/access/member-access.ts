@@ -1,8 +1,5 @@
 import { zeroDrizzle } from "@rocicorp/zero/server/adapters/drizzle";
-import * as Context from "effect/Context";
-import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
-import * as Schema from "effect/Schema";
+import { Context, Effect, Layer, Schema } from "effect";
 
 import { Database } from "@cs-grenade/db";
 import { loadAccess, schema, type Access } from "@cs-grenade/sync";

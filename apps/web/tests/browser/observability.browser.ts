@@ -1,4 +1,4 @@
-import * as Effect from "effect/Effect";
+import { Effect } from "effect";
 import { expect, test, vi } from "vite-plus/test";
 
 import { convertToWebp } from "@/features/media/convert-to-webp";

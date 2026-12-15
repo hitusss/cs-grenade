@@ -1,6 +1,6 @@
 import type { User } from "better-auth";
 
-import * as Effect from "effect/Effect";
+import { Effect } from "effect";
 import { useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
