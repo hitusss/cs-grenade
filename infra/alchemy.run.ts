@@ -57,8 +57,9 @@ export default Alchemy.Stack(
 
     return {
       url: web.url,
-      setupUrl: Output.map(ownerSetupToken, (token) =>
-        Redacted.make(`${appUrl}/setup?token=${encodeURIComponent(Redacted.value(token))}`),
+      setupUrl: Output.map(
+        ownerSetupToken,
+        (token) => `${appUrl}/setup?token=${encodeURIComponent(Redacted.value(token))}`,
       ),
     };
   }),

@@ -9,7 +9,6 @@ import * as Alchemy from "alchemy";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import { vi, afterAll as onFinish } from "vite-plus/test";
 
@@ -252,8 +251,7 @@ test(
   "an unclaimed installation offers its setup link, and unknown Invites are not found",
   Effect.gen(function* () {
     const { url, setupUrl } = yield* stack;
-    expect(Redacted.isRedacted(setupUrl)).toBe(true);
-    const link = new URL(Redacted.value(setupUrl));
+    const link = new URL(setupUrl);
     expect(link.origin + link.pathname).toBe(`${url}/setup`);
     expect(/^[0-9a-f]{64}$/.test(link.searchParams.get("token") ?? "")).toBe(true);
 

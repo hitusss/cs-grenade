@@ -39,7 +39,7 @@ export function SetupPage({
       ) : token === undefined ? (
         <AuthHeading
           title="Set up CS-Grenade"
-          description="Open the private setup link from the deployment’s Alchemy state."
+          description="Open the setup link printed when CS-Grenade was deployed."
         />
       ) : (
         <>
