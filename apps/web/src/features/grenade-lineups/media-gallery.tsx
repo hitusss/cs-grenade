@@ -1,11 +1,14 @@
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { mediaUrl, type MediaId } from "@cs-grenade/contracts/media";
 
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+
+const lightboxButton =
+  "size-11 rounded-full text-white hover:bg-white/15 hover:text-white disabled:opacity-30 dark:hover:bg-white/15";
 
 export function ImageGallery({
   mediaIds,
@@ -32,28 +35,22 @@ export function ImageGallery({
     if (event.key === "ArrowLeft") show(shown - 1);
     if (event.key === "ArrowRight") show(shown + 1);
   };
-  const previous = (
-    <Button
-      variant="secondary"
-      size="icon-lg"
-      aria-label="Previous image"
-      disabled={shown === 0}
-      onClick={() => show(shown - 1)}
-    >
-      <ChevronLeftIcon />
-    </Button>
-  );
-  const next = (
-    <Button
-      variant="secondary"
-      size="icon-lg"
-      aria-label="Next image"
-      disabled={shown === mediaIds.length - 1}
-      onClick={() => show(shown + 1)}
-    >
-      <ChevronRightIcon />
-    </Button>
-  );
+  const arrow = (direction: "previous" | "next", lightbox = false) => {
+    const previous = direction === "previous";
+    const Icon = previous ? ChevronLeftIcon : ChevronRightIcon;
+    return (
+      <Button
+        variant={lightbox ? "ghost" : "secondary"}
+        size="icon-lg"
+        className={lightbox ? lightboxButton : undefined}
+        aria-label={previous ? "Previous image" : "Next image"}
+        disabled={previous ? shown === 0 : shown === mediaIds.length - 1}
+        onClick={() => show(shown + (previous ? -1 : 1))}
+      >
+        <Icon className={lightbox ? "size-5" : undefined} />
+      </Button>
+    );
+  };
   const position = many && (
     <figcaption className="absolute right-2 bottom-2 rounded bg-black/70 px-1.5 py-0.5 text-[0.625rem] text-white tabular-nums">
       {shown + 1} / {mediaIds.length}
@@ -67,7 +64,7 @@ export function ImageGallery({
       onKeyDown={arrowKeys}
     >
       <div className="flex items-center gap-2 sm:gap-3">
-        {many && previous}
+        {many && arrow("previous")}
         <figure className="relative flex-1 overflow-hidden rounded-md bg-black">
           <button
             type="button"
@@ -84,25 +81,39 @@ export function ImageGallery({
           </button>
           {position}
         </figure>
-        {many && next}
+        {many && arrow("next")}
       </div>
       <Dialog open={enlarged} onOpenChange={setEnlarged}>
         <DialogContent
-          className="flex h-[calc(100dvh-2rem)] max-w-[calc(100vw-2rem)] items-center gap-2 bg-black p-2 text-white sm:max-w-[calc(100vw-2rem)] sm:gap-3 sm:p-3"
+          showCloseButton={false}
           onKeyDown={arrowKeys}
+          className="h-[calc(100dvh-2rem)] grid-rows-[minmax(0,1fr)_auto] justify-items-center gap-3 bg-transparent p-0 text-white ring-0 sm:max-w-[calc(100%-3rem)]"
         >
           <DialogTitle className="sr-only">{title}</DialogTitle>
-          {many && previous}
-          <figure className="relative flex h-full min-w-0 flex-1 items-center justify-center">
-            <img
-              key={mediaId}
-              src={mediaUrl(mediaId)}
-              alt={alt}
-              className="max-h-full max-w-full object-contain"
-            />
-            {position}
-          </figure>
-          {many && next}
+          <img
+            key={mediaId}
+            src={mediaUrl(mediaId)}
+            alt={alt}
+            className="size-full min-h-0 object-contain"
+          />
+          <div className="flex items-center rounded-full bg-black/75 p-1 shadow-lg ring-1 ring-white/15 backdrop-blur-md">
+            {many && (
+              <>
+                {arrow("previous", true)}
+                <span aria-live="polite" className="px-3 text-sm font-medium tabular-nums">
+                  {shown + 1} <span className="text-white/50">/</span> {mediaIds.length}
+                </span>
+                {arrow("next", true)}
+                <div className="mx-1 h-5 w-px bg-white/20" />
+              </>
+            )}
+            <DialogClose
+              render={<Button variant="ghost" size="icon-lg" className={lightboxButton} />}
+              aria-label="Close"
+            >
+              <XIcon className="size-5" />
+            </DialogClose>
+          </div>
         </DialogContent>
       </Dialog>
       {many && (
