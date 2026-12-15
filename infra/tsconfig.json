@@ -3,7 +3,18 @@
   "compilerOptions": {
     "lib": ["ESNext"],
     "types": ["node"],
-    "plugins": []
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "allowedUnstableApis": [
+          "effect/http-api",
+          "effect/http",
+          "effect/crypto",
+          "effect/FileSystem",
+          "effect/Path"
+        ]
+      }
+    ]
   },
   "include": ["*.ts", "src", "tests"]
 }

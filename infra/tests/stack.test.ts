@@ -7,6 +7,7 @@ import * as Test from "@alchemy.run/test/Vitest";
 import { expect } from "@effect/vitest";
 import * as Alchemy from "alchemy";
 import { ConfigProvider, Effect, Layer, Schema } from "effect";
+import { FetchHttpClient } from "effect/http";
 import { vi, afterAll as onFinish } from "vite-plus/test";
 
 import Stack from "../alchemy.run.ts";
@@ -37,7 +38,7 @@ const { test, beforeAll, afterAll, deploy, destroy } = Test.make({
   stage,
   providers: Layer.mergeAll(
     Axiom.providers().pipe(Layer.provide(axiom.credentials)),
-    Cloudflare.providers(),
+    Cloudflare.providers().pipe(Layer.provide(FetchHttpClient.layer)),
     Neon.providers(),
     Docker.providers(),
     Alchemy.RandomProvider(),

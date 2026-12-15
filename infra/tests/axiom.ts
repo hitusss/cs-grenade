@@ -41,7 +41,7 @@ export async function localAxiom() {
       return;
     }
     const create = req.method === "POST";
-    const item = create ? Schema.decodeUnknownSync(resource)(body.toString()) : resources.get(path);
+    const item = create ? Schema.decodeSync(resource)(body.toString()) : resources.get(path);
     if (!item) {
       res.writeHead(404).end(JSON.stringify({ message: "Not found" }));
       return;

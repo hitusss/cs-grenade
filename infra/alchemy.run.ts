@@ -5,6 +5,7 @@ import * as Neon from "@alchemy.run/neon";
 import * as Alchemy from "alchemy";
 import * as Output from "alchemy/Output";
 import { Config, Effect, Layer, Redacted } from "effect";
+import { FetchHttpClient } from "effect/http";
 
 import { Database } from "./src/database.ts";
 import { MediaBucket } from "./src/media.ts";
@@ -19,7 +20,7 @@ export default Alchemy.Stack(
   {
     providers: Layer.mergeAll(
       Axiom.providers(),
-      Cloudflare.providers(),
+      Cloudflare.providers().pipe(Layer.provide(FetchHttpClient.layer)),
       Neon.providers(),
       Docker.providers(),
       Alchemy.RandomProvider(),
