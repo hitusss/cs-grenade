@@ -17,16 +17,12 @@ import { NoMapAccess } from "./no-map-access";
 export function MapsPage() {
   const access = useAccess();
   const [maps, details] = useQuery(queries.maps.list());
-  const [counts] = useQuery(queries.grenadeLineups.countsByThrowRadar());
+  const canReadGrenadeLineups = can(access, "grenadeLineup.read");
+  const grenadeLineupsOfRadar = useGrenadeLineupCounts(canReadGrenadeLineups);
   const { mutateConfirmed } = useMutate();
   const navigate = useNavigate();
 
   if (!can(access, "map.read")) return <NoMapAccess />;
-
-  const grenadeLineupsOfRadar = new Map(
-    counts.map(({ throwRadarId, count }) => [throwRadarId, count]),
-  );
-  const canReadGrenadeLineups = can(access, "grenadeLineup.read");
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
@@ -87,12 +83,14 @@ export function MapsPage() {
                   <span className="truncate font-medium">{map.name}</span>
                   {canReadGrenadeLineups && (
                     <span className="text-xs text-muted-foreground">
-                      {grenadeLineupCount(
-                        map.radars.reduce(
-                          (count, radar) => count + (grenadeLineupsOfRadar.get(radar.id) ?? 0),
-                          0,
-                        ),
-                      )}
+                      {grenadeLineupsOfRadar === undefined
+                        ? "…"
+                        : grenadeLineupCount(
+                            map.radars.reduce(
+                              (count, radar) => count + (grenadeLineupsOfRadar.get(radar.id) ?? 0),
+                              0,
+                            ),
+                          )}
                     </span>
                   )}
                 </div>
@@ -103,6 +101,27 @@ export function MapsPage() {
       )}
     </div>
   );
+}
+
+function useGrenadeLineupCounts(enabled: boolean) {
+  const [counts, details] = useQuery(enabled && queries.grenadeLineups.countsByThrowRadar());
+  const hasCounts = details.type === "complete" || details.type === "cached";
+  const [landingSpots, spotsDetails] = useQuery(
+    enabled && !hasCounts && queries.grenadeLineups.landingSpots(),
+  );
+
+  if (hasCounts && counts) {
+    return new Map(counts.map(({ throwRadarId, count }) => [throwRadarId, count]));
+  }
+  if (!landingSpots || (spotsDetails.type !== "cached" && spotsDetails.type !== "complete")) {
+    return undefined;
+  }
+
+  const byRadar = new Map<string, number>();
+  for (const spot of landingSpots) {
+    byRadar.set(spot.radarId, (byRadar.get(spot.radarId) ?? 0) + spot.grenadeLineups.length);
+  }
+  return byRadar;
 }
 
 const grenadeLineupCount = (count: number) =>
