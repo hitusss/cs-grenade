@@ -5,7 +5,7 @@ import { UserId } from "@cs-grenade/contracts/auth";
 import { Database } from "@cs-grenade/db";
 import { outcomeField, outcomeOf } from "@cs-grenade/observability/outcome";
 
-import { authConfig } from "@/config";
+import { AppOrigin, authConfig } from "@/config";
 import { observeOperation } from "@/operation-telemetry";
 import { fields, messages, metrics, operations } from "@/telemetry-names";
 
@@ -36,7 +36,7 @@ export class Auth extends Context.Service<
         effectContext,
         onError: () => runFork(Effect.logError(messages.authError)),
         database: yield* Database,
-        baseURL: config.APP_ORIGIN.origin,
+        baseURL: (yield* AppOrigin).origin,
         secret: Redacted.value(config.BETTER_AUTH_SECRET),
         ownerSetupToken: Redacted.value(config.OWNER_SETUP_TOKEN),
         discord: {

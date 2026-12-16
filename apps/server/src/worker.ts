@@ -10,7 +10,7 @@ import { MediaStore, mediaStoreFromBucket } from "@/features/media/media-store";
 import { routeToZeroCache } from "@/features/sync/zero-route";
 import { ServerRoutes } from "@/http/router";
 import { unavailableResponse } from "@/http/unavailable";
-import { requestConfig, type ConfigBindings } from "./config.ts";
+import { AppOrigin, requestConfig, type ConfigBindings } from "./config.ts";
 import { telemetry } from "./observability.ts";
 
 export { ZeroCache } from "@/features/sync/zero-cache";
@@ -23,11 +23,12 @@ interface ServerBindings extends ZeroCacheBindings, ConfigBindings {
 
 const app = HttpRouter.toWebHandler(ServerRoutes, { disableLogger: true });
 
+const configOf = (env: ServerBindings) => requestConfig(env, env.HYPERDRIVE.connectionString);
+
 const bindingsOf = (env: ServerBindings) =>
-  Context.make(
-    ConfigProvider.ConfigProvider,
-    requestConfig(env, env.HYPERDRIVE.connectionString),
-  ).pipe(Context.add(MediaStore, mediaStoreFromBucket(env.MEDIA)));
+  Context.make(ConfigProvider.ConfigProvider, configOf(env)).pipe(
+    Context.add(MediaStore, mediaStoreFromBucket(env.MEDIA)),
+  );
 
 export default {
   fetch(request: Request, env: ServerBindings, context: ExecutionContext) {
@@ -37,10 +38,8 @@ export default {
         if (zero !== undefined) {
           yield* Effect.annotateCurrentSpan(requestFields.route, "/api/sync/:version/connect");
           return yield* zero.pipe(
-            Effect.provideService(
-              ConfigProvider.ConfigProvider,
-              ConfigProvider.fromUnknown({ APP_ORIGIN: env.APP_ORIGIN }),
-            ),
+            Effect.provide(AppOrigin.layer),
+            Effect.provideService(ConfigProvider.ConfigProvider, configOf(env)),
             Effect.catchTag(["ConfigError", "SyncError"], (failure) =>
               Effect.map(unavailableResponse(failure), (response) =>
                 HttpServerResponse.toWeb(response),

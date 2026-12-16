@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { ConfigProvider, Effect, Layer, Metric, Option } from "effect";
+import { Effect, Layer, Metric, Option, Redacted } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 
 import { UserId } from "@cs-grenade/contracts/auth";
@@ -8,6 +8,7 @@ import { Database } from "@cs-grenade/db";
 import { relations } from "@cs-grenade/db/relations";
 import { resolveAccess } from "@cs-grenade/sync";
 
+import { AppOrigin, ZeroApiKey } from "@/config";
 import { MemberAccess } from "@/features/access/member-access";
 import { Auth } from "@/features/auth/auth";
 import { syncMutate, syncQuery } from "@/features/sync/handlers";
@@ -60,7 +61,7 @@ const respond = <E, R>(
       signedInAs(userID),
       unusedDatabase,
       memberAccess,
-      ConfigProvider.layer(ConfigProvider.fromUnknown({ ZERO_API_KEY: zeroApiKey })),
+      Layer.succeed(ZeroApiKey, Redacted.make(zeroApiKey)),
     ]),
     Effect.map((response) => HttpServerResponse.toWeb(response)),
   );
@@ -179,12 +180,7 @@ describe("Zero connections", () => {
   const forward = (origin: string, cache = zeroCache) => {
     const route = routeToZeroCache(connect(origin), cache);
     if (!route) throw new Error("Unmatched connect route");
-    return route.pipe(
-      Effect.provideService(
-        ConfigProvider.ConfigProvider,
-        ConfigProvider.fromUnknown({ APP_ORIGIN: "http://server.test" }),
-      ),
-    );
+    return route.pipe(Effect.provideService(AppOrigin, new URL("http://server.test")));
   };
 
   it.effect("reports forwarding failures as SyncError", () =>

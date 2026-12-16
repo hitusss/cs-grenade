@@ -32,7 +32,7 @@ export class ZeroCacheError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("ZeroCacheError", {
   message: Schema.String,
-  cause: Schema.optional(Schema.Defect()),
+  cause: Schema.optionalKey(Schema.Defect()),
 }) {}
 
 const containerSettings = Schema.Struct({

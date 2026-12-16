@@ -9,6 +9,7 @@ export const syncOperations = [
   "GrenadeLineups.create",
   "GrenadeLineups.delete",
   "GrenadeLineups.deleteImage",
+  "GrenadeLineups.deleteKeepingLandingSpot",
   "GrenadeLineups.deleteLandingSpot",
   "GrenadeLineups.deleteRow",
   "GrenadeLineups.images",

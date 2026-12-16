@@ -170,7 +170,7 @@ const columnsOf = (args: SaveGrenadeLineup, landingSpotId: LandingSpotId, now: n
 });
 
 export const deleteGrenadeLineupKeepingLandingSpot = Effect.fn(
-  "GrenadeLineups.deleteKeepingLandingSpot",
+  syncOperation("GrenadeLineups.deleteKeepingLandingSpot"),
 )(function* (use: MediaUse, grenadeLineup: StoredGrenadeLineup) {
   // Postgres cascades to the images, but Zero's client store needs them deleted too.
   yield* saveImages(use, grenadeLineup.id, []);

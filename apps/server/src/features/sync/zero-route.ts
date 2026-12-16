@@ -1,5 +1,6 @@
-import { Config, Effect } from "effect";
+import { Effect } from "effect";
 
+import { AppOrigin } from "@/config";
 import { operations } from "@/telemetry-names";
 import { SyncError } from "./zero-adapter.ts";
 
@@ -17,7 +18,7 @@ const forward = Effect.fn(operations.forward)(function* (
   if (request.method !== "GET" || request.headers.get("upgrade")?.toLowerCase() !== "websocket") {
     return new Response("Expected a WebSocket upgrade", { status: 426 });
   }
-  const app = yield* Config.URL("APP_ORIGIN");
+  const app = yield* AppOrigin;
   if (request.headers.get("origin") !== app.origin) {
     return new Response("Unexpected Origin", { status: 403 });
   }

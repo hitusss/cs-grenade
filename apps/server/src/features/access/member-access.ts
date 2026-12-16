@@ -17,7 +17,10 @@ import { operations } from "@/telemetry-names";
 export class MemberAccessError extends Schema.TaggedError<
   MemberAccessError,
   { readonly brand: unique symbol }
->()("MemberAccessError", { cause: Schema.Defect() }) {}
+>()("MemberAccessError", { operation: Schema.String, cause: Schema.Defect() }) {}
+
+const accessError = (operation: string) => (cause: unknown) =>
+  new MemberAccessError({ operation, cause });
 
 export class MemberAccess extends Context.Service<
   MemberAccess,
@@ -54,17 +57,17 @@ export const memberAccessFromDatabase = <
   db: PgAsyncDatabase<Result, Relations>,
 ) =>
   MemberAccess.of({
-    load: Effect.fn(operations.access)(
-      function* (userID: UserId) {
-        const assigned = db
-          .select({ id: memberRole.roleId })
-          .from(memberRole)
-          .where(eq(memberRole.userId, userID));
-        const grants = db
-          .select({ permission: rolePermission.permission })
-          .from(rolePermission)
-          .where(eq(rolePermission.roleId, role.id));
-        const rows = yield* Effect.tryPromise(() =>
+    load: Effect.fn(operations.access)(function* (userID: UserId) {
+      const assigned = db
+        .select({ id: memberRole.roleId })
+        .from(memberRole)
+        .where(eq(memberRole.userId, userID));
+      const grants = db
+        .select({ permission: rolePermission.permission })
+        .from(rolePermission)
+        .where(eq(rolePermission.roleId, role.id));
+      const found = yield* Effect.tryPromise({
+        try: () =>
           db
             .select({
               userID: user.id,
@@ -76,16 +79,15 @@ export const memberAccessFromDatabase = <
             .leftJoin(instance, eq(instance.id, "instance"))
             .leftJoin(role, or(eq(role.id, everyoneRoleId), inArray(role.id, assigned)))
             .where(eq(user.id, userID)),
-        ).pipe(Effect.flatMap(decodeAccess));
-        return resolveAccess({
-          userID,
-          ownerID: rows[0]?.ownerID ?? undefined,
-          roles: rows.flatMap(({ role, permissions }) =>
-            role === null ? [] : [{ ...role, permissions }],
-          ),
-        });
-      },
-      Effect.mapError((cause) => new MemberAccessError({ cause })),
-      observeOperation(operations.access),
-    ),
+        catch: accessError(operations.access),
+      });
+      const rows = yield* decodeAccess(found).pipe(Effect.mapError(accessError(operations.access)));
+      return resolveAccess({
+        userID,
+        ownerID: rows[0]?.ownerID ?? undefined,
+        roles: rows.flatMap(({ role, permissions }) =>
+          role === null ? [] : [{ ...role, permissions }],
+        ),
+      });
+    }, observeOperation(operations.access)),
   });

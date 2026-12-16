@@ -5,7 +5,7 @@ import { HttpServerRequest, HttpServerResponse } from "effect/http";
 
 import { secretsMatch } from "@cs-grenade/auth";
 
-import { zeroApiKey } from "@/config";
+import { ZeroApiKey } from "@/config";
 import { Auth } from "@/features/auth/auth";
 import { mutateBatch, queryBatch } from "./zero-adapter.ts";
 
@@ -16,7 +16,7 @@ const respondToSignedIn = <A, E, R>(
 ) =>
   Effect.gen(function* () {
     const request = yield* HttpServerRequest.toWeb(yield* HttpServerRequest.HttpServerRequest);
-    const apiKey = yield* zeroApiKey;
+    const apiKey = yield* ZeroApiKey;
     const given = request.headers.get("x-api-key");
     if (given === null || !secretsMatch(given, Redacted.value(apiKey))) return unauthorized;
     const userID = yield* (yield* Auth).userID(request.headers);

@@ -18,7 +18,10 @@ afterAll(() => app.dispose());
 
 describe("Server HTTP", () => {
   test("telemetry distinguishes a contract 404 from an internal service failure", () => {
-    const failure = new MemberAccessError({ cause: new Error("private-canary") });
+    const failure = new MemberAccessError({
+      operation: "MemberAccess.load",
+      cause: new Error("private-canary"),
+    });
     expect(telemetry.expected.has(new InviteNotFound().name)).toBe(true);
     expect(telemetry.expected.has(failure.name)).toBe(false);
     expect(telemetry.errorType(Cause.fail(failure))).toBe(failure._tag);
