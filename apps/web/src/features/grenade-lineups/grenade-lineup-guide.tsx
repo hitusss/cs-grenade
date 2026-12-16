@@ -17,7 +17,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -36,24 +36,18 @@ import { formatAirTime, grenadeLabels, mouseButtonLabels, movementOf, sideLabels
 import { ImageGallery, VideoPlayer } from "./media-gallery";
 import { MediaTab, MediaTabsList, type MediaTabValue } from "./media-tabs";
 
-export function GrenadeLineupGuide({
-  grenadeLineupId,
-  onClose,
-  onEdit,
-}: {
+interface GuideProps {
   grenadeLineupId: string;
   onClose: () => void;
   onEdit: (grenadeLineupId: string, fields: GrenadeLineupFields) => void;
-}) {
+  showMapLink?: boolean;
+}
+
+export function GrenadeLineupGuide(props: GuideProps) {
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open onOpenChange={(open) => !open && props.onClose()}>
       <DialogContent className="max-h-[calc(100dvh-2rem)] grid-cols-1 overflow-y-auto p-4 wrap-anywhere sm:max-w-6xl sm:p-10">
-        <GuideContent
-          key={grenadeLineupId}
-          grenadeLineupId={grenadeLineupId}
-          onClose={onClose}
-          onEdit={onEdit}
-        />
+        <GuideContent key={props.grenadeLineupId} {...props} />
       </DialogContent>
     </Dialog>
   );
@@ -65,15 +59,7 @@ const shownTabOf = (
 ): MediaTabValue =>
   pickedTab !== undefined && has[pickedTab] ? pickedTab : has.images ? "images" : "video";
 
-function GuideContent({
-  grenadeLineupId,
-  onClose,
-  onEdit,
-}: {
-  grenadeLineupId: string;
-  onClose: () => void;
-  onEdit: (grenadeLineupId: string, fields: GrenadeLineupFields) => void;
-}) {
+function GuideContent({ grenadeLineupId, onClose, onEdit, showMapLink }: GuideProps) {
   const access = useAccess();
   const [grenadeLineup, details] = useQuery(queries.grenadeLineups.byId({ id: grenadeLineupId }));
   const { mutateConfirmed, error } = useMutate();
@@ -172,8 +158,24 @@ function GuideContent({
           </div>
         </div>
       </Tabs>
-      {(canEdit || canDelete) && (
+      {(showMapLink || canEdit || canDelete) && (
         <DialogFooter>
+          {showMapLink && map && landingSpot && (
+            <Link
+              className={buttonVariants({ variant: "outline", className: "sm:mr-auto" })}
+              to="/maps/$mapId"
+              params={{ mapId: map.id }}
+              search={{
+                radar: landingSpot.radarId,
+                landingSpot: landingSpot.id,
+                grenadeLineup: grenadeLineup.id,
+                side: grenadeLineup.side,
+                grenade: grenadeLineup.grenade,
+              }}
+            >
+              View on Map
+            </Link>
+          )}
           {canEdit && (
             <Button
               variant="outline"

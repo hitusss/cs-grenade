@@ -12,6 +12,7 @@ import {
   useTable,
 } from "@tanstack/react-table";
 import { ArrowDownIcon, ArrowUpIcon, ArrowUpDownIcon } from "lucide-react";
+import { useState } from "react";
 
 import {
   Table,
@@ -25,6 +26,7 @@ import { GrenadeIcon, SideIcon } from "@/features/grenade-lineups/grenade-icon";
 import { sideNames } from "@/features/grenade-lineups/grenade-lineup-filter";
 import { grenadeLabels } from "@/features/grenade-lineups/labels";
 import { MapLogo } from "@/features/maps/map-logo";
+import { MemberGrenadeLineupGuide } from "./member-grenade-lineup-guide";
 
 interface ProfileRow {
   entry: GrenadeLineup;
@@ -51,29 +53,48 @@ export function MapName({ map }: { map: GameMap }) {
 }
 
 function NameLink({ entry, landingSpot, map }: ProfileRow) {
+  const [open, setOpen] = useState(false);
   return (
-    <Link
-      to="/maps/$mapId"
-      params={{ mapId: map.id }}
-      search={{
-        radar: landingSpot.radarId,
-        landingSpot: landingSpot.id,
-        grenadeLineup: entry.id,
-        side: entry.side,
-        grenade: entry.grenade,
-      }}
-      className="block font-medium after:absolute after:inset-0"
-    >
-      <span className="block truncate">{entry.name}</span>
-      <span className="block text-xs font-normal wrap-anywhere text-muted-foreground md:hidden">
-        {landingSpot.name}
-        <span className="mt-1 flex flex-wrap items-center gap-1">
-          <SideIcon side={entry.side} className="size-4" />
-          {sideNames[entry.side]} · <GrenadeIcon grenade={entry.grenade} className="size-4" />
-          {grenadeLabels[entry.grenade]}
+    <>
+      <Link
+        aria-haspopup="dialog"
+        onClick={(event) => {
+          if (
+            event.button !== 0 ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.altKey
+          )
+            return;
+          event.preventDefault();
+          setOpen(true);
+        }}
+        to="/maps/$mapId"
+        params={{ mapId: map.id }}
+        search={{
+          radar: landingSpot.radarId,
+          landingSpot: landingSpot.id,
+          grenadeLineup: entry.id,
+          side: entry.side,
+          grenade: entry.grenade,
+        }}
+        className="block font-medium after:absolute after:inset-0"
+      >
+        <span className="block truncate">{entry.name}</span>
+        <span className="block text-xs font-normal wrap-anywhere text-muted-foreground md:hidden">
+          {landingSpot.name}
+          <span className="mt-1 flex flex-wrap items-center gap-1">
+            <SideIcon side={entry.side} className="size-4" />
+            {sideNames[entry.side]} · <GrenadeIcon grenade={entry.grenade} className="size-4" />
+            {grenadeLabels[entry.grenade]}
+          </span>
         </span>
-      </span>
-    </Link>
+      </Link>
+      {open && (
+        <MemberGrenadeLineupGuide entry={entry} mapId={map.id} onClose={() => setOpen(false)} />
+      )}
+    </>
   );
 }
 

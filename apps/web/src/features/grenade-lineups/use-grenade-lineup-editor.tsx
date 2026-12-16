@@ -88,6 +88,7 @@ export function useGrenadeLineupEditor({
     add: () => setEditing({ mode: "add", fields: emptyGrenadeLineupFields(filter) }),
     edit: (grenadeLineupId: string, fields: GrenadeLineupFields) =>
       setEditing({ mode: "edit", grenadeLineupId, fields }),
+    isOpen: editing !== undefined,
     dialog,
   };
 }

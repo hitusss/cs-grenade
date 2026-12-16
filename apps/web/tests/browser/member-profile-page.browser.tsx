@@ -41,10 +41,26 @@ const shown = vi.hoisted(() => ({
 }));
 
 vi.mock("@rocicorp/zero/react", () => ({
-  useQuery: (request: { query: { queryName: string } }) => [
-    request.query.queryName === "members.byId" ? shown.member : shown.grenadeLineups,
-    { type: "complete" },
-  ],
+  useZero: () => ({ mutate: vi.fn() }),
+  useQuery: (request: { query: { queryName: string } }) => {
+    const results: Record<string, unknown> = {
+      "members.byId": shown.member,
+      "grenadeLineups.byCreator": shown.grenadeLineups,
+      "grenadeLineups.byId": {
+        ...grenadeLineupOn("mid", "Mid Flash", mirage),
+        createdById: "author",
+        images: [],
+        videoMediaId: mediaId(3),
+        description: null,
+        airTime: null,
+        movement: "standing",
+        mouseButton: "left",
+      },
+      "maps.byId": { ...mirage, radars: [] },
+      "grenadeLineups.landingSpotsOfMap": [],
+    };
+    return [results[request.query.queryName], { type: "complete" }];
+  },
 }));
 vi.mock("@/features/access/access-provider", () => ({
   useOwnerID: () => "author",
@@ -110,6 +126,23 @@ test("shows the Member and the Grenade Lineups they added, by Map", async () => 
     landingSpot: "mid-spot",
     grenadeLineup: "mid",
   });
+});
+
+test("closing a guide leaves the filtered Profile in place", async () => {
+  open(["member.read", "grenadeLineup.read"]);
+  await page.getByRole("searchbox").fill("mid");
+  const mid = page.getByRole("link", { name: /Mid Flash/ });
+  const href = mid.element().getAttribute("href");
+  await mid.click();
+  const dialog = page.getByRole("dialog");
+  await expect.element(dialog).toBeVisible();
+  const mapLink = dialog.getByRole("link", { name: "View on Map" });
+  await expect.element(mapLink).toBeVisible();
+  expect(mapLink.element().getAttribute("href")).toBe(href);
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect.element(page.getByRole("searchbox")).toHaveValue("mid");
+  await expect.element(page.getByRole("status")).toHaveTextContent("1 of 3");
 });
 
 test("sorts Grenade Lineups by name in both directions", async () => {
