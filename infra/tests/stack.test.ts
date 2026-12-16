@@ -175,7 +175,9 @@ test(
           exports().some(({ body }) => body.includes("/api/*")),
       );
       if (signal === "traces") {
-        expect(exports().some(({ body }) => body.includes("invites.preview"))).toBe(true);
+        expect(exports().some(({ body }) => body.includes("InviteRepository.findUsable"))).toBe(
+          true,
+        );
       }
     }
     for (const signal of signals) {

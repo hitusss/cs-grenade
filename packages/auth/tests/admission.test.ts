@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
+import { Context, Effect, Tracer } from "effect";
 import {
   afterAll,
   afterEach,
@@ -155,4 +156,25 @@ describe("redeeming Invites", () => {
     expect(await rows(`select id from invite where id = 'invite-before-demotion'`)).toHaveLength(1);
     expect(await rows(`select id from "user" where name = 'hopeful'`)).toEqual([]);
   });
+});
+
+test("admission spans are traced by the caller's Effect context", async () => {
+  const native = Effect.runSync(Effect.tracer);
+  const spans: Array<string> = [];
+  const traced = createAuth({
+    database: database as unknown as NodePgDatabase<typeof relations>,
+    ...authOptions,
+    effectContext: Context.make(
+      Tracer.Tracer,
+      Tracer.make({
+        span: (options) => {
+          spans.push(options.name);
+          return native.span(options);
+        },
+      }),
+    ),
+  });
+  const redirect = await discordSignup(traced)("traced", { kind: "setup", token: "wrong" });
+  expect(redirect.searchParams.get("error")).toBe("SETUP_TOKEN_INVALID");
+  expect(spans).toContain("Admission.beforeUser");
 });

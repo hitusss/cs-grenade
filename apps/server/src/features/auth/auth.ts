@@ -28,8 +28,10 @@ export class Auth extends Context.Service<
     Auth,
     Effect.gen(function* () {
       const config = yield* authConfig;
-      const runFork = Effect.runForkWith(yield* Effect.context<never>());
+      const effectContext = yield* Effect.context<never>();
+      const runFork = Effect.runForkWith(effectContext);
       const auth = createAuth({
+        effectContext,
         onError: () => runFork(Effect.logError(messages.authError)),
         database: yield* Database,
         baseURL: config.APP_ORIGIN.origin,

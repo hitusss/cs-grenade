@@ -5,7 +5,10 @@ import { Effect } from "effect";
 import { ApiClient } from "@/lib/api";
 import { formatBytes } from "./format-bytes";
 
-export const uploadMedia = Effect.fn("uploadMedia")(function* (kind: MediaKind, bytes: Uint8Array) {
+export const uploadMedia = Effect.fn("Media.upload")(function* (
+  kind: MediaKind,
+  bytes: Uint8Array,
+) {
   const api = yield* ApiClient;
   const { id } = yield* api.media.upload({ query: { kind }, payload: bytes });
   return id;

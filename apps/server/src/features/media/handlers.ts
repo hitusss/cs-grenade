@@ -18,13 +18,15 @@ import { rangeRequestOf, servedRange, RangeRequest } from "./byte-range.ts";
 import { MediaStore, type StoredMedia } from "./media-store.ts";
 import { uploadMedia, visibleMedia } from "./media.ts";
 
-const signedInUser = Effect.fnUntraced(function* (request: HttpServerRequest.HttpServerRequest) {
+const signedInUser = Effect.fn("Media.signedInUser")(function* (
+  request: HttpServerRequest.HttpServerRequest,
+) {
   const userID = yield* (yield* Auth).userID(new Headers(request.headers));
   if (Option.isNone(userID)) return yield* new SignInRequired();
   return userID.value;
 });
 
-export const upload = Effect.fnUntraced(function* (
+export const upload = Effect.fn("Media.uploadRequest")(function* (
   request: HttpServerRequest.HttpServerRequest,
   kind: MediaKind,
   bytes: Uint8Array,

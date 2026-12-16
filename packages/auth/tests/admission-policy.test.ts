@@ -38,7 +38,7 @@ it.effect("claim validates the account and checks the setup token again before w
 it.effect("a competing signup can win Ownership or consume the Invite after preflight", () => {
   const reader = Layer.succeed(AdmissionReader, {
     hasOwner: Effect.succeed(false),
-    findInvite: (id) => Effect.succeed({ id, roleIds: [], expiresAt: null }),
+    findInvite: (id) => Effect.succeedSome({ id, roleIds: [], expiresAt: null }),
   });
   const writer = Layer.succeed(AdmissionWriter, {
     claimOwnership: () => Effect.succeed(false),

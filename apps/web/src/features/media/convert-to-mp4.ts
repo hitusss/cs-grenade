@@ -105,7 +105,7 @@ const convertInput = Effect.fnUntraced(function* (
   return new Uint8Array(buffer);
 });
 
-export const convertToMp4 = Effect.fn("convertToMp4")(function* (
+export const convertToMp4 = Effect.fn("Media.convertToMp4")(function* (
   file: Blob,
   onProgress?: (progress: number) => void,
 ) {

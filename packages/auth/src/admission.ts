@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { Clock, Effect, Schema } from "effect";
+import { Clock, Effect, Option, Schema } from "effect";
 
 import { AdmissionError, AdmissionState, UserId } from "@cs-grenade/contracts/auth";
 import { InviteId } from "@cs-grenade/contracts/invites";
@@ -41,8 +41,8 @@ type Admission = Effect.Success<ReturnType<typeof decodeAdmission>>;
 const requireInvite = Effect.fn("Admission.requireInvite")(function* (inviteId: InviteId) {
   const reader = yield* AdmissionReader;
   const usable = yield* reader.findInvite(inviteId, yield* Clock.currentTimeMillis);
-  if (!usable) return yield* new AdmissionRefused({ code: "INVITE_INVALID" });
-  return usable;
+  if (Option.isNone(usable)) return yield* new AdmissionRefused({ code: "INVITE_INVALID" });
+  return usable.value;
 });
 
 export const admissionPolicy = (ownerSetupToken: string) => {

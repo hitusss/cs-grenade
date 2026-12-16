@@ -31,8 +31,8 @@ export class InviteRepository extends Context.Service<
       const findUsable = Effect.fn(operations.invite)(
         function* (id: InviteId, now: number) {
           const found = yield* findUsableInvite(db, id, now);
-          if (found === undefined) return Option.none();
-          return Option.some(yield* decodePreview(found));
+          if (Option.isNone(found)) return Option.none<InvitePreview>();
+          return Option.some(yield* decodePreview(found.value));
         },
         Effect.mapError((cause) => new InviteLookupError({ cause })),
         observeOperation(operations.invite),

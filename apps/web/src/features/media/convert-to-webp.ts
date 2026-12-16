@@ -38,27 +38,32 @@ export const acceptedImages = "image/png,image/jpeg,image/webp";
 const tryConversion = <A>(run: () => Promise<A>) =>
   Effect.tryPromise({ try: run, catch: (cause) => new ImageConversionFailed({ cause }) });
 
-const pixelsOf = Effect.fnUntraced(function* (file: Blob, maxSide: number | undefined) {
-  const bitmap = yield* tryConversion(() => createImageBitmap(file));
-  try {
-    const scale =
-      maxSide === undefined ? 1 : Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
-    const width = Math.max(1, Math.round(bitmap.width * scale));
-    const height = Math.max(1, Math.round(bitmap.height * scale));
-    const canvas = new OffscreenCanvas(width, height);
-    const context = canvas.getContext("2d");
-    if (context === null) {
-      return yield* new ImageConversionFailed({ cause: new Error("No 2D canvas available") });
-    }
-    context.imageSmoothingQuality = "high";
-    context.drawImage(bitmap, 0, 0, width, height);
-    return context.getImageData(0, 0, width, height);
-  } finally {
-    bitmap.close();
+const drawPixels = Effect.fnUntraced(function* (bitmap: ImageBitmap, maxSide: number | undefined) {
+  const scale =
+    maxSide === undefined ? 1 : Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+  const width = Math.max(1, Math.round(bitmap.width * scale));
+  const height = Math.max(1, Math.round(bitmap.height * scale));
+  const canvas = new OffscreenCanvas(width, height);
+  const context = canvas.getContext("2d");
+  if (context === null) {
+    return yield* new ImageConversionFailed({ cause: new Error("No 2D canvas available") });
   }
+  context.imageSmoothingQuality = "high";
+  context.drawImage(bitmap, 0, 0, width, height);
+  return context.getImageData(0, 0, width, height);
 });
 
-export const convertToWebp = Effect.fn("convertToWebp")(function* (file: Blob, kind: ImageKind) {
+const pixelsOf = (file: Blob, maxSide: number | undefined) =>
+  Effect.acquireUseRelease(
+    tryConversion(() => createImageBitmap(file)),
+    (bitmap) => drawPixels(bitmap, maxSide),
+    (bitmap) => Effect.sync(() => bitmap.close()),
+  );
+
+export const convertToWebp = Effect.fn("Media.convertToWebp")(function* (
+  file: Blob,
+  kind: ImageKind,
+) {
   const head = new Uint8Array(yield* tryConversion(() => file.slice(0, 16).arrayBuffer()));
   if (Option.isNone(imageTypeOf(head))) return yield* new UnsupportedImage();
   const encoding = encodings[kind];

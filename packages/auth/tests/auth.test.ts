@@ -2,6 +2,7 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
+import { Context } from "effect";
 import { describe, expect, test } from "vite-plus/test";
 
 import { createAuth, secretsMatch } from "../src/index.ts";
@@ -16,6 +17,7 @@ const auth = createAuth({
     clientId: "discord-test-client",
     clientSecret: "discord-test-secret",
   },
+  effectContext: Context.empty(),
 });
 
 describe("auth factory", () => {

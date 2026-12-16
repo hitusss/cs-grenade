@@ -19,7 +19,7 @@ const deletedMedia = Metric.counter(metrics.deleted, { incremental: true });
 const retries = Metric.counter(metrics.deletionRetries, { incremental: true });
 const deferred = Metric.counter(metrics.deferredDeletions, { incremental: true });
 
-const deletePage = Effect.fn("media.deletePage")(function* (page: ReadonlyArray<MediaId>) {
+const deletePage = Effect.fn("Media.deletePage")(function* (page: ReadonlyArray<MediaId>) {
   const records = yield* MediaRecords;
   const store = yield* MediaStore;
   const batches = [page];

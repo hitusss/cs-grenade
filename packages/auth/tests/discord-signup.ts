@@ -1,7 +1,7 @@
 import type { Admission } from "@cs-grenade/contracts/auth";
 import type { createAuth } from "../src/index.ts";
 
-import { Schema } from "effect";
+import { Context, Schema } from "effect";
 import { vi } from "vite-plus/test";
 
 export const authOptions = {
@@ -9,6 +9,7 @@ export const authOptions = {
   secret: "test-only-secret-851e15991b61d110fbcbdebfc3d2d269",
   ownerSetupToken: "test-only-setup-token",
   discord: { clientId: "discord-test-client", clientSecret: "discord-test-secret" },
+  effectContext: Context.empty(),
 };
 
 const discordIds = new Map<string, string>();

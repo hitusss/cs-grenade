@@ -1,6 +1,6 @@
 import type { RoleId } from "@cs-grenade/contracts/access";
 
-import { Effect, Schema } from "effect";
+import { Effect, Option, Schema } from "effect";
 
 import { UserId } from "@cs-grenade/contracts/auth";
 import { InviteId } from "@cs-grenade/contracts/invites";
@@ -39,15 +39,15 @@ export const findUsableInvite = Effect.fn("Invites.findUsable")(function* (
         .one(),
     ),
   );
-  if (invite === undefined) return undefined;
+  if (invite === undefined) return Option.none<UsableInvite>();
   const creator = yield* loadAccess(db, invite.createdById);
-  if (!can(creator, "invite.create")) return undefined;
+  if (!can(creator, "invite.create")) return Option.none<UsableInvite>();
   const roles = invite.inviteRoles.map(({ role }) => roleGrant(role));
   const givable = roles.every((role) => canGiveRoleByInvite(creator, role));
-  if (!givable) return undefined;
-  return {
+  if (!givable) return Option.none<UsableInvite>();
+  return Option.some<UsableInvite>({
     id: invite.id,
     expiresAt: invite.expiresAt,
     roleIds: roles.map((role) => role.id),
-  } satisfies UsableInvite;
+  });
 });

@@ -7,7 +7,7 @@ import type { AuthTransaction } from "./auth-transaction.ts";
 
 import { zeroDrizzle } from "@rocicorp/zero/server/adapters/drizzle";
 import { eq } from "drizzle-orm";
-import { Context, Effect, Layer, Schema } from "effect";
+import { Context, Effect, Layer, type Option, Schema } from "effect";
 
 import { everyoneRoleId, everyoneRoleName, everyoneRoleRank } from "@cs-grenade/contracts/access";
 import { instance, invite, memberRole, role } from "@cs-grenade/db/schema";
@@ -31,7 +31,7 @@ export class AdmissionReader extends Context.Service<
     readonly findInvite: (
       id: InviteId,
       now: number,
-    ) => Effect.Effect<UsableInvite | undefined, AdmissionPersistenceError>;
+    ) => Effect.Effect<Option.Option<UsableInvite>, AdmissionPersistenceError>;
   }
 >()("@cs-grenade/auth/AdmissionReader") {
   static layer<Relations extends AnyRelations>(

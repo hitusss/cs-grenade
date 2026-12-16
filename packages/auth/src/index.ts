@@ -1,5 +1,6 @@
 import type { AnyRelations } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import type { Context } from "effect";
 
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
 import { betterAuth } from "better-auth";
@@ -15,6 +16,7 @@ export interface AuthOptions<Relations extends AnyRelations> {
   readonly database: NodePgDatabase<Relations>;
   readonly baseURL: string;
   readonly onError?: () => void;
+  readonly effectContext: Context.Context<never>;
   readonly secret: string;
   readonly ownerSetupToken: string;
   readonly discord: {
@@ -48,6 +50,7 @@ export function createAuth<Relations extends AnyRelations>(options: AuthOptions<
       database: options.database,
       currentTransaction,
       ownerSetupToken: options.ownerSetupToken,
+      effectContext: options.effectContext,
     }),
   });
 }

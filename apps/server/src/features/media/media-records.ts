@@ -25,8 +25,10 @@ export const MediaRecord = Schema.Struct({
 });
 export interface MediaRecord extends Schema.Schema.Type<typeof MediaRecord> {}
 
+const Deletions = Schema.Array(Schema.Struct({ id: MediaId }));
 const decodeRecord = Schema.decodeUnknownEffect(MediaRecord);
-const decodeDeletions = Schema.decodeUnknownPromise(Schema.Array(Schema.Struct({ id: MediaId })));
+const decodeDeletions = Schema.decodeUnknownEffect(Deletions);
+const decodeDeletionsInTransaction = Schema.decodeUnknownPromise(Deletions);
 const recordsError = (operation: string) => (cause: unknown) =>
   new MediaRecordsError({ operation, cause });
 const query = <A>(operation: string, run: () => Promise<A>) =>
@@ -84,17 +86,18 @@ export const mediaRecordsFromDatabase = <
       return Option.some(record);
     }, observeOperation(operations.find)),
     pendingDeletions: Effect.fn(operations.pendingDeletions)(function* (after, limit) {
-      const rows = yield* query(operations.pendingDeletions, async () =>
-        decodeDeletions(
-          await db
-            .select()
-            .from(mediaDeletion)
-            .where(after === undefined ? undefined : gt(mediaDeletion.id, after))
-            .orderBy(mediaDeletion.id)
-            .limit(limit),
-        ),
+      const rows = yield* query(operations.pendingDeletions, () =>
+        db
+          .select()
+          .from(mediaDeletion)
+          .where(after === undefined ? undefined : gt(mediaDeletion.id, after))
+          .orderBy(mediaDeletion.id)
+          .limit(limit),
       );
-      return rows.map(({ id }) => id);
+      const deletions = yield* decodeDeletions(rows).pipe(
+        Effect.mapError(recordsError(operations.pendingDeletions)),
+      );
+      return deletions.map(({ id }) => id);
     }, observeOperation(operations.pendingDeletions)),
     forgetUnused: Effect.fn(operations.forgetUnused)(function* (before, limit) {
       return yield* query(operations.forgetUnused, () =>
@@ -112,7 +115,7 @@ export const mediaRecordsFromDatabase = <
             .where(and(unused, inArray(media.id, candidates)))
             .returning({ id: media.id });
           if (removed.length === 0) return [];
-          const deletions = await decodeDeletions(removed);
+          const deletions = await decodeDeletionsInTransaction(removed);
           await tx.insert(mediaDeletion).values([...deletions]);
           return deletions.map(({ id }) => id);
         }),
