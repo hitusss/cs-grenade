@@ -137,6 +137,20 @@ test("shows where it lands, how to throw it, and its images, video and descripti
   await expect.poll(() => page.getByRole("dialog").elements().length).toBe(1);
   await expect.element(page.getByRole("img", { name: "Image 2 of 3" })).toBeVisible();
 
+  await page.getByRole("button", { name: "Enlarge image 2" }).click();
+  const image = enlarged.getByRole("img", { name: "Image 2 of 3" });
+  await expect.element(image).toBeVisible();
+  const portrait = image.element() as HTMLImageElement;
+  portrait.src = `data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="10" height="40"/>`;
+  await portrait.decode();
+  await expect.poll(() => portrait.height).toBe(portrait.parentElement?.clientHeight);
+  expect(portrait.width).toBe(Math.round(portrait.height / 4));
+  await image.click();
+  const backdrops = document.querySelectorAll('[data-slot="dialog-overlay"]');
+  expect(backdrops).toHaveLength(2);
+  await userEvent.click(backdrops.item(1), { position: { x: 40, y: 40 } });
+  await expect.element(page.getByRole("button", { name: "Enlarge image 2" })).toBeVisible();
+
   await page.getByRole("tab", { name: "Video" }).click();
   await expect
     .element(page.getByLabelText("Video of Awesome Mid Smoke"))

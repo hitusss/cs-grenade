@@ -1,10 +1,17 @@
+import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { ChevronLeftIcon, ChevronRightIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { mediaUrl, type MediaId } from "@cs-grenade/contracts/media";
 
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogClose,
+  DialogOverlay,
+  DialogPortal,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
 const lightboxButton =
@@ -93,37 +100,47 @@ export function ImageGallery({
         {many && arrow("next")}
       </div>
       <Dialog open={enlarged} onOpenChange={setEnlarged}>
-        <DialogContent
-          showCloseButton={false}
-          onKeyDown={arrowKeys}
-          className="h-[calc(100dvh-2rem)] grid-rows-[minmax(0,1fr)_auto] justify-items-center gap-3 bg-transparent p-0 text-white ring-0 sm:max-w-[calc(100%-3rem)]"
-        >
-          <DialogTitle className="sr-only">{title}</DialogTitle>
-          <img
-            key={mediaId}
-            src={mediaUrl(mediaId)}
-            alt={alt}
-            className="size-full min-h-0 object-contain"
-          />
-          <div className="flex items-center rounded-full bg-black/75 p-1 shadow-lg ring-1 ring-white/15 backdrop-blur-md">
-            {many && (
-              <>
-                {arrow("previous", true)}
-                <span aria-live="polite" className="px-3 text-sm font-medium tabular-nums">
-                  {shown + 1} <span className="text-white/50">/</span> {mediaIds.length}
-                </span>
-                {arrow("next", true)}
-                <div className="mx-1 h-5 w-px bg-white/20" />
-              </>
-            )}
-            <DialogClose
-              render={<Button variant="ghost" size="icon-lg" className={lightboxButton} />}
-              aria-label="Close"
-            >
-              <XIcon className="size-5" />
-            </DialogClose>
-          </div>
-        </DialogContent>
+        <DialogPortal>
+          <DialogOverlay forceRender />
+          <DialogPrimitive.Popup
+            onKeyDown={arrowKeys}
+            className="pointer-events-none fixed inset-4 z-50 grid grid-rows-[minmax(0,1fr)_auto] justify-items-center gap-3 text-white duration-100 outline-none sm:inset-x-6 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95"
+          >
+            <DialogTitle className="sr-only">{title}</DialogTitle>
+            <div className="grid size-full grid-cols-1 place-items-center [container-type:size]">
+              <img
+                key={mediaId}
+                src={mediaUrl(mediaId)}
+                alt={alt}
+                className="pointer-events-auto w-[calc(100cqh*var(--image-ratio))] max-w-full"
+                onLoad={({ currentTarget: image }) => {
+                  image.style.setProperty(
+                    "--image-ratio",
+                    String(image.naturalWidth / image.naturalHeight),
+                  );
+                }}
+              />
+            </div>
+            <div className="pointer-events-auto flex items-center rounded-full bg-black/75 p-1 shadow-lg ring-1 ring-white/15 backdrop-blur-md">
+              {many && (
+                <>
+                  {arrow("previous", true)}
+                  <span aria-live="polite" className="px-3 text-sm font-medium tabular-nums">
+                    {shown + 1} <span className="text-white/50">/</span> {mediaIds.length}
+                  </span>
+                  {arrow("next", true)}
+                  <div className="mx-1 h-5 w-px bg-white/20" />
+                </>
+              )}
+              <DialogClose
+                render={<Button variant="ghost" size="icon-lg" className={lightboxButton} />}
+                aria-label="Close"
+              >
+                <XIcon className="size-5" />
+              </DialogClose>
+            </div>
+          </DialogPrimitive.Popup>
+        </DialogPortal>
       </Dialog>
       {many && (
         <ol ref={thumbnails} className="flex gap-3 overflow-x-auto p-1 sm:px-12">
