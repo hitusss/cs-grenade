@@ -1,5 +1,6 @@
 import type { GrenadeLineup, GrenadeLineupImage, LandingSpot } from "@cs-grenade/sync";
 import type { GrenadeLineupFilter } from "./grenade-lineup-filter";
+import type { Mutation } from "@/features/sync/mutation";
 
 import { Effect, Schema } from "effect";
 
@@ -21,11 +22,11 @@ import {
   showsHowToThrow,
   Side,
   ThrowPosition,
-  type GrenadeLineupDraft,
-  LandingSpotChoice,
+  GrenadeLineupDraft,
+  describesOtherMovement,
 } from "@cs-grenade/contracts/grenade-lineups";
 
-import { MediaChoice, mediaIdOf } from "@/features/media/media-choice";
+import { keyOf, MediaChoice, mediaIdOf } from "@/features/media/media-choice";
 import { throwPositionOf } from "./throw-position";
 
 export const LandingSpotField = Schema.Struct({
@@ -122,6 +123,10 @@ export const GrenadeLineupFields = Schema.Struct({
           images.length <= maxGrenadeLineupImages ||
           `A Grenade Lineup has at most ${maxGrenadeLineupImages} images.`,
       ),
+      Schema.makeFilter(
+        (images: ReadonlyArray<MediaChoice>) =>
+          new Set(images.map(keyOf)).size === images.length || "Each image can be added once.",
+      ),
     ),
     video: Schema.NullOr(MediaChoice),
   }).check(
@@ -186,50 +191,39 @@ export const grenadeLineupFieldsOf = (
   };
 };
 
-const incomplete = (what: string) => Effect.die(new Error(`The form was saved without ${what}`));
+const PendingGrenadeLineup = Schema.Struct({
+  ...GrenadeLineupDraft.fields,
+  media: GrenadeLineupFields.fields.media,
+}).check(describesOtherMovement);
 
-export const uploadGrenadeLineupMedia = Effect.fn("uploadGrenadeLineupMedia")(function* (
+export const saveGrenadeLineup = Effect.fn("GrenadeLineup.save")(function* (
   fields: GrenadeLineupFields,
+  submit: (draft: GrenadeLineupDraft) => Mutation,
 ) {
-  const { landingSpot, throwPosition } = fields;
-  const airTime = airTimeOf(fields.airTime);
-  if (landingSpot === null) return yield* incomplete("a Landing Spot");
-  if (throwPosition === null) return yield* incomplete("a Throw Position");
-  if (airTime === undefined) return yield* incomplete("a valid air time");
-  const otherMovement = fields.movement === "other" ? fields.otherMovement.trim() : null;
-  if (otherMovement !== null && describeOtherMovement(otherMovement) !== undefined) {
-    return yield* incomplete("a valid description of the movement");
-  }
-  const choice = yield* Schema.decodeEffect(LandingSpotChoice)(
-    landingSpot._tag === "Existing"
-      ? { _tag: "Existing", id: landingSpot.id }
-      : { ...landingSpot, _tag: "New", name: landingSpot.name.trim() },
-  );
+  const { landingSpot } = fields;
+  const draft = yield* Schema.decodeUnknownEffect(Schema.toType(PendingGrenadeLineup))({
+    ...fields,
+    landingSpot:
+      landingSpot?._tag === "New" ? { ...landingSpot, name: landingSpot.name.trim() } : landingSpot,
+    name: fields.name.trim(),
+    airTime: airTimeOf(fields.airTime),
+    otherMovement: fields.movement === "other" ? fields.otherMovement.trim() : null,
+    description: fields.description.trim() || null,
+  });
   const [imageMediaIds, videoMediaId] = yield* Effect.all(
     [
-      Effect.forEach(fields.media.images, (image) => mediaIdOf(image, "grenadeLineupImage"), {
+      Effect.forEach(draft.media.images, (image) => mediaIdOf(image, "grenadeLineupImage"), {
         concurrency: 2,
       }),
-      fields.media.video === null
+      draft.media.video === null
         ? Effect.succeed(null)
-        : mediaIdOf(fields.media.video, "grenadeLineupVideo"),
+        : mediaIdOf(draft.media.video, "grenadeLineupVideo"),
     ],
     { concurrency: 2 },
   );
-  const description = fields.description.trim();
-  const saved: GrenadeLineupDraft = {
-    landingSpot: choice,
-    name: fields.name.trim(),
-    grenade: fields.grenade,
-    side: fields.side,
-    throwPosition,
-    mouseButton: fields.mouseButton,
-    jumpThrow: fields.jumpThrow,
-    movement: fields.movement,
-    otherMovement,
-    airTime,
-    description: description === "" ? null : description,
+  const saved = yield* Schema.decodeEffect(GrenadeLineupDraft)({
+    ...draft,
     media: { imageMediaIds, videoMediaId },
-  };
-  return saved;
+  });
+  yield* submit(saved);
 });

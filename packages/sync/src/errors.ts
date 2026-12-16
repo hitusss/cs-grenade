@@ -8,11 +8,22 @@ export class SyncOperationError extends Schema.TaggedError<
   cause: Schema.Defect(),
 }) {}
 
-export const query = <A>(operation: string, run: () => Promise<A>) =>
+export const operation = <A>(name: string, run: () => Promise<A>) =>
   Effect.tryPromise({
     try: run,
-    catch: (cause) => new SyncOperationError({ operation, cause }),
-  });
+    catch: (cause) => new SyncOperationError({ operation: name, cause }),
+  }).pipe(Effect.withSpan(name));
+
+export const query = Effect.fn("Sync.query")(function* <A>(
+  name: string,
+  schema: Schema.Decoder<A>,
+  run: () => Promise<unknown>,
+) {
+  const rows = yield* operation(name, run);
+  return yield* Schema.decodeUnknownEffect(schema)(rows).pipe(
+    Effect.mapError((cause) => new SyncOperationError({ operation: name, cause })),
+  );
+});
 
 export class MutationRejected extends Schema.TaggedError<
   MutationRejected,
@@ -21,6 +32,4 @@ export class MutationRejected extends Schema.TaggedError<
   message: Schema.String,
 }) {}
 
-export const reject = (message: string): never => {
-  throw new MutationRejected({ message });
-};
+export const reject = (message: string) => Effect.fail(new MutationRejected({ message }));

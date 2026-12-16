@@ -2,11 +2,13 @@ import type { Permission } from "@cs-grenade/contracts/access";
 import type { ReadonlyJSONValue } from "@rocicorp/zero";
 
 import { fileURLToPath } from "node:url";
+import { it } from "@effect/vitest";
 import { PGlite } from "@electric-sql/pglite";
 import { zeroDrizzle } from "@rocicorp/zero/server/adapters/drizzle";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { Effect } from "effect";
+import { TestClock } from "effect/testing";
 import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
 
 import { relations } from "@cs-grenade/db/relations";
@@ -71,6 +73,68 @@ beforeAll(async () => {
 afterAll(() => client.close());
 
 describe("server mutations", () => {
+  it.effect("the Zero callback uses the caller's Clock for Invite creation and expiry", () =>
+    Effect.gen(function* () {
+      const now = 1_700_000_000_000;
+      const id = "DDDDDDDDDDDDDDDDDDDDDD";
+      const request = mutators.invites.create({ id, lifetime: "1d", roleIds: [] });
+      yield* TestClock.setTime(now);
+      const run = Effect.runPromiseWith(yield* Effect.context());
+      yield* Effect.promise(() =>
+        zql.transaction((tx) =>
+          run(runMutationWithFreshAccess(tx, "owner", request.mutator.mutatorName, request.args)),
+        ),
+      );
+      const { rows } = yield* Effect.promise(() =>
+        client.query(
+          "select created_at at time zone 'UTC' as created_at, expires_at from invite where id = $1",
+          [id],
+        ),
+      );
+      expect(rows).toEqual([{ created_at: new Date(now), expires_at: new Date(now + 86_400_000) }]);
+    }),
+  );
+
+  test("unknown stored Permissions block authorization, granting, editing and Invite redemption", async () => {
+    await sql(
+      `insert into role_permission (role_id, permission) values ('viewers', 'future.permission')`,
+    );
+    try {
+      await expect(Effect.runPromise(loadAccess(zql, "viewer"))).rejects.toMatchObject({
+        _tag: "SyncOperationError",
+        operation: "Access.roles",
+      });
+      await expect(
+        Effect.runPromise(findUsableInvite(zql, "AAAAAAAAAAAAAAAAAAAAAA", 0)),
+      ).rejects.toMatchObject({ _tag: "SyncOperationError", operation: "Invites.lookup" });
+      await expect(
+        mutateAs("owner", mutators.members.addRole({ userId: "mod", roleId: "viewers" })),
+      ).rejects.toMatchObject({ _tag: "SyncOperationError", operation: "Members.grantedRole" });
+      await expect(
+        mutateAs(
+          "owner",
+          mutators.invites.create({
+            id: "EEEEEEEEEEEEEEEEEEEEEE",
+            lifetime: "1d",
+            roleIds: ["viewers"],
+          }),
+        ),
+      ).rejects.toMatchObject({ _tag: "SyncOperationError", operation: "Invites.roles" });
+      await expect(
+        mutateAs("owner", mutators.roles.update({ id: "viewers", permissions: [] })),
+      ).rejects.toMatchObject({ _tag: "SyncOperationError", operation: "Roles.grants" });
+    } finally {
+      await sql(`delete from role_permission where permission = 'future.permission'`);
+    }
+  });
+
+  test("a domain rejection survives Zero validation and transaction rollback", async () => {
+    await expect(mutateAs("mod", mutators.roles.delete({ id: "admins" }))).rejects.toMatchObject({
+      _tag: "MutationRejected",
+      message: "You can't delete Roles.",
+    });
+  });
+
   test("a Member without the Permission learns nothing about whether a Role exists", async () => {
     for (const id of ["admins", "missing"]) {
       expect(await rejectionOf("mod", mutators.roles.update({ id, name: "X" }))).toBe(

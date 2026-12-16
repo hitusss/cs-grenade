@@ -1,13 +1,14 @@
 import type { SyncContext } from "../context.ts";
 
-import { Schema } from "effect";
+import { Clock, Schema } from "effect";
 
 import { RoleId } from "@cs-grenade/contracts/access";
 import { InviteId, inviteExpiresAt, InviteLifetime } from "@cs-grenade/contracts/invites";
 
-import { can, canGiveRoleByInvite, permissionsOf } from "../access/access.ts";
-import { defineMutator } from "../define.ts";
-import { reject } from "../errors.ts";
+import { can, canGiveRoleByInvite } from "../access/access.ts";
+import { GrantedRole, roleGrant } from "../access/load.ts";
+import { defineWorkflow } from "../define.ts";
+import { operation, query, reject } from "../errors.ts";
 import { rejectExistingId } from "../reject-existing-id.ts";
 import { zql } from "../schema.ts";
 
@@ -17,7 +18,7 @@ const CreateInvite = Schema.Struct({
   roleIds: Schema.Array(RoleId),
 });
 
-const RevokeInvite = Schema.Struct({ id: Schema.String });
+const RevokeInvite = Schema.Struct({ id: InviteId });
 
 const revocableInvites = (ctx: SyncContext) =>
   ctx.location === "client" || can(ctx.access, "invite.delete")
@@ -25,41 +26,53 @@ const revocableInvites = (ctx: SyncContext) =>
     : zql.invite.where("createdById", ctx.userID);
 
 export const inviteMutators = {
-  create: defineMutator(Schema.toStandardSchemaV1(CreateInvite), async ({ tx, ctx, args }) => {
+  create: defineWorkflow("Invites.create", CreateInvite, function* ({ tx, ctx, args }) {
     const roleIds = [...new Set(args.roleIds)];
     if (ctx.location === "server") {
-      if (!can(ctx.access, "invite.create")) reject("You can't create Invites.");
+      if (!can(ctx.access, "invite.create")) return yield* reject("You can't create Invites.");
       if (roleIds.length > 0) {
-        if (!can(ctx.access, "member.update")) reject("You can't give Roles to new Members.");
-        const roles = await tx.run(zql.role.where("id", "IN", roleIds).related("rolePermissions"));
-        const grantable = roles.filter((role) =>
-          canGiveRoleByInvite(ctx.access, { ...role, permissions: permissionsOf(role) }),
+        if (!can(ctx.access, "member.update"))
+          return yield* reject("You can't give Roles to new Members.");
+        const roles = yield* query("Invites.roles", Schema.Array(GrantedRole), () =>
+          tx.run(zql.role.where("id", "IN", roleIds).related("rolePermissions")),
         );
-        if (grantable.length !== roleIds.length) {
-          reject("You can only give Roles below your highest Role, with no Permissions you lack.");
+        if (
+          roles.length !== roleIds.length ||
+          !roles.every((role) => canGiveRoleByInvite(ctx.access, roleGrant(role)))
+        ) {
+          return yield* reject(
+            "You can only give Roles below your highest Role, with no Permissions you lack.",
+          );
         }
       }
     }
-    await rejectExistingId(
+    yield* rejectExistingId(
       tx,
       zql.invite.where("id", args.id).one(),
       "An Invite with this id already exists.",
     );
-    const now = Date.now();
-    await tx.mutate.invite.insert({
-      id: args.id,
-      createdById: ctx.userID,
-      expiresAt: inviteExpiresAt(args.lifetime, now),
-      createdAt: now,
-    });
+    const now = yield* Clock.currentTimeMillis;
+    yield* operation("Invites.insert", () =>
+      tx.mutate.invite.insert({
+        id: args.id,
+        createdById: ctx.userID,
+        expiresAt: inviteExpiresAt(args.lifetime, now),
+        createdAt: now,
+      }),
+    );
     for (const roleId of roleIds) {
-      await tx.mutate.inviteRole.insert({ inviteId: args.id, roleId });
+      yield* operation("Invites.insertRole", () =>
+        tx.mutate.inviteRole.insert({ inviteId: args.id, roleId }),
+      );
     }
   }),
-
-  revoke: defineMutator(Schema.toStandardSchemaV1(RevokeInvite), async ({ tx, ctx, args }) => {
-    const invite = await tx.run(revocableInvites(ctx).where("id", args.id).one());
+  revoke: defineWorkflow("Invites.revoke", RevokeInvite, function* ({ tx, ctx, args }) {
+    const invite = yield* query(
+      "Invites.revocable",
+      Schema.UndefinedOr(Schema.Struct({ id: InviteId })),
+      () => tx.run(revocableInvites(ctx).where("id", args.id).one()),
+    );
     if (invite === undefined) return;
-    await tx.mutate.invite.delete({ id: invite.id });
+    yield* operation("Invites.delete", () => tx.mutate.invite.delete({ id: invite.id }));
   }),
 };

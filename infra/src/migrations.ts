@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { Effect, FileSystem, Path } from "effect";
+import { Config, ConfigProvider, Effect, FileSystem, Path } from "effect";
 import { Digest } from "effect/crypto";
 
 export const migrationsDir = join(import.meta.dirname, "../../packages/db/migrations");
@@ -21,4 +21,15 @@ export const migrationHashes = Effect.gen(function* () {
     }),
   );
   return Object.fromEntries(hashes.flat());
-}).pipe(Effect.withSpan("migrationHashes"));
+}).pipe(
+  Effect.mapError(
+    (cause) =>
+      new Config.ConfigError(
+        new ConfigProvider.SourceError({
+          message: `Could not read the migration inputs in ${migrationsDir}`,
+          cause,
+        }),
+      ),
+  ),
+  Effect.withSpan("migrationHashes"),
+);

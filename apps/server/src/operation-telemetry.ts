@@ -22,6 +22,7 @@ const dependencies = {
   [operations.record]: [database, 500],
   [operations.find]: [database, 500],
   [operations.forgetUnused]: [database, 500],
+  [operations.acknowledgeDeletion]: [database, 500],
   [operations.put]: [media, 5000],
   [operations.get]: [media, 1000],
   [operations.head]: [media, 1000],

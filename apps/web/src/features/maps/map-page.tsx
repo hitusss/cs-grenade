@@ -2,6 +2,7 @@ import type { Grenade, Side } from "@cs-grenade/contracts/grenade-lineups";
 
 import { useQuery } from "@rocicorp/zero/react";
 import { useNavigate } from "@tanstack/react-router";
+import { Effect } from "effect";
 import { ArrowLeftIcon, PencilIcon, PlusIcon, TrashIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -229,11 +230,11 @@ export function MapPage({
                     variant="destructive"
                     onClick={async () => {
                       setDeleting(map.name);
-                      const { refused } = await mutateConfirmed(
-                        mutators.maps.delete({ id: map.id }),
+                      const deleted = await Effect.runPromise(
+                        Effect.isSuccess(mutateConfirmed(mutators.maps.delete({ id: map.id }))),
                       );
                       setDeleting(undefined);
-                      if (refused === undefined && shownMapId.current === map.id) {
+                      if (deleted && shownMapId.current === map.id) {
                         void navigate({ to: "/maps" });
                       }
                     }}

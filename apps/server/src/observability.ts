@@ -7,11 +7,11 @@ import { workerTelemetry } from "@cs-grenade/observability";
 
 import { MemberAccessError } from "@/features/access/member-access";
 import { AuthError } from "@/features/auth/auth";
-import { InviteLookupError } from "@/features/invites/handlers";
+import { InviteLookupError } from "@/features/invites/invites";
 import { MediaRecordsError } from "@/features/media/media-records";
 import { MediaStoreError, RangeNotSatisfiable } from "@/features/media/media-store";
-import { SetupStatusError } from "@/features/ownership/handlers";
-import { SyncError } from "@/features/sync/handlers";
+import { SetupStatusError } from "@/features/ownership/ownership";
+import { SyncError } from "@/features/sync/zero-adapter";
 import { fields, messages, metrics, operations } from "./telemetry-names.ts";
 
 const expected = new Set([RangeNotSatisfiable.identifier]);

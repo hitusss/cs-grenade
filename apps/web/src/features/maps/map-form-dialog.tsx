@@ -1,8 +1,8 @@
 import type { ReactElement } from "react";
-import type { ServerOutcome } from "@/features/sync/use-mutate";
+import type { Mutation } from "@/features/sync/mutation";
 
 import { useForm } from "@tanstack/react-form";
-import { Cause, Exit, Option, Schema } from "effect";
+import { Schema } from "effect";
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, TrashIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -30,18 +30,11 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ImagePicker } from "@/features/media/image-picker";
-import { uploadErrorMessage } from "@/features/media/upload-media";
 import { usePendingConversions } from "@/features/media/use-pending-conversions";
-import { runtime } from "@/lib/api";
-import { MapFields, newRadar, uploadMapImages } from "./map-form";
+import { useSaveForm } from "@/features/media/use-save-form";
+import { MapFields, newRadar, saveMap, type SavedMap } from "./map-form";
 
-export interface SavedMap {
-  readonly name: string;
-  readonly logoMediaId: string;
-  readonly radars: ReadonlyArray<{ id: string; name: string; imageMediaId: string }>;
-}
-
-const validator = Schema.toStandardSchemaV1(Schema.toType(MapFields));
+const validator = Schema.toStandardSchemaV1(MapFields);
 
 export function MapFormDialog({
   title,
@@ -56,7 +49,7 @@ export function MapFormDialog({
   submitLabel: string;
   trigger: ReactElement;
   initial: () => MapFields;
-  onSave: (map: SavedMap) => Promise<ServerOutcome>;
+  onSave: (map: SavedMap) => Mutation;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -72,12 +65,8 @@ export function MapFormDialog({
             <MapForm
               initial={initial()}
               submitLabel={submitLabel}
-              onCancel={() => setOpen(false)}
-              onSave={async (map) => {
-                const saved = await onSave(map);
-                if (saved.refused === undefined) setOpen(false);
-                return saved;
-              }}
+              onClose={() => setOpen(false)}
+              onSave={onSave}
             />
           )}
         </ResetOnOpen>
@@ -89,32 +78,22 @@ export function MapFormDialog({
 function MapForm({
   initial,
   submitLabel,
-  onCancel,
+  onClose,
   onSave,
 }: {
   initial: MapFields;
   submitLabel: string;
-  onCancel: () => void;
-  onSave: (map: SavedMap) => Promise<ServerOutcome>;
+  onClose: () => void;
+  onSave: (map: SavedMap) => Mutation;
 }) {
-  const [saveError, setSaveError] = useState<string>();
+  const { save, saveError } = useSaveForm("Could not upload the images. Try again.");
   const { pendingConversions, onConvertingChange } = usePendingConversions();
   const canSave = pendingConversions === 0;
   const form = useForm({
     defaultValues: initial,
     validators: { onChange: validator, onSubmit: validator },
     onSubmit: async ({ value }) => {
-      setSaveError(undefined);
-      const exit = await runtime.runPromiseExit(uploadMapImages(value));
-      if (Exit.isFailure(exit)) {
-        const error = Cause.findErrorOption(exit.cause);
-        return setSaveError(
-          Option.isSome(error)
-            ? uploadErrorMessage(error.value)
-            : "Could not upload the images. Try again.",
-        );
-      }
-      setSaveError((await onSave(exit.value)).refused);
+      if (await save(saveMap(value, onSave))) onClose();
     },
   });
 
@@ -286,7 +265,7 @@ function MapForm({
         </p>
       )}
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={onCancel}>
+        <Button type="button" variant="outline" onClick={onClose}>
           Cancel
         </Button>
         <form.Subscribe selector={(state) => state.isSubmitting}>

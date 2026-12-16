@@ -1,4 +1,5 @@
 import { useQuery } from "@rocicorp/zero/react";
+import { Clock, Effect, Schedule } from "effect";
 import { TrashIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -16,10 +17,15 @@ import { CreateInviteDialog } from "./create-invite-dialog";
 import { inviteLink } from "./invite-link";
 
 function useNow() {
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Effect.runSync(Clock.currentTimeMillis));
   useEffect(() => {
-    const interval = setInterval(() => setNow(Date.now()), 60_000);
-    return () => clearInterval(interval);
+    const updateTime = Clock.currentTimeMillis.pipe(
+      Effect.map(setNow),
+      Effect.repeat(Schedule.spaced("1 minute")),
+    );
+    const controller = new AbortController();
+    Effect.runFork(updateTime, { signal: controller.signal });
+    return () => controller.abort();
   }, []);
   return now;
 }
@@ -27,7 +33,7 @@ function useNow() {
 export function InvitesPage() {
   const access = useAccess();
   const [invites] = useQuery(queries.invites.list());
-  const { mutate, error } = useMutate();
+  const { mutate, mutateConfirmed, error } = useMutate();
   const now = useNow();
   const canCreate = can(access, "invite.create");
 
@@ -37,7 +43,7 @@ export function InvitesPage() {
       description="Only people with an Invite can join. Each Invite link works once."
       allowed={canCreate || can(access, "invite.read")}
       error={error}
-      actions={canCreate && <CreateInviteDialog mutate={mutate} />}
+      actions={canCreate && <CreateInviteDialog mutate={mutateConfirmed} />}
     >
       {invites.length === 0 ? (
         <p className="text-sm text-muted-foreground">No Invites waiting to be used.</p>

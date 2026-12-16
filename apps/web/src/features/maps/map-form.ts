@@ -1,15 +1,22 @@
-import type { MediaKind } from "@cs-grenade/contracts/media";
+import type { RadarDraft } from "@cs-grenade/contracts/maps";
+import type { MediaId } from "@cs-grenade/contracts/media";
 import type { Map, Radar } from "@cs-grenade/sync";
+import type { Mutation } from "@/features/sync/mutation";
 
 import { Effect, Schema } from "effect";
 
-import { maxMapNameLength, maxRadarNameLength, maxRadarsPerMap } from "@cs-grenade/contracts/maps";
+import {
+  maxMapNameLength,
+  maxRadarNameLength,
+  maxRadarsPerMap,
+  RadarId,
+} from "@cs-grenade/contracts/maps";
 
 import { MediaChoice, mediaIdOf } from "@/features/media/media-choice";
 
 const chosen = (message: string) =>
-  Schema.NullOr(MediaChoice).check(
-    Schema.makeFilter((image: MediaChoice | null) => image !== null || message),
+  Schema.NullOr(Schema.toType(MediaChoice)).pipe(
+    Schema.refine((image): image is MediaChoice => image !== null, { message }),
   );
 
 const nameOf = (what: string, maxLength: number) =>
@@ -21,11 +28,11 @@ const nameOf = (what: string, maxLength: number) =>
   );
 
 const RadarFields = Schema.Struct({
-  id: Schema.String,
+  id: RadarId,
   name: nameOf("Radar", maxRadarNameLength),
   image: chosen("Choose the Radar's image."),
 });
-export type RadarFields = typeof RadarFields.Type;
+export type RadarFields = typeof RadarFields.Encoded;
 
 export const MapFields = Schema.Struct({
   name: nameOf("Map", maxMapNameLength),
@@ -42,10 +49,10 @@ export const MapFields = Schema.Struct({
     }),
   ),
 });
-export type MapFields = typeof MapFields.Type;
+export type MapFields = typeof MapFields.Encoded;
 
 export const newRadar = (name: string): RadarFields => ({
-  id: crypto.randomUUID(),
+  id: RadarId.make(crypto.randomUUID()),
   name,
   image: null,
 });
@@ -66,19 +73,24 @@ export const mapFieldsOf = (map: Map & { readonly radars: ReadonlyArray<Radar> }
   })),
 });
 
-const requiredMediaIdOf = (image: MediaChoice | null, kind: MediaKind) =>
-  image === null
-    ? Effect.die(new Error("The form was saved without an image"))
-    : mediaIdOf(image, kind);
+export interface SavedMap {
+  readonly name: string;
+  readonly logoMediaId: MediaId;
+  readonly radars: ReadonlyArray<RadarDraft>;
+}
 
-export const uploadMapImages = Effect.fn("uploadMapImages")(function* (fields: MapFields) {
+export const saveMap = Effect.fn("Map.save")(function* (
+  fields: MapFields,
+  submit: (map: SavedMap) => Mutation,
+) {
+  const map = yield* Schema.decodeEffect(MapFields)(fields);
   const [logoMediaId, radars] = yield* Effect.all(
     [
-      requiredMediaIdOf(fields.logo, "mapLogo"),
+      mediaIdOf(map.logo, "mapLogo"),
       Effect.forEach(
-        fields.radars,
+        map.radars,
         (radar) =>
-          Effect.map(requiredMediaIdOf(radar.image, "radar"), (imageMediaId) => ({
+          Effect.map(mediaIdOf(radar.image, "radar"), (imageMediaId) => ({
             id: radar.id,
             name: radar.name.trim(),
             imageMediaId,
@@ -88,5 +100,5 @@ export const uploadMapImages = Effect.fn("uploadMapImages")(function* (fields: M
     ],
     { concurrency: 2 },
   );
-  return { name: fields.name.trim(), logoMediaId, radars };
+  yield* submit({ name: map.name.trim(), logoMediaId, radars });
 });

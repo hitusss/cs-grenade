@@ -1,5 +1,3 @@
-import type { ServerOutcome } from "@/features/sync/use-mutate";
-
 import { Effect } from "effect";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
@@ -7,12 +5,14 @@ import { page } from "vite-plus/test/browser";
 
 import { MediaId } from "@cs-grenade/contracts/media";
 
-import { emptyMapFields, type MapFields } from "@/features/maps/map-form";
-import { MapFormDialog, type SavedMap } from "@/features/maps/map-form-dialog";
+import { emptyMapFields, saveMap, type MapFields, type SavedMap } from "@/features/maps/map-form";
+import { MapFormDialog } from "@/features/maps/map-form-dialog";
+import { picked } from "@/features/media/media-choice";
+import { uploadMedia } from "@/features/media/upload-media";
+import { MutationServerError, type Mutation } from "@/features/sync/mutation";
+import { runtime } from "@/lib/api";
 
 import "@/styles.css";
-
-const accepted = { refused: undefined } as ServerOutcome;
 
 const conversions: Array<(bytes: Uint8Array) => void> = [];
 
@@ -24,8 +24,9 @@ vi.mock("@/features/media/convert-to-webp", async (original) => ({
 
 vi.mock("@/features/media/upload-media", async (original) => ({
   ...(await original<typeof import("@/features/media/upload-media")>()),
-  uploadMedia: (_kind: string, bytes: Uint8Array) =>
+  uploadMedia: vi.fn((_kind: string, bytes: Uint8Array) =>
     Effect.succeed(`00000000-0000-4000-8000-${String(bytes.byteLength).padStart(12, "0")}`),
+  ),
 }));
 
 const container = document.body.appendChild(document.createElement("div"));
@@ -49,7 +50,10 @@ const savedMap = (): MapFields => ({
   ],
 });
 
-const openDialog = async (initial: () => MapFields, onSave = vi.fn(async () => accepted)) => {
+const openDialog = async (
+  initial: () => MapFields,
+  onSave = vi.fn((_map: SavedMap): Mutation => Effect.void),
+) => {
   root.render(
     <MapFormDialog
       title="Edit Nuke"
@@ -63,6 +67,28 @@ const openDialog = async (initial: () => MapFields, onSave = vi.fn(async () => a
   await page.getByRole("button", { name: "Edit Map" }).click();
   return onSave;
 };
+
+test("a missing Radar image fails before uploading the logo", async () => {
+  vi.mocked(uploadMedia).mockClear();
+  const submit = vi.fn(() => Effect.void);
+  const fields = { ...emptyMapFields(), name: "Nuke", logo: picked(new Uint8Array(8)) };
+  const failure = await runtime.runPromise(Effect.flip(saveMap(fields, submit)));
+  expect(failure._tag).toBe("SchemaError");
+  expect(uploadMedia).not.toHaveBeenCalled();
+  expect(submit).not.toHaveBeenCalled();
+});
+
+test("server refusal leaves the Map dialog open for correction", async () => {
+  const submit = await openDialog(savedMap);
+  submit.mockReturnValueOnce(
+    Effect.fail(new MutationServerError({ message: "Name taken", cause: null })),
+  );
+  const save = page.getByRole("button", { name: "Save changes" });
+  await save.click();
+  await expect.element(page.getByText("Name taken")).toBeVisible();
+  await save.click();
+  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+});
 
 const pickImage = (label: string) =>
   page.getByLabelText(label).upload(new File(["image"], "radar.png", { type: "image/png" }));
@@ -83,8 +109,8 @@ test("saving waits for an image that's still converting, instead of saving the o
   conversions[0]!(new Uint8Array(42));
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect.poll(() => onSave.mock.calls.length).toBe(1);
-  const [saved] = onSave.mock.calls[0] as unknown as [SavedMap];
-  expect(saved.radars.map((radar) => radar.imageMediaId.slice(-2))).toEqual(["42", "03"]);
+  const saved = onSave.mock.calls[0]?.[0];
+  expect(saved?.radars.map((radar) => radar.imageMediaId.slice(-2))).toEqual(["42", "03"]);
 });
 
 test("an image finishing after its Radar was removed lands nowhere", async () => {
@@ -98,8 +124,8 @@ test("an image finishing after its Radar was removed lands nowhere", async () =>
   await expect.element(save).toBeEnabled();
   await save.click();
   await expect.poll(() => onSave.mock.calls.length).toBe(1);
-  const [saved] = onSave.mock.calls[0] as unknown as [SavedMap];
-  expect(saved.radars).toEqual([{ id: "lower", name: "Lower", imageMediaId: stored(3).mediaId }]);
+  const saved = onSave.mock.calls[0]?.[0];
+  expect(saved?.radars).toEqual([{ id: "lower", name: "Lower", imageMediaId: stored(3).mediaId }]);
 });
 
 test("previews of picked images are released when replaced, removed or the dialog closes", async () => {

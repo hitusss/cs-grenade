@@ -1,7 +1,7 @@
 import { Config, Effect } from "effect";
 
 import { operations } from "@/telemetry-names";
-import { SyncError } from "./handlers.ts";
+import { SyncError } from "./zero-adapter.ts";
 
 const connectPath = /^\/api\/sync\/v\d+\/connect$/;
 
@@ -25,7 +25,7 @@ const forward = Effect.fn(operations.forward)(function* (
   if (traceparent) headers.set("traceparent", traceparent);
   return yield* Effect.tryPromise({
     try: (signal) => zeroCache.getByName("primary").fetch(request, { headers, signal }),
-    catch: (cause) => new SyncError({ cause }),
+    catch: (cause) => new SyncError({ operation: operations.forward, cause }),
   });
 });
 

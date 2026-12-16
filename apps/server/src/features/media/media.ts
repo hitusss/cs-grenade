@@ -1,3 +1,5 @@
+import type { UserId } from "@cs-grenade/contracts/auth";
+
 import { Effect, Option } from "effect";
 
 import {
@@ -18,7 +20,7 @@ import { MediaRecords } from "./media-records.ts";
 import { MediaStore, mediaKey } from "./media-store.ts";
 
 export const uploadMedia = Effect.fn(operations.upload)(function* (
-  userID: string,
+  userID: UserId,
   kind: MediaKind,
   bytes: Uint8Array,
 ) {
@@ -45,7 +47,7 @@ export const uploadMedia = Effect.fn(operations.upload)(function* (
 });
 
 export const visibleMedia = Effect.fn(operations.visibleMedia)(function* (
-  userID: string,
+  userID: UserId,
   id: MediaId,
 ) {
   const record = yield* (yield* MediaRecords).find(id);

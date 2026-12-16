@@ -1,7 +1,7 @@
 import type { ZeroCache, ZeroCacheBindings } from "@/features/sync/zero-cache";
 
 import { ConfigProvider, Context, Effect } from "effect";
-import { HttpMiddleware, HttpRouter } from "effect/http";
+import { HttpMiddleware, HttpRouter, HttpServerResponse } from "effect/http";
 
 import { requestFields, runRequest, runWorker, traceparent } from "@cs-grenade/observability";
 
@@ -9,6 +9,7 @@ import { scheduledCleanup } from "@/features/media/clean-up";
 import { MediaStore, mediaStoreFromBucket } from "@/features/media/media-store";
 import { routeToZeroCache } from "@/features/sync/zero-route";
 import { ServerRoutes } from "@/http/router";
+import { unavailableResponse } from "@/http/unavailable";
 import { requestConfig, type ConfigBindings } from "./config.ts";
 import { telemetry } from "./observability.ts";
 
@@ -39,6 +40,11 @@ export default {
             Effect.provideService(
               ConfigProvider.ConfigProvider,
               ConfigProvider.fromUnknown({ APP_ORIGIN: env.APP_ORIGIN }),
+            ),
+            Effect.catchTag(["ConfigError", "SyncError"], (failure) =>
+              Effect.map(unavailableResponse(failure), (response) =>
+                HttpServerResponse.toWeb(response),
+              ),
             ),
           );
         }

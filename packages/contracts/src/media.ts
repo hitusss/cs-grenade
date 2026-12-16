@@ -1,7 +1,7 @@
 import type { Permission } from "./access.ts";
 
 import { Option, Schema } from "effect";
-import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
+import { HttpApiEndpoint, HttpApiError, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 
 export const MediaId = Schema.String.check(Schema.isUUID(4)).pipe(Schema.brand("MediaId"));
 export type MediaId = typeof MediaId.Type;
@@ -97,7 +97,7 @@ export const storedTypeOf = (bytes: Uint8Array): Option.Option<StoredType> =>
   );
 
 export const UploadedMedia = Schema.Struct({ id: MediaId });
-export type UploadedMedia = typeof UploadedMedia.Type;
+export interface UploadedMedia extends Schema.Schema.Type<typeof UploadedMedia> {}
 
 export class SignInRequired extends Schema.TaggedError<
   SignInRequired,
@@ -132,13 +132,19 @@ export const Media = HttpApiGroup.make("media")
       query: { kind: MediaKind },
       payload: Bytes,
       success: UploadedMedia,
-      error: [SignInRequired, UploadNotAllowed, MediaTooLarge, UnsupportedMediaType],
+      error: [
+        SignInRequired,
+        UploadNotAllowed,
+        MediaTooLarge,
+        UnsupportedMediaType,
+        HttpApiError.ServiceUnavailableNoContent,
+      ],
     }),
   )
   .add(
     HttpApiEndpoint.get("download", "/media/:mediaId", {
       params: { mediaId: Schema.String },
       success: Bytes,
-      error: [SignInRequired, MediaNotFound],
+      error: [SignInRequired, MediaNotFound, HttpApiError.ServiceUnavailableNoContent],
     }),
   );

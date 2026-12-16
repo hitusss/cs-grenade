@@ -19,6 +19,7 @@ export const operations = {
   record: "MediaRecords.record",
   find: "MediaRecords.find",
   forgetUnused: "MediaRecords.forgetUnused",
+  acknowledgeDeletion: "MediaRecords.acknowledgeDeletion",
 } as const;
 
 export const messages = {

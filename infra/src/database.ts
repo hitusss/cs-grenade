@@ -15,8 +15,7 @@ const neonRegion = "aws-eu-central-1";
 
 const Postgres = Effect.gen(function* () {
   if (yield* isLocalRun) {
-    // A Stack may fail only with `ConfigError`.
-    return yield* LocalDatabase(yield* Effect.orDie(migrationHashes));
+    return yield* LocalDatabase(yield* migrationHashes);
   }
 
   const { stage } = yield* Alchemy.Stack;

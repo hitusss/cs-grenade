@@ -1,6 +1,9 @@
+import { ManagedRuntime } from "effect";
 import { expect, test } from "vite-plus/test";
 
-test("the API client can be imported where there is no window, such as during server rendering", async () => {
+import { runtime } from "@/lib/api";
+
+test("the API client can be imported during server rendering without a window", () => {
   expect(globalThis).not.toHaveProperty("window");
-  await expect(import("@/lib/api")).resolves.toHaveProperty("runtime");
+  expect(ManagedRuntime.isManagedRuntime(runtime)).toBe(true);
 });

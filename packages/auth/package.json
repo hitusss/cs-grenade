@@ -21,6 +21,7 @@
   },
   "devDependencies": {
     "@better-auth/core": "1.7.30",
+    "@effect/vitest": "catalog:",
     "@electric-sql/pglite": "catalog:",
     "@types/node": "catalog:",
     "pg": "catalog:",

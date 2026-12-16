@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
+import { HttpApiEndpoint, HttpApiError, HttpApiGroup } from "effect/http-api";
 
 export const inviteIdBytes = 16;
 const inviteIdMinLength = Math.ceil((inviteIdBytes * 8) / 6);
@@ -31,7 +31,7 @@ export const inviteExpiresAt = (lifetime: InviteLifetime, now: number): number |
 export const InvitePreview = Schema.Struct({
   expiresAt: Schema.NullOr(Schema.DateTimeUtcFromMillis),
 });
-export type InvitePreview = typeof InvitePreview.Type;
+export interface InvitePreview extends Schema.Schema.Type<typeof InvitePreview> {}
 
 export class InviteNotFound extends Schema.TaggedError<
   InviteNotFound,
@@ -42,6 +42,6 @@ export const Invites = HttpApiGroup.make("invites").add(
   HttpApiEndpoint.get("preview", "/invites/:inviteId", {
     params: { inviteId: Schema.String },
     success: InvitePreview,
-    error: InviteNotFound,
+    error: [InviteNotFound, HttpApiError.ServiceUnavailableNoContent],
   }),
 );

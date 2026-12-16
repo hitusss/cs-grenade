@@ -36,7 +36,7 @@ test("page exit flushes a bounded anonymous batch without conversion inputs or e
     const image = new File(["private-canary"], "private-canary.jpg");
     await Effect.runPromiseExit(convertToWebp(image, "radar"));
     for (let i = 0; i < 20; i++) recordBrowserEvent({ type: "connection", state: "connected" });
-    window.dispatchEvent(new PageTransitionEvent("pagehide"));
+    window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
     expect(send).toHaveBeenCalledTimes(1);
     expect(send).toHaveBeenCalledWith(
       "/api/telemetry/browser",
@@ -47,6 +47,11 @@ test("page exit flushes a bounded anonymous batch without conversion inputs or e
     expect(body).not.toContain("private-canary");
     expect(body).toContain('"outcome":"failure"');
     expect(body.match(/"type":/g)).toHaveLength(16);
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+    recordBrowserEvent({ type: "exception", kind: "react" });
+    window.dispatchEvent(new PageTransitionEvent("pagehide"));
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.calls[1]?.[1]?.body).toContain('"kind":"react"');
   } finally {
     send.mockRestore();
   }

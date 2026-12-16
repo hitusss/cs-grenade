@@ -158,43 +158,52 @@ describe("redeeming Invites", () => {
     }
   };
 
+  test("a malformed Invite ID is refused before signup", async () => {
+    const redirect = await joinAs("malformed", inviteOf("too-short"));
+    expect(redirect.searchParams.get("error")).toBe("INVITE_INVALID");
+    expect(await rows(`select id from "user" where name = 'malformed'`)).toEqual([]);
+  });
+
   test("a failed account insert leaves the Invite usable", async () => {
-    await createInvite("survives-failed-insert", await ownerId(), []);
+    await createInvite("survives-failed-insert", await ownerId(), ["players"]);
     await failAccountInsertFor("unlucky");
     const redirect = await joinAs("unlucky", inviteOf("survives-failed-insert"));
     expect(redirect.searchParams.get("error")).toBe("unable_to_create_user");
     expect(await rows(`select id from invite where id = 'survives-failed-insert'`)).toHaveLength(1);
+    expect(
+      await rows(`select role_id from invite_role where invite_id = 'survives-failed-insert'`),
+    ).toEqual([{ role_id: "players" }]);
     expect(await rows(`select id from "user" where name = 'unlucky'`)).toEqual([]);
   });
 
   test("an Invite admits once and grants its Roles", async () => {
-    await createInvite("from-mod", "mod", ["players"]);
-    expect((await joinAs("pat", inviteOf("from-mod"))).pathname).toBe("/");
+    await createInvite("single-use-invite-from-mod", "mod", ["players"]);
+    expect((await joinAs("pat", inviteOf("single-use-invite-from-mod"))).pathname).toBe("/");
     expect(
       await rows(`select mr.role_id from member_role mr join "user" u on u.id = mr.user_id
         where u.name = 'pat'`),
     ).toEqual([{ role_id: "players" }]);
-    const again = await joinAs("sam", inviteOf("from-mod"));
+    const again = await joinAs("sam", inviteOf("single-use-invite-from-mod"));
     expect(again.searchParams.get("error")).toBe("INVITE_INVALID");
   });
 
   test("removing a Member deletes their Invites", async () => {
     await client.exec(`insert into "user" (id, name, email) values ('gone', 'Gone', 'gone@test');
       insert into member_role (user_id, role_id) values ('gone', 'mods')`);
-    await createInvite("from-removed", "gone", []);
+    await createInvite("invite-from-removed-member", "gone", []);
     await client.exec(`delete from "user" where id = 'gone'`);
-    const redirect = await joinAs("late", inviteOf("from-removed"));
+    const redirect = await joinAs("late", inviteOf("invite-from-removed-member"));
     expect(redirect.searchParams.get("error")).toBe("INVITE_INVALID");
   });
 
   test("an Invite stops working once its creator could no longer create it", async () => {
-    await createInvite("before-demotion", "mod", ["players"]);
+    await createInvite("invite-before-demotion", "mod", ["players"]);
     await client.exec(
       `delete from role_permission where role_id = 'mods' and permission = 'member.update'`,
     );
-    const redirect = await joinAs("hopeful", inviteOf("before-demotion"));
+    const redirect = await joinAs("hopeful", inviteOf("invite-before-demotion"));
     expect(redirect.searchParams.get("error")).toBe("INVITE_INVALID");
-    expect(await rows(`select id from invite where id = 'before-demotion'`)).toHaveLength(1);
+    expect(await rows(`select id from invite where id = 'invite-before-demotion'`)).toHaveLength(1);
     expect(await rows(`select id from "user" where name = 'hopeful'`)).toEqual([]);
   });
 });

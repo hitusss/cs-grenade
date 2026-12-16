@@ -3,6 +3,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { ConfigProvider, Effect, Layer, Metric, Option } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 
+import { UserId } from "@cs-grenade/contracts/auth";
 import { Database } from "@cs-grenade/db";
 import { relations } from "@cs-grenade/db/relations";
 import { resolveAccess } from "@cs-grenade/sync";
@@ -35,7 +36,7 @@ const signedInAs = (userID: Option.Option<string>) =>
     Auth,
     Auth.of({
       handler: () => Promise.reject(new Error("Not used by the sync endpoints")),
-      userID: () => Effect.succeed(userID),
+      userID: () => Effect.succeed(Option.map(userID, (id) => UserId.make(id))),
     }),
   );
 

@@ -1,7 +1,9 @@
 import { useQuery } from "@rocicorp/zero/react";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { Effect } from "effect";
 import { MapIcon, PlusIcon } from "lucide-react";
 
+import { MapId } from "@cs-grenade/contracts/maps";
 import { can, mutators, queries } from "@cs-grenade/sync";
 
 import { Button } from "@/components/ui/button";
@@ -50,13 +52,15 @@ export function MapsPage() {
               </Button>
             }
             initial={emptyMapFields}
-            onSave={async (map) => {
-              const id = crypto.randomUUID();
-              const saved = await mutateConfirmed(mutators.maps.create({ id, ...map }));
-              if (saved.refused === undefined) {
-                void navigate({ to: "/maps/$mapId", params: { mapId: id } });
-              }
-              return saved;
+            onSave={(map) => {
+              const id = MapId.make(crypto.randomUUID());
+              return mutateConfirmed(mutators.maps.create({ id, ...map })).pipe(
+                Effect.tap(() =>
+                  Effect.sync(() => {
+                    void navigate({ to: "/maps/$mapId", params: { mapId: id } });
+                  }),
+                ),
+              );
             }}
           />
         )}

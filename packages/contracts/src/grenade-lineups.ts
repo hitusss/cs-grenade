@@ -59,13 +59,16 @@ export const AirTime = Schema.Finite.check(
   Schema.isLessThanOrEqualTo(maxAirTime),
 );
 
+export const GrenadeLineupId = Schema.NonEmptyString.pipe(Schema.brand("GrenadeLineupId"));
+export type GrenadeLineupId = typeof GrenadeLineupId.Type;
+
 export const LandingSpotId = Schema.String.check(Schema.isNonEmpty()).pipe(
   Schema.brand("LandingSpotId"),
 );
 export type LandingSpotId = typeof LandingSpotId.Type;
 
 export const ThrowPosition = Schema.Struct({ radarId: RadarId, ...RadarPoint.fields });
-export type ThrowPosition = typeof ThrowPosition.Type;
+export interface ThrowPosition extends Schema.Schema.Type<typeof ThrowPosition> {}
 
 export const LandingSpotChoice = Schema.TaggedUnion({
   Existing: { id: LandingSpotId },
@@ -95,6 +98,8 @@ export const GrenadeLineupMedia = Schema.Struct({
   ),
 );
 
+export interface GrenadeLineupMedia extends Schema.Schema.Type<typeof GrenadeLineupMedia> {}
+
 export const GrenadeLineupDraft = Schema.Struct({
   landingSpot: LandingSpotChoice,
   name: GrenadeLineupName,
@@ -109,4 +114,4 @@ export const GrenadeLineupDraft = Schema.Struct({
   description: Schema.NullOr(GrenadeLineupDescription),
   media: GrenadeLineupMedia,
 }).check(describesOtherMovement);
-export type GrenadeLineupDraft = typeof GrenadeLineupDraft.Type;
+export interface GrenadeLineupDraft extends Schema.Schema.Type<typeof GrenadeLineupDraft> {}

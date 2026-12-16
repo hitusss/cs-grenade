@@ -1,6 +1,58 @@
+import { it } from "@effect/vitest";
+import { Effect } from "effect";
+import { TestClock } from "effect/testing";
 import { expect, test, vi } from "vite-plus/test";
 
+import { makeBrowserBatcher } from "@/features/observability/batching";
 import { collectBrowserTelemetry } from "@/features/observability/collect";
+
+it.effect(
+  "batches from the first event, drops overflow, and resets the deadline after a page flush",
+  () =>
+    Effect.gen(function* () {
+      const sent: unknown[] = [];
+      const batch = yield* makeBrowserBatcher((events) =>
+        Effect.sync(() => {
+          sent.push(events);
+        }),
+      );
+      const first = { type: "CLS", value: 1 } as const;
+      const next = { type: "INP", value: 2 } as const;
+      batch.record(first);
+      yield* TestClock.adjust("9 seconds");
+      for (let i = 0; i < 20; i++) batch.record(next);
+      expect(sent).toEqual([]);
+      yield* TestClock.adjust("1 second");
+      expect(sent).toEqual([[first, ...Array.from({ length: 15 }, () => next)]]);
+      batch.record(first);
+      yield* TestClock.adjust("5 seconds");
+      batch.flush();
+      batch.flush();
+      expect(sent.slice(1)).toEqual([[first]]);
+      batch.record(next);
+      yield* TestClock.adjust("9 seconds");
+      expect(sent).toHaveLength(2);
+      yield* TestClock.adjust("1 second");
+      expect(sent.slice(2)).toEqual([[next]]);
+    }),
+);
+
+it.effect("closing the scope cancels pending delivery and stops accepting events", () =>
+  Effect.gen(function* () {
+    const send = vi.fn(() => Effect.void);
+    const batch = yield* Effect.scoped(
+      Effect.gen(function* () {
+        const session = yield* makeBrowserBatcher(send);
+        session.record({ type: "CLS", value: 1 });
+        return session;
+      }),
+    );
+    batch.record({ type: "CLS", value: 2 });
+    batch.flush();
+    yield* TestClock.adjust("10 seconds");
+    expect(send).not.toHaveBeenCalled();
+  }),
+);
 
 const origin = "https://web.test";
 const dataset = { name: "test", url: "https://edge.test" };

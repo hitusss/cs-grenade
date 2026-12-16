@@ -1,6 +1,8 @@
-import type { SyncMutate } from "@/features/sync/use-mutate";
+import type { InviteId } from "@cs-grenade/contracts/invites";
+import type { useMutate } from "@/features/sync/use-mutate";
 
 import { useQuery } from "@rocicorp/zero/react";
+import { Data, Effect } from "effect";
 import { PlusIcon } from "lucide-react";
 import { useId, useState } from "react";
 
@@ -44,13 +46,34 @@ const lifetimeLabels: Record<InviteLifetime, string> = {
 
 const lifetimeItems = inviteLifetimes.map((value) => ({ value, label: lifetimeLabels[value] }));
 
-export function CreateInviteDialog({ mutate }: { mutate: SyncMutate }) {
+type Submit = ReturnType<typeof useMutate>["mutateConfirmed"];
+type Creation = Data.TaggedEnum<{
+  Draft: {};
+  Pending: {};
+  Failed: { readonly message: string };
+  Created: { readonly id: InviteId };
+}>;
+const Creation = Data.taggedEnum<Creation>();
+
+const createInvite = Effect.fn("Invites.create")(function* (
+  submit: Submit,
+  lifetime: InviteLifetime,
+  roleIds: ReadonlyArray<string>,
+) {
+  const id = newInviteId();
+  yield* submit(mutators.invites.create({ id, lifetime, roleIds: [...roleIds] }));
+  return id;
+});
+
+export function CreateInviteDialog({ mutate }: { mutate: Submit }) {
   const access = useAccess();
   const [roles] = useQuery(queries.roles.list());
   const [open, setOpen] = useState(false);
   const [lifetime, setLifetime] = useState<InviteLifetime>("7d");
   const [roleIds, setRoleIds] = useState<ReadonlyArray<string>>([]);
-  const [created, setCreated] = useState<string>();
+  const [creation, setCreation] = useState<Creation>(() => Creation.Draft());
+  const created = creation._tag === "Created" ? creation.id : undefined;
+  const pending = creation._tag === "Pending";
   const expiryId = useId();
   const linkId = useId();
 
@@ -61,7 +84,7 @@ export function CreateInviteDialog({ mutate }: { mutate: SyncMutate }) {
   const resetDraft = () => {
     setLifetime("7d");
     setRoleIds([]);
-    setCreated(undefined);
+    setCreation(Creation.Draft());
   };
 
   const openFresh = (next: boolean) => {
@@ -69,10 +92,18 @@ export function CreateInviteDialog({ mutate }: { mutate: SyncMutate }) {
     setOpen(next);
   };
 
-  const create = () => {
-    const id = newInviteId();
-    mutate(mutators.invites.create({ id, lifetime, roleIds: [...roleIds] }));
-    setCreated(id);
+  const create = async () => {
+    const attempt = Creation.Pending();
+    setCreation(attempt);
+    const result = await Effect.runPromise(
+      createInvite(mutate, lifetime, roleIds).pipe(
+        Effect.match({
+          onSuccess: (id) => Creation.Created({ id }),
+          onFailure: ({ message }) => Creation.Failed({ message }),
+        }),
+      ),
+    );
+    setCreation((current) => (current === attempt ? result : current));
   };
 
   return (
@@ -94,6 +125,7 @@ export function CreateInviteDialog({ mutate }: { mutate: SyncMutate }) {
             <div className="flex flex-col gap-2">
               <Label htmlFor={expiryId}>Expire after</Label>
               <Select
+                disabled={pending}
                 items={lifetimeItems}
                 value={lifetime}
                 onValueChange={(value) => {
@@ -118,6 +150,7 @@ export function CreateInviteDialog({ mutate }: { mutate: SyncMutate }) {
                 {grantable.map((role) => (
                   <label key={role.id} className="flex items-center gap-2 text-sm">
                     <Checkbox
+                      disabled={pending}
                       checked={roleIds.includes(role.id)}
                       onCheckedChange={(checked) =>
                         setRoleIds((current) =>
@@ -148,9 +181,16 @@ export function CreateInviteDialog({ mutate }: { mutate: SyncMutate }) {
             </div>
           </div>
         )}
+        {creation._tag === "Failed" && (
+          <p role="alert" className="text-sm text-destructive">
+            {creation.message}
+          </p>
+        )}
         <DialogFooter>
           {created === undefined ? (
-            <Button onClick={create}>Create Invite</Button>
+            <Button disabled={pending} onClick={create}>
+              {pending ? "Creating…" : "Create Invite"}
+            </Button>
           ) : (
             <Button variant="outline" onClick={() => setOpen(false)}>
               Done

@@ -50,6 +50,7 @@
     "web-vitals": "catalog:"
   },
   "devDependencies": {
+    "@effect/vitest": "catalog:",
     "@playwright/test": "catalog:",
     "@tanstack/devtools-vite": "0.8.7",
     "@types/leaflet": "catalog:",

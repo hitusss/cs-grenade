@@ -1,4 +1,4 @@
-export { Admission, AdmissionError, admissionErrors, AdmissionState } from "./auth.ts";
+export { Admission, AdmissionError, admissionErrors, AdmissionState, UserId } from "./auth.ts";
 export {
   everyoneRoleId,
   everyoneRoleName,
@@ -14,6 +14,7 @@ export {
   Grenade,
   GrenadeLineupDescription,
   GrenadeLineupDraft,
+  GrenadeLineupId,
   GrenadeLineupMedia,
   GrenadeLineupName,
   grenades,
@@ -48,6 +49,7 @@ export {
   Invites,
 } from "./invites.ts";
 export {
+  MapId,
   MapName,
   maxMapNameLength,
   maxRadarNameLength,

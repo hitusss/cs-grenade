@@ -1,6 +1,7 @@
 import { useQuery } from "@rocicorp/zero/react";
 import { PlusIcon } from "lucide-react";
 
+import { RoleId } from "@cs-grenade/contracts/access";
 import { can, canEditRole, mutators, queries } from "@cs-grenade/sync";
 
 import { Button } from "@/components/ui/button";
@@ -23,7 +24,7 @@ export function RolesPage({
   const selected = roles.find((role) => role.id === selectedId) ?? roles[0];
 
   const createRole = () => {
-    const id = crypto.randomUUID();
+    const id = RoleId.make(crypto.randomUUID());
     mutate(mutators.roles.create({ id, name: "new role" }));
     onSelect(id);
   };

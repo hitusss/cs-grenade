@@ -1,9 +1,10 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Clock, Effect, Layer, Option } from "effect";
+import { Clock, Effect, Fiber, Layer, Option } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { TestClock } from "effect/testing";
 
-import { mediaKindRules, type MediaKind } from "@cs-grenade/contracts/media";
+import { UserId } from "@cs-grenade/contracts/auth";
+import { mediaKindRules, type MediaId, type MediaKind } from "@cs-grenade/contracts/media";
 import { resolveAccess, type RoleGrant } from "@cs-grenade/sync";
 
 import { MemberAccess } from "@/features/access/member-access";
@@ -11,13 +12,15 @@ import { Auth } from "@/features/auth/auth";
 import { servedRange } from "@/features/media/byte-range";
 import { cleanUpUnusedMedia } from "@/features/media/clean-up";
 import { download, upload } from "@/features/media/handlers";
-import { MediaRecords, type MediaRecord } from "@/features/media/media-records";
+import { MediaRecords, MediaRecordsError, type MediaRecord } from "@/features/media/media-records";
 import {
   MediaStore,
+  MediaStoreError,
   mediaKey,
   RangeNotSatisfiable,
   type MediaStoreService,
 } from "@/features/media/media-store";
+import { operations } from "@/telemetry-names";
 
 const webp = (size = 64) => {
   const bytes = new Uint8Array(size);
@@ -42,7 +45,8 @@ const requestFor = (range: string) =>
 
 const memoryMedia = () => {
   const files = new Map<string, { bytes: Uint8Array; contentType: string }>();
-  const rows = new Map<string, MediaRecord & { readonly createdAt: number }>();
+  const pending = new Set<MediaId>();
+  const rows = new Map<MediaId, MediaRecord & { readonly createdAt: number }>();
   const store: MediaStoreService = {
     put: (key, bytes, contentType) =>
       Effect.sync(() => void files.set(key, { bytes, contentType })),
@@ -91,13 +95,17 @@ const memoryMedia = () => {
       Effect.sync(() => {
         const ids = [...rows.values()]
           .filter((row) => !row.attached && row.createdAt < before.getTime())
-          .slice(0, limit)
+          .slice(0, Math.max(0, limit - pending.size))
           .map((row) => row.id);
-        ids.forEach((id) => rows.delete(id));
-        return ids;
+        for (const id of ids) {
+          rows.delete(id);
+          pending.add(id);
+        }
+        return [...pending].slice(0, limit);
       }),
+    acknowledgeDeletion: (ids) => Effect.sync(() => ids.filter((id) => pending.delete(id)).length),
   });
-  const attach = (id: string) => {
+  const attach = (id: MediaId) => {
     const row = rows.get(id);
     if (!row) throw new Error(`Unknown media: ${id}`);
     rows.set(id, {
@@ -108,7 +116,15 @@ const memoryMedia = () => {
       attached: true,
     });
   };
-  return { files, rows, attach, layer: Layer.succeed(MediaRecords, records), store };
+  return {
+    files,
+    rows,
+    attach,
+    pending,
+    records,
+    layer: Layer.succeed(MediaRecords, records),
+    store,
+  };
 };
 
 type MemoryMedia = ReturnType<typeof memoryMedia>;
@@ -119,7 +135,8 @@ const as = (userID: string | undefined, roles: ReadonlyArray<RoleGrant>, media: 
       Auth,
       Auth.of({
         handler: () => Promise.reject(new Error("Not used by media")),
-        userID: () => Effect.succeed(Option.fromNullishOr(userID)),
+        userID: () =>
+          Effect.succeed(Option.map(Option.fromNullishOr(userID), (id) => UserId.make(id))),
       }),
     ),
     Layer.succeed(
@@ -402,26 +419,88 @@ describe("cleaning up media", () => {
     }),
   );
 
-  it.effect("forgets an upload before deleting its file, so a Map can't use a deleted file", () =>
+  const expiredUpload = Effect.gen(function* () {
+    const media = memoryMedia();
+    const id = yield* uploaded(media);
+    yield* TestClock.adjust("2 days");
+    return { media, id };
+  });
+
+  it.effect(
+    "keeps failed deletions pending and unattachable, without retrying permanent failures",
+    () =>
+      Effect.gen(function* () {
+        const { media, id } = yield* expiredUpload;
+        let attempts = 0;
+        const failure = new MediaStoreError({
+          operation: operations.delete,
+          cause: { status: 403 },
+        });
+        const error = yield* cleanUp({
+          ...media,
+          store: {
+            ...media.store,
+            delete: () =>
+              Effect.suspend(() => {
+                attempts++;
+                expect(media.rows.has(id)).toBe(false);
+                expect(media.pending.has(id)).toBe(true);
+                return Effect.fail(failure);
+              }),
+          },
+        }).pipe(Effect.flip);
+        expect(error).toBe(failure);
+        expect(attempts).toBe(1);
+        expect(() => media.attach(id)).toThrow("Unknown media");
+        expect(media.files.has(mediaKey(id))).toBe(true);
+        expect(yield* cleanUp(media)).toBe(1);
+        expect(media.pending.size).toBe(0);
+        expect(media.files.size).toBe(0);
+      }),
+  );
+
+  it.effect("bounds transient retries and resumes the same batch on a later run", () =>
     Effect.gen(function* () {
-      const media = memoryMedia();
-      const id = yield* uploaded(media);
-      yield* TestClock.adjust("2 days");
-      const recordedWhenDeleted: Array<boolean> = [];
-      const exit = yield* cleanUpUnusedMedia().pipe(
-        Effect.provide(media.layer),
-        Effect.provideService(MediaStore, {
+      const { media, id } = yield* expiredUpload;
+      const attempts: Array<ReadonlyArray<string>> = [];
+      const failure = new MediaStoreError({ operation: operations.delete, cause: { status: 503 } });
+      const run = yield* cleanUp({
+        ...media,
+        store: {
           ...media.store,
-          delete: () =>
+          delete: (keys) =>
             Effect.suspend(() => {
-              recordedWhenDeleted.push(media.rows.has(id));
-              return Effect.die(new Error("R2 is down"));
+              attempts.push(keys);
+              return Effect.fail(failure);
             }),
-        }),
-        Effect.exit,
-      );
-      expect(exit._tag).toBe("Failure");
-      expect(recordedWhenDeleted).toEqual([false]);
+        },
+      }).pipe(Effect.flip, Effect.forkScoped);
+      yield* TestClock.adjust("1 second");
+      expect(yield* Fiber.join(run)).toBe(failure);
+      expect(attempts).toEqual(Array(4).fill([mediaKey(id)]));
+      expect([...media.pending]).toEqual([id]);
+      expect(yield* cleanUp(media)).toBe(1);
+      expect(media.files.size).toBe(0);
+    }),
+  );
+
+  it.effect("replays an idempotent deletion after a failed acknowledgement", () =>
+    Effect.gen(function* () {
+      const { media, id } = yield* expiredUpload;
+      const failure = new MediaRecordsError({
+        operation: operations.acknowledgeDeletion,
+        cause: new Error("offline"),
+      });
+      const layer = Layer.succeed(MediaRecords, {
+        ...media.records,
+        acknowledgeDeletion: () => Effect.fail(failure),
+      });
+      expect(yield* cleanUp({ ...media, layer }).pipe(Effect.flip)).toBe(failure);
+      expect(media.files.size).toBe(0);
+      expect([...media.pending]).toEqual([id]);
+      expect(yield* cleanUp(media)).toBe(1);
+      expect(yield* cleanUp(media)).toBe(0);
+      expect(media.pending.size).toBe(0);
     }),
   );
 

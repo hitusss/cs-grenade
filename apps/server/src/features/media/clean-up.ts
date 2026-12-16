@@ -1,4 +1,4 @@
-import { Clock, Duration, Effect, Exit, Layer, Metric } from "effect";
+import { Clock, Duration, Effect, Exit, Layer, Metric, Schedule } from "effect";
 
 import { Database } from "@cs-grenade/db";
 import { requestFields } from "@cs-grenade/observability";
@@ -6,7 +6,7 @@ import { requestFields } from "@cs-grenade/observability";
 import { telemetry } from "@/observability";
 import { fields, messages, metrics, operations } from "@/telemetry-names";
 import { MediaRecords } from "./media-records.ts";
-import { MediaStore, mediaKey } from "./media-store.ts";
+import { isTransientMediaStoreError, MediaStore, mediaKey } from "./media-store.ts";
 
 export const unusedMediaKeptFor = Duration.days(1);
 
@@ -20,11 +20,19 @@ export const cleanUpUnusedMedia = Effect.fn(operations.cleanup)(function* () {
   let deleted = 0;
   while (true) {
     const ids = yield* records.forgetUnused(before, batchSize);
-    yield* store.delete(ids.map(mediaKey));
-    deleted += ids.length;
+    if (ids.length === 0) break;
+    yield* store.delete(ids.map(mediaKey)).pipe(
+      Effect.retry({
+        while: isTransientMediaStoreError,
+        schedule: Schedule.exponential("100 millis"),
+        times: 3,
+      }),
+    );
+    const acknowledged = yield* records.acknowledgeDeletion(ids);
+    yield* Metric.update(deletedMedia, acknowledged);
+    deleted += acknowledged;
     if (ids.length < batchSize) break;
   }
-  yield* Metric.update(deletedMedia, deleted);
   yield* Effect.logInfo(messages.cleanedUp).pipe(
     Effect.annotateLogs({ [fields.deleted]: deleted }),
   );

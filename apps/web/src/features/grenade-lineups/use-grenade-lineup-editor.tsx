@@ -4,8 +4,10 @@ import type { GrenadeLineupFilter } from "./grenade-lineup-filter";
 import type { GrenadeLineupFields } from "./grenade-lineup-form";
 import type { RadarsUpperFloorFirst } from "@/features/maps/radar-order";
 
+import { Effect, Struct } from "effect";
 import { useState } from "react";
 
+import { GrenadeLineupId } from "@cs-grenade/contracts/grenade-lineups";
 import { mutators } from "@cs-grenade/sync";
 
 import { useMutate } from "@/features/sync/use-mutate";
@@ -43,15 +45,16 @@ export function useGrenadeLineupEditor({
   const [editing, setEditing] = useState<Editing>();
   const { mutateConfirmed } = useMutate();
 
-  const save = async (current: Editing, draft: GrenadeLineupDraft) => {
-    const id = current.mode === "edit" ? current.grenadeLineupId : crypto.randomUUID();
-    const saved = await mutateConfirmed(
-      current.mode === "edit"
-        ? mutators.grenadeLineups.update({ id, ...draft })
-        : mutators.grenadeLineups.create({ id, ...draft }),
+  const save = Effect.fn("GrenadeLineup.submit")(function* (draft: GrenadeLineupDraft) {
+    if (editing === undefined) return yield* Effect.interrupt;
+    const id =
+      editing.mode === "edit" ? editing.grenadeLineupId : GrenadeLineupId.make(crypto.randomUUID());
+    const changes = Struct.assign(draft, { id });
+    yield* mutateConfirmed(
+      editing.mode === "edit"
+        ? mutators.grenadeLineups.update(changes)
+        : mutators.grenadeLineups.create(changes),
     );
-    if (saved.refused !== undefined) return saved;
-    setEditing(undefined);
     const chosen = draft.landingSpot;
     onSaved({
       radar:
@@ -63,8 +66,7 @@ export function useGrenadeLineupEditor({
       landingSpot: chosen.id,
       grenadeLineup: id,
     });
-    return saved;
-  };
+  });
 
   const dialog = (
     <GrenadeLineupFormDialog
@@ -78,10 +80,7 @@ export function useGrenadeLineupEditor({
       initial={editing?.fields ?? emptyGrenadeLineupFields(filter)}
       radars={radars}
       landingSpots={landingSpots}
-      onSave={(draft) => {
-        if (editing === undefined) throw new Error("No Grenade Lineup is being edited");
-        return save(editing, draft);
-      }}
+      onSave={save}
     />
   );
 

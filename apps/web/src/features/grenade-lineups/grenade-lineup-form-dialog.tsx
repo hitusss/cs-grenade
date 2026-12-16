@@ -1,10 +1,9 @@
 import type { LandingSpot } from "@cs-grenade/sync";
 import type { RadarsUpperFloorFirst } from "@/features/maps/radar-order";
-import type { ServerOutcome } from "@/features/sync/use-mutate";
+import type { Mutation } from "@/features/sync/mutation";
 
 import { useForm } from "@tanstack/react-form";
-import { Cause, Exit, Option, Schema } from "effect";
-import { useState } from "react";
+import { Schema } from "effect";
 
 import {
   grenades,
@@ -41,16 +40,15 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { ImagesPicker } from "@/features/media/images-picker";
-import { uploadErrorMessage } from "@/features/media/upload-media";
 import { usePendingConversions } from "@/features/media/use-pending-conversions";
+import { useSaveForm } from "@/features/media/use-save-form";
 import { VideoPicker } from "@/features/media/video-picker";
-import { runtime } from "@/lib/api";
 import { GrenadeIcon, SideIcon } from "./grenade-icon";
 import { sideNames } from "./grenade-lineup-filter";
 import {
   describeOtherMovement,
   GrenadeLineupFields,
-  uploadGrenadeLineupMedia,
+  saveGrenadeLineup,
 } from "./grenade-lineup-form";
 import { grenadeLabels, mouseButtonLabels, movementLabels } from "./labels";
 import { MediaTab, MediaTabsList } from "./media-tabs";
@@ -77,7 +75,7 @@ export function GrenadeLineupFormDialog({
   initial: GrenadeLineupFields;
   radars: RadarsUpperFloorFirst;
   landingSpots: ReadonlyArray<LandingSpot>;
-  onSave: (grenadeLineup: GrenadeLineupDraft) => Promise<ServerOutcome>;
+  onSave: (grenadeLineup: GrenadeLineupDraft) => Mutation;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -93,7 +91,7 @@ export function GrenadeLineupFormDialog({
               radars={radars}
               landingSpots={landingSpots}
               submitLabel={submitLabel}
-              onCancel={() => onOpenChange(false)}
+              onClose={() => onOpenChange(false)}
               onSave={onSave}
             />
           )}
@@ -111,34 +109,24 @@ function GrenadeLineupForm({
   radars,
   landingSpots,
   submitLabel,
-  onCancel,
+  onClose,
   onSave,
 }: {
   initial: GrenadeLineupFields;
   radars: RadarsUpperFloorFirst;
   landingSpots: ReadonlyArray<LandingSpot>;
   submitLabel: string;
-  onCancel: () => void;
-  onSave: (grenadeLineup: GrenadeLineupDraft) => Promise<ServerOutcome>;
+  onClose: () => void;
+  onSave: (grenadeLineup: GrenadeLineupDraft) => Mutation;
 }) {
-  const [saveError, setSaveError] = useState<string>();
+  const { save, saveError } = useSaveForm("Could not upload the files. Try again.");
   const { pendingConversions, onConvertingChange } = usePendingConversions();
   const canSave = pendingConversions === 0;
   const form = useForm({
     defaultValues: initial,
     validators: { onChange: validator, onSubmit: validator },
     onSubmit: async ({ value }) => {
-      setSaveError(undefined);
-      const exit = await runtime.runPromiseExit(uploadGrenadeLineupMedia(value));
-      if (Exit.isFailure(exit)) {
-        const error = Cause.findErrorOption(exit.cause);
-        return setSaveError(
-          Option.isSome(error)
-            ? uploadErrorMessage(error.value)
-            : "Could not upload the files. Try again.",
-        );
-      }
-      setSaveError((await onSave(exit.value)).refused);
+      if (await save(saveGrenadeLineup(value, onSave))) onClose();
     },
   });
 
@@ -472,7 +460,7 @@ function GrenadeLineupForm({
           </p>
         )}
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={onCancel}>
+          <Button type="button" variant="outline" onClick={onClose}>
             Cancel
           </Button>
           <form.Subscribe selector={(state) => state.isSubmitting}>

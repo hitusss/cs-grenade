@@ -1,6 +1,7 @@
 import { Context, Effect, Exit, Layer, Metric, Option, Redacted, Schema } from "effect";
 
 import { createAuth } from "@cs-grenade/auth";
+import { UserId } from "@cs-grenade/contracts/auth";
 import { Database } from "@cs-grenade/db";
 
 import { authConfig } from "@/config";
@@ -11,6 +12,7 @@ const sessions = Metric.counter(metrics.authSessions, { incremental: true });
 export class AuthError extends Schema.TaggedError<AuthError, { readonly brand: unique symbol }>()(
   "AuthError",
   {
+    operation: Schema.String,
     cause: Schema.Defect(),
   },
 ) {}
@@ -19,7 +21,7 @@ export class Auth extends Context.Service<
   Auth,
   {
     readonly handler: (request: Request) => Promise<Response>;
-    readonly userID: (headers: Headers) => Effect.Effect<Option.Option<string>, AuthError>;
+    readonly userID: (headers: Headers) => Effect.Effect<Option.Option<UserId>, AuthError>;
   }
 >()("@cs-grenade/server/features/auth/Auth") {
   static readonly layer = Layer.effect(
@@ -43,9 +45,13 @@ export class Auth extends Context.Service<
         function* (headers: Headers) {
           const session = yield* Effect.tryPromise({
             try: () => auth.api.getSession({ headers }),
-            catch: (cause) => new AuthError({ cause }),
+            catch: (cause) => new AuthError({ operation: operations.session, cause }),
           });
-          return Option.fromNullishOr(session?.user.id);
+          if (session === null) return Option.none();
+          const id = yield* UserId.makeEffect(session.user.id).pipe(
+            Effect.mapError((cause) => new AuthError({ operation: "Auth.decodeUserId", cause })),
+          );
+          return Option.some(id);
         },
         Effect.onExit((exit) => {
           const outcome = Exit.isFailure(exit)

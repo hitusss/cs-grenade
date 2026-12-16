@@ -1,50 +1,74 @@
-import { Clock, Effect, Exit, Fiber, Metric } from "effect";
+import { Clock, Deferred, Effect, Exit, Metric } from "effect";
 
 import { readinessDuration } from "@/operation-telemetry";
 import { fields } from "@/telemetry-names";
 
 export const waitSpan = "ZeroCache.waitUntilListening";
 
+export type RunShared = (work: Effect.Effect<void>) => void;
+
 export class Readiness<E> {
   private generation = 0;
-  private state: Fiber.Fiber<void, E> | "ready" | undefined;
+  private state:
+    | { result: Deferred.Deferred<void, E>; cancel: Deferred.Deferred<never> }
+    | "ready"
+    | undefined;
+
+  private readonly runShared: RunShared;
+
+  constructor(runShared: RunShared) {
+    this.runShared = runShared;
+  }
 
   reset() {
     const previous = this.state;
     this.generation++;
     this.state = undefined;
-    if (previous && previous !== "ready") previous.interruptUnsafe();
+    if (previous && previous !== "ready") Deferred.doneUnsafe(previous.cancel, Effect.interrupt);
   }
 
-  wait(probe: () => Effect.Effect<void, E>) {
-    return Effect.suspend(() => {
-      if (this.state === "ready") return Effect.void;
-      return Effect.gen({ self: this }, function* () {
-        const start = yield* Clock.currentTimeMillis;
-        while (this.state !== "ready") {
-          const generation = this.generation;
-          const pending = this.state ?? this.start(probe());
-          const exit = yield* Fiber.await(pending);
-          if (generation === this.generation) {
-            const elapsed = (yield* Clock.currentTimeMillis) - start;
-            const outcome = Exit.isSuccess(exit) ? "success" : "failure";
-            yield* Metric.update(
-              Metric.withAttributes(readinessDuration, { [fields.outcome]: outcome }),
-              elapsed / 1000,
-            );
-            return yield* exit;
-          }
-        }
-      }).pipe(Effect.withSpan(waitSpan));
-    });
+  wait(probe: Effect.Effect<void, E>) {
+    return Effect.suspend(() => (this.state === "ready" ? Effect.void : this.waitForProbe(probe)));
   }
+
+  private readonly waitForProbe = Effect.fn(waitSpan)(
+    { self: this },
+    function* (probe: Effect.Effect<void, E>) {
+      const start = yield* Clock.currentTimeMillis;
+      while (this.state !== "ready") {
+        const generation = this.generation;
+        const pending = this.state ?? this.start(probe);
+        const exit = yield* Effect.exit(Deferred.await(pending.result));
+        if (generation !== this.generation) continue;
+        const elapsed = (yield* Clock.currentTimeMillis) - start;
+        const outcome = Exit.isSuccess(exit) ? "success" : "failure";
+        yield* Metric.update(
+          Metric.withAttributes(readinessDuration, { [fields.outcome]: outcome }),
+          elapsed / 1000,
+        );
+        return yield* exit;
+      }
+    },
+  );
 
   private start(probe: Effect.Effect<void, E>) {
-    const pending = Effect.runFork(probe);
+    const pending = {
+      result: Deferred.makeUnsafe<void, E>(),
+      cancel: Deferred.makeUnsafe<never>(),
+    };
     this.state = pending;
-    pending.addObserver((exit) => {
-      if (this.state === pending) this.state = exit._tag === "Success" ? "ready" : undefined;
-    });
+    this.runShared(
+      probe.pipe(
+        Effect.raceFirst(Deferred.await(pending.cancel)),
+        Effect.onExit((exit) =>
+          Effect.sync(() => {
+            if (this.state === pending) this.state = Exit.isSuccess(exit) ? "ready" : undefined;
+          }),
+        ),
+        Deferred.into(pending.result),
+        Effect.asVoid,
+      ),
+    );
     return pending;
   }
 }

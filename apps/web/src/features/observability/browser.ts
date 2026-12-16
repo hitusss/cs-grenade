@@ -1,15 +1,11 @@
-import { Effect, Schema } from "effect";
+import { Deferred, Effect, Schema } from "effect";
 import { onCLS, onINP, onLCP } from "web-vitals";
 
-import {
-  browserTelemetryPath,
-  maxBrowserEvents,
-  type BrowserEvent,
-} from "@cs-grenade/contracts/observability";
+import { browserTelemetryPath, type BrowserEvent } from "@cs-grenade/contracts/observability";
 
-const pending: BrowserEvent[] = [];
-let started = false;
-let cancelFlush: (() => void) | undefined;
+import { makeBrowserBatcher } from "./batching";
+
+let record: ((event: BrowserEvent) => void) | undefined;
 
 class BrowserDeliveryFailed extends Schema.TaggedError<
   BrowserDeliveryFailed,
@@ -38,36 +34,55 @@ export const sendBrowserBatch = Effect.fn("BrowserTelemetry.send")(function* (
     return yield* new BrowserDeliveryFailed({ cause: new Error(`HTTP ${response.status}`) });
 });
 
-function flush() {
-  cancelFlush?.();
-  cancelFlush = undefined;
-  if (!pending.length) return;
-  Effect.runFork(sendBrowserBatch(pending.splice(0)).pipe(Effect.ignore));
-}
-
-const delayedFlush = Effect.sync(() => {
-  cancelFlush = undefined;
-  flush();
-}).pipe(Effect.delay("10 seconds"));
-
 export function recordBrowserEvent(event: BrowserEvent) {
-  if (!started || pending.length >= maxBrowserEvents) return;
-  pending.push(event);
-  cancelFlush ??= Effect.runCallback(delayedFlush);
+  record?.(event);
 }
+
+const browserSession = Effect.gen(function* () {
+  const batch = yield* makeBrowserBatcher(sendBrowserBatch);
+  const controller = yield* Effect.acquireRelease(
+    Effect.sync(() => new AbortController()),
+    (controller) =>
+      Effect.sync(() => {
+        controller.abort();
+        record = undefined;
+      }),
+  );
+  const options = { signal: controller.signal };
+  record = batch.record;
+  window.addEventListener(
+    "error",
+    () => batch.record({ type: "exception", kind: "error" }),
+    options,
+  );
+  window.addEventListener(
+    "unhandledrejection",
+    () => batch.record({ type: "exception", kind: "rejection" }),
+    options,
+  );
+  onLCP(({ value }) => batch.record({ type: "LCP", value }));
+  onINP(({ value }) => batch.record({ type: "INP", value }));
+  onCLS(({ value }) => batch.record({ type: "CLS", value }));
+  document.addEventListener(
+    "visibilitychange",
+    () => {
+      if (document.visibilityState === "hidden") queueMicrotask(batch.flush);
+    },
+    options,
+  );
+  const exited = yield* Deferred.make<void>();
+  window.addEventListener(
+    "pagehide",
+    (event) => {
+      batch.flush();
+      if (!event.persisted) Deferred.doneUnsafe(exited, Effect.void);
+    },
+    options,
+  );
+  yield* Deferred.await(exited);
+  yield* batch.awaitDelivery;
+}).pipe(Effect.scoped);
 
 export function startBrowserTelemetry() {
-  if (started) return;
-  started = true;
-  window.addEventListener("error", () => recordBrowserEvent({ type: "exception", kind: "error" }));
-  window.addEventListener("unhandledrejection", () =>
-    recordBrowserEvent({ type: "exception", kind: "rejection" }),
-  );
-  onLCP(({ value }) => recordBrowserEvent({ type: "LCP", value }));
-  onINP(({ value }) => recordBrowserEvent({ type: "INP", value }));
-  onCLS(({ value }) => recordBrowserEvent({ type: "CLS", value }));
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") queueMicrotask(flush);
-  });
-  window.addEventListener("pagehide", flush);
+  if (!record) Effect.runFork(browserSession);
 }

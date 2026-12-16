@@ -1,6 +1,6 @@
 import type { GrenadeLineupDraft } from "@cs-grenade/contracts/grenade-lineups";
 import type { LandingSpot } from "@cs-grenade/sync";
-import type { ServerOutcome } from "@/features/sync/use-mutate";
+import type { Mutation } from "@/features/sync/mutation";
 
 import { Effect } from "effect";
 import { useState } from "react";
@@ -14,13 +14,15 @@ import { MediaId } from "@cs-grenade/contracts/media";
 import { defaultFilter } from "@/features/grenade-lineups/grenade-lineup-filter";
 import {
   emptyGrenadeLineupFields,
+  saveGrenadeLineup,
   type GrenadeLineupFields,
 } from "@/features/grenade-lineups/grenade-lineup-form";
 import { GrenadeLineupFormDialog } from "@/features/grenade-lineups/grenade-lineup-form-dialog";
+import { picked } from "@/features/media/media-choice";
+import { uploadMedia } from "@/features/media/upload-media";
+import { runtime } from "@/lib/api";
 
 import "@/styles.css";
-
-const accepted = { refused: undefined } as ServerOutcome;
 
 vi.mock("@/features/media/convert-to-webp", async (original) => ({
   ...(await original<typeof import("@/features/media/convert-to-webp")>()),
@@ -30,8 +32,9 @@ vi.mock("@/features/media/convert-to-webp", async (original) => ({
 
 vi.mock("@/features/media/upload-media", async (original) => ({
   ...(await original<typeof import("@/features/media/upload-media")>()),
-  uploadMedia: (_kind: string, bytes: Uint8Array) =>
+  uploadMedia: vi.fn((_kind: string, bytes: Uint8Array) =>
     Effect.succeed(`00000000-0000-4000-8000-${String(bytes.byteLength).padStart(12, "0")}`),
+  ),
 }));
 
 const radarImage = () => {
@@ -70,7 +73,7 @@ function Harness({
   onSave,
 }: {
   initial: GrenadeLineupFields;
-  onSave: (grenadeLineup: GrenadeLineupDraft) => Promise<ServerOutcome>;
+  onSave: (grenadeLineup: GrenadeLineupDraft) => Mutation;
 }) {
   const [open, setOpen] = useState(true);
   return (
@@ -83,20 +86,34 @@ function Harness({
       initial={initial}
       radars={radars}
       landingSpots={[window]}
-      onSave={async (grenadeLineup) => {
-        const saved = await onSave(grenadeLineup);
-        if (saved.refused === undefined) setOpen(false);
-        return saved;
-      }}
+      onSave={onSave}
     />
   );
 }
 
 const openForm = (initial = emptyGrenadeLineupFields(defaultFilter)) => {
-  const onSave = vi.fn(async (_grenadeLineup: GrenadeLineupDraft) => accepted);
+  const onSave = vi.fn((_grenadeLineup: GrenadeLineupDraft) => Effect.void);
   root.render(<Harness initial={initial} onSave={onSave} />);
   return onSave;
 };
+
+test("invalid movement fails before uploading any Grenade Lineup images", async () => {
+  vi.mocked(uploadMedia).mockClear();
+  const submit = vi.fn(() => Effect.void);
+  const fields: GrenadeLineupFields = {
+    ...emptyGrenadeLineupFields(defaultFilter),
+    name: "Window",
+    landingSpot: { ...window, _tag: "Existing" },
+    throwPosition: { radarId: RadarId.make("upper"), x: 0.3, y: 0.6 },
+    movement: "other",
+    otherMovement: " ",
+    media: { images: [picked(new Uint8Array(8))], video: null },
+  };
+  const failure = await runtime.runPromise(Effect.flip(saveGrenadeLineup(fields, submit)));
+  expect(failure._tag).toBe("SchemaError");
+  expect(uploadMedia).not.toHaveBeenCalled();
+  expect(submit).not.toHaveBeenCalled();
+});
 
 const radarShown = async () => {
   await expect

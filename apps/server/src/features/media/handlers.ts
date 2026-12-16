@@ -1,5 +1,5 @@
 import { Effect, Option, Schema } from "effect";
-import { HttpServerRequest, HttpServerResponse } from "effect/http";
+import { type HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 
 import { ServerApi } from "@cs-grenade/contracts/api";
@@ -11,15 +11,15 @@ import {
 } from "@cs-grenade/contracts/media";
 
 import { Auth } from "@/features/auth/auth";
-import { RequestServices } from "@/http/request-services";
+import { MediaServices } from "@/http/request-services";
+import { unavailable } from "@/http/unavailable";
 import { operations } from "@/telemetry-names";
 import { rangeRequestOf, servedRange, type RangeRequest } from "./byte-range.ts";
 import { MediaStore, type StoredMedia } from "./media-store.ts";
 import { uploadMedia, visibleMedia } from "./media.ts";
 
 const signedInUser = Effect.fnUntraced(function* (request: HttpServerRequest.HttpServerRequest) {
-  const web = yield* Effect.orDie(HttpServerRequest.toWeb(request));
-  const userID = yield* (yield* Auth).userID(web.headers);
+  const userID = yield* (yield* Auth).userID(new Headers(request.headers));
   if (Option.isNone(userID)) return yield* new SignInRequired();
   return userID.value;
 });
@@ -89,7 +89,7 @@ export const download = Effect.fn(operations.download)(function* (
   );
 });
 
-const unexpected = [
+const infrastructureFailures = [
   "ConfigError",
   "AuthError",
   "MemberAccessError",
@@ -101,14 +101,14 @@ export const MediaHandlers = HttpApiBuilder.group(ServerApi, "media", (handlers)
   handlers
     .handle("upload", ({ query, payload, request }) =>
       upload(request, query.kind, payload).pipe(
-        Effect.provide(RequestServices),
-        Effect.catchTag(unexpected, Effect.die),
+        Effect.provide(MediaServices),
+        Effect.catchTag(infrastructureFailures, unavailable),
       ),
     )
     .handle("download", ({ params, request }) =>
       download(request, params.mediaId).pipe(
-        Effect.provide(RequestServices),
-        Effect.catchTag(unexpected, Effect.die),
+        Effect.provide(MediaServices),
+        Effect.catchTag(infrastructureFailures, unavailable),
       ),
     ),
 );

@@ -1,9 +1,13 @@
-import type { MediaKind } from "@cs-grenade/contracts/media";
+import type { MediaId, MediaKind } from "@cs-grenade/contracts/media";
 
 import { sql } from "drizzle-orm";
 import { index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 import { user } from "./auth.ts";
+
+export const mediaDeletion = pgTable("media_deletion", {
+  id: text("id").$type<MediaId>().primaryKey(),
+});
 
 export const media = pgTable(
   "media",

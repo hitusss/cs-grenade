@@ -2,7 +2,15 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ES2022"],
-    "types": []
+    "types": [],
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "overrides": [
+          { "include": ["tests/**/*.ts"], "options": { "allowedUnstableApis": ["@effect/vitest"] } }
+        ]
+      }
+    ]
   },
   "include": ["src", "tests", "drizzle-zero.config.ts", "vite.config.ts"]
 }

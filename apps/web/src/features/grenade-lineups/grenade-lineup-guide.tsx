@@ -1,4 +1,5 @@
 import { useQuery } from "@rocicorp/zero/react";
+import { Effect } from "effect";
 import { PencilIcon, TrashIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -191,11 +192,13 @@ function GuideContent({
                     variant="destructive"
                     onClick={async () => {
                       setDeleting(true);
-                      const { refused } = await mutateConfirmed(
-                        mutators.grenadeLineups.delete({ id: grenadeLineup.id }),
+                      const deleted = await Effect.runPromise(
+                        Effect.isSuccess(
+                          mutateConfirmed(mutators.grenadeLineups.delete({ id: grenadeLineup.id })),
+                        ),
                       );
                       setDeleting(false);
-                      if (refused === undefined) onClose();
+                      if (deleted) onClose();
                     }}
                   >
                     Delete Grenade Lineup

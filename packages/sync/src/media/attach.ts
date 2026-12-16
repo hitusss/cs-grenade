@@ -1,9 +1,12 @@
-import type { MediaKind } from "@cs-grenade/contracts/media";
 import type { Transaction } from "@rocicorp/zero";
-import type { ServerSyncContext, SyncContext } from "../context.ts";
+import type { SyncContext } from "../context.ts";
 import type { SyncSchema } from "../schema.ts";
 
-import { reject } from "../errors.ts";
+import { Effect, Schema } from "effect";
+
+import { MediaKind } from "@cs-grenade/contracts/media";
+
+import { operation, query, reject } from "../errors.ts";
 import { zql } from "../schema.ts";
 
 export interface MediaUse {
@@ -12,44 +15,51 @@ export interface MediaUse {
   readonly now: number;
 }
 
-interface ServerMediaUse extends MediaUse {
-  readonly ctx: ServerSyncContext;
-}
-
-const serverOnly =
-  <Args extends ReadonlyArray<unknown>>(
-    change: (use: ServerMediaUse, ...args: Args) => Promise<void>,
-  ) =>
-  async ({ tx, ctx, now }: MediaUse, ...args: Args): Promise<void> => {
-    if (ctx.location === "server") await change({ tx, ctx, now }, ...args);
-  };
-
-export const attachMedia = serverOnly(
-  async ({ tx, ctx, now }, mediaId: string, kind: MediaKind) => {
-    const media = await tx.run(zql.media.where("id", mediaId).one());
-    if (
-      media === undefined ||
-      media.kind !== kind ||
-      media.attachedAt !== null ||
-      media.uploadedById !== ctx.userID
-    ) {
-      reject("That upload can't be used here. Upload the file again.");
-    }
-    await tx.mutate.media.update({ id: mediaId, attachedAt: now });
-  },
-);
-
-export const detachMedia = serverOnly(async ({ tx }, mediaId: string) => {
-  await tx.mutate.media.update({ id: mediaId, attachedAt: null });
+const Upload = Schema.Struct({
+  kind: MediaKind,
+  attachedAt: Schema.NullOr(Schema.Finite),
+  uploadedById: Schema.NullOr(Schema.NonEmptyString),
 });
 
-export const replaceMedia = async (
+export const attachMedia = Effect.fn("Media.attach")(function* (
+  { tx, ctx, now }: MediaUse,
+  mediaId: string,
+  kind: MediaKind,
+) {
+  if (ctx.location === "client") return;
+  const media = yield* query("Media.upload", Schema.UndefinedOr(Upload), () =>
+    tx.run(zql.media.where("id", mediaId).one()),
+  );
+  if (
+    media === undefined ||
+    media.kind !== kind ||
+    media.attachedAt !== null ||
+    media.uploadedById !== ctx.userID
+  ) {
+    return yield* reject("That upload can't be used here. Upload the file again.");
+  }
+  yield* operation("Media.setAttachment", () =>
+    tx.mutate.media.update({ id: mediaId, attachedAt: now }),
+  );
+});
+
+export const detachMedia = Effect.fn("Media.detach")(function* (
+  { tx, ctx }: MediaUse,
+  mediaId: string,
+) {
+  if (ctx.location === "client") return;
+  yield* operation("Media.clearAttachment", () =>
+    tx.mutate.media.update({ id: mediaId, attachedAt: null }),
+  );
+});
+
+export const replaceMedia = Effect.fn("Media.replace")(function* (
   use: MediaUse,
   current: string,
   next: string,
   kind: MediaKind,
-): Promise<void> => {
+) {
   if (current === next) return;
-  await attachMedia(use, next, kind);
-  await detachMedia(use, current);
-};
+  yield* attachMedia(use, next, kind);
+  yield* detachMedia(use, current);
+});

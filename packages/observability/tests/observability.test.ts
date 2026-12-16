@@ -1,5 +1,5 @@
 import { Deferred, Effect, Layer, Metric } from "effect";
-import { FetchHttpClient } from "effect/http";
+import { FetchHttpClient, HttpClient } from "effect/http";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
 import { makeWorkerRuntime, traceparent, workerTelemetry } from "../src/index.ts";
@@ -137,6 +137,21 @@ test("invalid exporter settings and missing credentials fall back without export
   expect(warning).toHaveBeenCalledTimes(3);
   expect(warning).toHaveBeenLastCalledWith(expect.objectContaining({ issue: "missing_token" }));
   expect(JSON.stringify(warning.mock.calls)).not.toContain(env.AXIOM_INGEST_TOKEN);
+});
+
+test("a failed exporter layer closes through waitUntil and does not rerun the handler", async () => {
+  const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const { runWorker } = makeWorkerRuntime(
+    Layer.effect(HttpClient.HttpClient, Effect.die(new Error("private-canary"))),
+  );
+  const waitUntil = vi.fn<(promise: Promise<unknown>) => void>();
+  const work = vi.fn(() => "done");
+  expect(await runWorker(webTelemetry, env, { waitUntil }, Effect.sync(work))).toBe("done");
+  expect(work).toHaveBeenCalledTimes(1);
+  expect(waitUntil).toHaveBeenCalledTimes(1);
+  await waitUntil.mock.calls[0]?.[0];
+  expect(warning).toHaveBeenCalledWith(expect.objectContaining({ issue: "initialization" }));
+  expect(JSON.stringify(warning.mock.calls)).not.toContain("private-");
 });
 
 test("unsampled concurrent requests keep independent metrics and retain errors", async () => {

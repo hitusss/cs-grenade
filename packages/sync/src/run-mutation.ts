@@ -21,8 +21,10 @@ export const runMutationWithFreshAccess = Effect.fn("Sync.runMutationWithFreshAc
       catch: (cause) => new SyncOperationError({ operation: "Sync.lookupMutation", cause }),
     });
   const access = yield* loadAccess(tx, userID);
+  const effectContext = yield* Effect.context();
   yield* Effect.tryPromise({
-    try: () => mutator.fn({ args, tx, ctx: { location: "server", userID, access } }),
+    try: (signal) =>
+      mutator.fn({ args, tx, ctx: { location: "server", userID, access, effectContext, signal } }),
     catch: (cause) =>
       cause instanceof InputValidationError ||
       cause instanceof MutationRejected ||

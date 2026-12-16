@@ -16,5 +16,5 @@
       }
     ]
   },
-  "include": ["*.ts", "src", "tests"]
+  "include": ["alchemy.run.ts", "vite.config.ts", "src", "tests"]
 }

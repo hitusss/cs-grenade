@@ -1,3 +1,5 @@
+import type { UserId } from "@cs-grenade/contracts/auth";
+
 import { zeroDrizzle } from "@rocicorp/zero/server/adapters/drizzle";
 import { Context, Effect, Layer, Schema } from "effect";
 
@@ -14,13 +16,13 @@ export class MemberAccessError extends Schema.TaggedError<
 
 export class MemberAccess extends Context.Service<
   MemberAccess,
-  { readonly load: (userID: string) => Effect.Effect<Access, MemberAccessError> }
+  { readonly load: (userID: UserId) => Effect.Effect<Access, MemberAccessError> }
 >()("@cs-grenade/server/features/access/MemberAccess") {
   static readonly layer = Layer.effect(
     MemberAccess,
     Effect.gen(function* () {
       const db = zeroDrizzle(schema, yield* Database);
-      const load = Effect.fn(operations.access)(function* (userID: string) {
+      const load = Effect.fn(operations.access)(function* (userID: UserId) {
         return yield* loadAccess(db, userID).pipe(
           Effect.mapError((cause) => new MemberAccessError({ cause })),
         );

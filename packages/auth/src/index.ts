@@ -6,7 +6,7 @@ import { betterAuth } from "better-auth";
 
 import * as authSchema from "@cs-grenade/db/schema/auth";
 
-import { admissionHooks } from "./admission.ts";
+import { admissionHooks } from "./admission-hooks.ts";
 import { trackAuthTransactions } from "./auth-transaction.ts";
 
 export { secretsMatch } from "./admission.ts";

@@ -1,5 +1,8 @@
 import { Schema } from "effect";
 
+export const UserId = Schema.NonEmptyString.check(Schema.isTrimmed()).pipe(Schema.brand("UserId"));
+export type UserId = typeof UserId.Type;
+
 export const Admission = Schema.Union([
   Schema.Struct({ kind: Schema.tag("invite"), inviteId: Schema.String }),
   Schema.Struct({ kind: Schema.tag("setup"), token: Schema.String }),
@@ -7,7 +10,7 @@ export const Admission = Schema.Union([
 export type Admission = typeof Admission.Type;
 
 export const AdmissionState = Schema.Struct({ admission: Admission });
-export type AdmissionState = typeof AdmissionState.Type;
+export interface AdmissionState extends Schema.Schema.Type<typeof AdmissionState> {}
 
 export const admissionErrors = {
   inviteRequired: "INVITE_REQUIRED",

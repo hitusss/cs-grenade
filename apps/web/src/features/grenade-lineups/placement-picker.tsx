@@ -6,6 +6,7 @@ import type { RadarsUpperFloorFirst } from "@/features/maps/radar-order";
 
 import { useState } from "react";
 
+import { LandingSpotId } from "@cs-grenade/contracts/grenade-lineups";
 import { RadarId } from "@cs-grenade/contracts/maps";
 
 import { SegmentedControl } from "@/components/segmented-control";
@@ -64,17 +65,18 @@ export function PlacementPicker({
     if (step === "landingSpot") {
       return chooseLandingSpot({
         _tag: "New",
-        id: landingSpot?._tag === "New" ? landingSpot.id : crypto.randomUUID(),
+        id: landingSpot?._tag === "New" ? landingSpot.id : LandingSpotId.make(crypto.randomUUID()),
         name: landingSpot?._tag === "New" ? landingSpot.name : "",
         radarId: pickedRadarId,
-        ...point,
+        x: point.x,
+        y: point.y,
       });
     }
     if (landingSpot === null) {
       return setProblem("Place the Landing Spot first.");
     }
     setProblem(undefined);
-    onThrowPositionChange({ radarId: RadarId.make(pickedRadarId), ...point });
+    onThrowPositionChange({ radarId: RadarId.make(pickedRadarId), x: point.x, y: point.y });
   };
 
   return (

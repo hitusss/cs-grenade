@@ -1,9 +1,18 @@
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 
-import { can, canGiveRoleByInvite, permissionsOf } from "../access/access.ts";
-import { loadAccess, type QueryRunner } from "../access/load.ts";
+import { InviteId } from "@cs-grenade/contracts/invites";
+
+import { can, canGiveRoleByInvite } from "../access/access.ts";
+import { GrantedRole, roleGrant, loadAccess, type QueryRunner } from "../access/load.ts";
 import { query } from "../errors.ts";
 import { zql } from "../schema.ts";
+
+const StoredInvite = Schema.Struct({
+  id: InviteId,
+  createdById: Schema.NonEmptyString,
+  expiresAt: Schema.NullOr(Schema.Finite),
+  inviteRoles: Schema.Array(Schema.Struct({ role: GrantedRole })),
+});
 
 export interface UsableInvite {
   readonly id: string;
@@ -16,7 +25,7 @@ export const findUsableInvite = Effect.fn("Invites.findUsable")(function* (
   inviteId: string,
   now: number,
 ) {
-  const invite = yield* query("Invites.lookup", () =>
+  const invite = yield* query("Invites.lookup", Schema.UndefinedOr(StoredInvite), () =>
     db.run(
       zql.invite
         .where("id", inviteId)
@@ -30,10 +39,8 @@ export const findUsableInvite = Effect.fn("Invites.findUsable")(function* (
   if (invite === undefined) return undefined;
   const creator = yield* loadAccess(db, invite.createdById);
   if (!can(creator, "invite.create")) return undefined;
-  const roles = invite.inviteRoles.flatMap((inviteRole) => inviteRole.role ?? []);
-  const givable = roles.every((role) =>
-    canGiveRoleByInvite(creator, { ...role, permissions: permissionsOf(role) }),
-  );
+  const roles = invite.inviteRoles.map(({ role }) => roleGrant(role));
+  const givable = roles.every((role) => canGiveRoleByInvite(creator, role));
   if (!givable) return undefined;
   return {
     id: invite.id,

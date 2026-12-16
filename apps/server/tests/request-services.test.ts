@@ -3,6 +3,7 @@ import { Config, ConfigProvider, Context, Effect, Layer, Tracer } from "effect";
 import { HttpRouter } from "effect/http";
 import { afterAll, describe, expect, test, vi } from "vite-plus/test";
 
+import { MediaId } from "@cs-grenade/contracts/media";
 import { Database } from "@cs-grenade/db";
 
 import { requestConfig } from "@/config";
@@ -49,10 +50,12 @@ const config = requestConfig(bindings, "postgres://user:password@127.0.0.1:1/unu
 const env = Context.make(ConfigProvider.ConfigProvider, config);
 
 describe("Request services", () => {
-  test("the Axiom token is not available to request services", async () => {
-    const token = Config.String("AXIOM_INGEST_TOKEN").pipe(Config.withDefault("absent"));
-    expect(await Effect.runPromise(token.parse(config))).toBe("absent");
-  });
+  it.effect("the Axiom token is not available to request services", () =>
+    Effect.gen(function* () {
+      const token = Config.String("AXIOM_INGEST_TOKEN").pipe(Config.withDefault("absent"));
+      expect(yield* token).toBe("absent");
+    }).pipe(Effect.provide(ConfigProvider.layer(config))),
+  );
 
   test("each request gets its own database pool, closed after the response", async () => {
     const { created, ended } = pools;
@@ -69,7 +72,7 @@ describe("Request services", () => {
 
   it.effect("rejects an unknown persisted media kind as a database failure", () =>
     Effect.gen(function* () {
-      const id = crypto.randomUUID();
+      const id = MediaId.make(crypto.randomUUID());
       query.mockResolvedValueOnce({ rows: [[id, "unknown", null, "2026-01-01 00:00:00", null]] });
       const records = yield* MediaRecords;
       const failure = yield* Effect.flip(records.find(id));
@@ -82,18 +85,22 @@ describe("Request services", () => {
     ),
   );
 
-  test.each([
+  it.effect.each([
     ["/api/setup", "SetupStatusError"],
-    ["/api/invites/example", "InviteLookupError"],
-  ])("%s reports its database failure without disclosing the cause", async (path, tag) => {
-    query.mockRejectedValueOnce(new Error("private-canary"));
-    const span = await Effect.runPromise(Effect.makeSpan("server.fetch", { sampled: false }));
-    const response = await app.handler(
-      new Request(`http://server.test${path}`),
-      Context.add(env, Tracer.ParentSpan, span),
-    );
-    expect(response.status).toBe(500);
-    expect(span.attributes.get("error.type")).toBe(tag);
-    expect(await response.text()).not.toContain("private-canary");
-  });
+    ["/api/invites/AbCdEfGhIjKlMnOpQrStUv", "InviteLookupError"],
+  ] as const)("%s reports its database failure without disclosing the cause", ([path, tag]) =>
+    Effect.gen(function* () {
+      query.mockRejectedValueOnce(new Error("private-canary"));
+      const span = yield* Effect.makeSpanScoped("server.fetch", { sampled: false });
+      const response = yield* Effect.tryPromise(() =>
+        app.handler(
+          new Request(`http://server.test${path}`),
+          Context.add(env, Tracer.ParentSpan, span),
+        ),
+      );
+      expect(response.status).toBe(503);
+      expect(span.attributes.get("error.type")).toBe(tag);
+      expect(yield* Effect.tryPromise(() => response.text())).toBe("");
+    }),
+  );
 });

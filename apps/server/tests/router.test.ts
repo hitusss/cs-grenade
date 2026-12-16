@@ -28,7 +28,7 @@ describe("Server HTTP", () => {
 
   test("unsampled requests still get the route template and a bounded failure category", async () => {
     const request = new Request(
-      "https://server.test/api/invites/private-canary?code=private-canary",
+      "https://server.test/api/invites/AbCdEfGhIjKlMnOpQrStUv?code=private-canary",
     );
     const span = await Effect.runPromise(Effect.makeSpan("server.fetch", { sampled: false }));
     const context = Context.make(Tracer.ParentSpan, span).pipe(
@@ -36,11 +36,17 @@ describe("Server HTTP", () => {
       Context.add(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({})),
     );
     const response = await app.handler(request, context);
-    expect(response.status).toBe(500);
+    expect(response.status).toBe(503);
     expect(Object.fromEntries(span.attributes)).toEqual({
       "http.route": "/api/invites/:inviteId",
       "error.type": "ConfigError",
     });
+  });
+
+  test("an invalid Invite ID returns 404 before opening a database connection", async () => {
+    const response = await app.handler(new Request("https://server.test/api/invites/short"));
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ _tag: "InviteNotFound" });
   });
 
   test("GET /api/health returns JSON without authentication or dependencies", async () => {
