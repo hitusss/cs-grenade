@@ -221,9 +221,6 @@ catalogs:
     '@jsquash/webp':
       specifier: ^1.5.0
       version: 1.5.0
-    '@lexical/history':
-      specifier: ^0.54.0
-      version: 0.54.0
     '@lexical/link':
       specifier: ^0.54.0
       version: 0.54.0
@@ -416,9 +413,6 @@ importers:
       '@jsquash/webp':
         specifier: 'catalog:'
         version: 1.5.0
-      '@lexical/history':
-        specifier: 'catalog:'
-        version: 0.54.0(typescript@7.0.2)
       '@lexical/link':
         specifier: 'catalog:'
         version: 0.54.0(typescript@7.0.2)

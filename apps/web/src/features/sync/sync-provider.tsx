@@ -6,17 +6,14 @@ import { useEffect, useMemo } from "react";
 import { mutators, schema, type SyncContext } from "@cs-grenade/sync";
 
 import { recordBrowserEvent } from "@/features/observability/browser";
+import { connectionReporter } from "./connection-telemetry";
 
 function ConnectionTelemetry() {
   const zero = useZero();
   useEffect(() => {
     const { state } = zero.connection;
-    let previous: string | undefined;
-    const report = ({ name }: typeof state.current) => {
-      if (previous === name) return;
-      previous = name;
-      recordBrowserEvent({ type: "connection", state: name });
-    };
+    const observe = connectionReporter(recordBrowserEvent);
+    const report = ({ name }: typeof state.current) => observe(name, performance.now());
     report(state.current);
     return state.subscribe(report);
   }, [zero]);

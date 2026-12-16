@@ -638,7 +638,7 @@ describe("viewing Grenade Lineups", () => {
         grenadeLineupArgs("visible", newLandingSpot("outside", "nuke-upper")),
       ),
     );
-    const serverLandingSpotsAs = async (id: string) => {
+    const serverLandingSpotsAs = async (id: string, allowed: boolean) => {
       const userID = UserId.make(id);
       const ctx = {
         location: "server",
@@ -648,17 +648,33 @@ describe("viewing Grenade Lineups", () => {
       const counts = await zql.run(
         queries.grenadeLineups.countsByThrowRadar.fn({ args: undefined, ctx }),
       );
-      if (userID === "player") expect(counts).toEqual([]);
-      else expect(counts.length).toBeGreaterThan(0);
+      const onMap = await zql.run(
+        queries.grenadeLineups.landingSpotsOfMap.fn({ args: { mapId: "nuke" }, ctx }),
+      );
+      if (allowed) {
+        expect(counts).toContainEqual({ throwRadarId: "nuke-upper", count: 1 });
+        expect(onMap[0]?.grenadeLineups[0]?.id).toBe("visible");
+      } else {
+        expect(counts).toEqual([]);
+        expect(onMap).toEqual([]);
+      }
       return zql.run(queries.grenadeLineups.landingSpots.fn({ args: undefined, ctx }));
     };
     expect(await serverQueryAs("player")).toBeUndefined();
-    expect(await serverLandingSpotsAs("player")).toEqual([]);
+    expect(await serverLandingSpotsAs("player", false)).toEqual([]);
     for (const userID of ["viewer", "author", "editor", "owner"]) {
       expect((await serverQueryAs(userID))?.name).toBe("Grenade Lineup visible");
-      expect((await serverLandingSpotsAs(userID)).map((landingSpot) => landingSpot.id)).toContain(
-        "outside",
-      );
+      expect(
+        (await serverLandingSpotsAs(userID, true)).map((landingSpot) => landingSpot.id),
+      ).toContain("outside");
+    }
+    const grant = { userId: "viewer", roleId: "viewers" };
+    await mutateAs("owner", mutators.members.removeRole(grant));
+    try {
+      expect(await serverQueryAs("viewer")).toBeUndefined();
+      expect(await serverLandingSpotsAs("viewer", false)).toEqual([]);
+    } finally {
+      await mutateAs("owner", mutators.members.addRole(grant));
     }
   });
 });

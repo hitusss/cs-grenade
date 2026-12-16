@@ -27,6 +27,17 @@ const event = Schema.Union([
     ]),
   }),
   Schema.Struct({
+    type: Schema.tag("sync"),
+    phase: Schema.Literals(["initial", "reconnect"]),
+    durationMs,
+  }),
+  Schema.Struct({
+    type: Schema.tag("media"),
+    initiator: Schema.Literals(["img", "fetch", "video"]),
+    delivery: Schema.Literals(["cache", "network", "error", "unknown"]),
+    durationMs,
+  }),
+  Schema.Struct({
     type: Schema.tag("conversion"),
     format: Schema.Literals(["mp4", "webp"]),
     outcome: Schema.Literals(["success", "failure", "interrupted"]),

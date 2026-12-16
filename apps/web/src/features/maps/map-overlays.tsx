@@ -68,7 +68,10 @@ export function MarkerOverlay({
         >
           {children}
         </PopoverTrigger>
-        <PopoverContent side="right" align="start" className="w-60 gap-1 p-1.5">
+        <PopoverContent
+          aria-label={label}
+          className="max-h-(--available-height) w-60 gap-1 overflow-y-auto overscroll-contain p-1.5"
+        >
           {popover(() => setOpen(false))}
         </PopoverContent>
       </Popover>

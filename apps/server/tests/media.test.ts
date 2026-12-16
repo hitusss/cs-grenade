@@ -30,9 +30,15 @@ const webp = (size = 64) => {
 };
 const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
 const mp4 = (size = 64) => {
-  const bytes = Uint8Array.from({ length: size }, (_, index) => index % 256);
+  const bytes = new Uint8Array(size);
   bytes.set([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70], 0);
   return bytes;
+};
+
+const rangeVideo = () => {
+  const video = mp4(100);
+  for (let index = 8; index < video.length; index++) video[index] = index;
+  return video;
 };
 
 const mapper: RoleGrant = { id: "mappers", rank: 1, permissions: ["map.update"] };
@@ -40,8 +46,11 @@ const viewer: RoleGrant = { id: "viewers", rank: 1, permissions: ["map.read"] };
 const author: RoleGrant = { id: "authors", rank: 1, permissions: ["grenadeLineup.create"] };
 
 const request = HttpServerRequest.fromWeb(new Request("http://server.test/api/media"));
-const requestFor = (range: string) =>
-  HttpServerRequest.fromWeb(new Request("http://server.test/api/media", { headers: { range } }));
+const requestFor = (range: string, ifRange?: string) => {
+  const headers = new Headers({ range });
+  if (ifRange !== undefined) headers.set("if-range", ifRange);
+  return HttpServerRequest.fromWeb(new Request("http://server.test/api/media", { headers }));
+};
 
 const memoryMedia = () => {
   const files = new Map<string, { bytes: Uint8Array; contentType: string }>();
@@ -65,6 +74,7 @@ const memoryMedia = () => {
         if (file === undefined) return Effect.succeedNone;
         const { bytes, contentType } = file;
         const size = bytes.byteLength;
+        if (range._tag === "From") expect(Number.isSafeInteger(range.offset)).toBe(true);
         if (
           (range._tag === "From" && range.offset >= size) ||
           (range._tag === "Last" && size === 0)
@@ -342,19 +352,71 @@ describe("downloading media", () => {
 describe("downloading parts of media", () => {
   const video = Effect.gen(function* () {
     const media = memoryMedia();
-    const { id } = yield* upload(request, "grenadeLineupVideo", mp4(100)).pipe(
+    const { id } = yield* upload(request, "grenadeLineupVideo", rangeVideo()).pipe(
       Effect.provide(as("author", [author], media)),
     );
     return { media, id };
   });
 
-  const downloadRange = (range: string) =>
+  it.effect("keeps full and partial video responses private to the session", () =>
+    Effect.gen(function* () {
+      const { media, id } = yield* video;
+      const direct = as("author", [author], {
+        ...media,
+        store: { ...media.store, head: () => Effect.die("Unexpected metadata read") },
+      });
+      for (const [req, length] of [
+        [request, 100],
+        [requestFor("bytes=0-1"), 2],
+      ] as const) {
+        const response = HttpServerResponse.toWeb(
+          yield* download(req, id).pipe(Effect.provide(direct)),
+        );
+        expect(response.headers.get("cache-control")).toBe("private, max-age=31536000, immutable");
+        expect(response.headers.get("vary")).toBe("Cookie");
+        expect(response.headers.get("accept-ranges")).toBe("bytes");
+        expect(response.headers.get("content-type")).toBe("video/mp4");
+        expect(response.headers.get("content-length")).toBe(String(length));
+        expect(response.headers.get("etag")).toBe('"etag"');
+      }
+    }),
+  );
+
+  it.effect("rechecks the attached video's read Permission before serving another range", () =>
+    Effect.gen(function* () {
+      const { media, id } = yield* video;
+      media.attach(id);
+      const reader: RoleGrant = { id: "readers", rank: 1, permissions: ["grenadeLineup.read"] };
+      const first = yield* download(requestFor("bytes=0-1"), id).pipe(
+        Effect.provide(as("author", [reader], media)),
+      );
+      expect(first.status).toBe(206);
+      const revoked = as("author", [viewer], {
+        ...media,
+        store: {
+          ...media.store,
+          get: () => Effect.die("Unexpected media read"),
+          head: () => Effect.die("Unexpected metadata read"),
+        },
+      });
+      for (const req of [request, requestFor("bytes=2-"), requestFor("bytes=100-", '"etag"')]) {
+        const error = yield* download(req, id).pipe(Effect.provide(revoked), Effect.flip);
+        expect(error._tag).toBe("MediaNotFound");
+      }
+    }),
+  );
+
+  const downloadRange = (range: string, ifRange?: string) =>
     Effect.gen(function* () {
       const { media, id } = yield* video;
       const response = HttpServerResponse.toWeb(
-        yield* download(requestFor(range), id).pipe(Effect.provide(as("author", [author], media))),
+        yield* download(requestFor(range, ifRange), id).pipe(
+          Effect.provide(as("author", [author], media)),
+        ),
       );
       const body = new Uint8Array(yield* Effect.tryPromise(() => response.arrayBuffer()));
+      if (response.status === 416)
+        expect(response.headers.get("cache-control")).toBe("private, no-store");
       return {
         status: response.status,
         contentRange: response.headers.get("content-range"),
@@ -384,13 +446,31 @@ describe("downloading parts of media", () => {
     }),
   );
 
+  it.effect("resumes only when If-Range matches the strong video ETag", () =>
+    Effect.gen(function* () {
+      expect(yield* downloadRange("Bytes=10-11", '"etag"')).toMatchObject({
+        status: 206,
+        body: [10, 11],
+      });
+      for (const validator of ['"old"', 'W/"etag"']) {
+        expect(yield* downloadRange("bytes=10-", validator)).toEqual({
+          status: 200,
+          contentRange: null,
+          body: [...rangeVideo()],
+        });
+      }
+    }),
+  );
+
   it.effect("answers a range past the end with 416, and ignores ranges it can't read", () =>
     Effect.gen(function* () {
-      expect(yield* downloadRange("bytes=100-")).toMatchObject({
-        status: 416,
-        contentRange: "bytes */100",
-        body: [],
-      });
+      for (const range of ["bytes=100-", "bytes=-0", `bytes=${"9".repeat(400)}-`]) {
+        expect(yield* downloadRange(range)).toMatchObject({
+          status: 416,
+          contentRange: "bytes */100",
+          body: [],
+        });
+      }
       for (const unreadable of ["bytes=0-1,5-6", "bytes=5-3", "items=0-1"]) {
         const whole = yield* downloadRange(unreadable);
         expect(whole.status).toBe(200);

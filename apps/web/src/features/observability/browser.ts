@@ -4,6 +4,7 @@ import { onCLS, onINP, onLCP } from "web-vitals";
 import { browserTelemetryPath, type BrowserEvent } from "@cs-grenade/contracts/observability";
 
 import { makeBrowserBatcher } from "./batching";
+import { observeMedia } from "./media";
 
 let record: ((event: BrowserEvent) => void) | undefined;
 
@@ -50,6 +51,7 @@ const browserSession = Effect.gen(function* () {
   );
   const options = { signal: controller.signal };
   record = batch.record;
+  observeMedia(batch.record, controller.signal);
   window.addEventListener(
     "error",
     () => batch.record({ type: "exception", kind: "error" }),

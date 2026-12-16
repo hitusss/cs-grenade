@@ -100,6 +100,8 @@ test("only complete batches of bounded fields reach exporters", async () => {
     Array.from({ length: 17 }, () => valid),
     [valid, { ...valid, message: "private-canary" }],
     [{ type: "connection", state: "private-canary" }],
+    [{ type: "media", initiator: "img", delivery: "cache", durationMs: 2, url: "private-canary" }],
+    [{ type: "sync", phase: "private-canary", durationMs: 2 }],
     [{ type: "CLS", value: -1 }],
     [{ type: "INP", value: 3_600_001 }],
   ]) {

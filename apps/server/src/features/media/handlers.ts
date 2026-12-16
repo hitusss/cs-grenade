@@ -14,7 +14,7 @@ import { Auth } from "@/features/auth/auth";
 import { MediaServices } from "@/http/request-services";
 import { unavailable } from "@/http/unavailable";
 import { operations } from "@/telemetry-names";
-import { rangeRequestOf, servedRange, type RangeRequest } from "./byte-range.ts";
+import { rangeRequestOf, servedRange, RangeRequest } from "./byte-range.ts";
 import { MediaStore, type StoredMedia } from "./media-store.ts";
 import { uploadMedia, visibleMedia } from "./media.ts";
 
@@ -35,7 +35,7 @@ export const upload = Effect.fnUntraced(function* (
 const isMediaId = Schema.is(MediaId);
 
 const servingHeaders = {
-  "cache-control": "private, max-age=31536000, immutable",
+  vary: "Cookie",
   "x-content-type-options": "nosniff",
   "accept-ranges": "bytes",
 };
@@ -53,6 +53,7 @@ const mediaResponse = (
     contentLength: range === undefined ? size : range.length,
     headers: {
       ...servingHeaders,
+      "cache-control": "private, max-age=31536000, immutable",
       etag,
       ...(range === undefined
         ? {}
@@ -61,14 +62,21 @@ const mediaResponse = (
   });
 };
 
-const unsatisfiableResponse = Effect.fnUntraced(function* (key: string) {
+const mediaInfo = Effect.fnUntraced(function* (key: string) {
   const info = yield* (yield* MediaStore).head(key);
   if (Option.isNone(info)) return yield* new MediaNotFound();
-  return HttpServerResponse.empty({
-    status: 416,
-    headers: { ...servingHeaders, "content-range": `bytes */${info.value.size}` },
-  });
+  return info.value;
 });
+
+const unsatisfiableResponse = ({ size }: { readonly size: number }) =>
+  HttpServerResponse.empty({
+    status: 416,
+    headers: {
+      ...servingHeaders,
+      "cache-control": "private, no-store",
+      "content-range": `bytes */${size}`,
+    },
+  });
 
 export const download = Effect.fn(operations.download)(function* (
   request: HttpServerRequest.HttpServerRequest,
@@ -77,7 +85,16 @@ export const download = Effect.fn(operations.download)(function* (
   const userID = yield* signedInUser(request);
   if (!isMediaId(mediaId)) return yield* new MediaNotFound();
   const { key, fallbackType } = yield* visibleMedia(userID, mediaId);
-  const wanted = rangeRequestOf(request.headers["range"]);
+  let wanted = rangeRequestOf(request.headers["range"]);
+  const validator = request.headers["if-range"];
+  if (
+    wanted._tag !== "Whole" &&
+    (validator !== undefined || (wanted._tag === "Last" && wanted.suffix === 0))
+  ) {
+    const info = yield* mediaInfo(key);
+    if (validator !== undefined && validator !== info.etag) wanted = RangeRequest.Whole();
+    else if (servedRange(wanted, info.size)?.length === 0) return unsatisfiableResponse(info);
+  }
   return yield* (yield* MediaStore).get(key, wanted).pipe(
     Effect.flatMap(
       Option.match({
@@ -85,7 +102,7 @@ export const download = Effect.fn(operations.download)(function* (
         onSome: (media) => Effect.succeed(mediaResponse(media, wanted, fallbackType)),
       }),
     ),
-    Effect.catchTag("RangeNotSatisfiable", () => unsatisfiableResponse(key)),
+    Effect.catchTag("RangeNotSatisfiable", () => Effect.map(mediaInfo(key), unsatisfiableResponse)),
   );
 });
 

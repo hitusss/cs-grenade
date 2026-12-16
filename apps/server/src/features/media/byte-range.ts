@@ -13,17 +13,18 @@ export type RangeRequest = Data.TaggedEnum<{
 
 export const RangeRequest = Data.taggedEnum<RangeRequest>();
 
-const single = /^bytes=(\d*)-(\d*)$/;
+const single = /^bytes=(\d*)-(\d*)$/i;
+
+const bytePosition = (digits: string) => Math.min(Number(digits), Number.MAX_SAFE_INTEGER - 1);
 
 export const rangeRequestOf = (header: string | undefined): RangeRequest => {
   const [, from = "", to = ""] = header?.trim().match(single) ?? [];
   if (from === "") {
-    const suffix = Number(to);
-    return to === "" || suffix === 0 ? RangeRequest.Whole() : RangeRequest.Last({ suffix });
+    return to === "" ? RangeRequest.Whole() : RangeRequest.Last({ suffix: bytePosition(to) });
   }
-  const offset = Number(from);
+  const offset = bytePosition(from);
   if (to === "") return RangeRequest.From({ offset });
-  const last = Number(to);
+  const last = bytePosition(to);
   return last < offset
     ? RangeRequest.Whole()
     : RangeRequest.From({ offset, length: last - offset + 1 });

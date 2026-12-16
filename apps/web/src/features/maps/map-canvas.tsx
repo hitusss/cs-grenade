@@ -219,7 +219,7 @@ function RadarSwitch({
   const below = radars[index + 1];
   const items = radars.map((item) => ({ value: item.id, label: item.name }));
   return (
-    <div className="absolute top-3 left-3 z-1000 flex items-center gap-1.5">
+    <div className="absolute top-3 left-3 z-1000 flex max-w-[calc(100%-4rem)] items-center gap-1.5">
       <Button
         variant="secondary"
         size="icon-lg"
@@ -240,16 +240,16 @@ function RadarSwitch({
         <SelectTrigger
           aria-label="Radar"
           className={cn(
-            "h-8! min-w-28 border-transparent bg-secondary! text-secondary-foreground dark:bg-secondary!",
+            "h-8! w-36 min-w-0 border-transparent bg-secondary! text-secondary-foreground dark:bg-secondary!",
             controlClass,
           )}
         >
-          <SelectValue />
+          <SelectValue className="min-w-0 truncate" title={radar.name} />
         </SelectTrigger>
         <SelectContent>
           {items.map((item) => (
-            <SelectItem key={item.value} value={item.value}>
-              {item.label}
+            <SelectItem key={item.value} value={item.value} className="*:min-w-0 *:shrink!">
+              <span className="whitespace-normal wrap-anywhere">{item.label}</span>
             </SelectItem>
           ))}
         </SelectContent>

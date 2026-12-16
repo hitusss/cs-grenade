@@ -45,7 +45,7 @@ export function GrenadeLineupGuide({
 }) {
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 sm:max-w-6xl sm:p-10">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] grid-cols-1 overflow-y-auto p-4 wrap-anywhere sm:max-w-6xl sm:p-10">
         <GuideContent
           key={grenadeLineupId}
           grenadeLineupId={grenadeLineupId}

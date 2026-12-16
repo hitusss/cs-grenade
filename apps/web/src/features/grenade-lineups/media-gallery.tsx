@@ -32,8 +32,14 @@ export function ImageGallery({
   const many = mediaIds.length > 1;
   const alt = many ? `Image ${shown + 1} of ${mediaIds.length}` : `Image of ${title}`;
   const arrowKeys = (event: React.KeyboardEvent) => {
-    if (event.key === "ArrowLeft") show(shown - 1);
-    if (event.key === "ArrowRight") show(shown + 1);
+    if (!many || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const next = shown + (event.key === "ArrowLeft" ? -1 : 1);
+    show(next);
+    if (event.target instanceof Node && thumbnails.current?.contains(event.target)) {
+      thumbnails.current.children[next]?.querySelector("button")?.focus({ preventScroll: true });
+    }
   };
   const arrow = (direction: "previous" | "next", lightbox = false) => {
     const previous = direction === "previous";
@@ -52,7 +58,10 @@ export function ImageGallery({
     );
   };
   const position = many && (
-    <figcaption className="absolute right-2 bottom-2 rounded bg-black/70 px-1.5 py-0.5 text-[0.625rem] text-white tabular-nums">
+    <figcaption
+      aria-live="polite"
+      className="pointer-events-none absolute right-2 bottom-2 rounded bg-black/70 px-1.5 py-0.5 text-[0.625rem] text-white tabular-nums"
+    >
       {shown + 1} / {mediaIds.length}
     </figcaption>
   );
@@ -117,7 +126,7 @@ export function ImageGallery({
         </DialogContent>
       </Dialog>
       {many && (
-        <ol ref={thumbnails} className="flex gap-3 overflow-x-auto px-12 pb-1">
+        <ol ref={thumbnails} className="flex gap-3 overflow-x-auto p-1 sm:px-12">
           {mediaIds.map((id, position) => (
             <li key={id} className="shrink-0">
               <button

@@ -19,7 +19,6 @@
     "@cs-grenade/sync": "workspace:*",
     "@fontsource-variable/ibm-plex-sans": "^5.3.0",
     "@jsquash/webp": "catalog:",
-    "@lexical/history": "catalog:",
     "@lexical/link": "catalog:",
     "@lexical/list": "catalog:",
     "@lexical/markdown": "catalog:",
