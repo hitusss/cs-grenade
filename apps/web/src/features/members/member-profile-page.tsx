@@ -4,8 +4,10 @@ import { CrownIcon } from "lucide-react";
 import { can, queries } from "@cs-grenade/sync";
 
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAccess, useOwnerID } from "@/features/access/access-provider";
 import { RoleBadge } from "@/features/roles/role-badge";
+import { TacticsTable } from "@/features/tactics/tactics-table";
 import { formatDate } from "@/lib/format-time";
 import { MemberAvatar } from "./member-avatar";
 import { MemberGrenadeLineups } from "./member-grenade-lineups";
@@ -30,6 +32,17 @@ export function MemberProfilePage({ memberId }: { memberId: string }) {
     .flatMap(({ role }) => role ?? [])
     .sort((a, b) => b.rank - a.rank);
   const isSelf = member.id === access.userID;
+  const grenadeLineups = can(access, "grenadeLineup.read") && (
+    <MemberGrenadeLineups
+      key={member.id}
+      memberId={member.id}
+      emptyHint={
+        isSelf
+          ? "Grenade Lineups you add to a Map show up here."
+          : `Grenade Lineups ${member.name} adds to a Map show up here.`
+      }
+    />
+  );
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-8">
@@ -57,15 +70,21 @@ export function MemberProfilePage({ memberId }: { memberId: string }) {
           )}
         </div>
       </div>
-      {can(access, "grenadeLineup.read") && (
-        <MemberGrenadeLineups
-          memberId={member.id}
-          emptyHint={
-            isSelf
-              ? "Grenade Lineups you add to a Map show up here."
-              : `Grenade Lineups ${member.name} adds to a Map show up here.`
-          }
-        />
+      {can(access, "tactic.read") ? (
+        <Tabs key={member.id} defaultValue="grenadeLineups" className="min-w-0 gap-4">
+          <TabsList aria-label="Profile contributions">
+            <TabsTrigger value="grenadeLineups">Grenade Lineups</TabsTrigger>
+            <TabsTrigger value="tactics">Tactics</TabsTrigger>
+          </TabsList>
+          <TabsContent value="grenadeLineups" keepMounted>
+            {grenadeLineups}
+          </TabsContent>
+          <TabsContent value="tactics" keepMounted>
+            <TacticsTable memberId={member.id} />
+          </TabsContent>
+        </Tabs>
+      ) : (
+        grenadeLineups
       )}
     </div>
   );

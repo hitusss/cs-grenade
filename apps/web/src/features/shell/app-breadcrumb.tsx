@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/breadcrumb";
 import { MapBreadcrumb } from "@/features/maps/map-breadcrumb";
 import { MemberBreadcrumb } from "@/features/members/member-breadcrumb";
+import { TacticBreadcrumb } from "@/features/tactics/tactic-breadcrumb";
 
 export interface RouteBreadcrumb {
   readonly group?: string;
@@ -30,7 +31,9 @@ export function AppBreadcrumb() {
         ? { title: <MapBreadcrumb mapId={match.params.mapId} />, group: undefined }
         : match.routeId === "/_app/members/$memberId"
           ? { title: <MemberBreadcrumb memberId={match.params.memberId} />, group: "Members" }
-          : match.staticData.breadcrumb;
+          : match.routeId === "/_app/tactics/$tacticId"
+            ? { title: <TacticBreadcrumb tacticId={match.params.tacticId} />, group: undefined }
+            : match.staticData.breadcrumb;
     if (breadcrumb === undefined) return [];
     return [
       ...(breadcrumb.group === undefined
@@ -49,8 +52,20 @@ export function AppBreadcrumb() {
           const isPage = index === crumbs.length - 1;
           return (
             <Fragment key={crumb.key}>
-              {index > 0 && <BreadcrumbSeparator className="hidden md:block" />}
-              <BreadcrumbItem className={isPage ? "min-w-0" : "hidden shrink-0 md:inline-flex"}>
+              {index > 0 && (
+                <BreadcrumbSeparator
+                  className={crumbs[index - 1]?.pathname ? undefined : "hidden md:block"}
+                />
+              )}
+              <BreadcrumbItem
+                className={
+                  isPage
+                    ? "min-w-0"
+                    : crumb.pathname
+                      ? "shrink-0"
+                      : "hidden shrink-0 md:inline-flex"
+                }
+              >
                 {isPage ? (
                   <BreadcrumbPage className="flex min-w-0 items-center gap-2">
                     {crumb.title}

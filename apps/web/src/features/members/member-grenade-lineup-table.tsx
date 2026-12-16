@@ -25,7 +25,7 @@ import {
 import { GrenadeIcon, SideIcon } from "@/features/grenade-lineups/grenade-icon";
 import { sideNames } from "@/features/grenade-lineups/grenade-lineup-filter";
 import { grenadeLabels } from "@/features/grenade-lineups/labels";
-import { MapLogo } from "@/features/maps/map-logo";
+import { MapName } from "@/features/maps/map-picker";
 import { MemberGrenadeLineupGuide } from "./member-grenade-lineup-guide";
 
 interface ProfileRow {
@@ -42,15 +42,6 @@ const features = tableFeatures({
   sortFns: { text: sortFn_text },
 });
 const column = createColumnHelper<typeof features, ProfileRow>();
-
-export function MapName({ map }: { map: GameMap }) {
-  return (
-    <span className="flex min-w-0 items-center gap-2">
-      <MapLogo mediaId={map.logoMediaId} className="size-6" />
-      <span className="truncate">{map.name}</span>
-    </span>
-  );
-}
 
 function NameLink({ entry, landingSpot, map }: ProfileRow) {
   const [open, setOpen] = useState(false);

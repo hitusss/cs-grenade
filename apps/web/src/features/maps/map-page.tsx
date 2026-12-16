@@ -219,7 +219,8 @@ export function MapPage({
                 <AlertDialogHeader>
                   <AlertDialogTitle>Delete {map.name}?</AlertDialogTitle>
                   <AlertDialogDescription>
-                    Its Radars and Grenade Lineups are deleted with it. This can’t be undone.
+                    Its Radars, Tactics and Grenade Lineups are deleted with it. This can’t be
+                    undone.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>

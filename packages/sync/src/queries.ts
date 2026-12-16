@@ -8,6 +8,7 @@ import { inviteQueries } from "./invites/queries.ts";
 import { mapQueries } from "./maps/queries.ts";
 import { memberQueries } from "./members/queries.ts";
 import { roleQueries } from "./roles/queries.ts";
+import { tacticQueries } from "./tactics/queries.ts";
 
 export const queries = defineQueriesWithType<SyncSchema>()({
   access: accessQueries,
@@ -16,4 +17,5 @@ export const queries = defineQueriesWithType<SyncSchema>()({
   invites: inviteQueries,
   maps: mapQueries,
   grenadeLineups: grenadeLineupQueries,
+  tactics: tacticQueries,
 });

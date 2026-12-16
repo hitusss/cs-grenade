@@ -43,7 +43,8 @@ export const groupByThrowPosition = <
   return groups;
 };
 
-const countOf = (count: number) => (count === 1 ? "1 Grenade Lineup" : `${count} Grenade Lineups`);
+export const countOf = (count: number) =>
+  count === 1 ? "1 Grenade Lineup" : `${count} Grenade Lineups`;
 
 export function GrenadeLineupOverlays({
   radarId,
@@ -103,19 +104,29 @@ export function GrenadeLineupOverlays({
           onThisRadar ? () => onSelectLandingSpot(undefined) : () => onShowRadar(selected.radarId)
         }
       />
-      {throwGroups.map((group) => {
-        const [first] = group;
-        return (
-          <ThrowPositionMarker
-            key={first.id}
-            point={throwPositionOf(first)}
-            label={group.length > 1 ? `${countOf(group.length)} thrown from here` : first.name}
-            grenadeLineups={group}
-            onSelect={() => onOpenGrenadeLineup(first.id)}
-            onOpenGrenadeLineup={onOpenGrenadeLineup}
-          />
-        );
-      })}
+      <ThrowPositionMarkers groups={throwGroups} onOpenGrenadeLineup={onOpenGrenadeLineup} />
     </>
   );
+}
+
+export function ThrowPositionMarkers({
+  groups,
+  onOpenGrenadeLineup,
+}: {
+  groups: ReadonlyArray<readonly [GrenadeLineup, ...GrenadeLineup[]]>;
+  onOpenGrenadeLineup: ((id: string) => void) | undefined;
+}) {
+  return groups.map((group) => {
+    const [first] = group;
+    return (
+      <ThrowPositionMarker
+        key={first.id}
+        point={throwPositionOf(first)}
+        label={group.length > 1 ? `${countOf(group.length)} thrown from here` : first.name}
+        grenadeLineups={group}
+        disabled={!onOpenGrenadeLineup}
+        onOpenGrenadeLineup={onOpenGrenadeLineup}
+      />
+    );
+  });
 }

@@ -20,6 +20,10 @@ export const permissions = [
   "grenadeLineup.create",
   "grenadeLineup.update",
   "grenadeLineup.delete",
+  "tactic.read",
+  "tactic.create",
+  "tactic.update",
+  "tactic.delete",
 ] as const;
 
 export const Permission = Schema.Literals(permissions);

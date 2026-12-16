@@ -8,6 +8,7 @@ import { mapMutators } from "./maps/mutators.ts";
 import { memberMutators } from "./members/mutators.ts";
 import { ownershipMutators } from "./ownership/mutators.ts";
 import { roleMutators } from "./roles/mutators.ts";
+import { tacticMutators } from "./tactics/mutators.ts";
 
 export const mutators = defineMutatorsWithType<SyncSchema>()({
   roles: roleMutators,
@@ -15,5 +16,6 @@ export const mutators = defineMutatorsWithType<SyncSchema>()({
   invites: inviteMutators,
   maps: mapMutators,
   grenadeLineups: grenadeLineupMutators,
+  tactics: tacticMutators,
   ownership: ownershipMutators,
 });

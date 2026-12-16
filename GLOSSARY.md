@@ -35,7 +35,7 @@ _Avoid_: Throw type, Click
 **Air Time**: The seconds from a **Grenade Lineup**'s throw until its grenade lands.
 _Avoid_: Flight time
 
-**Tactic**: A team's plan for a round or part of one.
+**Tactic**: A team's plan for a round or part of one, with a **Map**, **Side**, description, linked **Grenade Lineups** and drawings on its **Radars**.
 _Avoid_: Strat, Strategy, Play
 
 ## Access
@@ -46,7 +46,7 @@ _Avoid_: Instance, Workspace, Tenant
 **Member**: A person who has joined an **Installation**.
 _Avoid_: User, account
 
-**Profile**: A **Member**'s page showing who they are and what they've added: for now, their **Grenade Lineups**, grouped by **Map**. Anyone who can view **Members** sees it, and every **Member** sees their own.
+**Profile**: A **Member**'s page showing who they are and what they've added: their **Grenade Lineups** and **Tactics**. Anyone who can view **Members** sees it, and every **Member** sees their own.
 _Avoid_: User profile, account page
 
 **Setup**: The one-time claiming of a new **Installation** by the person who becomes its **Owner**.

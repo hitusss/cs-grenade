@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/sidebar";
 import { NavUser } from "@/features/auth/nav-user";
 import { NavMaps } from "@/features/maps/nav-maps";
+import { NavTactics } from "@/features/tactics/nav-tactics";
 import { ModeToggle } from "@/features/theme/mode-toggle";
 import { NavSettings } from "./nav-settings";
 import { ServiceStatus } from "./service-status";
@@ -34,6 +35,7 @@ export function AppSidebar({ user, ...props }: ComponentProps<typeof Sidebar> & 
       </SidebarHeader>
       <SidebarContent>
         <NavMaps />
+        <NavTactics />
         <NavSettings />
       </SidebarContent>
       <SidebarFooter className="mt-auto">

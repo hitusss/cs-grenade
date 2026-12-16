@@ -1,67 +1,18 @@
 import { useQuery } from "@rocicorp/zero/react";
-import { CrosshairIcon, MapIcon, RotateCcwIcon } from "lucide-react";
+import { CrosshairIcon, RotateCcwIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 
-import { grenades, sides, type Grenade, type Side } from "@cs-grenade/contracts/grenade-lineups";
-import { queries, type Map as GameMap } from "@cs-grenade/sync";
+import { grenades, type Grenade, type Side } from "@cs-grenade/contracts/grenade-lineups";
+import { queries } from "@cs-grenade/sync";
 
 import { SegmentedControl } from "@/components/segmented-control";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { GrenadeIcon, SideIcon } from "@/features/grenade-lineups/grenade-icon";
-import { sideNames } from "@/features/grenade-lineups/grenade-lineup-filter";
+import { GrenadeIcon } from "@/features/grenade-lineups/grenade-icon";
 import { grenadeLabels } from "@/features/grenade-lineups/labels";
-import { MapName, MemberGrenadeLineupTable, useMemberTable } from "./member-grenade-lineup-table";
-
-const mapOption =
-  "h-10 rounded-md pr-8 text-sm [&>span:first-child]:min-w-0 [&>span:first-child]:shrink";
-const allMaps = (
-  <span className="flex items-center gap-2">
-    <MapIcon className="size-6 p-0.5 text-muted-foreground" />
-    All Maps
-  </span>
-);
-
-function MapFilter({
-  maps,
-  value,
-  onChange,
-}: {
-  maps: ReadonlyMap<string, GameMap>;
-  value: string;
-  onChange: (id: string) => void;
-}) {
-  const selected = maps.get(value);
-  return (
-    <div className="flex w-full min-w-0 flex-col gap-1.5 sm:w-48">
-      <span className="text-sm font-semibold">Map</span>
-      <Select value={value} onValueChange={(id) => onChange(id ?? "")}>
-        <SelectTrigger aria-label="Map" className="w-full text-sm data-[size=default]:h-10">
-          <SelectValue className="min-w-0">
-            {selected ? <MapName map={selected} /> : allMaps}
-          </SelectValue>
-        </SelectTrigger>
-        <SelectContent alignItemWithTrigger={false} className="bg-popover p-1">
-          <SelectItem className={mapOption} value="">
-            {allMaps}
-          </SelectItem>
-          {[...maps.values()].map((map) => (
-            <SelectItem className={mapOption} key={map.id} value={map.id} label={map.name}>
-              <MapName map={map} />
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  );
-}
+import { SidePicker } from "@/features/grenade-lineups/side-picker";
+import { MapPicker } from "@/features/maps/map-picker";
+import { MemberGrenadeLineupTable, useMemberTable } from "./member-grenade-lineup-table";
 
 interface Filters {
   search: string;
@@ -140,23 +91,13 @@ export function MemberGrenadeLineups({
               value={search}
               onChange={(event) => setFilters({ ...filters, search: event.target.value })}
             />
-            <MapFilter
+            <MapPicker
+              allowAll
               maps={maps}
               value={mapId}
               onChange={(mapId) => setFilters({ ...filters, mapId })}
             />
-            <div className="flex flex-col gap-1.5">
-              <span className="text-sm font-semibold">Side</span>
-              <SegmentedControl<Side>
-                label="Side"
-                options={sides}
-                names={sideNames}
-                value={side}
-                onChange={(side) => setFilters({ ...filters, side })}
-                appearance="icons"
-                render={(value) => <SideIcon side={value} className="size-7" />}
-              />
-            </div>
+            <SidePicker value={side} onChange={(side) => setFilters({ ...filters, side })} />
             <div className="flex flex-col gap-1.5">
               <span className="text-sm font-semibold">Grenade</span>
               <SegmentedControl<Grenade | "all">

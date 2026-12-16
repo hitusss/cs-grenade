@@ -66,6 +66,18 @@ export default drizzleZeroConfig(
         sortOrder: true,
         updatedAt: true,
       },
+      tacticGrenadeLineup: { tacticId: true, grenadeLineupId: true },
+      tactic: {
+        side: true,
+        createdById: true,
+        id: true,
+        mapId: true,
+        name: true,
+        description: true,
+        drawings: true,
+        createdAt: true,
+        updatedAt: true,
+      },
       landingSpot: {
         id: true,
         radarId: true,

@@ -182,6 +182,77 @@ beforeAll(async () => {
 
 afterAll(() => client.close());
 
+test("Tactics persist drawings only for their Map and respect permissions", async () => {
+  const drawing = {
+    _tag: "Text" as const,
+    radarId: "mirage-main",
+    color: "#ffffff",
+    at: { x: 0.25, y: 0.5 },
+    text: "Wait",
+    fontSize: 48,
+  };
+  const args = {
+    id: "round",
+    mapId: "mirage",
+    name: "First round",
+    side: "ct" as const,
+    grenadeLineupIds: ["pinned"],
+    description: "**Wait**",
+    drawings: [drawing],
+  };
+  expect(await rejectionOf("viewer", mutators.tactics.create(args))).toBe("You can't add Tactics.");
+  expect(await rejectionOf("owner", mutators.tactics.create(args))).toBe(
+    "Choose distinct Grenade Lineups from this Map.",
+  );
+  await mutateAs(
+    "owner",
+    mutators.grenadeLineups.create(grenadeLineupArgs("pinned", newLandingSpot("pinned-landing"))),
+  );
+  await mutateAs("owner", mutators.tactics.create(args));
+  const details = () =>
+    zql.run(
+      queries.tactics.byId.fn({
+        args: { id: args.id },
+        ctx: { location: "client", userID: "owner" },
+      }),
+    );
+  expect(await details()).toMatchObject({
+    createdById: "owner",
+    links: [{ grenadeLineupId: "pinned" }],
+  });
+  expect(
+    await rejectionOf(
+      "owner",
+      mutators.tactics.update({ ...args, drawings: [{ ...drawing, radarId: "inferno-main" }] }),
+    ),
+  ).toBe("Draw only on this Map's Radars.");
+  await mutateAs(
+    "owner",
+    mutators.tactics.update({ ...args, name: "Revised", grenadeLineupIds: [] }),
+  );
+  expect(await details()).toMatchObject({ links: [] });
+  await mutateAs("owner", mutators.grenadeLineups.delete({ id: "pinned" }));
+  expect(await rejectionOf("mapper", mutators.maps.delete({ id: "mirage" }))).toBe(
+    "Mirage has Tactics you can't delete.",
+  );
+  const read = (memberId = "owner") =>
+    zql.run(
+      queries.tactics.list.fn({
+        args: { memberId },
+        ctx: { location: "client", userID: "owner" },
+      }),
+    );
+  expect(await read()).toMatchObject([
+    { side: "ct", drawings: [drawing], map: { name: "Mirage" }, name: "Revised" },
+  ]);
+  expect(await read("viewer")).toEqual([]);
+  expect(await rejectionOf("viewer", mutators.tactics.delete({ id: args.id }))).toBe(
+    "You can't delete Tactics.",
+  );
+  await mutateAs("owner", mutators.tactics.delete({ id: args.id }));
+  expect(await read()).toEqual([]);
+});
+
 describe("Grenade Lineups", () => {
   test("only Members who can add Grenade Lineups add them", async () => {
     expect(

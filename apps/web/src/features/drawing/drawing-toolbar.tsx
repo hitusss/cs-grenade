@@ -1,0 +1,96 @@
+import type { useDrawing } from "./use-drawing";
+
+import {
+  EraserIcon,
+  HandIcon,
+  MousePointer2Icon,
+  MoveUpRightIcon,
+  PencilIcon,
+  RedoIcon,
+  TypeIcon,
+  UndoIcon,
+} from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+
+const tools = [
+  ["Pan", HandIcon],
+  ["Select", MousePointer2Icon],
+  ["Pen", PencilIcon],
+  ["Arrow", MoveUpRightIcon],
+  ["Text", TypeIcon],
+  ["Erase", EraserIcon],
+] as const;
+
+type ToolbarProps = NonNullable<ReturnType<typeof useDrawing>["toolbar"]> & {
+  multipleRadars: boolean;
+};
+
+export function DrawingToolbar({
+  tool,
+  setTool,
+  color,
+  setColor,
+  undo,
+  redo,
+  atLimit,
+  multipleRadars,
+}: ToolbarProps) {
+  return (
+    <div
+      role="group"
+      aria-label="Drawing tools"
+      className={`absolute left-1/2 z-10 flex w-max max-w-[calc(100%-6rem)] -translate-x-1/2 flex-col gap-1 rounded-lg border bg-popover p-1 text-popover-foreground shadow-md ${multipleRadars ? "top-14 @min-[49rem]:top-3" : "top-3"}`}
+    >
+      <div className="flex flex-wrap items-center justify-center gap-1">
+        <input
+          type="color"
+          aria-label="Drawing color"
+          title="Drawing color"
+          value={color}
+          onChange={(event) => setColor(event.target.value)}
+          className="size-7 cursor-pointer overflow-hidden rounded-md border bg-transparent p-0 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:border-0"
+        />
+        <Separator orientation="vertical" className="mx-1 my-1" />
+        {tools.map(([name, Icon]) => (
+          <Button
+            key={name}
+            title={name}
+            aria-label={name}
+            aria-pressed={name === tool}
+            size="icon"
+            variant={name === tool ? "default" : "outline"}
+            onClick={() => setTool(name)}
+          >
+            <Icon />
+          </Button>
+        ))}
+        <Separator orientation="vertical" className="mx-1 my-1" />
+        <div className="flex items-center gap-1">
+          <Button
+            variant="ghost"
+            size="icon"
+            title="Undo drawing"
+            aria-label="Undo drawing"
+            disabled={!undo}
+            onClick={undo}
+          >
+            <UndoIcon />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            title="Redo drawing"
+            aria-label="Redo drawing"
+            disabled={!redo}
+            onClick={redo}
+          >
+            <RedoIcon />
+          </Button>
+        </div>
+      </div>
+      {atLimit && <p role="alert">Erase a drawing before adding more.</p>}
+    </div>
+  );
+}

@@ -6,8 +6,17 @@ import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
 
 import { cn } from "@/lib/utils";
 import { markdownConfig } from "./markdown-config";
+import { MentionLinks, type Mentions } from "./mentions";
 
-export function MarkdownView({ markdown, className }: { markdown: string; className?: string }) {
+export function MarkdownView({
+  markdown,
+  className,
+  mentions,
+}: {
+  markdown: string;
+  className?: string;
+  mentions?: Mentions;
+}) {
   return (
     <LexicalComposer key={markdown} initialConfig={markdownConfig("MarkdownView", markdown, false)}>
       <div>
@@ -16,6 +25,7 @@ export function MarkdownView({ markdown, className }: { markdown: string; classN
           ErrorBoundary={LexicalErrorBoundary}
         />
       </div>
+      {mentions && <MentionLinks mentions={mentions} />}
       <ClickableLinkPlugin newTab />
     </LexicalComposer>
   );

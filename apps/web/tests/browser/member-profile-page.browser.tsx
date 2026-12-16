@@ -45,6 +45,10 @@ vi.mock("@rocicorp/zero/react", () => ({
   useQuery: (request: { query: { queryName: string } }) => {
     const results: Record<string, unknown> = {
       "members.byId": shown.member,
+      "tactics.list": [
+        { id: "early", name: "Early round", map: mirage, side: "ct" },
+        { id: "late", name: "Late round", map: inferno, side: "t" },
+      ],
       "grenadeLineups.byCreator": shown.grenadeLineups,
       "grenadeLineups.byId": {
         ...grenadeLineupOn("mid", "Mid Flash", mirage),
@@ -126,6 +130,23 @@ test("shows the Member and the Grenade Lineups they added, by Map", async () => 
     landingSpot: "mid-spot",
     grenadeLineup: "mid",
   });
+});
+
+test("filters a Member’s Tactics independently and links to the Tactic page", async () => {
+  open(["member.read", "tactic.read"]);
+  await page.getByRole("tab", { name: "Tactics" }).click();
+  const section = page.getByRole("region", { name: "Tactics" });
+  await section.getByRole("searchbox").fill("early");
+  await expect.element(section.getByRole("status")).toHaveTextContent("1 of 2");
+  await expect
+    .element(section.getByRole("link", { name: "Early round" }))
+    .toHaveAttribute("href", "/tactics/early");
+  await section.getByRole("button", { name: "T", exact: true }).click();
+  await expect.element(section.getByText("No matching Tactics")).toBeVisible();
+  await section.getByRole("button", { name: "Reset Tactic filters" }).click();
+  await expect.element(section.getByRole("status")).toHaveTextContent("2 of 2");
+  await page.getByRole("tab", { name: "Grenade Lineups" }).click();
+  await expect.element(page.getByRole("table", { name: "Grenade Lineups" })).toBeVisible();
 });
 
 test("closing a guide leaves the filtered Profile in place", async () => {

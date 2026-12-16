@@ -1,0 +1,573 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "94a806b2-44b8-47dc-8e12-550403d86d9a",
+  "prevIds": [
+    "5382ac42-8f57-4b0f-bf95-54d661fc73ff"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "tactic"
+      ],
+      "writes": [
+        "s|tbl|public.tactic",
+        "n|tbl|public.tactic",
+        "e|tbl|public.tactic",
+        "n|rel|public.tactic",
+        "n|type|public.tactic",
+        "n|rel|public.tactic_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "tactic_grenade_lineup"
+      ],
+      "writes": [
+        "s|tbl|public.tactic_grenade_lineup",
+        "n|tbl|public.tactic_grenade_lineup",
+        "e|tbl|public.tactic_grenade_lineup",
+        "n|rel|public.tactic_grenade_lineup",
+        "n|type|public.tactic_grenade_lineup",
+        "n|rel|public.tactic_grenade_lineup_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "tactic",
+        "tactic_mapId_idx"
+      ],
+      "writes": [
+        "s|idx|public.tactic_mapId_idx",
+        "n|idx|public.tactic_mapId_idx",
+        "e|idx|public.tactic_mapId_idx",
+        "n|rel|public.tactic_mapId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.tactic",
+        "n|sch|public",
+        "n|col|public.tactic.map_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "tactic",
+        "tactic_createdById_idx"
+      ],
+      "writes": [
+        "s|idx|public.tactic_createdById_idx",
+        "n|idx|public.tactic_createdById_idx",
+        "e|idx|public.tactic_createdById_idx",
+        "n|rel|public.tactic_createdById_idx"
+      ],
+      "reads": [
+        "n|tbl|public.tactic",
+        "n|sch|public",
+        "n|col|public.tactic.created_by_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "tactic_grenade_lineup",
+        "tactic_grenade_lineup_grenadeLineupId_idx"
+      ],
+      "writes": [
+        "s|idx|public.tactic_grenade_lineup_grenadeLineupId_idx",
+        "n|idx|public.tactic_grenade_lineup_grenadeLineupId_idx",
+        "e|idx|public.tactic_grenade_lineup_grenadeLineupId_idx",
+        "n|rel|public.tactic_grenade_lineup_grenadeLineupId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.tactic_grenade_lineup",
+        "n|sch|public",
+        "n|col|public.tactic_grenade_lineup.grenade_lineup_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "tactic"
+      ],
+      "writes": [
+        "s|fk|public.tactic.tactic_map_id_map_id_fkey",
+        "n|fk|public.tactic.tactic_map_id_map_id_fkey",
+        "e|fk|public.tactic.tactic_map_id_map_id_fkey",
+        "n|con|public.tactic.tactic_map_id_map_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.tactic",
+        "n|sch|public",
+        "n|tbl|public.map",
+        "n|sch|public",
+        "n|col|public.tactic.map_id",
+        "n|col|public.map.id",
+        "e|uniqueness|public.map.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "tactic"
+      ],
+      "writes": [
+        "s|fk|public.tactic.tactic_created_by_id_user_id_fkey",
+        "n|fk|public.tactic.tactic_created_by_id_user_id_fkey",
+        "e|fk|public.tactic.tactic_created_by_id_user_id_fkey",
+        "n|con|public.tactic.tactic_created_by_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.tactic",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.tactic.created_by_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "tactic_grenade_lineup"
+      ],
+      "writes": [
+        "s|fk|public.tactic_grenade_lineup.tactic_grenade_lineup_tactic_id_tactic_id_fkey",
+        "n|fk|public.tactic_grenade_lineup.tactic_grenade_lineup_tactic_id_tactic_id_fkey",
+        "e|fk|public.tactic_grenade_lineup.tactic_grenade_lineup_tactic_id_tactic_id_fkey",
+        "n|con|public.tactic_grenade_lineup.tactic_grenade_lineup_tactic_id_tactic_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.tactic_grenade_lineup",
+        "n|sch|public",
+        "n|tbl|public.tactic",
+        "n|sch|public",
+        "n|col|public.tactic_grenade_lineup.tactic_id",
+        "n|col|public.tactic.id",
+        "e|uniqueness|public.tactic.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "tactic_grenade_lineup"
+      ],
+      "writes": [
+        "s|fk|public.tactic_grenade_lineup.tactic_grenade_lineup_grenade_lineup_id_grenade_lineup_id_fkey",
+        "n|fk|public.tactic_grenade_lineup.tactic_grenade_lineup_grenade_lineup_id_grenade_lineup_id_fkey",
+        "e|fk|public.tactic_grenade_lineup.tactic_grenade_lineup_grenade_lineup_id_grenade_lineup_id_fkey",
+        "n|con|public.tactic_grenade_lineup.tactic_grenade_lineup_grenade_lineup_id_grenade_lineup_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.tactic_grenade_lineup",
+        "n|sch|public",
+        "n|tbl|public.grenade_lineup",
+        "n|sch|public",
+        "n|col|public.tactic_grenade_lineup.grenade_lineup_id",
+        "n|col|public.grenade_lineup.id",
+        "e|uniqueness|public.grenade_lineup.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "tactic",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "tactic_grenade_lineup",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tactic",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tactic",
+        "name": "map_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tactic",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tactic",
+        "name": "side",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'any'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tactic",
+        "name": "created_by_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tactic",
+        "name": "description",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tactic",
+        "name": "drawings",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tactic",
+        "name": "created_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tactic",
+        "name": "updated_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tactic_grenade_lineup",
+        "name": "tactic_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tactic_grenade_lineup",
+        "name": "grenade_lineup_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tactic",
+        "name": "tactic_mapId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "map_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tactic",
+        "name": "tactic_createdById_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "created_by_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tactic_grenade_lineup",
+        "name": "tactic_grenade_lineup_grenadeLineupId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "grenade_lineup_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tactic",
+        "name": "tactic_map_id_map_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "map_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "map",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tactic",
+        "name": "tactic_created_by_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "created_by_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tactic_grenade_lineup",
+        "name": "tactic_grenade_lineup_tactic_id_tactic_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "tactic_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "tactic",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tactic_grenade_lineup",
+        "name": "tactic_grenade_lineup_grenade_lineup_id_grenade_lineup_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "grenade_lineup_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "grenade_lineup",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tactic_grenade_lineup",
+        "name": "tactic_grenade_lineup_pkey",
+        "columns": [
+          "tactic_id",
+          "grenade_lineup_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tactic",
+        "name": "tactic_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

@@ -3,7 +3,7 @@ import type { RadarsUpperFloorFirst } from "./radar-order";
 
 import L from "leaflet";
 import { ChevronDownIcon, ChevronUpIcon, MinusIcon, PlusIcon, ScanIcon } from "lucide-react";
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { ImageOverlay, MapContainer } from "react-leaflet";
 
 import { Button } from "@/components/ui/button";
@@ -98,7 +98,9 @@ export default function MapCanvas({
           />
         )}
         {space !== undefined && overlays !== undefined && (
-          <RadarSpaceContext value={space}>{overlays(radar.id)}</RadarSpaceContext>
+          <RadarSpaceContext value={space}>
+            <Suspense fallback={null}>{overlays(radar.id)}</Suspense>
+          </RadarSpaceContext>
         )}
       </MapContainer>
       {radars.length > 1 && <RadarSwitch radars={radars} radar={radar} onChange={showRadar} />}

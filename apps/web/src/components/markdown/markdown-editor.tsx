@@ -33,8 +33,10 @@ import { useEffect, useState } from "react";
 import { Toggle } from "@/components/ui/toggle";
 import { cn } from "@/lib/utils";
 import { markdownConfig, markdownTransformers } from "./markdown-config";
+import { MentionLinks, MentionPicker, type Mentions } from "./mentions";
 
 export function MarkdownEditor({
+  mentions,
   id,
   label,
   defaultValue,
@@ -44,6 +46,7 @@ export function MarkdownEditor({
   onBlur,
   className,
 }: {
+  mentions?: Mentions;
   id?: string;
   label: string;
   defaultValue: string;
@@ -85,6 +88,12 @@ export function MarkdownEditor({
           />
         </div>
       </div>
+      {mentions && (
+        <>
+          <MentionLinks mentions={mentions} />
+          <MentionPicker options={mentions.options} />
+        </>
+      )}
       <HistoryPlugin />
       <ListPlugin />
       <LinkPlugin />

@@ -13,6 +13,7 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppMapsRouteRouteImport } from './routes/_app/maps/route'
+import { Route as AppTacticsRouteImport } from './routes/_app/tactics'
 import { Route as InviteInviteIdRouteImport } from './routes/invite/$inviteId'
 import { Route as AppMapsIndexRouteImport } from './routes/_app/maps/index'
 import { Route as AppMapsMapIdRouteImport } from './routes/_app/maps/$mapId'
@@ -20,6 +21,9 @@ import { Route as AppMembersMemberIdRouteImport } from './routes/_app/members/$m
 import { Route as AppSettingsInvitesRouteImport } from './routes/_app/settings/invites'
 import { Route as AppSettingsMembersRouteImport } from './routes/_app/settings/members'
 import { Route as AppSettingsRolesRouteImport } from './routes/_app/settings/roles'
+import { Route as AppTacticsIndexRouteImport } from './routes/_app/tactics/index'
+import { Route as AppTacticsTacticIdRouteImport } from './routes/_app/tactics/$tacticId'
+import { Route as AppTacticsNewRouteImport } from './routes/_app/tactics/new'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -38,6 +42,11 @@ const AppIndexRoute = AppIndexRouteImport.update({
 const AppMapsRouteRoute = AppMapsRouteRouteImport.update({
   id: '/maps',
   path: '/maps',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTacticsRoute = AppTacticsRouteImport.update({
+  id: '/tactics',
+  path: '/tactics',
   getParentRoute: () => AppRoute,
 } as any)
 const InviteInviteIdRoute = InviteInviteIdRouteImport.update({
@@ -75,18 +84,37 @@ const AppSettingsRolesRoute = AppSettingsRolesRouteImport.update({
   path: '/settings/roles',
   getParentRoute: () => AppRoute,
 } as any)
+const AppTacticsIndexRoute = AppTacticsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppTacticsRoute,
+} as any)
+const AppTacticsTacticIdRoute = AppTacticsTacticIdRouteImport.update({
+  id: '/$tacticId',
+  path: '/$tacticId',
+  getParentRoute: () => AppTacticsRoute,
+} as any)
+const AppTacticsNewRoute = AppTacticsNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => AppTacticsRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/setup': typeof SetupRoute
   '/maps': typeof AppMapsRouteRouteWithChildren
+  '/tactics': typeof AppTacticsRouteWithChildren
   '/invite/$inviteId': typeof InviteInviteIdRoute
   '/maps/$mapId': typeof AppMapsMapIdRoute
   '/members/$memberId': typeof AppMembersMemberIdRoute
   '/settings/invites': typeof AppSettingsInvitesRoute
   '/settings/members': typeof AppSettingsMembersRoute
   '/settings/roles': typeof AppSettingsRolesRoute
+  '/tactics/$tacticId': typeof AppTacticsTacticIdRoute
+  '/tactics/new': typeof AppTacticsNewRoute
   '/maps/': typeof AppMapsIndexRoute
+  '/tactics/': typeof AppTacticsIndexRoute
 }
 export interface FileRoutesByTo {
   '/setup': typeof SetupRoute
@@ -97,13 +125,17 @@ export interface FileRoutesByTo {
   '/settings/invites': typeof AppSettingsInvitesRoute
   '/settings/members': typeof AppSettingsMembersRoute
   '/settings/roles': typeof AppSettingsRolesRoute
+  '/tactics/$tacticId': typeof AppTacticsTacticIdRoute
+  '/tactics/new': typeof AppTacticsNewRoute
   '/maps': typeof AppMapsIndexRoute
+  '/tactics': typeof AppTacticsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
   '/setup': typeof SetupRoute
   '/_app/maps': typeof AppMapsRouteRouteWithChildren
+  '/_app/tactics': typeof AppTacticsRouteWithChildren
   '/invite/$inviteId': typeof InviteInviteIdRoute
   '/_app/': typeof AppIndexRoute
   '/_app/maps/$mapId': typeof AppMapsMapIdRoute
@@ -111,7 +143,10 @@ export interface FileRoutesById {
   '/_app/settings/invites': typeof AppSettingsInvitesRoute
   '/_app/settings/members': typeof AppSettingsMembersRoute
   '/_app/settings/roles': typeof AppSettingsRolesRoute
+  '/_app/tactics/$tacticId': typeof AppTacticsTacticIdRoute
+  '/_app/tactics/new': typeof AppTacticsNewRoute
   '/_app/maps/': typeof AppMapsIndexRoute
+  '/_app/tactics/': typeof AppTacticsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -119,13 +154,17 @@ export interface FileRouteTypes {
     | '/'
     | '/setup'
     | '/maps'
+    | '/tactics'
     | '/invite/$inviteId'
     | '/maps/$mapId'
     | '/members/$memberId'
     | '/settings/invites'
     | '/settings/members'
     | '/settings/roles'
+    | '/tactics/$tacticId'
+    | '/tactics/new'
     | '/maps/'
+    | '/tactics/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/setup'
@@ -136,12 +175,16 @@ export interface FileRouteTypes {
     | '/settings/invites'
     | '/settings/members'
     | '/settings/roles'
+    | '/tactics/$tacticId'
+    | '/tactics/new'
     | '/maps'
+    | '/tactics'
   id:
     | '__root__'
     | '/_app'
     | '/setup'
     | '/_app/maps'
+    | '/_app/tactics'
     | '/invite/$inviteId'
     | '/_app/'
     | '/_app/maps/$mapId'
@@ -149,7 +192,10 @@ export interface FileRouteTypes {
     | '/_app/settings/invites'
     | '/_app/settings/members'
     | '/_app/settings/roles'
+    | '/_app/tactics/$tacticId'
+    | '/_app/tactics/new'
     | '/_app/maps/'
+    | '/_app/tactics/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -186,6 +232,13 @@ declare module '@tanstack/react-router' {
       path: '/maps'
       fullPath: '/maps'
       preLoaderRoute: typeof AppMapsRouteRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/tactics': {
+      id: '/_app/tactics'
+      path: '/tactics'
+      fullPath: '/tactics'
+      preLoaderRoute: typeof AppTacticsRouteImport
       parentRoute: typeof AppRoute
     }
     '/invite/$inviteId': {
@@ -237,6 +290,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsRolesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/tactics/': {
+      id: '/_app/tactics/'
+      path: '/'
+      fullPath: '/tactics/'
+      preLoaderRoute: typeof AppTacticsIndexRouteImport
+      parentRoute: typeof AppTacticsRoute
+    }
+    '/_app/tactics/$tacticId': {
+      id: '/_app/tactics/$tacticId'
+      path: '/$tacticId'
+      fullPath: '/tactics/$tacticId'
+      preLoaderRoute: typeof AppTacticsTacticIdRouteImport
+      parentRoute: typeof AppTacticsRoute
+    }
+    '/_app/tactics/new': {
+      id: '/_app/tactics/new'
+      path: '/new'
+      fullPath: '/tactics/new'
+      preLoaderRoute: typeof AppTacticsNewRouteImport
+      parentRoute: typeof AppTacticsRoute
+    }
   }
 }
 
@@ -254,8 +328,25 @@ const AppMapsRouteRouteWithChildren = AppMapsRouteRoute._addFileChildren(
   AppMapsRouteRouteChildren,
 )
 
+interface AppTacticsRouteChildren {
+  AppTacticsTacticIdRoute: typeof AppTacticsTacticIdRoute
+  AppTacticsNewRoute: typeof AppTacticsNewRoute
+  AppTacticsIndexRoute: typeof AppTacticsIndexRoute
+}
+
+const AppTacticsRouteChildren: AppTacticsRouteChildren = {
+  AppTacticsTacticIdRoute: AppTacticsTacticIdRoute,
+  AppTacticsNewRoute: AppTacticsNewRoute,
+  AppTacticsIndexRoute: AppTacticsIndexRoute,
+}
+
+const AppTacticsRouteWithChildren = AppTacticsRoute._addFileChildren(
+  AppTacticsRouteChildren,
+)
+
 interface AppRouteChildren {
   AppMapsRouteRoute: typeof AppMapsRouteRouteWithChildren
+  AppTacticsRoute: typeof AppTacticsRouteWithChildren
   AppIndexRoute: typeof AppIndexRoute
   AppMembersMemberIdRoute: typeof AppMembersMemberIdRoute
   AppSettingsInvitesRoute: typeof AppSettingsInvitesRoute
@@ -265,6 +356,7 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppMapsRouteRoute: AppMapsRouteRouteWithChildren,
+  AppTacticsRoute: AppTacticsRouteWithChildren,
   AppIndexRoute: AppIndexRoute,
   AppMembersMemberIdRoute: AppMembersMemberIdRoute,
   AppSettingsInvitesRoute: AppSettingsInvitesRoute,

@@ -40,6 +40,7 @@ interface GuideProps {
   grenadeLineupId: string;
   onClose: () => void;
   onEdit: (grenadeLineupId: string, fields: GrenadeLineupFields) => void;
+  onDeleted?: () => void;
   showMapLink?: boolean;
 }
 
@@ -59,7 +60,7 @@ const shownTabOf = (
 ): MediaTabValue =>
   pickedTab !== undefined && has[pickedTab] ? pickedTab : has.images ? "images" : "video";
 
-function GuideContent({ grenadeLineupId, onClose, onEdit, showMapLink }: GuideProps) {
+function GuideContent({ grenadeLineupId, onClose, onEdit, onDeleted, showMapLink }: GuideProps) {
   const access = useAccess();
   const [grenadeLineup, details] = useQuery(queries.grenadeLineups.byId({ id: grenadeLineupId }));
   const { mutateConfirmed, error } = useMutate();
@@ -204,7 +205,10 @@ function GuideContent({ grenadeLineupId, onClose, onEdit, showMapLink }: GuidePr
                       void confirmDelete(
                         grenadeLineup.name,
                         mutateConfirmed(mutators.grenadeLineups.delete({ id: grenadeLineup.id })),
-                        onClose,
+                        () => {
+                          onDeleted?.();
+                          onClose();
+                        },
                       )
                     }
                   >

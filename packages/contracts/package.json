@@ -7,6 +7,8 @@
     "./access": "./src/access.ts",
     "./api": "./src/api.ts",
     "./auth": "./src/auth.ts",
+    "./drawing": "./src/drawing.ts",
+    "./tactics": "./src/tactics.ts",
     "./grenade-lineups": "./src/grenade-lineups.ts",
     "./invites": "./src/invites.ts",
     "./maps": "./src/maps.ts",

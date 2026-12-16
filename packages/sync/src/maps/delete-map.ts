@@ -5,8 +5,6 @@ import type { SyncSchema } from "../schema.ts";
 
 import { Effect, Schema } from "effect";
 
-import { MapName } from "@cs-grenade/contracts/maps";
-
 import { can } from "../access/access.ts";
 import { query, reject } from "../errors.ts";
 import { canChangeGrenadeLineup } from "../grenade-lineups/mutators.ts";
@@ -23,9 +21,12 @@ const deleteMapSql = `
     join landing_spot s on s.id = g.landing_spot_id
     join radars r on r.id = s.radar_id
   ), blocked as (
-    select name from map where id = $1 and not $2 and exists (
+    select name || ' has Grenade Lineups you can''t delete.' as message from map where id = $1 and not $2 and exists (
       select 1 from lineups where not $3 or created_by_id is distinct from $4
     )
+    union all
+    select name || ' has Tactics you can''t delete.' from map where id = $1 and not $5
+      and exists (select from tactic where map_id = $1)
   ), deleted_map as (
     delete from map where id = $1 and not exists (select from blocked)
     returning logo_media_id
@@ -42,7 +43,7 @@ const deleteMapSql = `
         join deleted_lineups d on d.id = i.grenade_lineup_id
     )
   )
-  select name from blocked`;
+  select message from blocked`;
 
 export const deleteMapOnServer = Effect.fn(syncOperation("Maps.deleteOnServer"))(function* (
   tx: Transaction<SyncSchema>,
@@ -58,7 +59,7 @@ export const deleteMapOnServer = Effect.fn(syncOperation("Maps.deleteOnServer"))
   );
   const [blocked] = yield* query(
     "Maps.deleteBulk",
-    Schema.Array(Schema.Struct({ name: MapName })),
+    Schema.Array(Schema.Struct({ message: Schema.String })),
     async () =>
       Array.from(
         await tx.dbTransaction.query(deleteMapSql, [
@@ -66,9 +67,9 @@ export const deleteMapOnServer = Effect.fn(syncOperation("Maps.deleteOnServer"))
           can(access, "grenadeLineup.delete"),
           canDeleteOwn,
           access.userID,
+          can(access, "tactic.delete"),
         ]),
       ),
   );
-  if (blocked !== undefined)
-    return yield* reject(`${blocked.name} has Grenade Lineups you can't delete.`);
+  if (blocked !== undefined) return yield* reject(blocked.message);
 });
