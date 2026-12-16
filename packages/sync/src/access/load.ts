@@ -51,7 +51,7 @@ const MemberWithRoles = Schema.UndefinedOr(
   }),
 );
 
-export const loadAccess = Effect.fn("Access.load")(function* (db: QueryRunner, userID: string) {
+export const loadAccess = Effect.fn("Access.load")(function* (db: QueryRunner, userID: UserId) {
   const member = yield* query(
     "Access.member",
     Schema.UndefinedOr(Schema.Struct({ id: UserId })),
@@ -67,7 +67,7 @@ export const loadAccess = Effect.fn("Access.load")(function* (db: QueryRunner, u
 
 export const loadMemberRank = Effect.fn("Access.loadMemberRank")(function* (
   db: QueryRunner,
-  userID: string,
+  userID: UserId,
 ) {
   const instance = yield* query("Access.owner", Instance, () => db.run(instanceQuery));
   const member = yield* query("Access.memberRoles", MemberWithRoles, () =>

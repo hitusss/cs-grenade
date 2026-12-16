@@ -10,6 +10,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { Effect } from "effect";
 import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
 
+import { UserId } from "@cs-grenade/contracts/auth";
 import { LandingSpotId, type LandingSpotChoice } from "@cs-grenade/contracts/grenade-lineups";
 import { RadarId } from "@cs-grenade/contracts/maps";
 import { relations } from "@cs-grenade/db/relations";
@@ -52,7 +53,12 @@ const mutateAs = async (userID: string, request: Request) => {
   await uploadAs(userID);
   return zql.transaction((tx) =>
     Effect.runPromise(
-      runMutationWithFreshAccess(tx, userID, request.mutator.mutatorName, request.args),
+      runMutationWithFreshAccess(
+        tx,
+        UserId.make(userID),
+        request.mutator.mutatorName,
+        request.args,
+      ),
     ),
   );
 };
@@ -542,7 +548,8 @@ describe("a Grenade Lineup thrown from another Radar than its Landing Spot's", (
 
 describe("viewing Grenade Lineups", () => {
   test("needs View Grenade Lineups, which adding, editing or deleting them implies", async () => {
-    const serverQueryAs = async (userID: string) => {
+    const serverQueryAs = async (id: string) => {
+      const userID = UserId.make(id);
       const ctx = {
         location: "server",
         userID,
@@ -565,7 +572,8 @@ describe("viewing Grenade Lineups", () => {
         grenadeLineupArgs("visible", newLandingSpot("outside", "nuke-upper")),
       ),
     );
-    const serverLandingSpotsAs = async (userID: string) => {
+    const serverLandingSpotsAs = async (id: string) => {
+      const userID = UserId.make(id);
       const ctx = {
         location: "server",
         userID,

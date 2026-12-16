@@ -1,5 +1,6 @@
 import type { Permission } from "@cs-grenade/contracts/access";
 
+import { Deferred, Effect } from "effect";
 import { useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vite-plus/test";
@@ -66,9 +67,11 @@ const zero = vi.hoisted(() => {
   };
 });
 
+const mutate = vi.hoisted(() => vi.fn());
+
 vi.mock("@rocicorp/zero/react", () => ({
   useQuery: () => [useSyncExternalStore(zero.subscribe, () => zero.shown), { type: "complete" }],
-  useZero: () => ({ mutate: () => ({ client: Promise.resolve(), server: Promise.resolve() }) }),
+  useZero: () => ({ mutate }),
 }));
 vi.mock("@/features/access/access-provider", () => ({
   useAccess: () =>
@@ -130,6 +133,32 @@ test("shows where it lands, how to throw it, and its images, video and descripti
 
   await expect.element(page.getByRole("button", { name: "Edit" })).not.toBeInTheDocument();
   await expect.element(page.getByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+});
+
+test("a late delete confirmation cannot close a different Grenade Lineup", async () => {
+  const confirmation = Deferred.makeUnsafe<{ type: "success" }>();
+  mutate.mockReturnValueOnce({
+    client: Promise.resolve({ type: "success" }),
+    server: Effect.runPromise(Deferred.await(confirmation)),
+  });
+  const onClose = vi.fn();
+  const show = (id: string, name: string) => {
+    zero.shown = { ...grenadeLineup, id, name };
+    root.render(<GrenadeLineupGuide grenadeLineupId={id} onClose={onClose} onEdit={() => {}} />);
+  };
+  viewer.userID = "author";
+  viewer.permissions = ["grenadeLineup.create"];
+  show("mid", "Mid");
+  await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "Delete Grenade Lineup" }).click();
+  await expect.poll(() => mutate.mock.calls.length).toBe(1);
+  zero.shown = undefined;
+  await expect.element(page.getByRole("heading", { name: "Loading…" })).toBeVisible();
+  show("other", "Other");
+  await expect.element(page.getByRole("heading", { name: "Other" })).toBeVisible();
+  await Effect.runPromise(Deferred.succeed(confirmation, { type: "success" as const }));
+  await page.getByRole("tab", { name: "Video" }).click();
+  expect(onClose).not.toHaveBeenCalled();
 });
 
 test("its author, and Members allowed to, edit and delete it", async () => {

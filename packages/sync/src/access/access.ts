@@ -5,6 +5,7 @@ import {
   Permission,
   permissions,
   ranksOf,
+  type RoleId,
   type RoleIdsHighestFirst,
 } from "@cs-grenade/contracts/access";
 
@@ -140,7 +141,7 @@ export const canDeleteRole = (access: Access, role: Pick<RoleGrant, "id" | "rank
   can(access, "role.delete") && role.id !== everyoneRoleId && outranksRole(access, role);
 
 export type Reorder = Data.TaggedEnum<{
-  Reordered: { readonly ranks: ReadonlyArray<{ id: string; rank: number }> };
+  Reordered: { readonly ranks: ReadonlyArray<{ id: RoleId; rank: number }> };
   NotAllowed: {};
   OutOfDate: {};
   MovesHigherRole: {};

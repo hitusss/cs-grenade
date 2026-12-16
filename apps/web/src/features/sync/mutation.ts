@@ -1,4 +1,10 @@
-import type { MutatorResult, MutatorResultDetails } from "@rocicorp/zero";
+import type { SyncContext, SyncSchema } from "@cs-grenade/sync";
+import type {
+  MutateRequest,
+  MutatorResult,
+  MutatorResultDetails,
+  ReadonlyJSONValue,
+} from "@rocicorp/zero";
 
 import { Effect, Schema } from "effect";
 
@@ -28,7 +34,36 @@ export type MutationError =
   | MutationTransportError;
 export type Mutation = Effect.Effect<void, MutationError>;
 
+export type SyncRequest<A> = <TInput extends ReadonlyJSONValue | undefined>(
+  request: MutateRequest<TInput, SyncSchema, SyncContext, unknown>,
+) => A;
+export type SubmitMutation = SyncRequest<Mutation>;
+export type MutationWorkflow = (submit: SubmitMutation) => Mutation;
+
 const message = "Could not save changes. Try again.";
+
+export const mutationDefect = (cause: unknown) =>
+  Effect.logError("Mutation defect").pipe(
+    Effect.andThen(Effect.fail(new MutationSubmissionError({ message, cause }))),
+  );
+
+const reportMutationFailure = (failure: MutationError) =>
+  Effect.logWarning("Mutation failed").pipe(
+    Effect.annotateLogs({
+      "error.type": failure._tag,
+      ...(failure._tag === "MutationTransportError" ? { phase: failure.phase } : {}),
+    }),
+  );
+
+export const runMutation = (workflow: MutationWorkflow, send: SyncRequest<MutatorResult>) =>
+  Effect.suspend(() =>
+    workflow((request) =>
+      submitMutation(() => send(request)).pipe(
+        Effect.tapError(reportMutationFailure),
+        Effect.annotateLogs({ operation: request.mutator.mutatorName }),
+      ),
+    ),
+  ).pipe(Effect.catchDefect(mutationDefect));
 
 const checkResult = Effect.fn("Sync.checkResult")(function* (
   phase: "client" | "server",
@@ -39,7 +74,10 @@ const checkResult = Effect.fn("Sync.checkResult")(function* (
     catch: (cause) => new MutationTransportError({ phase, message, cause }),
   });
   if (details.type === "error") {
-    const fields = { message: details.error.message, cause: details.error };
+    const fields = {
+      message: details.error.type === "app" ? details.error.message : message,
+      cause: details.error,
+    };
     return yield* phase === "client"
       ? new MutationClientError(fields)
       : new MutationServerError(fields);

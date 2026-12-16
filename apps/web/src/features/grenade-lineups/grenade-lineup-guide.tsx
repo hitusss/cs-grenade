@@ -1,5 +1,4 @@
 import { useQuery } from "@rocicorp/zero/react";
-import { Effect } from "effect";
 import { PencilIcon, TrashIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -28,6 +27,7 @@ import {
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useAccess } from "@/features/access/access-provider";
+import { usePendingDelete } from "@/features/maps/use-pending-delete";
 import { useMutate } from "@/features/sync/use-mutate";
 import { grenadeLineupFieldsOf, type GrenadeLineupFields } from "./grenade-lineup-form";
 import { formatAirTime, grenadeLabels, mouseButtonLabels, movementOf, sideLabels } from "./labels";
@@ -46,7 +46,12 @@ export function GrenadeLineupGuide({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 sm:max-w-6xl sm:p-10">
-        <GuideContent grenadeLineupId={grenadeLineupId} onClose={onClose} onEdit={onEdit} />
+        <GuideContent
+          key={grenadeLineupId}
+          grenadeLineupId={grenadeLineupId}
+          onClose={onClose}
+          onEdit={onEdit}
+        />
       </DialogContent>
     </Dialog>
   );
@@ -70,7 +75,7 @@ function GuideContent({
   const access = useAccess();
   const [grenadeLineup, details] = useQuery(queries.grenadeLineups.byId({ id: grenadeLineupId }));
   const { mutateConfirmed, error } = useMutate();
-  const [deleting, setDeleting] = useState(false);
+  const { deleting, confirmDelete } = usePendingDelete(grenadeLineupId);
   const [pickedTab, setPickedTab] = useState<MediaTabValue>();
 
   if (grenadeLineup === undefined) {
@@ -190,16 +195,13 @@ function GuideContent({
                   <AlertDialogCancel>Cancel</AlertDialogCancel>
                   <AlertDialogAction
                     variant="destructive"
-                    onClick={async () => {
-                      setDeleting(true);
-                      const deleted = await Effect.runPromise(
-                        Effect.isSuccess(
-                          mutateConfirmed(mutators.grenadeLineups.delete({ id: grenadeLineup.id })),
-                        ),
-                      );
-                      setDeleting(false);
-                      if (deleted) onClose();
-                    }}
+                    onClick={() =>
+                      void confirmDelete(
+                        grenadeLineup.name,
+                        mutateConfirmed(mutators.grenadeLineups.delete({ id: grenadeLineup.id })),
+                        onClose,
+                      )
+                    }
                   >
                     Delete Grenade Lineup
                   </AlertDialogAction>

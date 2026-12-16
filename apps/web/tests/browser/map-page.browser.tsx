@@ -127,6 +127,16 @@ test("a deletion moves on to all Maps once the server agrees", async () => {
   await expect.poll(() => navigate.mock.calls).toEqual([[{ to: "/maps" }]]);
 });
 
+test("leaving a Map during deletion prevents late navigation", async () => {
+  await deleteNuke();
+  flushSync(() => root.render(<MapPage mapId="mirage" view={{}} onViewChange={() => {}} />));
+  expect(page.getByText("Deleting Nuke…").elements()).toHaveLength(0);
+  zero.answer!({ type: "success" });
+  zero.map = { ...nuke, id: "mirage", name: "Mirage" };
+  await expect.element(page.getByRole("heading", { name: "Mirage" })).toBeVisible();
+  expect(navigate).not.toHaveBeenCalled();
+});
+
 test("what floats over the Map stays under dialogs", async () => {
   zero.map = nuke;
   zero.landingSpots = [

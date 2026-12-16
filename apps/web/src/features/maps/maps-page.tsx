@@ -18,7 +18,7 @@ export function MapsPage() {
   const access = useAccess();
   const [maps, details] = useQuery(queries.maps.list());
   const [landingSpots] = useQuery(queries.grenadeLineups.landingSpots());
-  const { mutateConfirmed, error } = useMutate();
+  const { mutateConfirmed } = useMutate();
   const navigate = useNavigate();
 
   if (!can(access, "map.read")) return <NoMapAccess />;
@@ -65,11 +65,6 @@ export function MapsPage() {
           />
         )}
       </div>
-      {error !== undefined && (
-        <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {error}
-        </p>
-      )}
       {maps.length === 0 ? (
         details.type === "complete" && (
           <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border p-10 text-center">

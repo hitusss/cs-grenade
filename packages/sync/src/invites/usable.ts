@@ -1,5 +1,8 @@
+import type { RoleId } from "@cs-grenade/contracts/access";
+
 import { Effect, Schema } from "effect";
 
+import { UserId } from "@cs-grenade/contracts/auth";
 import { InviteId } from "@cs-grenade/contracts/invites";
 
 import { can, canGiveRoleByInvite } from "../access/access.ts";
@@ -9,20 +12,20 @@ import { zql } from "../schema.ts";
 
 const StoredInvite = Schema.Struct({
   id: InviteId,
-  createdById: Schema.NonEmptyString,
+  createdById: UserId,
   expiresAt: Schema.NullOr(Schema.Finite),
   inviteRoles: Schema.Array(Schema.Struct({ role: GrantedRole })),
 });
 
 export interface UsableInvite {
-  readonly id: string;
+  readonly id: InviteId;
   readonly expiresAt: number | null;
-  readonly roleIds: ReadonlyArray<string>;
+  readonly roleIds: ReadonlyArray<RoleId>;
 }
 
 export const findUsableInvite = Effect.fn("Invites.findUsable")(function* (
   db: QueryRunner,
-  inviteId: string,
+  inviteId: InviteId,
   now: number,
 ) {
   const invite = yield* query("Invites.lookup", Schema.UndefinedOr(StoredInvite), () =>

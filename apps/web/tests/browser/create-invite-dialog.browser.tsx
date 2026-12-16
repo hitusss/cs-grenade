@@ -1,4 +1,5 @@
 import { Effect } from "effect";
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
@@ -17,7 +18,7 @@ vi.mock("@/features/access/access-provider", () => ({
 
 const container = document.body.appendChild(document.createElement("div"));
 const root = createRoot(container);
-afterEach(() => root.render(null));
+afterEach(() => flushSync(() => root.render(null)));
 
 test("after an Invite is created, opening the dialog again creates a new one", async () => {
   const mutate = vi.fn(() => Effect.void);
@@ -47,4 +48,32 @@ test("a refused Invite never displays a shareable link", async () => {
   await dialog.getByRole("button", { name: "Create Invite" }).click();
   await expect.element(dialog.getByRole("alert")).toHaveTextContent("Invite refused");
   await expect.element(dialog.getByLabelText("Invite link")).not.toBeInTheDocument();
+});
+
+test("an unexpected defect allows another attempt without exposing the cause", async () => {
+  root.render(<CreateInviteDialog mutate={() => Effect.die(new Error("private link"))} />);
+  await page.getByRole("button", { name: "Create Invite" }).click();
+  const dialog = page.getByRole("dialog");
+  const create = dialog.getByRole("button", { name: "Create Invite" });
+  await create.click();
+  await expect
+    .element(dialog.getByRole("alert"))
+    .toHaveTextContent("Could not save changes. Try again.");
+  await expect.element(create).toBeEnabled();
+  await expect.element(dialog.getByLabelText("Invite link")).not.toBeInTheDocument();
+});
+
+test("closing a pending Invite interrupts its confirmation", async () => {
+  const interrupted = vi.fn();
+  root.render(
+    <CreateInviteDialog
+      mutate={() => Effect.never.pipe(Effect.onInterrupt(() => Effect.sync(interrupted)))}
+    />,
+  );
+  await page.getByRole("button", { name: "Create Invite" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Create Invite" }).click();
+  await expect.element(dialog.getByRole("button", { name: "Creating…" })).toBeDisabled();
+  await dialog.getByRole("button", { name: "Close" }).first().click();
+  await expect.poll(() => interrupted.mock.calls.length).toBe(1);
 });

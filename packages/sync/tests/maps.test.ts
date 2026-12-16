@@ -10,6 +10,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { Effect } from "effect";
 import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
 
+import { UserId } from "@cs-grenade/contracts/auth";
 import { relations } from "@cs-grenade/db/relations";
 
 import { loadAccess } from "../src/access/load.ts";
@@ -50,7 +51,12 @@ const mutateAs = async (userID: string, request: Request) => {
   await uploadAs(userID);
   return zql.transaction((tx) =>
     Effect.runPromise(
-      runMutationWithFreshAccess(tx, userID, request.mutator.mutatorName, request.args),
+      runMutationWithFreshAccess(
+        tx,
+        UserId.make(userID),
+        request.mutator.mutatorName,
+        request.args,
+      ),
     ),
   );
 };
@@ -199,7 +205,8 @@ describe("Maps", () => {
 });
 
 describe("viewing Maps", () => {
-  const serverQueryAs = async (userID: string) => {
+  const serverQueryAs = async (id: string) => {
+    const userID = UserId.make(id);
     const ctx = {
       location: "server",
       userID,

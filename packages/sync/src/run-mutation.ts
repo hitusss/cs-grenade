@@ -1,3 +1,4 @@
+import type { UserId } from "@cs-grenade/contracts/auth";
 import type { Mutator, ReadonlyJSONValue, Transaction } from "@rocicorp/zero";
 import type { SyncContext } from "./context.ts";
 import type { SyncSchema } from "./schema.ts";
@@ -11,7 +12,7 @@ import { mutators } from "./mutators.ts";
 
 export const runMutationWithFreshAccess = Effect.fn("Sync.runMutationWithFreshAccess")(function* (
   tx: Transaction<SyncSchema>,
-  userID: string,
+  userID: UserId,
   name: string,
   args: ReadonlyJSONValue | undefined,
 ) {

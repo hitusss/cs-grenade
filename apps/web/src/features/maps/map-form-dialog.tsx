@@ -92,9 +92,7 @@ function MapForm({
   const form = useForm({
     defaultValues: initial,
     validators: { onChange: validator, onSubmit: validator },
-    onSubmit: async ({ value }) => {
-      if (await save(saveMap(value, onSave))) onClose();
-    },
+    onSubmit: ({ value }) => save(saveMap(value, onSave), onClose),
   });
 
   return (

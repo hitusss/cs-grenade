@@ -1,13 +1,12 @@
 import type { InviteId } from "@cs-grenade/contracts/invites";
-import type { useMutate } from "@/features/sync/use-mutate";
 
 import { useQuery } from "@rocicorp/zero/react";
 import { Data, Effect } from "effect";
 import { PlusIcon } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { inviteLifetimes, type InviteLifetime } from "@cs-grenade/contracts";
-import { canGiveRoleByInvite, mutators, permissionsOf, queries } from "@cs-grenade/sync";
+import { canGiveRoleByInvite, permissionsOf, queries } from "@cs-grenade/sync";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -31,8 +30,10 @@ import {
 } from "@/components/ui/select";
 import { useAccess } from "@/features/access/access-provider";
 import { RoleDot } from "@/features/roles/role-badge";
+import { mutationDefect, type SubmitMutation } from "@/features/sync/mutation";
 import { CopyButton } from "./copy-button";
-import { inviteLink, newInviteId } from "./invite-link";
+import { createInvite } from "./invite-actions";
+import { inviteLink } from "./invite-link";
 
 const lifetimeLabels: Record<InviteLifetime, string> = {
   "30m": "30 minutes",
@@ -46,7 +47,6 @@ const lifetimeLabels: Record<InviteLifetime, string> = {
 
 const lifetimeItems = inviteLifetimes.map((value) => ({ value, label: lifetimeLabels[value] }));
 
-type Submit = ReturnType<typeof useMutate>["mutateConfirmed"];
 type Creation = Data.TaggedEnum<{
   Draft: {};
   Pending: {};
@@ -55,17 +55,9 @@ type Creation = Data.TaggedEnum<{
 }>;
 const Creation = Data.taggedEnum<Creation>();
 
-const createInvite = Effect.fn("Invites.create")(function* (
-  submit: Submit,
-  lifetime: InviteLifetime,
-  roleIds: ReadonlyArray<string>,
-) {
-  const id = newInviteId();
-  yield* submit(mutators.invites.create({ id, lifetime, roleIds: [...roleIds] }));
-  return id;
-});
-
-export function CreateInviteDialog({ mutate }: { mutate: Submit }) {
+export function CreateInviteDialog({ mutate }: { mutate: SubmitMutation }) {
+  const attempt = useRef<AbortController | null>(null);
+  useEffect(() => () => attempt.current?.abort(), []);
   const access = useAccess();
   const [roles] = useQuery(queries.roles.list());
   const [open, setOpen] = useState(false);
@@ -89,21 +81,26 @@ export function CreateInviteDialog({ mutate }: { mutate: Submit }) {
 
   const openFresh = (next: boolean) => {
     if (next) resetDraft();
+    else attempt.current?.abort();
     setOpen(next);
   };
 
-  const create = async () => {
-    const attempt = Creation.Pending();
-    setCreation(attempt);
-    const result = await Effect.runPromise(
+  const create = () => {
+    attempt.current?.abort();
+    const controller = new AbortController();
+    attempt.current = controller;
+    setCreation(Creation.Pending());
+    Effect.runFork(
       createInvite(mutate, lifetime, roleIds).pipe(
+        Effect.catchDefect(mutationDefect),
         Effect.match({
           onSuccess: (id) => Creation.Created({ id }),
           onFailure: ({ message }) => Creation.Failed({ message }),
         }),
+        Effect.map(setCreation),
       ),
+      { signal: controller.signal },
     );
-    setCreation((current) => (current === attempt ? result : current));
   };
 
   return (

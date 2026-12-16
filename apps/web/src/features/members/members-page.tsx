@@ -2,18 +2,7 @@ import { useQuery } from "@rocicorp/zero/react";
 import { CrownIcon, EllipsisIcon, PlusIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 
-import {
-  can,
-  canGiveRole,
-  canRemoveMember,
-  canTakeRole,
-  mutators,
-  permissionsOf,
-  queries,
-  rankOf,
-  type MemberRank,
-  type Role,
-} from "@cs-grenade/sync";
+import { can, queries, type Role } from "@cs-grenade/sync";
 
 import {
   AlertDialog,
@@ -39,27 +28,20 @@ import { RoleBadge, RoleDot } from "@/features/roles/role-badge";
 import { SettingsPage } from "@/features/shell/settings-page";
 import { useMutate } from "@/features/sync/use-mutate";
 import { formatDate } from "@/lib/format-time";
+import { confirmMemberChange, memberActions, type Confirmation } from "./member-actions";
 import { MemberAvatar } from "./member-avatar";
-
-type Confirmation =
-  | { readonly kind: "remove"; readonly userId: string; readonly name: string }
-  | { readonly kind: "transfer"; readonly userId: string; readonly name: string };
 
 export function MembersPage() {
   const access = useAccess();
   const ownerID = useOwnerID();
   const [members] = useQuery(queries.members.list());
   const [roles] = useQuery(queries.roles.list());
-  const { mutate, error } = useMutate();
+  const { optimistic, error } = useMutate();
   const [confirmation, setConfirmation] = useState<Confirmation>();
 
   const confirm = () => {
     if (confirmation === undefined) return;
-    mutate(
-      confirmation.kind === "remove"
-        ? mutators.members.remove({ userId: confirmation.userId })
-        : mutators.ownership.transfer({ userId: confirmation.userId }),
-    );
+    optimistic(confirmMemberChange(confirmation));
     setConfirmation(undefined);
   };
 
@@ -72,23 +54,8 @@ export function MembersPage() {
     >
       <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
         {members.map((member) => {
-          const memberRoles = member.memberRoles
-            .flatMap((memberRole) => memberRole.role ?? [])
-            .sort((a, b) => b.rank - a.rank);
-          const isOwner = member.id === ownerID;
-          const rank: MemberRank = {
-            userID: member.id,
-            isOwner,
-            rank: isOwner ? Number.POSITIVE_INFINITY : rankOf(memberRoles),
-          };
-          const held = new Set(memberRoles.map((role) => role.id));
-          const assignable = roles.filter(
-            (role) =>
-              !held.has(role.id) &&
-              canGiveRole(access, rank, { ...role, permissions: permissionsOf(role) }),
-          );
-          const removable = canRemoveMember(access, rank);
-          const transferable = access.isOwner && member.id !== access.userID;
+          const { memberRoles, isOwner, assignable, removable, transferable, canTake, give, take } =
+            memberActions(access, ownerID, member, roles);
 
           return (
             <li key={member.id} className="flex items-start gap-3 p-3" aria-label={member.name}>
@@ -111,16 +78,12 @@ export function MembersPage() {
                 <div className="flex flex-wrap items-center gap-1.5">
                   {memberRoles.map((role) => (
                     <RoleBadge key={role.id} role={role}>
-                      {canTakeRole(access, rank, role) && (
+                      {canTake(role) && (
                         <button
                           type="button"
                           aria-label={`Take ${role.name} from ${member.name}`}
                           className="-mr-1 rounded-sm text-muted-foreground hover:text-foreground"
-                          onClick={() =>
-                            mutate(
-                              mutators.members.removeRole({ userId: member.id, roleId: role.id }),
-                            )
-                          }
+                          onClick={() => optimistic(take(role.id))}
                         >
                           <XIcon className="size-3" />
                         </button>
@@ -131,9 +94,7 @@ export function MembersPage() {
                     <AddRole
                       memberName={member.name}
                       roles={assignable}
-                      onAdd={(roleId) =>
-                        mutate(mutators.members.addRole({ userId: member.id, roleId }))
-                      }
+                      onAdd={(roleId) => optimistic(give(roleId))}
                     />
                   )}
                 </div>

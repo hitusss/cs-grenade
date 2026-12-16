@@ -5,84 +5,33 @@ import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
-import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vite-plus/test";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from "vite-plus/test";
 
 import { relations } from "@cs-grenade/db/relations";
 
 import { createAuth } from "../src/index.ts";
+import { authOptions, discordIdOf, discordSignup, mockDiscord } from "./discord-signup.ts";
 
-const baseURL = "https://team.example.test";
-const ownerSetupToken = "test-only-setup-token";
 const client = new PGlite();
 const database = drizzle({ client, relations });
 const auth = createAuth({
   database: database as unknown as NodePgDatabase<typeof relations>,
-  baseURL,
-  secret: "test-only-secret-851e15991b61d110fbcbdebfc3d2d269",
-  ownerSetupToken,
-  discord: { clientId: "discord-test-client", clientSecret: "discord-test-secret" },
+  ...authOptions,
 });
 
 const rows = async (query: string) => (await client.query(query)).rows;
 
-const discordIds = new Map<string, string>();
-const discordIdOf = (name: string) => {
-  const id = discordIds.get(name) ?? String(1_000_000_000_000_000n + BigInt(discordIds.size));
-  discordIds.set(name, id);
-  return id;
-};
-
-const discordUser = (name: string) => {
-  const id = discordIdOf(name);
-  const realFetch = globalThis.fetch;
-  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-    const url = input instanceof Request ? input.url : String(input);
-    if (url.startsWith("https://discord.com/api/oauth2/token")) {
-      return Response.json({ access_token: `token-${id}`, token_type: "Bearer", expires_in: 600 });
-    }
-    if (decodeURIComponent(url).startsWith("https://discord.com/api/users/@me")) {
-      return Response.json({
-        id,
-        username: name,
-        global_name: name,
-        email: `${name}@discord.test`,
-        verified: true,
-        avatar: null,
-        discriminator: "0",
-      });
-    }
-    return realFetch(input, init);
-  });
-};
-
-const joinAs = async (name: string, admission: Admission): Promise<URL> => {
-  discordUser(name);
-  const signIn = await auth.handler(
-    new Request(`${baseURL}/api/auth/sign-in/social`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Origin: baseURL },
-      body: JSON.stringify({
-        provider: "discord",
-        requestSignUp: true,
-        additionalData: { admission },
-        callbackURL: "/",
-        errorCallbackURL: "/failed",
-      }),
-    }),
-  );
-  const { url } = (await signIn.json()) as { url: string };
-  const state = new URL(url).searchParams.get("state") ?? "";
-  const cookie = signIn.headers
-    .getSetCookie()
-    .map((header) => header.split(";")[0])
-    .join("; ");
-  const callback = await auth.handler(
-    new Request(`${baseURL}/api/auth/callback/discord?code=code&state=${state}`, {
-      headers: { cookie },
-    }),
-  );
-  return new URL(callback.headers.get("location") ?? "", baseURL);
-};
+const joinAs = discordSignup(auth);
+beforeEach(mockDiscord);
 
 const failAccountInsertFor = (name: string) =>
   client.exec(`
@@ -105,7 +54,7 @@ afterEach(async () => {
 
 afterAll(() => client.close());
 
-const setup: Admission = { kind: "setup", token: ownerSetupToken };
+const setup: Admission = { kind: "setup", token: authOptions.ownerSetupToken };
 const inviteOf = (inviteId: string): Admission => ({ kind: "invite", inviteId });
 
 describe("claiming Ownership", () => {

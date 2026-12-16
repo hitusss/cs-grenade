@@ -61,6 +61,20 @@ for (const phase of ["client", "server"] as const) {
   );
 }
 
+it.effect("internal Zero errors keep diagnostics out of the display message", () =>
+  Effect.gen(function* () {
+    const error = { type: "zero", message: "private link" } as const;
+    const failure = yield* Effect.flip(
+      submitMutation(() => ({
+        client: success,
+        server: Promise.resolve({ type: "error", error }),
+      })),
+    );
+    expect(failure.cause).toBe(error);
+    expect(failure.message).not.toContain(error.message);
+  }),
+);
+
 it.effect("confirmation requires both successful results", () =>
   submitMutation(() => ({ client: success, server: success })),
 );

@@ -9,7 +9,7 @@ import { Ownership } from "./ownership.ts";
 
 export const OwnershipHandlers = HttpApiBuilder.group(ServerApi, "ownership", (handlers) =>
   handlers.handle("setupStatus", () =>
-    Ownership.use((ownership) => ownership.setupStatus()).pipe(
+    Ownership.use((ownership) => ownership.setupStatus).pipe(
       Effect.provide(OwnershipServices),
       Effect.catchTag(["ConfigError", "SetupStatusError"], unavailable),
     ),

@@ -155,7 +155,7 @@ export const roleMutators = {
       OutOfDate: () => reject("The Roles changed meanwhile. Try again."),
       MovesHigherRole: () => reject("You can only move Roles below your highest Role."),
     });
-    const ranks = new Map<string, number>(current.map((role) => [role.id, role.rank]));
+    const ranks = new Map<RoleId, number>(current.map((role) => [role.id, role.rank]));
     const now = yield* Clock.currentTimeMillis;
     for (const role of ordered) {
       if (ranks.has(role.id) && ranks.get(role.id) !== role.rank) {

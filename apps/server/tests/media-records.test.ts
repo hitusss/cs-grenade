@@ -48,9 +48,12 @@ it.effect(
       expect((yield* records.find(attached))._tag).toBe("Some");
       expect(yield* Effect.tryPromise(() => db.select().from(mediaDeletion))).toEqual([{ id }]);
       const restarted = mediaRecordsFromDatabase(db);
-      expect(yield* restarted.forgetUnused(before, 10)).toEqual([id]);
+      expect(yield* restarted.forgetUnused(before, 10)).toEqual([]);
+      expect(yield* restarted.pendingDeletions(undefined, 10)).toEqual([id]);
+      expect(yield* restarted.pendingDeletions(id, 10)).toEqual([]);
       expect(yield* restarted.acknowledgeDeletion([id])).toBe(1);
       expect(yield* restarted.acknowledgeDeletion([id])).toBe(0);
+      expect(yield* restarted.pendingDeletions(undefined, 10)).toEqual([]);
       expect(yield* restarted.forgetUnused(before, 10)).toEqual([]);
     }),
   15000,

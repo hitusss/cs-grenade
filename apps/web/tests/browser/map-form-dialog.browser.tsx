@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Deferred, Effect } from "effect";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
@@ -30,8 +30,11 @@ vi.mock("@/features/media/upload-media", async (original) => ({
 }));
 
 const container = document.body.appendChild(document.createElement("div"));
-const root = createRoot(container);
-afterEach(() => root.render(null));
+let root = createRoot(container);
+afterEach(() => {
+  root.unmount();
+  root = createRoot(container);
+});
 beforeEach(() => {
   conversions.length = 0;
 });
@@ -76,6 +79,48 @@ test("a missing Radar image fails before uploading the logo", async () => {
   expect(failure._tag).toBe("SchemaError");
   expect(uploadMedia).not.toHaveBeenCalled();
   expect(submit).not.toHaveBeenCalled();
+});
+
+test("closing during upload interrupts it before the Map is submitted", async () => {
+  const started = Deferred.makeUnsafe<void>();
+  const upload = Deferred.makeUnsafe<MediaId>();
+  const interrupted = vi.fn();
+  vi.mocked(uploadMedia).mockReturnValueOnce(
+    Deferred.succeed(started, undefined).pipe(
+      Effect.andThen(Deferred.await(upload)),
+      Effect.onInterrupt(() => Effect.sync(interrupted)),
+    ),
+  );
+  const submit = await openDialog(() => ({ ...savedMap(), logo: picked(new Uint8Array(8)) }));
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await Effect.runPromise(Deferred.await(started));
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect.poll(() => interrupted.mock.calls.length).toBe(1);
+  await Effect.runPromise(Deferred.succeed(upload, stored(4).mediaId));
+  await page.getByRole("button", { name: "Edit Map" }).click();
+  await expect.element(page.getByRole("button", { name: "Save changes" })).toBeEnabled();
+  expect(submit).not.toHaveBeenCalled();
+});
+
+test("confirmation of an already submitted Map does not navigate or close a reopened dialog", async () => {
+  const confirmation = Deferred.makeUnsafe<void>();
+  const navigate = vi.fn();
+  const submit = await openDialog(savedMap);
+  submit.mockReturnValueOnce(
+    Deferred.await(confirmation).pipe(Effect.tap(() => Effect.sync(navigate))),
+  );
+  const save = page.getByRole("button", { name: "Save changes" });
+  await save.click();
+  await expect.poll(() => submit.mock.calls.length).toBe(1);
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Edit Map" }).click();
+  await Effect.runPromise(Deferred.succeed(confirmation, undefined));
+  await page.getByLabelText("Name").fill("Nuke 2");
+  await expect.element(save).toBeEnabled();
+  expect(navigate).not.toHaveBeenCalled();
+  await save.click();
+  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+  expect(submit).toHaveBeenCalledTimes(2);
 });
 
 test("server refusal leaves the Map dialog open for correction", async () => {

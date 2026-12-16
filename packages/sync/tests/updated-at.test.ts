@@ -9,6 +9,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { Effect } from "effect";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 
+import { UserId } from "@cs-grenade/contracts/auth";
 import { relations } from "@cs-grenade/db/relations";
 
 import { mutators } from "../src/mutators.ts";
@@ -36,7 +37,12 @@ const upload = async (kind: MediaKind) => {
 const mutate = (request: Request) =>
   zql.transaction((tx) =>
     Effect.runPromise(
-      runMutationWithFreshAccess(tx, "owner", request.mutator.mutatorName, request.args),
+      runMutationWithFreshAccess(
+        tx,
+        UserId.make("owner"),
+        request.mutator.mutatorName,
+        request.args,
+      ),
     ),
   );
 

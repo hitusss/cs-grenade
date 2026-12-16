@@ -7,6 +7,8 @@ import { playwright } from "vite-plus/test/browser-playwright";
 
 export default defineConfig({
   resolve: { tsconfigPaths: true },
+  // TanStack Devtools already pipes console messages between the browser and server.
+  server: { forwardConsole: false },
   optimizeDeps: {
     // Scan every source file at startup. Without an index.html, Vite only finds a route's dependencies when the
     // route first loads, and the re-optimization that follows can leave the page with two React instances.

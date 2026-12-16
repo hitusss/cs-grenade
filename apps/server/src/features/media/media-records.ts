@@ -1,7 +1,7 @@
 import type { AnyRelations } from "drizzle-orm";
 import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 
-import { and, eq, inArray, isNull, lt } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, lt } from "drizzle-orm";
 import { Context, Effect, Layer, Option, Schema } from "effect";
 
 import { UserId } from "@cs-grenade/contracts/auth";
@@ -39,6 +39,10 @@ export interface MediaRecordsService {
     readonly uploadedById: UserId;
   }) => Effect.Effect<void, MediaRecordsError>;
   readonly find: (id: MediaId) => Effect.Effect<Option.Option<MediaRecord>, MediaRecordsError>;
+  readonly pendingDeletions: (
+    after: MediaId | undefined,
+    limit: number,
+  ) => Effect.Effect<ReadonlyArray<MediaId>, MediaRecordsError>;
   readonly forgetUnused: (
     before: Date,
     limit: number,
@@ -79,31 +83,38 @@ export const mediaRecordsFromDatabase = <
       );
       return Option.some(record);
     }, observeOperation(operations.find)),
+    pendingDeletions: Effect.fn(operations.pendingDeletions)(function* (after, limit) {
+      const rows = yield* query(operations.pendingDeletions, async () =>
+        decodeDeletions(
+          await db
+            .select()
+            .from(mediaDeletion)
+            .where(after === undefined ? undefined : gt(mediaDeletion.id, after))
+            .orderBy(mediaDeletion.id)
+            .limit(limit),
+        ),
+      );
+      return rows.map(({ id }) => id);
+    }, observeOperation(operations.pendingDeletions)),
     forgetUnused: Effect.fn(operations.forgetUnused)(function* (before, limit) {
       return yield* query(operations.forgetUnused, () =>
         db.transaction(async (tx) => {
-          const pending = await decodeDeletions(
-            await tx.select().from(mediaDeletion).orderBy(mediaDeletion.id).limit(limit),
-          );
-          const ids = pending.map(({ id }) => id);
-          if (ids.length === limit) return ids;
-
           const unused = and(isNull(media.attachedAt), lt(media.createdAt, before));
           const candidates = tx
             .select({ id: media.id })
             .from(media)
             .where(unused)
             .orderBy(media.createdAt)
-            .limit(limit - ids.length)
+            .limit(limit)
             .for("update", { skipLocked: true });
           const removed = await tx
             .delete(media)
             .where(and(unused, inArray(media.id, candidates)))
             .returning({ id: media.id });
-          if (removed.length === 0) return ids;
+          if (removed.length === 0) return [];
           const deletions = await decodeDeletions(removed);
           await tx.insert(mediaDeletion).values([...deletions]);
-          return ids.concat(deletions.map(({ id }) => id));
+          return deletions.map(({ id }) => id);
         }),
       );
     }, observeOperation(operations.forgetUnused)),

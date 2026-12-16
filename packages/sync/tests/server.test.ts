@@ -7,10 +7,13 @@ import { PGlite } from "@electric-sql/pglite";
 import { zeroDrizzle } from "@rocicorp/zero/server/adapters/drizzle";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { TestClock } from "effect/testing";
 import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
 
+import { RoleId } from "@cs-grenade/contracts/access";
+import { UserId } from "@cs-grenade/contracts/auth";
+import { InviteId } from "@cs-grenade/contracts/invites";
 import { relations } from "@cs-grenade/db/relations";
 
 import { loadAccess, loadMemberRank } from "../src/access/load.ts";
@@ -32,7 +35,12 @@ interface Request {
 const mutateAs = (userID: string, request: Request) =>
   zql.transaction((tx) =>
     Effect.runPromise(
-      runMutationWithFreshAccess(tx, userID, request.mutator.mutatorName, request.args),
+      runMutationWithFreshAccess(
+        tx,
+        UserId.make(userID),
+        request.mutator.mutatorName,
+        request.args,
+      ),
     ),
   );
 
@@ -82,7 +90,14 @@ describe("server mutations", () => {
       const run = Effect.runPromiseWith(yield* Effect.context());
       yield* Effect.promise(() =>
         zql.transaction((tx) =>
-          run(runMutationWithFreshAccess(tx, "owner", request.mutator.mutatorName, request.args)),
+          run(
+            runMutationWithFreshAccess(
+              tx,
+              UserId.make("owner"),
+              request.mutator.mutatorName,
+              request.args,
+            ),
+          ),
         ),
       );
       const { rows } = yield* Effect.promise(() =>
@@ -100,12 +115,14 @@ describe("server mutations", () => {
       `insert into role_permission (role_id, permission) values ('viewers', 'future.permission')`,
     );
     try {
-      await expect(Effect.runPromise(loadAccess(zql, "viewer"))).rejects.toMatchObject({
-        _tag: "SyncOperationError",
-        operation: "Access.roles",
-      });
+      await expect(Effect.runPromise(loadAccess(zql, UserId.make("viewer")))).rejects.toMatchObject(
+        {
+          _tag: "SyncOperationError",
+          operation: "Access.roles",
+        },
+      );
       await expect(
-        Effect.runPromise(findUsableInvite(zql, "AAAAAAAAAAAAAAAAAAAAAA", 0)),
+        Effect.runPromise(findUsableInvite(zql, InviteId.make("AAAAAAAAAAAAAAAAAAAAAA"), 0)),
       ).rejects.toMatchObject({ _tag: "SyncOperationError", operation: "Invites.lookup" });
       await expect(
         mutateAs("owner", mutators.members.addRole({ userId: "mod", roleId: "viewers" })),
@@ -185,34 +202,42 @@ describe("database", () => {
 });
 
 describe("server queries", () => {
-  test("database failures identify the operation without masquerading as missing rows", async () => {
-    const cause = new Error("offline");
-    const unavailable = { run: () => Promise.reject(cause) };
-    for (const [operation, lookup] of [
-      ["Access.member", Effect.asVoid(loadAccess(unavailable, "member"))],
-      ["Access.owner", Effect.asVoid(loadMemberRank(unavailable, "member"))],
-      ["Invites.lookup", Effect.asVoid(findUsableInvite(unavailable, "invite", 0))],
-    ] as const) {
-      const failure = await Effect.runPromise(Effect.flip(lookup));
-      expect(failure._tag).toBe("SyncOperationError");
-      expect(failure.operation).toBe(operation);
-      expect(failure.cause).toBe(cause);
-    }
-  });
+  it.effect("database failures identify the operation without masquerading as missing rows", () =>
+    Effect.gen(function* () {
+      const member = UserId.make("member");
+      const cause = new Error("offline");
+      const unavailable = { run: () => Promise.reject(cause) };
+      for (const [operation, lookup] of [
+        ["Access.member", Effect.asVoid(loadAccess(unavailable, member))],
+        ["Access.owner", Effect.asVoid(loadMemberRank(unavailable, member))],
+        [
+          "Invites.lookup",
+          Effect.asVoid(findUsableInvite(unavailable, InviteId.make("AAAAAAAAAAAAAAAAAAAAAA"), 0)),
+        ],
+      ] as const) {
+        const failure = yield* Effect.flip(lookup);
+        expect(failure._tag).toBe("SyncOperationError");
+        expect(failure.operation).toBe(operation);
+        expect(failure.cause).toBe(cause);
+      }
+    }),
+  );
 
+  const decodeGrants = Schema.decodeUnknownSync(Schema.Array(Schema.Struct({ roleId: RoleId })));
   const reachableRolePermissions = (value: unknown): Array<string> => {
     if (Array.isArray(value)) return value.flatMap(reachableRolePermissions);
     if (typeof value !== "object" || value === null) return [];
     return Object.entries(value).flatMap(([key, child]) =>
       key === "rolePermissions"
-        ? (child as ReadonlyArray<{ roleId: string }>).map((row) => row.roleId)
+        ? decodeGrants(child).map((row) => row.roleId)
         : reachableRolePermissions(child),
     );
   };
 
   test("lists show a Member the Permissions of their own Roles only, without View Roles", async () => {
-    const access = await Effect.runPromise(loadAccess(zql, "viewer"));
-    const ctx = { location: "server", userID: "viewer", access } as const;
+    const userID = UserId.make("viewer");
+    const access = await Effect.runPromise(loadAccess(zql, userID));
+    const ctx = { location: "server", userID, access } as const;
     const args = undefined;
     const results = [
       await zql.run(queries.access.viewerRoles.fn({ args, ctx })),

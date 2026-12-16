@@ -29,6 +29,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { permissionGroups } from "./permission-catalog";
+import { editRole, type RoleChanges } from "./role-actions";
 import { defaultRoleColor } from "./role-badge";
 
 const swatches = [
@@ -44,21 +45,6 @@ const swatches = [
   "#607d8b",
 ] as const;
 
-interface Draft {
-  readonly name: string;
-  readonly color: string | null;
-  readonly permissions: ReadonlyArray<Permission>;
-}
-
-export interface RoleChanges {
-  readonly name?: string;
-  readonly color?: string | null;
-  readonly permissions?: ReadonlyArray<Permission>;
-}
-
-const samePermissions = (a: ReadonlyArray<string>, b: ReadonlyArray<string>) =>
-  a.length === b.length && a.every((permission) => b.includes(permission));
-
 export function RoleEditor({
   role,
   access,
@@ -71,30 +57,14 @@ export function RoleEditor({
   onDelete: () => void;
 }) {
   const nameId = useId();
-  const [edits, setEdits] = useState<Partial<Draft>>({});
-  const saved: Draft = {
-    name: role.name,
-    color: role.color,
-    permissions: role.rolePermissions.map((granted) => granted.permission),
-  };
-  const draft: Draft = { ...saved, ...edits };
+  const [edits, setEdits] = useState<RoleChanges>({});
+  const { draft, changes, dirty, valid } = editRole(role, edits);
   const isEveryone = role.id === everyoneRoleId;
   const editable = canEditRole(access, role);
-  const name = draft.name.trim();
-
-  const changes: RoleChanges = {
-    ...(name !== saved.name ? { name } : {}),
-    ...(draft.color !== saved.color ? { color: draft.color } : {}),
-    ...(samePermissions(draft.permissions, saved.permissions)
-      ? {}
-      : { permissions: draft.permissions }),
-  };
-  const dirty = Object.keys(changes).length > 0;
-  const valid = name.length > 0 && name.length <= 100;
 
   const toggle = (permission: Permission, on: boolean) =>
     setEdits((current) => {
-      const permissions = (current.permissions ?? saved.permissions).filter(
+      const permissions = (current.permissions ?? draft.permissions).filter(
         (held) => held !== permission,
       );
       return { ...current, permissions: on ? [...permissions, permission] : permissions };
@@ -231,7 +201,7 @@ export function RoleEditor({
               Reset
             </Button>
             <Button
-              disabled={!valid}
+              disabled={!editable || !valid}
               onClick={() => {
                 onSave(changes);
                 setEdits({});

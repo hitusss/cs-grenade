@@ -125,9 +125,7 @@ function GrenadeLineupForm({
   const form = useForm({
     defaultValues: initial,
     validators: { onChange: validator, onSubmit: validator },
-    onSubmit: async ({ value }) => {
-      if (await save(saveGrenadeLineup(value, onSave))) onClose();
-    },
+    onSubmit: ({ value }) => save(saveGrenadeLineup(value, onSave), onClose),
   });
 
   return (

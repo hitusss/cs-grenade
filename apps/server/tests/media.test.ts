@@ -91,17 +91,24 @@ const memoryMedia = () => {
         ),
       ),
     find: (id) => Effect.sync(() => Option.fromNullishOr(rows.get(id))),
+    pendingDeletions: (after, limit) =>
+      Effect.sync(() =>
+        [...pending]
+          .sort()
+          .filter((id) => after === undefined || id > after)
+          .slice(0, limit),
+      ),
     forgetUnused: (before, limit) =>
       Effect.sync(() => {
         const ids = [...rows.values()]
           .filter((row) => !row.attached && row.createdAt < before.getTime())
-          .slice(0, Math.max(0, limit - pending.size))
+          .slice(0, limit)
           .map((row) => row.id);
         for (const id of ids) {
           rows.delete(id);
           pending.add(id);
         }
-        return [...pending].slice(0, limit);
+        return ids;
       }),
     acknowledgeDeletion: (ids) => Effect.sync(() => ids.filter((id) => pending.delete(id)).length),
   });
@@ -501,6 +508,33 @@ describe("cleaning up media", () => {
       expect(yield* cleanUp(media)).toBe(1);
       expect(yield* cleanUp(media)).toBe(0);
       expect(media.pending.size).toBe(0);
+    }),
+  );
+
+  it.effect("isolates a rejected key and still processes later pages and fresh uploads", () =>
+    Effect.gen(function* () {
+      const media = memoryMedia();
+      for (let n = 0; n < 502; n++) yield* uploaded(media);
+      yield* TestClock.adjust("2 days");
+      yield* media.records.forgetUnused(new Date(1), 501);
+      const [rejected] = [...media.pending].sort();
+      if (!rejected) throw new Error("Expected a pending upload");
+      const failure = new MediaStoreError({ operation: operations.delete, cause: { status: 403 } });
+      const attempts: number[] = [];
+      const store: MediaStoreService = {
+        ...media.store,
+        delete: (keys) => {
+          attempts.push(keys.length);
+          return keys.includes(mediaKey(rejected))
+            ? Effect.fail(failure)
+            : media.store.delete(keys);
+        },
+      };
+      expect(yield* cleanUp({ ...media, store }).pipe(Effect.flip)).toBe(failure);
+      expect(attempts.length).toBeLessThanOrEqual(21);
+      expect([...media.pending]).toEqual([rejected]);
+      expect([...media.files.keys()]).toEqual([mediaKey(rejected)]);
+      expect(yield* cleanUp(media)).toBe(1);
     }),
   );
 

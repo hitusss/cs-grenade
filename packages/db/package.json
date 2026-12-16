@@ -5,6 +5,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./relations": "./src/relations.ts",
+    "./testing": "./src/testing.ts",
     "./schema": "./src/schema/index.ts",
     "./schema/auth": "./src/schema/auth.ts",
     "./schema/grenade-lineups": "./src/schema/grenade-lineups.ts",

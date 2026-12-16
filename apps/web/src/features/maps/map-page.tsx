@@ -2,9 +2,8 @@ import type { Grenade, Side } from "@cs-grenade/contracts/grenade-lineups";
 
 import { useQuery } from "@rocicorp/zero/react";
 import { useNavigate } from "@tanstack/react-router";
-import { Effect } from "effect";
 import { ArrowLeftIcon, PencilIcon, PlusIcon, TrashIcon } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 
 import { mediaUrl } from "@cs-grenade/contracts/media";
 import { can, mutators, queries } from "@cs-grenade/sync";
@@ -39,6 +38,7 @@ import { MapFormDialog } from "./map-form-dialog";
 import { MapView } from "./map-view";
 import { NoMapAccess } from "./no-map-access";
 import { uppermostRadarOf } from "./radar-order";
+import { usePendingDelete } from "./use-pending-delete";
 
 export interface MapPageView {
   readonly radar?: string | undefined;
@@ -60,7 +60,8 @@ export function MapPage({
   const access = useAccess();
   const [map, details] = useQuery(queries.maps.byId({ id: mapId }));
   const [landingSpots] = useQuery(queries.grenadeLineups.landingSpotsOfMap({ mapId }));
-  const { mutateConfirmed, error } = useMutate();
+  const { mutateConfirmed: updateMap } = useMutate();
+  const { mutateConfirmed: deleteMap, error } = useMutate();
   const filter = {
     grenade: view.grenade ?? defaultFilter.grenade,
     side: view.side ?? defaultFilter.side,
@@ -77,15 +78,8 @@ export function MapPage({
     onSaved: onViewChange,
   });
   const navigate = useNavigate();
-  const [deleting, setDeleting] = useState<string>();
+  const { deleting, confirmDelete } = usePendingDelete(mapId);
   const [mapWidth, measureMap] = useWidth();
-  const shownMapId = useRef<string | undefined>(mapId);
-  useEffect(() => {
-    shownMapId.current = mapId;
-    return () => {
-      shownMapId.current = undefined;
-    };
-  }, [mapId]);
 
   const showsGrenadeLineups = can(access, "grenadeLineup.read");
   const shownLandingSpots = showsGrenadeLineups ? filterLandingSpots(landingSpots, filter) : [];
@@ -207,9 +201,7 @@ export function MapPage({
                 </Button>
               }
               initial={() => mapFieldsOf(map)}
-              onSave={(changes) =>
-                mutateConfirmed(mutators.maps.update({ id: map.id, ...changes }))
-              }
+              onSave={(changes) => updateMap(mutators.maps.update({ id: map.id, ...changes }))}
             />
           )}
           {can(access, "map.delete") && (
@@ -228,16 +220,15 @@ export function MapPage({
                   <AlertDialogCancel>Cancel</AlertDialogCancel>
                   <AlertDialogAction
                     variant="destructive"
-                    onClick={async () => {
-                      setDeleting(map.name);
-                      const deleted = await Effect.runPromise(
-                        Effect.isSuccess(mutateConfirmed(mutators.maps.delete({ id: map.id }))),
-                      );
-                      setDeleting(undefined);
-                      if (deleted && shownMapId.current === map.id) {
-                        void navigate({ to: "/maps" });
-                      }
-                    }}
+                    onClick={() =>
+                      void confirmDelete(
+                        map.name,
+                        deleteMap(mutators.maps.delete({ id: map.id })),
+                        () => {
+                          void navigate({ to: "/maps" });
+                        },
+                      )
+                    }
                   >
                     Delete Map
                   </AlertDialogAction>

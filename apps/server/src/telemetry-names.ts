@@ -18,6 +18,7 @@ export const operations = {
   delete: "MediaStore.delete",
   record: "MediaRecords.record",
   find: "MediaRecords.find",
+  pendingDeletions: "MediaRecords.pendingDeletions",
   forgetUnused: "MediaRecords.forgetUnused",
   acknowledgeDeletion: "MediaRecords.acknowledgeDeletion",
 } as const;
@@ -41,6 +42,8 @@ export const metrics = {
   syncFailures: "sync.failures",
   deleted: "media.deleted",
   cleanupRuns: "media.cleanup.runs",
+  deletionRetries: "media.deletion.retries",
+  deferredDeletions: "media.deletion.deferred",
 } as const;
 
 export const fields = {

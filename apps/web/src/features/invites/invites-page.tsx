@@ -3,7 +3,7 @@ import { Clock, Effect, Schedule } from "effect";
 import { TrashIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { can, mutators, queries } from "@cs-grenade/sync";
+import { can, queries } from "@cs-grenade/sync";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { useMutate } from "@/features/sync/use-mutate";
 import { formatRelative } from "@/lib/format-time";
 import { CopyButton } from "./copy-button";
 import { CreateInviteDialog } from "./create-invite-dialog";
+import { revokeInvite } from "./invite-actions";
 import { inviteLink } from "./invite-link";
 
 function useNow() {
@@ -33,7 +34,7 @@ function useNow() {
 export function InvitesPage() {
   const access = useAccess();
   const [invites] = useQuery(queries.invites.list());
-  const { mutate, mutateConfirmed, error } = useMutate();
+  const { optimistic, mutateConfirmed, error } = useMutate();
   const now = useNow();
   const canCreate = can(access, "invite.create");
 
@@ -89,7 +90,7 @@ export function InvitesPage() {
                   <Button
                     variant="destructive"
                     size="sm"
-                    onClick={() => mutate(mutators.invites.revoke({ id: invite.id }))}
+                    onClick={() => optimistic(revokeInvite(invite.id))}
                   >
                     <TrashIcon /> {expired ? "Delete" : "Revoke"}
                   </Button>

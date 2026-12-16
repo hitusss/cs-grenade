@@ -16,20 +16,20 @@ export class SetupStatusError extends Schema.TaggedError<
 export class Ownership extends Context.Service<
   Ownership,
   {
-    readonly setupStatus: () => Effect.Effect<SetupStatus, SetupStatusError>;
+    readonly setupStatus: Effect.Effect<SetupStatus, SetupStatusError>;
   }
 >()("@cs-grenade/server/features/ownership/Ownership") {
   static readonly layer = Layer.effect(
     Ownership,
     Effect.gen(function* () {
       const database = yield* Database;
-      const setupStatus = Effect.fn(operations.setup)(function* () {
+      const setupStatus = Effect.gen(function* () {
         const owners = yield* Effect.tryPromise({
           try: () => database.select({ id: instance.id }).from(instance).limit(1),
           catch: (cause) => new SetupStatusError({ cause }),
         });
         return { claimed: owners.length > 0 };
-      }, observeOperation(operations.setup));
+      }).pipe(observeOperation(operations.setup), Effect.withSpan(operations.setup));
       return Ownership.of({ setupStatus });
     }),
   );

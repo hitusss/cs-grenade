@@ -1,4 +1,7 @@
-import { Clock, Duration, Effect, Exit, Layer, Metric, Schedule } from "effect";
+import type { MediaId } from "@cs-grenade/contracts/media";
+import type { MediaStoreError } from "./media-store.ts";
+
+import { Clock, Duration, Effect, Exit, Layer, Metric, Result, Schedule } from "effect";
 
 import { Database } from "@cs-grenade/db";
 import { requestFields } from "@cs-grenade/observability";
@@ -13,26 +16,69 @@ export const unusedMediaKeptFor = Duration.days(1);
 const batchSize = 500;
 const deletedMedia = Metric.counter(metrics.deleted, { incremental: true });
 
-export const cleanUpUnusedMedia = Effect.fn(operations.cleanup)(function* () {
+const retries = Metric.counter(metrics.deletionRetries, { incremental: true });
+const deferred = Metric.counter(metrics.deferredDeletions, { incremental: true });
+
+const deletePage = Effect.fn("media.deletePage")(function* (page: ReadonlyArray<MediaId>) {
   const records = yield* MediaRecords;
   const store = yield* MediaStore;
-  const before = new Date((yield* Clock.currentTimeMillis) - Duration.toMillis(unusedMediaKeptFor));
+  const batches = [page];
+  let splitsLeft = Math.ceil(Math.log2(page.length));
+  let failure: MediaStoreError | undefined;
   let deleted = 0;
-  while (true) {
-    const ids = yield* records.forgetUnused(before, batchSize);
-    if (ids.length === 0) break;
-    yield* store.delete(ids.map(mediaKey)).pipe(
+  for (const ids of batches) {
+    const keys = ids.map(mediaKey);
+    let attempts = 0;
+    const result = yield* Effect.gen(function* () {
+      if (attempts++ > 0) yield* Metric.update(retries, 1);
+      yield* store.delete(keys);
+    }).pipe(
       Effect.retry({
         while: isTransientMediaStoreError,
         schedule: Schedule.exponential("100 millis"),
         times: 3,
       }),
+      Effect.result,
     );
+    if (Result.isFailure(result)) {
+      if (isTransientMediaStoreError(result.failure)) return yield* result.failure;
+      if (ids.length > 1 && splitsLeft > 0) {
+        splitsLeft--;
+        const middle = Math.floor(ids.length / 2);
+        batches.push(ids.slice(0, middle), ids.slice(middle));
+      } else {
+        failure ??= result.failure;
+        yield* Metric.update(deferred, ids.length);
+      }
+      continue;
+    }
     const acknowledged = yield* records.acknowledgeDeletion(ids);
     yield* Metric.update(deletedMedia, acknowledged);
     deleted += acknowledged;
-    if (ids.length < batchSize) break;
   }
+  return { deleted, failure };
+});
+
+export const cleanUpUnusedMedia = Effect.fn(operations.cleanup)(function* () {
+  const records = yield* MediaRecords;
+  const before = new Date((yield* Clock.currentTimeMillis) - Duration.toMillis(unusedMediaKeptFor));
+  let deleted = 0;
+  let failure: MediaStoreError | undefined;
+  for (const phase of ["replay", "enqueue"]) {
+    let after: MediaId | undefined;
+    while (true) {
+      const ids: ReadonlyArray<MediaId> = yield* phase === "replay"
+        ? records.pendingDeletions(after, batchSize)
+        : records.forgetUnused(before, batchSize);
+      if (ids.length === 0) break;
+      const result = yield* deletePage(ids);
+      deleted += result.deleted;
+      failure ??= result.failure;
+      if (ids.length < batchSize) break;
+      after = ids.at(-1);
+    }
+  }
+  if (failure) return yield* failure;
   yield* Effect.logInfo(messages.cleanedUp).pipe(
     Effect.annotateLogs({ [fields.deleted]: deleted }),
   );

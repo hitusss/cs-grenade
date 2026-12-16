@@ -1,37 +1,63 @@
 import type { SyncContext, SyncSchema } from "@cs-grenade/sync";
-import type { MutateRequest, ReadonlyJSONValue } from "@rocicorp/zero";
 
 import { useZero } from "@rocicorp/zero/react";
 import { Effect } from "effect";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-import { submitMutation } from "./mutation";
+import {
+  runMutation,
+  type MutationWorkflow,
+  type SubmitMutation,
+  type SyncRequest,
+} from "./mutation";
 
-export type SyncMutate = <TInput extends ReadonlyJSONValue | undefined>(
-  request: MutateRequest<TInput, SyncSchema, SyncContext, unknown>,
-) => void;
+export type SyncMutate = SyncRequest<void>;
 
 export function useMutate() {
   const zero = useZero<SyncSchema, undefined, SyncContext>();
   const [error, setError] = useState<string>();
+  const lifetime = useRef<AbortController | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    lifetime.current = controller;
+    return () => {
+      lifetime.current = null;
+      controller.abort();
+    };
+  }, []);
 
-  const mutateConfirmed = useCallback(
-    <TInput extends ReadonlyJSONValue | undefined>(
-      request: MutateRequest<TInput, SyncSchema, SyncContext, unknown>,
-    ) =>
-      submitMutation(() => {
+  const run = useCallback(
+    (workflow: MutationWorkflow) =>
+      Effect.suspend(() => {
+        const controller = lifetime.current;
+        if (!controller) return Effect.interrupt;
         setError(undefined);
-        return zero.mutate(request);
-      }).pipe(Effect.tapError((failure) => Effect.sync(() => setError(failure.message)))),
+        return runMutation(workflow, (request) => zero.mutate(request)).pipe(
+          Effect.tapError((failure) =>
+            Effect.sync(() => {
+              if (!controller.signal.aborted) setError(failure.message);
+            }),
+          ),
+        );
+      }),
     [zero],
   );
 
-  const mutate = useCallback<SyncMutate>(
-    (request) => {
-      Effect.runFork(Effect.ignore(mutateConfirmed(request)));
+  const optimistic = useCallback(
+    (workflow: MutationWorkflow) => {
+      const controller = lifetime.current;
+      if (controller) Effect.runFork(Effect.result(run(workflow)), { signal: controller.signal });
     },
-    [mutateConfirmed],
+    [run],
   );
 
-  return { mutate, mutateConfirmed, error };
+  const mutateConfirmed = useCallback<SubmitMutation>(
+    (request) => run((submit) => submit(request)),
+    [run],
+  );
+  const mutate = useCallback<SyncMutate>(
+    (request) => optimistic((submit) => submit(request)),
+    [optimistic],
+  );
+  return { mutate, mutateConfirmed, optimistic, error };
 }
