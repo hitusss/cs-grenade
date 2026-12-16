@@ -79,7 +79,7 @@ export interface SavedMap {
   readonly radars: ReadonlyArray<RadarDraft>;
 }
 
-export const saveMap = Effect.fn("Map.save")(function* (
+export const saveMap = Effect.fn("Maps.save")(function* (
   fields: MapFields,
   submit: (map: SavedMap) => Mutation,
 ) {

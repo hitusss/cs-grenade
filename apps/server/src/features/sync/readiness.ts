@@ -1,9 +1,11 @@
 import { Clock, Deferred, Effect, Exit, Metric } from "effect";
 
-import { readinessDuration } from "@/operation-telemetry";
-import { fields } from "@/telemetry-names";
+import { durationHistogram } from "@cs-grenade/observability/dependency";
+import { outcomeField, outcomeOf } from "@cs-grenade/observability/outcome";
 
-export const waitSpan = "ZeroCache.waitUntilListening";
+import { zeroCache } from "@/telemetry-names";
+
+const readinessDuration = durationHistogram(zeroCache.metrics.readiness);
 
 export type RunShared = (work: Effect.Effect<void>) => void;
 
@@ -31,7 +33,7 @@ export class Readiness<E> {
     return Effect.suspend(() => (this.state === "ready" ? Effect.void : this.waitForProbe(probe)));
   }
 
-  private readonly waitForProbe = Effect.fn(waitSpan)(
+  private readonly waitForProbe = Effect.fn(zeroCache.operations.waitUntilListening)(
     { self: this },
     function* (probe: Effect.Effect<void, E>) {
       const start = yield* Clock.currentTimeMillis;
@@ -41,9 +43,8 @@ export class Readiness<E> {
         const exit = yield* Effect.exit(Deferred.await(pending.result));
         if (generation !== this.generation) continue;
         const elapsed = (yield* Clock.currentTimeMillis) - start;
-        const outcome = Exit.isSuccess(exit) ? "success" : "failure";
         yield* Metric.update(
-          Metric.withAttributes(readinessDuration, { [fields.outcome]: outcome }),
+          Metric.withAttributes(readinessDuration, { [outcomeField]: outcomeOf(exit) }),
           elapsed / 1000,
         );
         return yield* exit;

@@ -5,23 +5,36 @@ import { browserTelemetryPath } from "@cs-grenade/contracts/observability";
 import { runRequest, traceparent, workerTelemetry, type Lifetime } from "@cs-grenade/observability";
 
 import { collectBrowserTelemetry, type BrowserBindings } from "@/features/observability/collect";
+import { web } from "@/telemetry-names";
 
-const operations = { render: "Web.render", forward: "Web.forward" };
-const telemetry = workerTelemetry("web", { operations: Object.values(operations) });
+const { operations } = web;
 
 interface WebBindings extends BrowserBindings {
   SERVER: { fetch(request: Request): Promise<Response> };
 }
 
-class WebRequestError extends Schema.TaggedError<
-  WebRequestError,
+class RenderFailed extends Schema.TaggedError<RenderFailed, { readonly brand: unique symbol }>()(
+  "RenderFailed",
+  { cause: Schema.Defect() },
+) {}
+
+class ServerUnreachable extends Schema.TaggedError<
+  ServerUnreachable,
   { readonly brand: unique symbol }
->()("WebRequestError", { operation: Schema.String, cause: Schema.Defect() }) {}
+>()("ServerUnreachable", { cause: Schema.Defect() }) {}
+
+const telemetry = workerTelemetry("web", {
+  operations: Object.values(operations),
+  errors: {
+    [RenderFailed.identifier]: "rendering",
+    [ServerUnreachable.identifier]: "upstream",
+  },
+});
 
 const render = Effect.fn(operations.render)(function* (request: Request) {
   return yield* Effect.tryPromise({
     try: async () => start.fetch(request),
-    catch: (cause) => new WebRequestError({ operation: operations.render, cause }),
+    catch: (cause) => new RenderFailed({ cause }),
   });
 });
 
@@ -45,7 +58,7 @@ const forward = Effect.fn(operations.forward)(function* (
   }
   return yield* Effect.tryPromise({
     try: () => server.fetch(new Request(request, { headers })),
-    catch: (cause) => new WebRequestError({ operation: operations.forward, cause }),
+    catch: (cause) => new ServerUnreachable({ cause }),
   });
 });
 
@@ -54,8 +67,14 @@ export default {
     const path = new URL(request.url).pathname;
     if (path === browserTelemetryPath) return collectBrowserTelemetry(request, env, context);
     const api = path.startsWith("/api/");
-    return runRequest(telemetry, env, context, request, api ? "/api/*" : "ssr", (span) =>
-      api ? forward(request, env.SERVER, traceparent(span)) : render(request),
+    return runRequest(
+      telemetry,
+      env,
+      context,
+      request,
+      api ? "/api/*" : "ssr",
+      (span): Effect.Effect<Response, RenderFailed | ServerUnreachable> =>
+        api ? forward(request, env.SERVER, traceparent(span)) : render(request),
     );
   },
 };

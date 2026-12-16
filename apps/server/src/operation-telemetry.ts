@@ -1,62 +1,39 @@
-import { Cause, Clock, Effect, Exit, Metric } from "effect";
+import {
+  database,
+  makeDependency,
+  observeDependency,
+  type Dependency,
+} from "@cs-grenade/observability/dependency";
 
-import { requestFields } from "@cs-grenade/observability";
+import { metrics, operations } from "./telemetry-names.ts";
 
-import { fields, messages, metrics, operations, zeroMetrics } from "./telemetry-names.ts";
+const media = makeDependency(metrics.mediaDuration, 1000);
+const sync = makeDependency(metrics.syncDuration, 1000);
 
-const duration = (name: string) =>
-  Metric.histogram(name, {
-    attributes: { unit: "s" },
-    boundaries: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60],
-  });
+interface Observed {
+  readonly dependency: Dependency;
+  readonly slowMs?: number;
+}
 
-const database = duration(metrics.databaseDuration);
-const media = duration(metrics.mediaDuration);
-const sync = duration(metrics.syncDuration);
-export const readinessDuration = duration(zeroMetrics.readiness);
+const observed = {
+  [operations.access]: { dependency: database },
+  [operations.invite]: { dependency: database },
+  [operations.setup]: { dependency: database },
+  [operations.session]: { dependency: database },
+  [operations.record]: { dependency: database },
+  [operations.find]: { dependency: database },
+  [operations.pendingDeletions]: { dependency: database },
+  [operations.forgetUnused]: { dependency: database },
+  [operations.acknowledgeDeletion]: { dependency: database },
+  [operations.put]: { dependency: media, slowMs: 5000 },
+  [operations.get]: { dependency: media },
+  [operations.head]: { dependency: media },
+  [operations.delete]: { dependency: media, slowMs: 5000 },
+  [operations.query]: { dependency: sync },
+  [operations.mutate]: { dependency: sync, slowMs: 2000 },
+} satisfies Record<string, Observed>;
 
-const dependencies = {
-  [operations.access]: [database, 500],
-  [operations.invite]: [database, 500],
-  [operations.setup]: [database, 500],
-  [operations.record]: [database, 500],
-  [operations.find]: [database, 500],
-  [operations.pendingDeletions]: [database, 500],
-  [operations.forgetUnused]: [database, 500],
-  [operations.acknowledgeDeletion]: [database, 500],
-  [operations.put]: [media, 5000],
-  [operations.get]: [media, 1000],
-  [operations.head]: [media, 1000],
-  [operations.delete]: [media, 5000],
-  [operations.query]: [sync, 1000],
-  [operations.mutate]: [sync, 2000],
-} as const;
-
-export const observeOperation = (operation: keyof typeof dependencies) => {
-  const [histogram, slowMs] = dependencies[operation];
-  return <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-    Effect.gen(function* () {
-      const start = yield* Clock.currentTimeMillis;
-      return yield* effect.pipe(
-        Effect.onExit((exit) =>
-          Effect.gen(function* () {
-            const elapsed = (yield* Clock.currentTimeMillis) - start;
-            const outcome = Exit.isSuccess(exit)
-              ? histogram === sync
-                ? "completed"
-                : "success"
-              : Cause.hasInterruptsOnly(exit.cause)
-                ? "interrupted"
-                : "failure";
-            const attributes = { [fields.operation]: operation, [fields.outcome]: outcome };
-            yield* Metric.update(Metric.withAttributes(histogram, attributes), elapsed / 1000);
-            if (elapsed >= slowMs) {
-              yield* Effect.logWarning(messages.slowOperation).pipe(
-                Effect.annotateLogs({ ...attributes, [requestFields.durationMs]: elapsed }),
-              );
-            }
-          }),
-        ),
-      );
-    });
+export const observeOperation = (operation: keyof typeof observed) => {
+  const { dependency, slowMs }: Observed = observed[operation];
+  return observeDependency(dependency, operation, slowMs);
 };

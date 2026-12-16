@@ -18,7 +18,7 @@ import { rangeRequestOf, servedRange, RangeRequest } from "./byte-range.ts";
 import { MediaStore, type StoredMedia } from "./media-store.ts";
 import { uploadMedia, visibleMedia } from "./media.ts";
 
-const signedInUser = Effect.fn("Media.signedInUser")(function* (
+const signedInUser = Effect.fn(operations.signedInUser)(function* (
   request: HttpServerRequest.HttpServerRequest,
 ) {
   const userID = yield* (yield* Auth).userID(new Headers(request.headers));
@@ -26,7 +26,7 @@ const signedInUser = Effect.fn("Media.signedInUser")(function* (
   return userID.value;
 });
 
-export const upload = Effect.fn("Media.uploadRequest")(function* (
+export const upload = Effect.fn(operations.uploadRequest)(function* (
   request: HttpServerRequest.HttpServerRequest,
   kind: MediaKind,
   bytes: Uint8Array,

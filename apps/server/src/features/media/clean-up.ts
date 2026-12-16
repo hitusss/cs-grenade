@@ -5,6 +5,7 @@ import { Clock, Duration, Effect, Exit, Layer, Metric, Result, Schedule } from "
 
 import { Database } from "@cs-grenade/db";
 import { requestFields } from "@cs-grenade/observability";
+import { outcomeField, outcomeOf } from "@cs-grenade/observability/outcome";
 
 import { telemetry } from "@/observability";
 import { fields, messages, metrics, operations } from "@/telemetry-names";
@@ -19,7 +20,7 @@ const deletedMedia = Metric.counter(metrics.deleted, { incremental: true });
 const retries = Metric.counter(metrics.deletionRetries, { incremental: true });
 const deferred = Metric.counter(metrics.deferredDeletions, { incremental: true });
 
-const deletePage = Effect.fn("Media.deletePage")(function* (page: ReadonlyArray<MediaId>) {
+const deletePage = Effect.fn(operations.deletePage)(function* (page: ReadonlyArray<MediaId>) {
   const records = yield* MediaRecords;
   const store = yield* MediaStore;
   const batches = [page];
@@ -80,7 +81,7 @@ export const cleanUpUnusedMedia = Effect.fn(operations.cleanup)(function* () {
   }
   if (failure) return yield* failure;
   yield* Effect.logInfo(messages.cleanedUp).pipe(
-    Effect.annotateLogs({ [fields.deleted]: deleted }),
+    Effect.annotateLogs({ [fields.deletedCount]: deleted }),
   );
   return deleted;
 });
@@ -91,8 +92,10 @@ export const scheduledCleanup = cleanUpUnusedMedia().pipe(
   Effect.provide(MediaRecords.layer.pipe(Layer.provide(Database.layer))),
   Effect.onExit((exit) =>
     Effect.gen(function* () {
-      const outcome = Exit.isSuccess(exit) ? "success" : "failure";
-      yield* Metric.update(Metric.withAttributes(cleanupRuns, { [fields.outcome]: outcome }), 1);
+      yield* Metric.update(
+        Metric.withAttributes(cleanupRuns, { [outcomeField]: outcomeOf(exit) }),
+        1,
+      );
       if (Exit.isFailure(exit)) {
         yield* Effect.logError(messages.cleanupFailed).pipe(
           Effect.annotateLogs({ [requestFields.errorType]: telemetry.errorType(exit.cause) }),

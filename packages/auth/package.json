@@ -13,6 +13,7 @@
     "@better-auth/drizzle-adapter": "catalog:",
     "@cs-grenade/contracts": "workspace:*",
     "@cs-grenade/db": "workspace:*",
+    "@cs-grenade/observability": "workspace:*",
     "@cs-grenade/sync": "workspace:*",
     "@rocicorp/zero": "catalog:",
     "better-auth": "catalog:",

@@ -196,7 +196,7 @@ const PendingGrenadeLineup = Schema.Struct({
   media: GrenadeLineupFields.fields.media,
 }).check(describesOtherMovement);
 
-export const saveGrenadeLineup = Effect.fn("GrenadeLineup.save")(function* (
+export const saveGrenadeLineup = Effect.fn("GrenadeLineups.save")(function* (
   fields: GrenadeLineupFields,
   submit: (draft: GrenadeLineupDraft) => Mutation,
 ) {

@@ -8,6 +8,11 @@ import type {
 
 import { Effect, Schema } from "effect";
 
+import { operationField } from "@cs-grenade/observability/dependency";
+import { requestFields } from "@cs-grenade/observability/policy";
+
+import { recordBrowserEvent } from "@/features/observability/browser";
+
 const failure = { message: Schema.String, cause: Schema.Defect() };
 
 export class MutationSubmissionError extends Schema.TaggedError<
@@ -42,15 +47,22 @@ export type MutationWorkflow = (submit: SubmitMutation) => Mutation;
 
 const message = "Could not save changes. Try again.";
 
-export const mutationDefect = (cause: unknown) =>
-  Effect.logError("Mutation defect").pipe(
-    Effect.andThen(Effect.fail(new MutationSubmissionError({ message, cause }))),
+const recordMutationFailure = (failure: MutationError) =>
+  Effect.sync(() => recordBrowserEvent({ type: "mutation", error: failure._tag }));
+
+export const mutationDefect = (cause: unknown) => {
+  const failure = new MutationSubmissionError({ message, cause });
+  return Effect.logError("Mutation defect").pipe(
+    Effect.andThen(recordMutationFailure(failure)),
+    Effect.andThen(Effect.fail(failure)),
   );
+};
 
 const reportMutationFailure = (failure: MutationError) =>
   Effect.logWarning("Mutation failed").pipe(
+    Effect.andThen(recordMutationFailure(failure)),
     Effect.annotateLogs({
-      "error.type": failure._tag,
+      [requestFields.errorType]: failure._tag,
       ...(failure._tag === "MutationTransportError" ? { phase: failure.phase } : {}),
     }),
   );
@@ -60,7 +72,7 @@ export const runMutation = (workflow: MutationWorkflow, send: SyncRequest<Mutato
     workflow((request) =>
       submitMutation(() => send(request)).pipe(
         Effect.tapError(reportMutationFailure),
-        Effect.annotateLogs({ operation: request.mutator.mutatorName }),
+        Effect.annotateLogs({ [operationField]: request.mutator.mutatorName }),
       ),
     ),
   ).pipe(Effect.catchDefect(mutationDefect));

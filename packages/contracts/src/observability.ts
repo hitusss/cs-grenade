@@ -15,6 +15,15 @@ const event = Schema.Union([
     kind: Schema.Literals(["error", "rejection", "react"]),
   }),
   Schema.Struct({
+    type: Schema.tag("mutation"),
+    error: Schema.Literals([
+      "MutationSubmissionError",
+      "MutationClientError",
+      "MutationServerError",
+      "MutationTransportError",
+    ]),
+  }),
+  Schema.Struct({
     type: Schema.tag("connection"),
     state: Schema.Literals([
       "initializing",

@@ -1,9 +1,11 @@
 import { SchemaAST } from "effect";
 import { HttpApi } from "effect/http-api";
 
+import { authOperations } from "@cs-grenade/auth";
 import { ServerApi } from "@cs-grenade/contracts/api";
 import { databaseMessages } from "@cs-grenade/db";
 import { workerTelemetry } from "@cs-grenade/observability";
+import { syncOperations } from "@cs-grenade/sync";
 
 import { MemberAccessError } from "@/features/access/member-access";
 import { AuthError } from "@/features/auth/auth";
@@ -29,7 +31,7 @@ HttpApi.reflect(ServerApi, {
 });
 
 export const telemetry = workerTelemetry("server", {
-  operations: Object.values(operations),
+  operations: [...Object.values(operations), ...syncOperations, ...authOperations],
   messages: [...Object.values(messages), ...Object.values(databaseMessages)],
   metrics: Object.values(metrics),
   fields: Object.values(fields),

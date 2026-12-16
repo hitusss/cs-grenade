@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@cs-grenade/contracts": "workspace:*",
+    "@cs-grenade/observability": "workspace:*",
     "@rocicorp/zero": "catalog:",
     "effect": "catalog:"
   },

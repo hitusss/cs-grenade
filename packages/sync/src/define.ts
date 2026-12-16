@@ -2,6 +2,7 @@ import type { ReadonlyJSONValue, Transaction } from "@rocicorp/zero";
 import type { SyncContext } from "./context.ts";
 import type { MutationRejected, SyncOperationError } from "./errors.ts";
 import type { SyncSchema } from "./schema.ts";
+import type { SyncOperation } from "./telemetry-names.ts";
 
 import { defineMutatorWithType, defineQueryWithType } from "@rocicorp/zero";
 import { Effect, Schema } from "effect";
@@ -16,7 +17,7 @@ interface Mutation<A> {
 }
 
 export const defineWorkflow = <A extends ReadonlyJSONValue, I extends ReadonlyJSONValue>(
-  name: string,
+  name: SyncOperation,
   schema: Schema.Codec<A, I>,
   body: (mutation: Mutation<A>) => Effect.fn.Return<void, MutationRejected | SyncOperationError>,
 ) => {

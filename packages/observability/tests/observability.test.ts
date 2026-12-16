@@ -6,7 +6,7 @@ import { makeWorkerRuntime, traceparent, workerTelemetry } from "../src/index.ts
 
 const webTelemetry = workerTelemetry("web");
 const serverTelemetry = workerTelemetry("server", {
-  operations: ["MediaStore.get", "scheduled.mediaCleanup"],
+  operations: ["MediaStore.get", "Media.scheduledCleanup"],
   messages: ["Cleaned up unused media"],
   metrics: ["media.deleted"],
 });
@@ -222,7 +222,7 @@ test("scheduled work flushes its metrics, logs and spans, and local work never e
   const cleanup = Effect.gen(function* () {
     yield* Metric.update(Metric.counter("media.deleted"), 2);
     yield* Effect.logInfo("Cleaned up unused media");
-  }).pipe(Effect.withSpan("scheduled.mediaCleanup"));
+  }).pipe(Effect.withSpan("Media.scheduledCleanup"));
   await runWorker(serverTelemetry, env, lifetime, cleanup);
   await flush();
   expect(batches).toHaveLength(3);

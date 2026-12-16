@@ -8,6 +8,7 @@ import { MediaKind } from "@cs-grenade/contracts/media";
 
 import { operation, query, reject } from "../errors.ts";
 import { zql } from "../schema.ts";
+import { syncOperation } from "../telemetry-names.ts";
 
 export interface MediaUse {
   readonly tx: Transaction<SyncSchema>;
@@ -21,7 +22,7 @@ const Upload = Schema.Struct({
   uploadedById: Schema.NullOr(Schema.NonEmptyString),
 });
 
-export const attachMedia = Effect.fn("Media.attach")(function* (
+export const attachMedia = Effect.fn(syncOperation("Media.attach"))(function* (
   { tx, ctx, now }: MediaUse,
   mediaId: string,
   kind: MediaKind,
@@ -43,7 +44,7 @@ export const attachMedia = Effect.fn("Media.attach")(function* (
   );
 });
 
-export const detachMedia = Effect.fn("Media.detach")(function* (
+export const detachMedia = Effect.fn(syncOperation("Media.detach"))(function* (
   { tx, ctx }: MediaUse,
   mediaId: string,
 ) {
@@ -53,7 +54,7 @@ export const detachMedia = Effect.fn("Media.detach")(function* (
   );
 });
 
-export const replaceMedia = Effect.fn("Media.replace")(function* (
+export const replaceMedia = Effect.fn(syncOperation("Media.replace"))(function* (
   use: MediaUse,
   current: string,
   next: string,

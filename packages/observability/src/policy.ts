@@ -1,5 +1,8 @@
 import { Cause, Predicate } from "effect";
 
+import { durationMsField, operationField, slowDependency } from "./dependency.ts";
+import { outcomeField } from "./outcome.ts";
+
 export const requestDuration = "http.server.request.duration";
 export const requestFailed = "Worker request failed";
 export const slowRequest = "Slow Worker request";
@@ -11,9 +14,18 @@ export const requestFields = {
   scheme: "url.scheme",
   errorType: "error.type",
   errorCategory: "error.category",
-  durationMs: "duration_ms",
+  durationMs: durationMsField,
   interrupted: "effect.fiber.interrupted",
 } as const;
+
+export type ErrorCategory =
+  | "configuration"
+  | "auth"
+  | "database"
+  | "storage"
+  | "sync"
+  | "rendering"
+  | "upstream";
 
 interface Policy {
   operations?: readonly string[];
@@ -21,7 +33,7 @@ interface Policy {
   messages?: readonly string[];
   metrics?: readonly string[];
   expected?: ReadonlySet<string>;
-  errors?: Readonly<Record<string, "configuration" | "auth" | "database" | "storage" | "sync">>;
+  errors?: Readonly<Record<string, ErrorCategory>>;
 }
 
 export const workerTelemetry = (
@@ -30,8 +42,18 @@ export const workerTelemetry = (
 ) => {
   const categories = new Map(Object.entries(policy.errors ?? {}));
   const requestSpan = `${service}.fetch`;
-  const fields = new Set([...Object.values(requestFields), ...(policy.fields ?? [])]);
-  const messages = new Set([requestFailed, slowRequest, ...(policy.messages ?? [])]);
+  const fields = new Set([
+    ...Object.values(requestFields),
+    operationField,
+    outcomeField,
+    ...(policy.fields ?? []),
+  ]);
+  const messages = new Set([
+    requestFailed,
+    slowRequest,
+    slowDependency,
+    ...(policy.messages ?? []),
+  ]);
   return {
     service,
     requestSpan,

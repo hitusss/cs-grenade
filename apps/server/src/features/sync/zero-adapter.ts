@@ -13,6 +13,8 @@ import { Effect, Metric, Schema } from "effect";
 
 import { Database } from "@cs-grenade/db";
 import { requestFields } from "@cs-grenade/observability";
+import { operationField } from "@cs-grenade/observability/dependency";
+import { outcomeField } from "@cs-grenade/observability/outcome";
 import {
   queries,
   runMutationWithFreshAccess,
@@ -39,9 +41,9 @@ const batchFailures = Metric.counter(metrics.syncBatchFailures, { incremental: t
 type SyncOperation = typeof operations.query | typeof operations.mutate;
 
 const recordBatchFailure = Effect.fnUntraced(function* (operation: SyncOperation, reason: string) {
-  const attributes = { [fields.operation]: operation, [requestFields.errorType]: reason };
+  const attributes = { [operationField]: operation, [requestFields.errorType]: reason };
   yield* Metric.update(Metric.withAttributes(batchFailures, attributes), 1);
-  yield* Effect.annotateCurrentSpan({ ...attributes, [fields.outcome]: "failure" });
+  yield* Effect.annotateCurrentSpan({ ...attributes, [outcomeField]: "failure" });
   if (reason === "database" || reason === "internal" || reason === "timeout") {
     yield* Effect.logError(messages.syncFailed).pipe(Effect.annotateLogs(attributes));
   }
@@ -82,7 +84,10 @@ const recordSync = Effect.fnUntraced(function* (
       count,
     );
   }
-  yield* Effect.annotateCurrentSpan({ [fields.syncKind]: kind, [fields.syncFailures]: failures });
+  yield* Effect.annotateCurrentSpan({
+    [fields.syncKind]: kind,
+    [fields.syncFailureCount]: failures,
+  });
 });
 
 const tryZero = <A extends QueryResponse | MutateResponse>(

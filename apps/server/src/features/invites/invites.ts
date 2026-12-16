@@ -42,7 +42,7 @@ export class InviteRepository extends Context.Service<
   );
 }
 
-export const previewInvite = Effect.fn("Invites.preview")(function* (id: InviteId) {
+export const previewInvite = Effect.fn(operations.preview)(function* (id: InviteId) {
   const repository = yield* InviteRepository;
   const preview = yield* repository.findUsable(id, yield* Clock.currentTimeMillis);
   if (Option.isNone(preview)) return yield* new InviteNotFound();

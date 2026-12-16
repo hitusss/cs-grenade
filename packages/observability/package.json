@@ -3,7 +3,10 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./dependency": "./src/dependency.ts",
+    "./outcome": "./src/outcome.ts",
+    "./policy": "./src/policy.ts"
   },
   "scripts": {
     "typecheck": "effect-tsgo tsrs --noEmit",
@@ -13,6 +16,7 @@
     "effect": "catalog:"
   },
   "devDependencies": {
+    "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vite-plus": "catalog:"

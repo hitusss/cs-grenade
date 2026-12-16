@@ -19,6 +19,7 @@ import { operation, query, reject } from "../errors.ts";
 import { attachMedia, detachMedia, replaceMedia } from "../media/attach.ts";
 import { rejectExistingId } from "../reject-existing-id.ts";
 import { zql } from "../schema.ts";
+import { syncOperation } from "../telemetry-names.ts";
 
 const SaveGrenadeLineup = Schema.Struct({
   id: GrenadeLineupId,
@@ -46,7 +47,7 @@ export const canChangeGrenadeLineup = (
   can(access, permission) ||
   (grenadeLineup.createdById === access.userID && can(access, "grenadeLineup.create"));
 
-const chooseLandingSpot = Effect.fn("GrenadeLineups.chooseLandingSpot")(function* (
+const chooseLandingSpot = Effect.fn(syncOperation("GrenadeLineups.chooseLandingSpot"))(function* (
   { tx, now }: MediaUse,
   choice: LandingSpotChoice,
 ) {
@@ -84,11 +85,9 @@ const chooseLandingSpot = Effect.fn("GrenadeLineups.chooseLandingSpot")(function
   return choice.id;
 });
 
-const rejectThrowFromAnotherMap = Effect.fn("GrenadeLineups.rejectThrowFromAnotherMap")(function* (
-  { tx }: MediaUse,
-  landingSpotId: LandingSpotId,
-  throwRadarId: RadarId,
-) {
+const rejectThrowFromAnotherMap = Effect.fn(
+  syncOperation("GrenadeLineups.rejectThrowFromAnotherMap"),
+)(function* ({ tx }: MediaUse, landingSpotId: LandingSpotId, throwRadarId: RadarId) {
   const landingSpot = yield* query(
     "GrenadeLineups.landingSpotMap",
     Schema.UndefinedOr(LandingSpotMap),
@@ -105,10 +104,9 @@ const rejectThrowFromAnotherMap = Effect.fn("GrenadeLineups.rejectThrowFromAnoth
   }
 });
 
-const removeLandingSpotIfUnused = Effect.fn("GrenadeLineups.removeLandingSpotIfUnused")(function* (
-  { tx }: MediaUse,
-  landingSpotId: LandingSpotId,
-) {
+const removeLandingSpotIfUnused = Effect.fn(
+  syncOperation("GrenadeLineups.removeLandingSpotIfUnused"),
+)(function* ({ tx }: MediaUse, landingSpotId: LandingSpotId) {
   const remaining = yield* query(
     "GrenadeLineups.remaining",
     Schema.UndefinedOr(DeleteGrenadeLineup),
@@ -120,7 +118,7 @@ const removeLandingSpotIfUnused = Effect.fn("GrenadeLineups.removeLandingSpotIfU
     );
 });
 
-const saveImages = Effect.fn("GrenadeLineups.saveImages")(function* (
+const saveImages = Effect.fn(syncOperation("GrenadeLineups.saveImages"))(function* (
   use: MediaUse,
   grenadeLineupId: GrenadeLineupId,
   mediaIds: ReadonlyArray<MediaId>,

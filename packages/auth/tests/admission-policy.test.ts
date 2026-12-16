@@ -58,7 +58,7 @@ it.effect("a competing signup can win Ownership or consume the Invite after pref
 
 it.effect("lookup failures remain infrastructure errors, not invalid Invites", () => {
   const failure = new AdmissionPersistenceError({
-    operation: "findInvite",
+    operation: "AdmissionReader.findInvite",
     cause: new Error("offline"),
   });
   const reader = Layer.mock(AdmissionReader, { findInvite: () => Effect.fail(failure) });

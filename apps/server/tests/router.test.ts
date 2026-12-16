@@ -26,6 +26,12 @@ describe("Server HTTP", () => {
     expect(telemetry.errorCategory("private-canary")).toBe("internal");
   });
 
+  test("spans named by the auth and sync packages are exported under their own names", () => {
+    for (const name of ["Admission.beforeUser", "Maps.create", "Access.load"]) {
+      expect(telemetry.operations.has(name)).toBe(true);
+    }
+  });
+
   test("unsampled requests still get the route template and a bounded failure category", async () => {
     const request = new Request(
       "https://server.test/api/invites/AbCdEfGhIjKlMnOpQrStUv?code=private-canary",

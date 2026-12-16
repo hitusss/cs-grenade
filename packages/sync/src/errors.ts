@@ -1,4 +1,8 @@
+import type { SyncOperation } from "./telemetry-names.ts";
+
 import { Effect, Schema } from "effect";
+
+import { database, observeDependency } from "@cs-grenade/observability/dependency";
 
 export class SyncOperationError extends Schema.TaggedError<
   SyncOperationError,
@@ -8,14 +12,14 @@ export class SyncOperationError extends Schema.TaggedError<
   cause: Schema.Defect(),
 }) {}
 
-export const operation = <A>(name: string, run: () => Promise<A>) =>
+export const operation = <A>(name: SyncOperation, run: () => Promise<A>) =>
   Effect.tryPromise({
     try: run,
     catch: (cause) => new SyncOperationError({ operation: name, cause }),
-  }).pipe(Effect.withSpan(name));
+  }).pipe(observeDependency(database, name), Effect.withSpan(name));
 
-export const query = Effect.fn("Sync.query")(function* <A>(
-  name: string,
+export const query = Effect.fnUntraced(function* <A>(
+  name: SyncOperation,
   schema: Schema.Decoder<A>,
   run: () => Promise<unknown>,
 ) {

@@ -8,6 +8,7 @@ import { UserId } from "@cs-grenade/contracts/auth";
 
 import { query } from "../errors.ts";
 import { zql } from "../schema.ts";
+import { syncOperation } from "../telemetry-names.ts";
 import { rankOf, resolveAccess } from "./access.ts";
 
 export interface QueryRunner {
@@ -51,7 +52,10 @@ const MemberWithRoles = Schema.UndefinedOr(
   }),
 );
 
-export const loadAccess = Effect.fn("Access.load")(function* (db: QueryRunner, userID: UserId) {
+export const loadAccess = Effect.fn(syncOperation("Access.load"))(function* (
+  db: QueryRunner,
+  userID: UserId,
+) {
   const member = yield* query(
     "Access.member",
     Schema.UndefinedOr(Schema.Struct({ id: UserId })),
@@ -65,7 +69,7 @@ export const loadAccess = Effect.fn("Access.load")(function* (db: QueryRunner, u
   return resolveAccess({ userID, ownerID: instance?.ownerId, roles: roles.map(roleGrant) });
 });
 
-export const loadMemberRank = Effect.fn("Access.loadMemberRank")(function* (
+export const loadMemberRank = Effect.fn(syncOperation("Access.loadMemberRank"))(function* (
   db: QueryRunner,
   userID: UserId,
 ) {

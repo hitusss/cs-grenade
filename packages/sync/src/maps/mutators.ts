@@ -18,6 +18,7 @@ import {
 import { attachMedia, detachMedia, replaceMedia } from "../media/attach.ts";
 import { rejectExistingId } from "../reject-existing-id.ts";
 import { zql } from "../schema.ts";
+import { syncOperation } from "../telemetry-names.ts";
 import { deleteMapOnServer } from "./delete-map.ts";
 import { radarSortOrder } from "./radar-order.ts";
 
@@ -33,7 +34,7 @@ const UpdateMap = Schema.Struct({
 });
 const DeleteMap = Schema.Struct({ id: MapId });
 
-const rejectTakenName = Effect.fn("Maps.rejectTakenName")(function* (
+const rejectTakenName = Effect.fn(syncOperation("Maps.rejectTakenName"))(function* (
   tx: Transaction<SyncSchema>,
   name: string,
   mapId: MapId,
@@ -52,7 +53,7 @@ const rejectTakenName = Effect.fn("Maps.rejectTakenName")(function* (
   }
 });
 
-const rejectDuplicateRadars = Effect.fn("Maps.rejectDuplicateRadars")(function* (
+const rejectDuplicateRadars = Effect.fn(syncOperation("Maps.rejectDuplicateRadars"))(function* (
   radars: ReadonlyArray<RadarDraft>,
 ) {
   if (new Set(radars.map((radar) => radar.id)).size !== radars.length) {
@@ -63,7 +64,7 @@ const rejectDuplicateRadars = Effect.fn("Maps.rejectDuplicateRadars")(function* 
   }
 });
 
-const radarHasGrenadeLineups = Effect.fn("Maps.radarHasGrenadeLineups")(function* (
+const radarHasGrenadeLineups = Effect.fn(syncOperation("Maps.radarHasGrenadeLineups"))(function* (
   tx: Transaction<SyncSchema>,
   radarId: RadarId,
 ) {
@@ -79,7 +80,7 @@ const radarHasGrenadeLineups = Effect.fn("Maps.radarHasGrenadeLineups")(function
   return lineup !== undefined;
 });
 
-const loadRadars = Effect.fn("Maps.loadRadars")(function* (
+const loadRadars = Effect.fn(syncOperation("Maps.loadRadars"))(function* (
   tx: Transaction<SyncSchema>,
   mapId: MapId,
 ) {
@@ -88,12 +89,15 @@ const loadRadars = Effect.fn("Maps.loadRadars")(function* (
   );
 });
 
-const deleteRadar = Effect.fn("Maps.deleteRadar")(function* (use: MediaUse, radar: RadarDraft) {
+const deleteRadar = Effect.fn(syncOperation("Maps.deleteRadar"))(function* (
+  use: MediaUse,
+  radar: RadarDraft,
+) {
   yield* operation("Maps.deleteRadarRow", () => use.tx.mutate.radar.delete({ id: radar.id }));
   yield* detachMedia(use, radar.imageMediaId);
 });
 
-const saveRadars = Effect.fn("Maps.saveRadars")(function* (
+const saveRadars = Effect.fn(syncOperation("Maps.saveRadars"))(function* (
   use: MediaUse,
   mapId: MapId,
   radarsUppermostFirst: ReadonlyArray<RadarDraft>,
@@ -139,7 +143,7 @@ const saveRadars = Effect.fn("Maps.saveRadars")(function* (
   }
 });
 
-const contentsOfMap = Effect.fn("Maps.contentsOfMap")(function* (
+const contentsOfMap = Effect.fn(syncOperation("Maps.contentsOfMap"))(function* (
   tx: Transaction<SyncSchema>,
   mapId: MapId,
 ) {
@@ -169,7 +173,7 @@ const contentsOfMap = Effect.fn("Maps.contentsOfMap")(function* (
 });
 
 // Postgres cascades to the Radars and what's on them, but Zero's client store needs them deleted too.
-const deleteMapContents = Effect.fn("Maps.deleteMapContents")(function* (
+const deleteMapContents = Effect.fn(syncOperation("Maps.deleteMapContents"))(function* (
   use: MediaUse,
   contents: Effect.Success<ReturnType<typeof contentsOfMap>>,
 ) {

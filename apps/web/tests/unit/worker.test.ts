@@ -6,9 +6,9 @@ const render = vi.hoisted(() => vi.fn());
 vi.mock("@tanstack/react-start/server-entry", () => ({ default: { fetch: render } }));
 
 test.each([
-  ["/", "Web.render"],
-  ["/api/health", "Web.forward"],
-])("classifies transport rejection for %s", async (path, operation) => {
+  ["/", "RenderFailed"],
+  ["/api/health", "ServerUnreachable"],
+])("classifies transport rejection for %s", async (path, tag) => {
   const cause = new Error("offline");
   const server = vi.fn().mockRejectedValue(cause);
   render.mockRejectedValue(cause);
@@ -17,8 +17,7 @@ test.each([
     const request = new Request(`https://web.test${path}`);
     const env = { SERVER: { fetch: server }, BROWSER_LIMIT: { limit: vi.fn() } };
     await expect(worker.fetch(request, env, { waitUntil: vi.fn() })).rejects.toMatchObject({
-      _tag: "WebRequestError",
-      operation,
+      _tag: tag,
       cause,
     });
   } finally {

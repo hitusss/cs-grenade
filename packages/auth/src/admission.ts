@@ -5,6 +5,7 @@ import { AdmissionError, AdmissionState, UserId } from "@cs-grenade/contracts/au
 import { InviteId } from "@cs-grenade/contracts/invites";
 
 import { AdmissionReader, AdmissionWriter } from "./admission-repository.ts";
+import { authOperation } from "./telemetry-names.ts";
 
 export class AdmissionRefused extends Schema.TaggedError<
   AdmissionRefused,
@@ -25,7 +26,9 @@ class InvalidSignupAccount extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("InvalidSignupAccount", {}) {}
 
-export const decodeAdmission = Effect.fn("Admission.decode")(function* (state: unknown) {
+export const decodeAdmission = Effect.fn(authOperation("Admission.decode"))(function* (
+  state: unknown,
+) {
   const { admission } = yield* Schema.decodeUnknownEffect(AdmissionState)(state).pipe(
     Effect.mapError(() => new AdmissionRefused({ code: "INVITE_REQUIRED" })),
   );
@@ -38,7 +41,9 @@ export const decodeAdmission = Effect.fn("Admission.decode")(function* (state: u
 
 type Admission = Effect.Success<ReturnType<typeof decodeAdmission>>;
 
-const requireInvite = Effect.fn("Admission.requireInvite")(function* (inviteId: InviteId) {
+const requireInvite = Effect.fn(authOperation("Admission.requireInvite"))(function* (
+  inviteId: InviteId,
+) {
   const reader = yield* AdmissionReader;
   const usable = yield* reader.findInvite(inviteId, yield* Clock.currentTimeMillis);
   if (Option.isNone(usable)) return yield* new AdmissionRefused({ code: "INVITE_INVALID" });
@@ -51,7 +56,7 @@ export const admissionPolicy = (ownerSetupToken: string) => {
       ? Effect.void
       : Effect.fail(new AdmissionRefused({ code: "SETUP_TOKEN_INVALID" }));
 
-  const check = Effect.fn("Admission.check")(function* (admission: Admission) {
+  const check = Effect.fn(authOperation("Admission.check"))(function* (admission: Admission) {
     if (admission.kind === "setup") {
       yield* requireSetupToken(admission.token);
       const reader = yield* AdmissionReader;
@@ -61,7 +66,10 @@ export const admissionPolicy = (ownerSetupToken: string) => {
     yield* requireInvite(admission.inviteId);
   });
 
-  const claim = Effect.fn("Admission.claim")(function* (admission: Admission, input: unknown) {
+  const claim = Effect.fn(authOperation("Admission.claim"))(function* (
+    admission: Admission,
+    input: unknown,
+  ) {
     const { userId } = yield* Schema.decodeUnknownEffect(account)(input).pipe(
       Effect.mapError(() => new InvalidSignupAccount()),
     );

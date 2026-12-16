@@ -34,6 +34,7 @@ export {
 export { mutators } from "./mutators.ts";
 export { queries } from "./queries.ts";
 export { runMutationWithFreshAccess } from "./run-mutation.ts";
+export { syncOperations } from "./telemetry-names.ts";
 export { RoleColor, RoleName } from "./roles/mutators.ts";
 export {
   schema,

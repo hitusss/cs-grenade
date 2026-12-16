@@ -11,6 +11,7 @@ import { admissionHooks } from "./admission-hooks.ts";
 import { trackAuthTransactions } from "./auth-transaction.ts";
 
 export { secretsMatch } from "./admission.ts";
+export { authOperations } from "./telemetry-names.ts";
 
 export interface AuthOptions<Relations extends AnyRelations> {
   readonly database: NodePgDatabase<Relations>;

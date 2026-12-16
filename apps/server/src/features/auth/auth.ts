@@ -3,8 +3,10 @@ import { Context, Effect, Exit, Layer, Metric, Option, Redacted, Schema } from "
 import { createAuth } from "@cs-grenade/auth";
 import { UserId } from "@cs-grenade/contracts/auth";
 import { Database } from "@cs-grenade/db";
+import { outcomeField, outcomeOf } from "@cs-grenade/observability/outcome";
 
 import { authConfig } from "@/config";
+import { observeOperation } from "@/operation-telemetry";
 import { fields, messages, metrics, operations } from "@/telemetry-names";
 
 const sessions = Metric.counter(metrics.authSessions, { incremental: true });
@@ -48,7 +50,7 @@ export class Auth extends Context.Service<
           const session = yield* Effect.tryPromise({
             try: () => auth.api.getSession({ headers }),
             catch: (cause) => new AuthError({ operation: operations.session, cause }),
-          });
+          }).pipe(observeOperation(operations.session));
           if (session === null) return Option.none();
           const id = yield* UserId.makeEffect(session.user.id).pipe(
             Effect.mapError((cause) => new AuthError({ operation: "Auth.decodeUserId", cause })),
@@ -56,12 +58,13 @@ export class Auth extends Context.Service<
           return Option.some(id);
         },
         Effect.onExit((exit) => {
-          const outcome = Exit.isFailure(exit)
-            ? "failure"
-            : Option.isSome(exit.value)
-              ? "signed_in"
-              : "signed_out";
-          return Metric.update(Metric.withAttributes(sessions, { [fields.outcome]: outcome }), 1);
+          const attributes = Exit.isSuccess(exit)
+            ? {
+                [outcomeField]: outcomeOf(exit),
+                [fields.authSession]: Option.isSome(exit.value) ? "signed_in" : "signed_out",
+              }
+            : { [outcomeField]: outcomeOf(exit) };
+          return Metric.update(Metric.withAttributes(sessions, attributes), 1);
         }),
       );
 

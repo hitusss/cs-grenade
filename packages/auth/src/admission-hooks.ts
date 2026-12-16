@@ -8,6 +8,7 @@ import { type Context, Effect, Predicate, Schema } from "effect";
 
 import { AdmissionReader, AdmissionWriter } from "./admission-repository.ts";
 import { admissionPolicy, AdmissionRefused, decodeAdmission } from "./admission.ts";
+import { authOperation } from "./telemetry-names.ts";
 
 class MissingSignupTransaction extends Schema.TaggedError<
   MissingSignupTransaction,
@@ -21,7 +22,7 @@ class OAuthStateError extends Schema.TaggedError<
   cause: Schema.Defect(),
 }) {}
 
-const currentState = Effect.fn("Admission.getOAuthState")(function* () {
+const currentState = Effect.fn(authOperation("Admission.getOAuthState"))(function* () {
   return yield* Effect.tryPromise({
     try: () => getOAuthState(),
     catch: (cause) => new OAuthStateError({ cause }),
@@ -45,7 +46,7 @@ export const admissionHooks = <Relations extends AnyRelations>(options: {
   readonly effectContext: Context.Context<never>;
 }) => {
   const policy = admissionPolicy(options.ownerSetupToken);
-  const beforeUser = Effect.fn("Admission.beforeUser")(
+  const beforeUser = Effect.fn(authOperation("Admission.beforeUser"))(
     function* () {
       const admission = yield* decodeAdmission(yield* currentState());
       return yield* policy
@@ -57,7 +58,7 @@ export const admissionHooks = <Relations extends AnyRelations>(options: {
     Effect.catchTag("AdmissionRefused", forbidden),
   );
 
-  const beforeAccount = Effect.fn("Admission.beforeAccount")(
+  const beforeAccount = Effect.fn(authOperation("Admission.beforeAccount"))(
     function* (account: unknown) {
       const state = yield* currentState();
       if (!Predicate.hasProperty(state, "admission")) return;

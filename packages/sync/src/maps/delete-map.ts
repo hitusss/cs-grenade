@@ -10,6 +10,7 @@ import { MapName } from "@cs-grenade/contracts/maps";
 import { can } from "../access/access.ts";
 import { query, reject } from "../errors.ts";
 import { canChangeGrenadeLineup } from "../grenade-lineups/mutators.ts";
+import { syncOperation } from "../telemetry-names.ts";
 
 // PostgreSQL runs the cascades after this statement. Explicitly delete the Grenade Lineups
 // because their Throw Positions reference Radars through a non-cascading foreign key.
@@ -43,7 +44,7 @@ const deleteMapSql = `
   )
   select name from blocked`;
 
-export const deleteMapOnServer = Effect.fn("Maps.deleteOnServer")(function* (
+export const deleteMapOnServer = Effect.fn(syncOperation("Maps.deleteOnServer"))(function* (
   tx: Transaction<SyncSchema>,
   access: Access,
   id: MapId,

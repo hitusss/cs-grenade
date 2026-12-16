@@ -1,23 +1,14 @@
-import { Cause, Clock, Effect, Exit } from "effect";
+import { Effect } from "effect";
+
+import { observeExit, outcomeOf } from "@cs-grenade/observability/outcome";
 
 import { recordBrowserEvent } from "./browser";
 
 export const observeConversion =
   (format: "webp" | "mp4") =>
   <A, E, R>(convert: Effect.Effect<A, E, R>) =>
-    Effect.gen(function* () {
-      const start = yield* Clock.currentTimeMillis;
-      return yield* convert.pipe(
-        Effect.onExit((exit) =>
-          Effect.gen(function* () {
-            const durationMs = (yield* Clock.currentTimeMillis) - start;
-            const outcome = Exit.isSuccess(exit)
-              ? "success"
-              : Cause.hasInterruptsOnly(exit.cause)
-                ? "interrupted"
-                : "failure";
-            recordBrowserEvent({ type: "conversion", format, outcome, durationMs });
-          }),
-        ),
-      );
-    });
+    observeExit(convert, (exit, durationMs) =>
+      Effect.sync(() =>
+        recordBrowserEvent({ type: "conversion", format, outcome: outcomeOf(exit), durationMs }),
+      ),
+    );

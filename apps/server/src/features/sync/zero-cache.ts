@@ -20,8 +20,8 @@ import {
   type TelemetryBindings,
 } from "@cs-grenade/observability";
 
-import { fields, zeroFields, zeroMetrics } from "@/telemetry-names";
-import { Readiness, waitSpan, type RunShared } from "./readiness.ts";
+import { zeroCache } from "@/telemetry-names";
+import { Readiness, type RunShared } from "./readiness.ts";
 
 const zeroPort = 4848;
 const idleTimeoutMs = 15 * 60_000;
@@ -47,18 +47,13 @@ const containerConfig = Config.schema(containerSettings);
 export interface ZeroCacheBindings
   extends TelemetryBindings, Record<(typeof containerKeys)[number], string> {}
 
-const starts = Metric.counter(zeroMetrics.starts, { incremental: true });
-const starting = "Starting zero-cache";
-const allocationFailed = "Zero-cache stopped during startup";
-const proxy = "ZeroCache.proxy";
-const ensureRunning = "ZeroCache.ensureRunning";
-const startContainer = "ZeroCache.startContainer";
-const probe = "ZeroCache.probe";
+const starts = Metric.counter(zeroCache.metrics.starts, { incremental: true });
+const { operations, messages } = zeroCache;
 const telemetry = workerTelemetry("zero-cache", {
-  operations: [proxy, waitSpan, ensureRunning, startContainer, probe],
-  messages: [starting, allocationFailed],
-  fields: [...Object.values(zeroFields), fields.outcome],
-  metrics: Object.values(zeroMetrics),
+  operations: Object.values(operations),
+  messages: Object.values(messages),
+  fields: Object.values(zeroCache.fields),
+  metrics: Object.values(zeroCache.metrics),
   errors: { [ZeroCacheError.identifier]: "sync", ConfigError: "configuration" },
 });
 
@@ -116,7 +111,7 @@ export class ZeroCacheProxy {
     this.readiness = new Readiness(runShared);
   }
 
-  readonly connect = Effect.fn(proxy)(
+  readonly connect = Effect.fn(operations.proxy)(
     { self: this },
     function* (request: Request, container: CacheContainer | undefined) {
       if (container === undefined) {
@@ -139,11 +134,11 @@ export class ZeroCacheProxy {
     },
   );
 
-  private readonly ensureRunning = Effect.fn(ensureRunning)(
+  private readonly ensureRunning = Effect.fn(operations.ensureRunning)(
     { self: this },
     function* (container: CacheContainer) {
       const running = yield* isRunning(container);
-      yield* Effect.annotateCurrentSpan(zeroFields.coldStart, !running);
+      yield* Effect.annotateCurrentSpan(zeroCache.fields.coldStart, !running);
       if (this.startup) return yield* Deferred.await(this.startup);
       if (running) return;
       const pending = Deferred.makeUnsafe<void, StartupError>();
@@ -173,12 +168,12 @@ export class ZeroCacheProxy {
     },
   );
 
-  private readonly startContainer = Effect.fn(startContainer)(
+  private readonly startContainer = Effect.fn(operations.startContainer)(
     { self: this },
     function* (container: CacheContainer) {
       if (yield* isRunning(container)) return;
       const config = yield* containerConfig;
-      yield* Effect.logInfo(starting);
+      yield* Effect.logInfo(messages.starting);
       yield* Effect.try({
         try: () =>
           container.start({
@@ -217,7 +212,9 @@ export class ZeroCacheProxy {
       }).pipe(
         Effect.tapError(() =>
           isRunning(container).pipe(
-            Effect.flatMap((live) => (live ? Effect.void : Effect.logWarning(allocationFailed))),
+            Effect.flatMap((live) =>
+              live ? Effect.void : Effect.logWarning(messages.allocationFailed),
+            ),
           ),
         ),
       );
@@ -226,7 +223,7 @@ export class ZeroCacheProxy {
 }
 
 /** The container counts as running before zero-cache opens its port. */
-const waitUntilListening = Effect.fn(probe)(function* (container: CacheContainer) {
+const waitUntilListening = Effect.fn(operations.probe)(function* (container: CacheContainer) {
   const port = yield* getPort(container);
   yield* Effect.tryPromise({
     try: async (signal) => {

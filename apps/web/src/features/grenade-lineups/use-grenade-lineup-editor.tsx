@@ -45,7 +45,7 @@ export function useGrenadeLineupEditor({
   const [editing, setEditing] = useState<Editing>();
   const { mutateConfirmed } = useMutate();
 
-  const save = Effect.fn("GrenadeLineup.submit")(function* (draft: GrenadeLineupDraft) {
+  const save = Effect.fn("GrenadeLineups.submit")(function* (draft: GrenadeLineupDraft) {
     if (editing === undefined) return yield* Effect.interrupt;
     const id =
       editing.mode === "edit" ? editing.grenadeLineupId : GrenadeLineupId.make(crypto.randomUUID());

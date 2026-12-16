@@ -1,6 +1,7 @@
-import { Cause, Clock, Effect, Exit, Metric, Option, type Tracer } from "effect";
+import { Cause, Effect, Exit, Metric, Option, type Tracer } from "effect";
 import { Headers, HttpTraceContext } from "effect/http";
 
+import { observeExit } from "./outcome.ts";
 import {
   requestDuration,
   requestFailed,
@@ -42,10 +43,9 @@ const recordRequest = Effect.fnUntraced(function* (
   span: Tracer.Span,
   request: HttpRequest,
   route: Route,
-  start: number,
   exit: Exit.Exit<{ status: number }, unknown>,
+  elapsed: number,
 ) {
-  const elapsed = (yield* Clock.currentTimeMillis) - start;
   const status = Exit.isSuccess(exit)
     ? exit.value.status
     : Cause.hasInterruptsOnly(exit.cause)
@@ -95,11 +95,9 @@ export const observeRequest = <A extends { status: number }, E>(
           ),
         );
   return Effect.useSpan(telemetry.requestSpan, { kind: "server", parent }, (span) =>
-    Effect.gen(function* () {
-      const start = yield* Clock.currentTimeMillis;
-      return yield* Effect.suspend(() => handle(span)).pipe(
-        Effect.onExit((exit) => recordRequest(telemetry, span, request, route, start, exit)),
-      );
-    }).pipe(Effect.withParentSpan(span, { captureStackTrace: false })),
+    observeExit(
+      Effect.suspend(() => handle(span)),
+      (exit, elapsed) => recordRequest(telemetry, span, request, route, exit, elapsed),
+    ).pipe(Effect.withParentSpan(span, { captureStackTrace: false })),
   );
 };

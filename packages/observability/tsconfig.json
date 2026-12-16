@@ -6,7 +6,15 @@
     "plugins": [
       {
         "name": "@effect/language-service",
-        "allowedUnstableApis": ["effect/http", "effect/observability"]
+        "allowedUnstableApis": ["effect/http", "effect/observability"],
+        "overrides": [
+          {
+            "include": ["tests/**/*.ts"],
+            "options": {
+              "allowedUnstableApis": ["effect/http", "effect/observability", "@effect/vitest"]
+            }
+          }
+        ]
       }
     ]
   },
