@@ -12,13 +12,13 @@ import { can } from "../access/access.ts";
 import { defineWorkflow } from "../define.ts";
 import { operation, query, reject } from "../errors.ts";
 import {
-  canChangeGrenadeLineup,
   deleteGrenadeLineupKeepingLandingSpot,
   StoredGrenadeLineup,
 } from "../grenade-lineups/mutators.ts";
 import { attachMedia, detachMedia, replaceMedia } from "../media/attach.ts";
 import { rejectExistingId } from "../reject-existing-id.ts";
 import { zql } from "../schema.ts";
+import { deleteMapOnServer } from "./delete-map.ts";
 import { radarSortOrder } from "./radar-order.ts";
 
 const StoredMap = Schema.Struct({ id: MapId, name: MapName, logoMediaId: MediaId });
@@ -236,23 +236,12 @@ export const mapMutators = {
     if (args.radars !== undefined) yield* saveRadars(use, map.id, args.radars);
   }),
   delete: defineWorkflow("Maps.delete", DeleteMap, function* ({ tx, ctx, args }) {
-    if (ctx.location === "server" && !can(ctx.access, "map.delete")) {
-      return yield* reject("You can't delete Maps.");
-    }
+    if (ctx.location === "server") return yield* deleteMapOnServer(tx, ctx.access, args.id);
     const map = yield* query("Maps.lookup", Schema.UndefinedOr(StoredMap), () =>
       tx.run(zql.map.where("id", args.id).one()),
     );
     if (map === undefined) return;
     const contents = yield* contentsOfMap(tx, map.id);
-    if (
-      ctx.location === "server" &&
-      contents.grenadeLineups.some(
-        (grenadeLineup) =>
-          !canChangeGrenadeLineup(ctx.access, grenadeLineup, "grenadeLineup.delete"),
-      )
-    ) {
-      return yield* reject(`${map.name} has Grenade Lineups you can't delete.`);
-    }
     const use = { tx, ctx, now: yield* Clock.currentTimeMillis };
     yield* deleteMapContents(use, contents);
     yield* operation("Maps.deleteRow", () => tx.mutate.map.delete({ id: map.id }));

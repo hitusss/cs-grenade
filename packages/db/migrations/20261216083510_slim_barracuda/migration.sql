@@ -1,0 +1,1 @@
+CREATE INDEX "grenade_lineup_videoMediaId_idx" ON "grenade_lineup" ("video_media_id") WHERE "video_media_id" is not null;

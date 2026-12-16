@@ -14,6 +14,11 @@ const withImages = (grenadeLineups: typeof zql.grenadeLineup) =>
   grenadeLineups.related("images", (image) => image.orderBy("sortOrder", "asc"));
 
 export const grenadeLineupQueries = {
+  countsByThrowRadar: defineQuery(({ ctx }) =>
+    (readable(ctx, "grenadeLineup.read") ? zql.grenadeLineup : nothing.grenadeLineup())
+      .groupBy("throwRadarId")
+      .count(),
+  ),
   landingSpots: defineQuery(({ ctx }) =>
     (readable(ctx, "grenadeLineup.read") ? zql.landingSpot : nothing.landingSpot()).related(
       "grenadeLineups",

@@ -3,7 +3,7 @@ import type { Grenade, Side } from "@cs-grenade/contracts/grenade-lineups";
 import { useQuery } from "@rocicorp/zero/react";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowLeftIcon, PencilIcon, PlusIcon, TrashIcon } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { mediaUrl } from "@cs-grenade/contracts/media";
 import { can, mutators, queries } from "@cs-grenade/sync";
@@ -62,10 +62,13 @@ export function MapPage({
   const [landingSpots] = useQuery(queries.grenadeLineups.landingSpotsOfMap({ mapId }));
   const { mutateConfirmed: updateMap } = useMutate();
   const { mutateConfirmed: deleteMap, error } = useMutate();
-  const filter = {
-    grenade: view.grenade ?? defaultFilter.grenade,
-    side: view.side ?? defaultFilter.side,
-  };
+  const filter = useMemo(
+    () => ({
+      grenade: view.grenade ?? defaultFilter.grenade,
+      side: view.side ?? defaultFilter.side,
+    }),
+    [view.grenade, view.side],
+  );
   const radars = (map?.radars ?? []).map((radar) => ({
     id: radar.id,
     name: radar.name,
@@ -82,7 +85,10 @@ export function MapPage({
   const [mapWidth, measureMap] = useWidth();
 
   const showsGrenadeLineups = can(access, "grenadeLineup.read");
-  const shownLandingSpots = showsGrenadeLineups ? filterLandingSpots(landingSpots, filter) : [];
+  const shownLandingSpots = useMemo(
+    () => (showsGrenadeLineups ? filterLandingSpots(landingSpots, filter) : []),
+    [showsGrenadeLineups, landingSpots, filter],
+  );
   const selectedLandingSpot = shownLandingSpots.find(
     (landingSpot) => landingSpot.id === view.landingSpot,
   );

@@ -274,6 +274,23 @@ describe("media of Maps", () => {
     expect(await attached(main.imageMediaId)).toBe(false);
   });
 
+  test("optimistic Map deletion removes the local rows without detaching media", async () => {
+    const logo = upload("mapLogo");
+    const main = radar("train-main", "Main");
+    await mutateAs("owner", mapWith("train", "Train", [main], logo));
+    await zql.transaction((tx) =>
+      mutators.maps.delete.fn({
+        args: { id: "train" },
+        tx,
+        ctx: { location: "client", userID: "owner" },
+      }),
+    );
+    expect(await mapById("train")).toBeUndefined();
+    expect(await zql.run(builder.radar.where("mapId", "train"))).toEqual([]);
+    expect(await attached(logo)).toBe(true);
+    expect(await attached(main.imageMediaId)).toBe(true);
+  });
+
   test("an upload is only used by its uploader, once, where its kind belongs", async () => {
     const refused = "That upload can't be used here. Upload the file again.";
 

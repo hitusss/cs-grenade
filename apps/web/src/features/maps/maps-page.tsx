@@ -17,19 +17,15 @@ import { NoMapAccess } from "./no-map-access";
 export function MapsPage() {
   const access = useAccess();
   const [maps, details] = useQuery(queries.maps.list());
-  const [landingSpots] = useQuery(queries.grenadeLineups.landingSpots());
+  const [counts] = useQuery(queries.grenadeLineups.countsByThrowRadar());
   const { mutateConfirmed } = useMutate();
   const navigate = useNavigate();
 
   if (!can(access, "map.read")) return <NoMapAccess />;
 
-  const grenadeLineupsOfRadar = new Map<string, number>();
-  for (const landingSpot of landingSpots) {
-    grenadeLineupsOfRadar.set(
-      landingSpot.radarId,
-      (grenadeLineupsOfRadar.get(landingSpot.radarId) ?? 0) + landingSpot.grenadeLineups.length,
-    );
-  }
+  const grenadeLineupsOfRadar = new Map(
+    counts.map(({ throwRadarId, count }) => [throwRadarId, count]),
+  );
   const canReadGrenadeLineups = can(access, "grenadeLineup.read");
 
   return (

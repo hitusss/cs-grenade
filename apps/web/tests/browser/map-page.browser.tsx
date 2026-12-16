@@ -137,6 +137,42 @@ test("leaving a Map during deletion prevents late navigation", async () => {
   expect(navigate).not.toHaveBeenCalled();
 });
 
+test("unrelated Map renders do not rescan the active Map's Grenade Lineups", () => {
+  zero.map = nuke;
+  let reads = 0;
+  zero.landingSpots = Array.from({ length: 100 }, (_, spot) => ({
+    id: `spot-${spot}`,
+    radarId: "upper",
+    name: `Spot ${spot}`,
+    x: 0.5,
+    y: 0.5,
+    grenadeLineups: Array.from({ length: 10 }, (_, index) => ({
+      id: `${spot}-${index}`,
+      get grenade() {
+        reads++;
+        return "smoke";
+      },
+      side: "t",
+      throwRadarId: "upper",
+      images: [],
+      videoMediaId: null,
+    })),
+  }));
+  const render = (side: "t" | "ct") =>
+    flushSync(() => root.render(<MapPage mapId="nuke" view={{ side }} onViewChange={() => {}} />));
+  try {
+    render("t");
+    expect(reads).toBeGreaterThanOrEqual(1000);
+    reads = 0;
+    for (let i = 0; i < 10; i++) render("t");
+    expect(reads).toBe(0);
+    render("ct");
+    expect(reads).toBeGreaterThanOrEqual(1000);
+  } finally {
+    zero.landingSpots = [];
+  }
+});
+
 test("what floats over the Map stays under dialogs", async () => {
   zero.map = nuke;
   zero.landingSpots = [

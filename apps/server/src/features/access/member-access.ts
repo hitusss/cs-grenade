@@ -1,10 +1,15 @@
-import type { UserId } from "@cs-grenade/contracts/auth";
+import type { AnyRelations } from "drizzle-orm";
+import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 
-import { zeroDrizzle } from "@rocicorp/zero/server/adapters/drizzle";
+import { eq, inArray, or, sql } from "drizzle-orm";
 import { Context, Effect, Layer, Schema } from "effect";
 
+import { everyoneRoleId, Permission, RoleId } from "@cs-grenade/contracts/access";
+import { UserId } from "@cs-grenade/contracts/auth";
 import { Database } from "@cs-grenade/db";
-import { loadAccess, schema, type Access } from "@cs-grenade/sync";
+import { instance, memberRole, role, rolePermission } from "@cs-grenade/db/schema/access";
+import { user } from "@cs-grenade/db/schema/auth";
+import { resolveAccess, type Access } from "@cs-grenade/sync";
 
 import { observeOperation } from "@/operation-telemetry";
 import { operations } from "@/telemetry-names";
@@ -21,13 +26,66 @@ export class MemberAccess extends Context.Service<
   static readonly layer = Layer.effect(
     MemberAccess,
     Effect.gen(function* () {
-      const db = zeroDrizzle(schema, yield* Database);
-      const load = Effect.fn(operations.access)(function* (userID: UserId) {
-        return yield* loadAccess(db, userID).pipe(
-          Effect.mapError((cause) => new MemberAccessError({ cause })),
-        );
-      }, observeOperation(operations.access));
-      return MemberAccess.of({ load });
+      return memberAccessFromDatabase(yield* Database);
     }),
   );
 }
+
+const decodeAccess = Schema.decodeUnknownEffect(
+  Schema.Array(
+    Schema.Struct({
+      userID: UserId,
+      ownerID: Schema.NullOr(UserId),
+      role: Schema.NullOr(
+        Schema.Struct({
+          id: RoleId,
+          rank: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+        }),
+      ),
+      permissions: Schema.Array(Permission),
+    }),
+  ),
+);
+
+export const memberAccessFromDatabase = <
+  Result extends PgQueryResultHKT,
+  Relations extends AnyRelations,
+>(
+  db: PgAsyncDatabase<Result, Relations>,
+) =>
+  MemberAccess.of({
+    load: Effect.fn(operations.access)(
+      function* (userID: UserId) {
+        const assigned = db
+          .select({ id: memberRole.roleId })
+          .from(memberRole)
+          .where(eq(memberRole.userId, userID));
+        const grants = db
+          .select({ permission: rolePermission.permission })
+          .from(rolePermission)
+          .where(eq(rolePermission.roleId, role.id));
+        const rows = yield* Effect.tryPromise(() =>
+          db
+            .select({
+              userID: user.id,
+              ownerID: instance.ownerId,
+              role: { id: role.id, rank: role.rank },
+              permissions: sql`array(${grants})`,
+            })
+            .from(user)
+            .leftJoin(instance, eq(instance.id, "instance"))
+            .leftJoin(role, or(eq(role.id, everyoneRoleId), inArray(role.id, assigned)))
+            .where(eq(user.id, userID)),
+        ).pipe(Effect.flatMap(decodeAccess));
+        return resolveAccess({
+          userID,
+          ownerID: rows[0]?.ownerID ?? undefined,
+          roles: rows.flatMap(({ role, permissions }) =>
+            role === null ? [] : [{ ...role, permissions }],
+          ),
+        });
+      },
+      Effect.mapError((cause) => new MemberAccessError({ cause })),
+      observeOperation(operations.access),
+    ),
+  });

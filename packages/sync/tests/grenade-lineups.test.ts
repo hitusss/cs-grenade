@@ -216,24 +216,23 @@ describe("Grenade Lineups", () => {
     ]);
   });
 
-  test("every Landing Spot comes with its Grenade Lineups, for counting them per Map", async () => {
+  test("Map counts include only the Throw Position Radar and count", async () => {
     await mutateAs(
       "author",
       mutators.grenadeLineups.create(
         grenadeLineupArgs("inferno-a", newLandingSpot("banana", "inferno-main")),
       ),
     );
-    const landingSpots = await zql.run(
-      queries.grenadeLineups.landingSpots.fn({
+    const counts = await zql.run(
+      queries.grenadeLineups.countsByThrowRadar.fn({
         args: undefined,
         ctx: { location: "client", userID: "owner" },
       }),
     );
-    expect(
-      Object.fromEntries(
-        landingSpots.map((landingSpot) => [landingSpot.radarId, landingSpot.grenadeLineups.length]),
-      ),
-    ).toEqual({ "inferno-main": 1, "mirage-main": 2 });
+    expect(counts).toEqual([
+      { throwRadarId: "inferno-main", count: 1 },
+      { throwRadarId: "mirage-main", count: 2 },
+    ]);
     await mutateAs("author", mutators.grenadeLineups.delete({ id: "inferno-a" }));
   });
 
@@ -546,6 +545,73 @@ describe("a Grenade Lineup thrown from another Radar than its Landing Spot's", (
   });
 });
 
+test("Map deletion checks every creator and rolls back all content and media with the Zero transaction", async () => {
+  await mutateAs("owner", mutators.members.addRole({ userId: "mapper", roleId: "authors" }));
+  const logo = upload("mapLogo");
+  const radar = upload("radar");
+  await mutateAs(
+    "owner",
+    mutators.maps.create({
+      id: "vertigo",
+      name: "Vertigo",
+      logoMediaId: logo,
+      radars: [{ id: "vertigo-main", name: "Main", imageMediaId: radar }],
+    }),
+  );
+  const images = [upload("grenadeLineupImage"), upload("grenadeLineupImage")];
+  const video = upload("grenadeLineupVideo");
+  await mutateAs(
+    "mapper",
+    mutators.grenadeLineups.create(
+      grenadeLineupArgs("own", newLandingSpot("stairs", "vertigo-main"), {
+        imageMediaIds: images,
+        videoMediaId: video,
+      }),
+    ),
+  );
+  await mutateAs(
+    "other",
+    mutators.grenadeLineups.create({
+      ...grenadeLineupArgs("another", existingLandingSpot("stairs")),
+      throwPosition: { radarId: "vertigo-main", x: 0.1, y: 0.9 },
+    }),
+  );
+  const request = mutators.maps.delete({ id: "vertigo" });
+  expect(await rejectionOf("mapper", request)).toBe(
+    "Vertigo has Grenade Lineups you can't delete.",
+  );
+  await client.query(`update grenade_lineup set created_by_id = null where id = 'another'`);
+  expect(await rejectionOf("mapper", request)).toBe(
+    "Vertigo has Grenade Lineups you can't delete.",
+  );
+  await mutateAs("owner", mutators.grenadeLineups.delete({ id: "another" }));
+
+  await expect(
+    zql.transaction(async (tx) => {
+      await Effect.runPromise(
+        runMutationWithFreshAccess(
+          tx,
+          UserId.make("mapper"),
+          request.mutator.mutatorName,
+          request.args,
+        ),
+      );
+      expect(await tx.run(builder.map.where("id", "vertigo").one())).toBeUndefined();
+      throw new Error("Abort the transaction");
+    }),
+  ).rejects.toThrow("Abort the transaction");
+  expect((await grenadeLineupById("own"))?.images).toHaveLength(2);
+  const media = [logo, radar, ...images, video];
+  for (const id of media) expect(await attached(id)).toBe(true);
+
+  await mutateAs("mapper", request);
+  await mutateAs("mapper", request);
+  expect(await grenadeLineupById("own")).toBeUndefined();
+  for (const id of media) expect(await attached(id)).toBe(false);
+  const otherMap = await zql.run(builder.map.where("id", "inferno").one());
+  expect(otherMap && (await attached(otherMap.logoMediaId))).toBe(true);
+});
+
 describe("viewing Grenade Lineups", () => {
   test("needs View Grenade Lineups, which adding, editing or deleting them implies", async () => {
     const serverQueryAs = async (id: string) => {
@@ -579,6 +645,11 @@ describe("viewing Grenade Lineups", () => {
         userID,
         access: await Effect.runPromise(loadAccess(zql, userID)),
       } as const;
+      const counts = await zql.run(
+        queries.grenadeLineups.countsByThrowRadar.fn({ args: undefined, ctx }),
+      );
+      if (userID === "player") expect(counts).toEqual([]);
+      else expect(counts.length).toBeGreaterThan(0);
       return zql.run(queries.grenadeLineups.landingSpots.fn({ args: undefined, ctx }));
     };
     expect(await serverQueryAs("player")).toBeUndefined();

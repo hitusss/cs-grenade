@@ -1,0 +1,56 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "adfde367-fb9b-4609-aba6-5b37ac28135c",
+  "prevIds": [
+    "d8a6b88c-b0ab-4e78-92f5-479a847ea476"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "grenade_lineup",
+        "grenade_lineup_videoMediaId_idx"
+      ],
+      "writes": [
+        "s|idx|public.grenade_lineup_videoMediaId_idx",
+        "n|idx|public.grenade_lineup_videoMediaId_idx",
+        "e|idx|public.grenade_lineup_videoMediaId_idx",
+        "n|rel|public.grenade_lineup_videoMediaId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.grenade_lineup",
+        "n|sch|public",
+        "n|col|public.grenade_lineup.video_media_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup",
+        "name": "grenade_lineup_videoMediaId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "video_media_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"video_media_id\" is not null",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

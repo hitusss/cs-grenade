@@ -66,6 +66,9 @@ export const grenadeLineup = pgTable(
   (table) => [
     index("grenade_lineup_landingSpotId_idx").on(table.landingSpotId),
     index("grenade_lineup_throwRadarId_idx").on(table.throwRadarId),
+    index("grenade_lineup_videoMediaId_idx")
+      .on(table.videoMediaId)
+      .where(sql`${table.videoMediaId} is not null`),
     check("grenade_lineup_grenade", sql`${table.grenade} in ('smoke', 'flash', 'molotov', 'he')`),
     check("grenade_lineup_side", sql`${table.side} in ('any', 'ct', 't')`),
     check("grenade_lineup_mouse_button", sql`${table.mouseButton} in ('left', 'right', 'both')`),

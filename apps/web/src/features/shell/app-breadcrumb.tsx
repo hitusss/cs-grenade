@@ -1,5 +1,3 @@
-import type { ComponentType } from "react";
-
 import { Link, useMatches } from "@tanstack/react-router";
 import { Fragment } from "react";
 
@@ -11,10 +9,11 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
+import { MapBreadcrumb } from "@/features/maps/map-breadcrumb";
 
 export interface RouteBreadcrumb {
   readonly group?: string;
-  readonly title: string | ComponentType;
+  readonly title: string;
 }
 
 declare module "@tanstack/react-router" {
@@ -25,7 +24,10 @@ declare module "@tanstack/react-router" {
 
 export function AppBreadcrumb() {
   const crumbs = useMatches().flatMap((match) => {
-    const breadcrumb = match.staticData.breadcrumb;
+    const breadcrumb =
+      match.routeId === "/_app/maps/$mapId"
+        ? { title: <MapBreadcrumb mapId={match.params.mapId} />, group: undefined }
+        : match.staticData.breadcrumb;
     if (breadcrumb === undefined) return [];
     return [
       ...(breadcrumb.group === undefined
@@ -42,19 +44,20 @@ export function AppBreadcrumb() {
       <BreadcrumbList className="flex-nowrap text-sm">
         {crumbs.map((crumb, index) => {
           const isPage = index === crumbs.length - 1;
-          const title = typeof crumb.title === "string" ? crumb.title : <crumb.title />;
           return (
             <Fragment key={crumb.key}>
               {index > 0 && <BreadcrumbSeparator className="hidden md:block" />}
               <BreadcrumbItem className={isPage ? "min-w-0" : "hidden shrink-0 md:inline-flex"}>
                 {isPage ? (
                   <BreadcrumbPage className="flex min-w-0 items-center gap-2">
-                    {title}
+                    {crumb.title}
                   </BreadcrumbPage>
                 ) : crumb.pathname === undefined ? (
-                  <span>{title}</span>
+                  <span>{crumb.title}</span>
                 ) : (
-                  <BreadcrumbLink render={<Link to={crumb.pathname} />}>{title}</BreadcrumbLink>
+                  <BreadcrumbLink render={<Link to={crumb.pathname} />}>
+                    {crumb.title}
+                  </BreadcrumbLink>
                 )}
               </BreadcrumbItem>
             </Fragment>

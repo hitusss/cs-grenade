@@ -5,7 +5,6 @@ import { HeadContent, Scripts, createRootRoute } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 
 import logo from "@/assets/logo.svg?url&no-inline";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/features/theme/theme-provider";
 import appCss from "@/styles.css?url";
 
@@ -46,7 +45,7 @@ function RootDocument({ children }: { children: ReactNode }) {
       </head>
       <body>
         <ThemeProvider defaultTheme="system" storageKey="theme">
-          <TooltipProvider>{children}</TooltipProvider>
+          {children}
         </ThemeProvider>
         <TanStackDevtools
           config={{

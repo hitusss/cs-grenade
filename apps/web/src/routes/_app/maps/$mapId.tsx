@@ -3,7 +3,6 @@ import { Effect, Schema } from "effect";
 
 import { Grenade, Side } from "@cs-grenade/contracts/grenade-lineups";
 
-import { MapBreadcrumb } from "@/features/maps/map-breadcrumb";
 import { MapPage, type MapPageView } from "@/features/maps/map-page";
 
 const lenient = <S extends Schema.Top>(schema: S) =>
@@ -21,7 +20,6 @@ const isHistoryStep = (change: MapPageView): boolean => change.grenadeLineup !==
 
 export const Route = createFileRoute("/_app/maps/$mapId")({
   validateSearch: Schema.toStandardSchemaV1(MapSearch),
-  staticData: { breadcrumb: { title: MapTitle } },
   component: MapRoute,
 });
 
@@ -42,9 +40,4 @@ function MapRoute() {
       }
     />
   );
-}
-
-function MapTitle() {
-  const { mapId } = Route.useParams();
-  return <MapBreadcrumb mapId={mapId} />;
 }
