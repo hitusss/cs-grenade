@@ -66,6 +66,7 @@ export const grenadeLineup = pgTable(
   (table) => [
     index("grenade_lineup_landingSpotId_idx").on(table.landingSpotId),
     index("grenade_lineup_throwRadarId_idx").on(table.throwRadarId),
+    index("grenade_lineup_createdById_idx").on(table.createdById),
     index("grenade_lineup_videoMediaId_idx")
       .on(table.videoMediaId)
       .where(sql`${table.videoMediaId} is not null`),

@@ -9,6 +9,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { resolveAccess } from "@cs-grenade/sync";
 
 import { GrenadeLineupGuide } from "@/features/grenade-lineups/grenade-lineup-guide";
+import { InRouter } from "./in-router";
 
 import "@/styles.css";
 
@@ -70,7 +71,13 @@ const zero = vi.hoisted(() => {
 const mutate = vi.hoisted(() => vi.fn());
 
 vi.mock("@rocicorp/zero/react", () => ({
-  useQuery: () => [useSyncExternalStore(zero.subscribe, () => zero.shown), { type: "complete" }],
+  useQuery: (request: { query: { queryName: string } }) => {
+    const shown = useSyncExternalStore(zero.subscribe, () => zero.shown);
+    return [
+      request.query.queryName === "members.byId" ? { id: "author", name: "Author" } : shown,
+      { type: "complete" },
+    ];
+  },
   useZero: () => ({ mutate }),
 }));
 vi.mock("@/features/access/access-provider", () => ({
@@ -96,7 +103,11 @@ const open = (
   zero.shown = shown;
   viewer.userID = as.userID;
   viewer.permissions = as.permissions;
-  root.render(<GrenadeLineupGuide grenadeLineupId="mid" onClose={() => {}} onEdit={() => {}} />);
+  root.render(
+    <InRouter>
+      <GrenadeLineupGuide grenadeLineupId="mid" onClose={() => {}} onEdit={() => {}} />
+    </InRouter>,
+  );
 };
 
 test("shows where it lands, how to throw it, and its images, video and description", async () => {
@@ -144,7 +155,11 @@ test("a late delete confirmation cannot close a different Grenade Lineup", async
   const onClose = vi.fn();
   const show = (id: string, name: string) => {
     zero.shown = { ...grenadeLineup, id, name };
-    root.render(<GrenadeLineupGuide grenadeLineupId={id} onClose={onClose} onEdit={() => {}} />);
+    root.render(
+      <InRouter>
+        <GrenadeLineupGuide grenadeLineupId={id} onClose={onClose} onEdit={() => {}} />
+      </InRouter>,
+    );
   };
   viewer.userID = "author";
   viewer.permissions = ["grenadeLineup.create"];
@@ -159,6 +174,13 @@ test("a late delete confirmation cannot close a different Grenade Lineup", async
   await Effect.runPromise(Deferred.succeed(confirmation, { type: "success" as const }));
   await page.getByRole("tab", { name: "Video" }).click();
   expect(onClose).not.toHaveBeenCalled();
+});
+
+test("links to the profile of the Member who added it", async () => {
+  open({ userID: "viewer", permissions: ["grenadeLineup.read"] });
+  await expect
+    .element(page.getByRole("link", { name: "Author" }))
+    .toHaveAttribute("href", "/members/author");
 });
 
 test("its author, and Members allowed to, edit and delete it", async () => {

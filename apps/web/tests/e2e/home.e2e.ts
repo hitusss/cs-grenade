@@ -68,7 +68,7 @@ test("signed-in visitors land on Maps, see service status and can log out", asyn
   await expect(page.getByLabel(/^Sync status: /)).toBeVisible();
   await expect(page.getByRole("heading", { name: signInHeading })).toHaveCount(0);
   await page.getByRole("button", { name: /Alex Example/ }).click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Log out"]);
+  await expect(page.getByRole("menuitem")).toHaveText(["Profile", "Log out"]);
   await page.getByRole("menuitem", { name: "Log out" }).click();
   await expect(page.getByRole("heading", { name: signInHeading })).toBeVisible();
   await expect(page.getByRole("heading", { name: appHeading })).toHaveCount(0);

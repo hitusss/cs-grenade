@@ -5,6 +5,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { resolveAccess } from "@cs-grenade/sync";
 
 import { GrenadeLineupGuide } from "@/features/grenade-lineups/grenade-lineup-guide";
+import { InRouter } from "./in-router";
 
 import "@/styles.css";
 
@@ -38,7 +39,11 @@ afterEach(() => {
 });
 
 const open = () =>
-  root.render(<GrenadeLineupGuide grenadeLineupId="mid" onClose={() => {}} onEdit={() => {}} />);
+  root.render(
+    <InRouter>
+      <GrenadeLineupGuide grenadeLineupId="mid" onClose={() => {}} onEdit={() => {}} />
+    </InRouter>,
+  );
 
 test("a narrow guide keeps its controls in view and scrolls only the thumbnails sideways", async () => {
   await page.viewport(320, 568);

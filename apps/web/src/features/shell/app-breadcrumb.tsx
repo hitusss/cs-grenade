@@ -10,6 +10,7 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 import { MapBreadcrumb } from "@/features/maps/map-breadcrumb";
+import { MemberBreadcrumb } from "@/features/members/member-breadcrumb";
 
 export interface RouteBreadcrumb {
   readonly group?: string;
@@ -27,7 +28,9 @@ export function AppBreadcrumb() {
     const breadcrumb =
       match.routeId === "/_app/maps/$mapId"
         ? { title: <MapBreadcrumb mapId={match.params.mapId} />, group: undefined }
-        : match.staticData.breadcrumb;
+        : match.routeId === "/_app/members/$memberId"
+          ? { title: <MemberBreadcrumb memberId={match.params.memberId} />, group: "Members" }
+          : match.staticData.breadcrumb;
     if (breadcrumb === undefined) return [];
     return [
       ...(breadcrumb.group === undefined

@@ -1,0 +1,56 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "5382ac42-8f57-4b0f-bf95-54d661fc73ff",
+  "prevIds": [
+    "adfde367-fb9b-4609-aba6-5b37ac28135c"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "grenade_lineup",
+        "grenade_lineup_createdById_idx"
+      ],
+      "writes": [
+        "s|idx|public.grenade_lineup_createdById_idx",
+        "n|idx|public.grenade_lineup_createdById_idx",
+        "e|idx|public.grenade_lineup_createdById_idx",
+        "n|rel|public.grenade_lineup_createdById_idx"
+      ],
+      "reads": [
+        "n|tbl|public.grenade_lineup",
+        "n|sch|public",
+        "n|col|public.grenade_lineup.created_by_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup",
+        "name": "grenade_lineup_createdById_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "created_by_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

@@ -1,7 +1,8 @@
 import type { User } from "better-auth";
 
+import { Link } from "@tanstack/react-router";
 import { Effect } from "effect";
-import { ChevronsUpDownIcon, LogOutIcon } from "lucide-react";
+import { ChevronsUpDownIcon, LogOutIcon, UserIcon } from "lucide-react";
 import { useState } from "react";
 
 import {
@@ -66,6 +67,11 @@ export function NavUser({ user }: { user: User }) {
               </DropdownMenuLabel>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
+            <DropdownMenuItem
+              render={<Link to="/members/$memberId" params={{ memberId: user.id }} />}
+            >
+              <UserIcon /> Profile
+            </DropdownMenuItem>
             <DropdownMenuItem onClick={signOut} disabled={isSigningOut}>
               <LogOutIcon />
               {isSigningOut ? "Logging out…" : "Log out"}

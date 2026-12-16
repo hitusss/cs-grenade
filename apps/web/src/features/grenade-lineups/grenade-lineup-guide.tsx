@@ -1,4 +1,5 @@
 import { useQuery } from "@rocicorp/zero/react";
+import { Link } from "@tanstack/react-router";
 import { PencilIcon, TrashIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -28,6 +29,7 @@ import {
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useAccess } from "@/features/access/access-provider";
 import { usePendingDelete } from "@/features/maps/use-pending-delete";
+import { MemberAvatar } from "@/features/members/member-avatar";
 import { useMutate } from "@/features/sync/use-mutate";
 import { grenadeLineupFieldsOf, type GrenadeLineupFields } from "./grenade-lineup-form";
 import { formatAirTime, grenadeLabels, mouseButtonLabels, movementOf, sideLabels } from "./labels";
@@ -124,6 +126,7 @@ function GuideContent({
         <DialogDescription className="text-sm font-medium text-foreground">
           {subtitle}
         </DialogDescription>
+        {grenadeLineup.createdById !== null && <AddedBy memberId={grenadeLineup.createdById} />}
       </DialogHeader>
       {error !== undefined && (
         <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -212,5 +215,23 @@ function GuideContent({
         </DialogFooter>
       )}
     </div>
+  );
+}
+
+function AddedBy({ memberId }: { memberId: string }) {
+  const [member] = useQuery(queries.members.byId({ id: memberId }));
+  if (member === undefined) return null;
+  return (
+    <p className="flex items-center gap-2 text-sm text-muted-foreground">
+      Added by
+      <Link
+        to="/members/$memberId"
+        params={{ memberId: member.id }}
+        className="inline-flex min-w-0 items-center gap-1.5 font-medium text-foreground hover:underline"
+      >
+        <MemberAvatar member={member} className="size-5" />
+        <span className="truncate">{member.name}</span>
+      </Link>
+    </p>
   );
 }

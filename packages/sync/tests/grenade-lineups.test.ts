@@ -678,3 +678,71 @@ describe("viewing Grenade Lineups", () => {
     }
   });
 });
+
+describe("a Member Profile", () => {
+  const serverContextOf = async (id: string) => {
+    const userID = UserId.make(id);
+    return {
+      location: "server",
+      userID,
+      access: await Effect.runPromise(loadAccess(zql, userID)),
+    } as const;
+  };
+
+  beforeAll(async () => {
+    for (const map of ["ancient", "anubis"]) {
+      await mutateAs(
+        "owner",
+        mutators.maps.create({
+          id: map,
+          name: map,
+          logoMediaId: upload("mapLogo"),
+          radars: [{ id: `${map}-main`, name: "Main", imageMediaId: upload("radar") }],
+        }),
+      );
+    }
+  });
+
+  test("lists the Grenade Lineups its Member added, newest first, to those who can view them", async () => {
+    await mutateAs(
+      "other",
+      mutators.grenadeLineups.create(
+        grenadeLineupArgs("by-other-old", newLandingSpot("temple", "ancient-main")),
+      ),
+    );
+    await mutateAs(
+      "other",
+      mutators.grenadeLineups.create(
+        grenadeLineupArgs("by-other-new", newLandingSpot("canal", "anubis-main")),
+      ),
+    );
+    const byOtherAs = async (viewer: string) =>
+      zql.run(
+        queries.grenadeLineups.byCreator.fn({
+          args: { memberId: "other" },
+          ctx: await serverContextOf(viewer),
+        }),
+      );
+
+    const listed = await byOtherAs("viewer");
+    const added = listed.filter((grenadeLineup) => grenadeLineup.id.startsWith("by-other"));
+    expect(added.map((grenadeLineup) => grenadeLineup.id)).toEqual([
+      "by-other-new",
+      "by-other-old",
+    ]);
+    expect(listed.every((grenadeLineup) => grenadeLineup.createdById === "other")).toBe(true);
+    expect(added[0]?.landingSpot?.radar?.map?.name).toBe("anubis");
+    expect(added[0]?.images).toHaveLength(1);
+    expect(await byOtherAs("player")).toEqual([]);
+  });
+
+  test("shows a Member to those who can view Members, and to that Member", async () => {
+    const memberAs = async (viewer: string) =>
+      zql.run(
+        queries.members.byId.fn({ args: { id: "author" }, ctx: await serverContextOf(viewer) }),
+      );
+    expect((await memberAs("author"))?.name).toBe("Author");
+    expect((await memberAs("owner"))?.name).toBe("Author");
+    expect(await memberAs("player")).toBeUndefined();
+  });
+});

@@ -46,6 +46,9 @@ _Avoid_: Instance, Workspace, Tenant
 **Member**: A person who has joined an **Installation**.
 _Avoid_: User, account
 
+**Profile**: A **Member**'s page showing who they are and what they've added: for now, their **Grenade Lineups**, grouped by **Map**. Anyone who can view **Members** sees it, and every **Member** sees their own.
+_Avoid_: User profile, account page
+
 **Setup**: The one-time claiming of a new **Installation** by the person who becomes its **Owner**.
 
 **Owner**: The one **Member** who claimed the **Installation** at **Setup**, or received it through an **Ownership Transfer**. The Owner can do everything and can't be removed. Holding **Administrator** doesn't make a **Member** the Owner.

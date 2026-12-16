@@ -1,0 +1,158 @@
+import type { Permission } from "@cs-grenade/contracts/access";
+
+import { createRoot } from "react-dom/client";
+import { afterEach, expect, test, vi } from "vite-plus/test";
+import { page } from "vite-plus/test/browser";
+
+import { resolveAccess } from "@cs-grenade/sync";
+
+import { MemberProfilePage } from "@/features/members/member-profile-page";
+import { InRouter } from "./in-router";
+
+import "@/styles.css";
+
+const mediaId = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+const grenadeLineupOn = (
+  id: string,
+  name: string,
+  map: { id: string; name: string },
+  side = "ct",
+) => ({
+  id,
+  name,
+  grenade: "flash",
+  side,
+  landingSpot: {
+    id: `${id}-spot`,
+    name: `${name} Spot`,
+    radarId: `${map.id}-main`,
+    radar: { id: `${map.id}-main`, map },
+  },
+});
+
+const mirage = { id: "mirage", name: "Mirage", logoMediaId: mediaId(1) };
+const inferno = { id: "inferno", name: "Inferno", logoMediaId: mediaId(2) };
+
+const shown = vi.hoisted(() => ({
+  member: undefined as unknown,
+  grenadeLineups: [] as Array<unknown>,
+  permissions: [] as Array<string>,
+}));
+
+vi.mock("@rocicorp/zero/react", () => ({
+  useQuery: (request: { query: { queryName: string } }) => [
+    request.query.queryName === "members.byId" ? shown.member : shown.grenadeLineups,
+    { type: "complete" },
+  ],
+}));
+vi.mock("@/features/access/access-provider", () => ({
+  useOwnerID: () => "author",
+  useAccess: () =>
+    resolveAccess({
+      userID: "viewer",
+      ownerID: "owner",
+      roles: [{ id: "role", rank: 1, permissions: shown.permissions as Array<Permission> }],
+    }),
+}));
+
+const container = document.body.appendChild(document.createElement("div"));
+let root = createRoot(container);
+afterEach(() => {
+  root.unmount();
+  root = createRoot(container);
+});
+
+const open = (permissions: Array<Permission>) => {
+  shown.member = {
+    id: "author",
+    name: "Author",
+    image: null,
+    createdAt: 0,
+    memberRoles: [{ role: { id: "awpers", name: "AWPers", color: null, rank: 2 } }],
+  };
+  shown.grenadeLineups = [
+    grenadeLineupOn("mid", "Mid Flash", mirage),
+    grenadeLineupOn("banana", "Banana Flash", inferno),
+    grenadeLineupOn("window", "Window Flash", mirage, "any"),
+  ];
+  shown.permissions = permissions;
+  root.render(
+    <InRouter>
+      <MemberProfilePage memberId="author" />
+    </InRouter>,
+  );
+};
+
+test("shows the Member and the Grenade Lineups they added, by Map", async () => {
+  open(["member.read", "grenadeLineup.read"]);
+  await expect.element(page.getByRole("heading", { name: "Author", level: 1 })).toBeVisible();
+  await expect.element(page.getByText("Owner")).toBeVisible();
+  await expect.element(page.getByText("AWPers")).toBeVisible();
+  const table = page.getByRole("table", { name: "Grenade Lineups" });
+  await expect.element(table).toBeVisible();
+  expect(
+    table
+      .getByRole("row")
+      .elements()
+      .slice(1)
+      .map((row) => row.children[1]?.textContent),
+  ).toEqual(["Inferno", "Mirage", "Mirage"]);
+  const mid = page.getByRole("link", { name: /Mid Flash/ });
+  await expect.element(mid).toBeVisible();
+  expect(mid.element().textContent).toContain("Mid Flash Spot");
+  const href = new URL(mid.element().getAttribute("href") ?? "", location.origin);
+  expect(href.pathname).toBe("/maps/mirage");
+  expect(Object.fromEntries(href.searchParams)).toEqual({
+    radar: "mirage-main",
+    grenade: "flash",
+    side: "ct",
+    landingSpot: "mid-spot",
+    grenadeLineup: "mid",
+  });
+});
+
+test("sorts Grenade Lineups by name in both directions", async () => {
+  open(["member.read", "grenadeLineup.read"]);
+  const name = page.getByRole("button", { name: "Name", exact: true });
+  const first = () => page.getByRole("link").elements()[0]?.textContent;
+  await name.click();
+  await expect.poll(first).toContain("Banana Flash");
+  await name.click();
+  await expect.poll(first).toContain("Window Flash");
+});
+
+test("combines table filters and resets them together", async () => {
+  open(["member.read", "grenadeLineup.read"]);
+  await page.getByRole("combobox", { name: "Map" }).click();
+  await page.getByRole("option", { name: "Mirage" }).click();
+  await expect.element(page.getByRole("status")).toHaveTextContent("2 of 3");
+  await page.getByRole("button", { name: "T", exact: true }).click();
+  await expect.element(page.getByRole("status")).toHaveTextContent("1 of 3");
+  await expect.element(page.getByRole("link", { name: /Window Flash/ })).toBeVisible();
+  await page.getByRole("searchbox").fill("window flash spot");
+  await expect.element(page.getByRole("status")).toHaveTextContent("1 of 3");
+  await page.getByRole("button", { name: "Smoke" }).click();
+  await expect.element(page.getByText("No Grenade Lineups match these filters.")).toBeVisible();
+  await page.getByRole("button", { name: "Reset filters" }).click();
+  await expect.element(page.getByRole("status")).toHaveTextContent("3 of 3");
+});
+
+test("leaves out the Grenade Lineups without the Permission to view them", async () => {
+  open(["member.read"]);
+  await expect.element(page.getByRole("heading", { name: "Author", level: 1 })).toBeVisible();
+  await expect
+    .element(page.getByRole("heading", { name: "Grenade Lineups" }))
+    .not.toBeInTheDocument();
+});
+
+test("says so when the Member can't be shown", async () => {
+  open([]);
+  shown.member = undefined;
+  root.render(
+    <InRouter>
+      <MemberProfilePage memberId="gone" />
+    </InRouter>,
+  );
+  await expect.element(page.getByRole("heading", { name: "Member not found" })).toBeVisible();
+});

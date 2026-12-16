@@ -1,0 +1,1 @@
+CREATE INDEX "grenade_lineup_createdById_idx" ON "grenade_lineup" ("created_by_id");

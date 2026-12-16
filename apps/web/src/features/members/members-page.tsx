@@ -1,4 +1,5 @@
 import { useQuery } from "@rocicorp/zero/react";
+import { Link } from "@tanstack/react-router";
 import { CrownIcon, EllipsisIcon, PlusIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -62,7 +63,13 @@ export function MembersPage() {
               <MemberAvatar member={member} />
               <div className="flex min-w-0 flex-1 flex-col gap-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="truncate font-medium">{member.name}</span>
+                  <Link
+                    to="/members/$memberId"
+                    params={{ memberId: member.id }}
+                    className="truncate font-medium hover:underline"
+                  >
+                    {member.name}
+                  </Link>
                   {isOwner && (
                     <Badge variant="secondary">
                       <CrownIcon /> Owner
