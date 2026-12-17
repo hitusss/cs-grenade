@@ -65,19 +65,25 @@ const browserSession = Effect.gen(function* () {
   onLCP(({ value }) => batch.record({ type: "LCP", value }));
   onINP(({ value }) => batch.record({ type: "INP", value }));
   onCLS(({ value }) => batch.record({ type: "CLS", value }));
+  const exited = yield* Deferred.make<void>();
+  let leaving = false;
+  const flush = () => {
+    batch.flush();
+    if (leaving && document.visibilityState === "hidden") Deferred.doneUnsafe(exited, Effect.void);
+  };
   document.addEventListener(
     "visibilitychange",
     () => {
-      if (document.visibilityState === "hidden") queueMicrotask(batch.flush);
+      if (document.visibilityState === "hidden") flush();
     },
     options,
   );
-  const exited = yield* Deferred.make<void>();
   window.addEventListener(
     "pagehide",
     (event) => {
-      batch.flush();
-      if (!event.persisted) Deferred.doneUnsafe(exited, Effect.void);
+      // Chromium can fire pagehide before Web Vitals reports CLS on visibilitychange.
+      leaving = !event.persisted;
+      flush();
     },
     options,
   );
