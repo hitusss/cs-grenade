@@ -10,6 +10,7 @@ import { PreloadMaps } from "@/features/maps/preload-maps";
 import { AppBreadcrumb } from "@/features/shell/app-breadcrumb";
 import { AppSidebar } from "@/features/shell/app-sidebar";
 import { SyncProvider } from "@/features/sync/sync-provider";
+import { PreloadTactics } from "@/features/tactics/preload-tactics";
 
 const AppSearch = Schema.Struct({
   signIn: Schema.optional(
@@ -30,6 +31,7 @@ function AppLayout() {
         <SyncProvider userID={user.id}>
           <AccessProvider userID={user.id}>
             <PreloadMaps />
+            <PreloadTactics />
             <TooltipProvider>
               <SidebarProvider>
                 <AppSidebar user={user} />

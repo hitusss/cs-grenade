@@ -14,6 +14,7 @@ export const tacticQueries = {
       const tactics = readable(ctx, "tactic.read") ? zql.tactic : nothing.tactic();
       return (args.memberId === undefined ? tactics : tactics.where("createdById", args.memberId))
         .related("map")
+        .related("links")
         .orderBy("name", "asc");
     },
   ),

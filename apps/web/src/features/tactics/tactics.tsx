@@ -33,6 +33,7 @@ import { GrenadeLineupGuide } from "@/features/grenade-lineups/grenade-lineup-gu
 import { grenadeLabels, sideLabels } from "@/features/grenade-lineups/labels";
 import { SidePicker } from "@/features/grenade-lineups/side-picker";
 import { useGrenadeLineupEditor } from "@/features/grenade-lineups/use-grenade-lineup-editor";
+import { usePreloadGrenadeLineupMedia } from "@/features/grenade-lineups/use-preload-grenade-lineup-media";
 import { MapPicker } from "@/features/maps/map-picker";
 import { usePendingDelete } from "@/features/maps/use-pending-delete";
 import { useMutate } from "@/features/sync/use-mutate";
@@ -131,15 +132,19 @@ function TacticPage({
     filter: defaultFilter,
     onSaved: closeGuide,
   });
+  const { linked, shown, shownLineups } = useMemo(() => {
+    const linked = new Set([...ids, ...(tactic?.grenadeLineupIds ?? [])]);
+    const shown = (landingSpots ?? [])
+      .map((spot) => ({
+        ...spot,
+        grenadeLineups: spot.grenadeLineups.filter((item) => linked.has(item.id)),
+      }))
+      .filter((spot) => spot.grenadeLineups.length);
+    return { linked, shown, shownLineups: shown.flatMap((spot) => spot.grenadeLineups) };
+  }, [landingSpots, ids, tactic?.grenadeLineupIds]);
+  usePreloadGrenadeLineupMedia(draft ? undefined : shownLineups);
   if (!tactic) return null;
   const mentions = { options, onChange: setIds, onOpen: setGuide };
-  const linked = new Set([...ids, ...tactic.grenadeLineupIds]);
-  const shown = (landingSpots ?? [])
-    .map((spot) => ({
-      ...spot,
-      grenadeLineups: spot.grenadeLineups.filter((item) => linked.has(item.id)),
-    }))
-    .filter((spot) => spot.grenadeLineups.length);
   async function save() {
     if (!draft || !map || pending) return;
     const id = current?.id ?? crypto.randomUUID();

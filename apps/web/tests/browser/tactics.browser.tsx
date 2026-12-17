@@ -4,7 +4,8 @@ import { page } from "vite-plus/test/browser";
 
 import { resolveAccess } from "@cs-grenade/sync";
 
-import { NewTactic } from "@/features/tactics/tactics";
+import { preloadImage, preloadVideo } from "@/features/media/preload-media";
+import { NewTactic, TacticDetails } from "@/features/tactics/tactics";
 import { InRouter } from "./in-router";
 
 import "@/styles.css";
@@ -14,9 +15,30 @@ const landingSpots = [
   {
     id: "mid",
     name: "Mid",
-    grenadeLineups: [{ id: "window", name: "Window smoke", grenade: "smoke", side: "t" }],
+    grenadeLineups: ["Window", "Short"].map((name) => ({
+      id: name.toLowerCase(),
+      name: `${name} smoke`,
+      grenade: "smoke",
+      side: "t",
+      images: [{ mediaId: `${name}-aim` }, { mediaId: `${name}-throw` }],
+      videoMediaId: `${name}-video`,
+    })),
   },
 ];
+const tactic = {
+  id: "first",
+  name: "First round",
+  mapId: "mirage",
+  side: "t",
+  description: "",
+  drawings: [],
+  links: [{ grenadeLineupId: "window" }],
+};
+vi.mock("@/features/media/preload-media", () => ({
+  preloadImage: vi.fn(),
+  preloadVideo: vi.fn(),
+  savesData: () => false,
+}));
 const mutate = vi.fn(() => ({
   client: Promise.resolve({ type: "success" }),
   server: Promise.resolve({ type: "success" }),
@@ -24,7 +46,13 @@ const mutate = vi.fn(() => ({
 vi.mock("@rocicorp/zero/react", () => ({
   useZero: () => ({ mutate }),
   useQuery: (request: false | { query: { queryName: string } }) => [
-    !request ? undefined : request.query.queryName === "maps.list" ? maps : landingSpots,
+    !request
+      ? undefined
+      : request.query.queryName === "maps.list"
+        ? maps
+        : request.query.queryName === "tactics.byId"
+          ? tactic
+          : landingSpots,
     { type: "complete" },
   ],
 }));
@@ -36,6 +64,25 @@ vi.mock("@/features/tactics/tactic-board", () => ({
     <div>Radar: {landingSpots.map((item) => item.name).join(", ")}</div>
   ),
 }));
+
+test("opening a Tactic preloads images and videos only for linked Grenade Lineups", async () => {
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+  try {
+    root.render(
+      <InRouter>
+        <TacticDetails tacticId={tactic.id} />
+      </InRouter>,
+    );
+    await expect
+      .poll(() => vi.mocked(preloadImage).mock.calls)
+      .toEqual([["Window-aim", "auto"], ["Window-throw"]]);
+    expect(vi.mocked(preloadVideo).mock.calls).toEqual([["Window-video"]]);
+  } finally {
+    root.unmount();
+    container.remove();
+  }
+});
 
 test("creates a Tactic with a Map, Side and Grenade Lineup independent of Markdown", async () => {
   const container = document.body.appendChild(document.createElement("div"));
