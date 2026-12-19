@@ -153,12 +153,13 @@ test("asks for what's missing before saving", async () => {
 
 test("adds a Landing Spot and a Throw Position where the Radar is clicked", async () => {
   const onSave = openForm();
+  const throwPositionStep = page.getByRole("button", { name: "2. Throw Position" });
+  await expect.element(throwPositionStep).toBeDisabled();
   await radarShown();
   await clickRadar(0.5, 0.5);
+  await expect.element(throwPositionStep).toBeEnabled();
+  await expect.element(throwPositionStep).toHaveAttribute("aria-pressed", "true");
   await page.getByLabelText("Landing Spot name").fill("Mid");
-  await expect
-    .element(page.getByRole("button", { name: "2. Throw Position" }))
-    .toHaveAttribute("aria-pressed", "true");
   await clickRadar(0.2, 0.8);
   await page.getByLabelText("Name", { exact: true }).fill("Mid from T spawn");
   await page.getByRole("button", { name: "Flash" }).click();
@@ -208,6 +209,9 @@ test("throws to a Landing Spot already on the Map, from another floor too", asyn
   const onSave = openForm();
   await radarShown();
   await page.getByRole("button", { name: "Window" }).click();
+  await expect
+    .element(page.getByRole("button", { name: "2. Throw Position" }))
+    .toHaveAttribute("aria-pressed", "true");
   await expect.element(page.getByText("Lands on Window.")).toBeVisible();
   await expect.element(page.getByLabelText("Landing Spot name")).not.toBeInTheDocument();
 
@@ -222,6 +226,19 @@ test("throws to a Landing Spot already on the Map, from another floor too", asyn
   const saved = onSave.mock.calls[0]![0];
   expect(saved.landingSpot).toEqual({ _tag: "Existing", id: "window" });
   expect(saved.throwPosition.radarId).toBe("lower");
+});
+
+test("can return to Throw Position when editing with a Landing Spot already selected", async () => {
+  openForm({
+    ...emptyGrenadeLineupFields(defaultFilter),
+    landingSpot: { ...window, _tag: "Existing" },
+    throwPosition: { radarId: RadarId.make("upper"), x: 0.2, y: 0.8 },
+  });
+  const throwPositionStep = page.getByRole("button", { name: "2. Throw Position" });
+  await expect.element(throwPositionStep).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "1. Landing Spot" }).click();
+  await throwPositionStep.click();
+  await expect.element(throwPositionStep).toHaveAttribute("aria-pressed", "true");
 });
 
 test("describes a movement the options don't cover in the Member's own words", async () => {

@@ -50,14 +50,15 @@ export function PlacementPicker({
   onLandingSpotChange: (landingSpot: LandingSpotField) => void;
   onThrowPositionChange: (throwPosition: ThrowPosition) => void;
 }) {
-  const [step, setStep] = useState<Step>(landingSpot === null ? "landingSpot" : "throwPosition");
+  const [selectedStep, setStep] = useState<Step>(
+    landingSpot === null ? "landingSpot" : "throwPosition",
+  );
+  const step = landingSpot === null ? "landingSpot" : selectedStep;
   const [radarId, setRadarId] = useState(landingSpot?.radarId ?? uppermostRadarOf(radars)?.id);
-  const [problem, setProblem] = useState<string>();
   const radarNameOf = (id: string) => radars.find((radar) => radar.id === id)?.name;
 
   const chooseLandingSpot = (chosen: LandingSpotField) => {
     onLandingSpotChange(chosen);
-    setProblem(undefined);
     setStep("throwPosition");
   };
 
@@ -72,10 +73,6 @@ export function PlacementPicker({
         y: point.y,
       });
     }
-    if (landingSpot === null) {
-      return setProblem("Place the Landing Spot first.");
-    }
-    setProblem(undefined);
     onThrowPositionChange({ radarId: RadarId.make(pickedRadarId), x: point.x, y: point.y });
   };
 
@@ -86,12 +83,10 @@ export function PlacementPicker({
           label="Place"
           appearance="outline"
           options={steps}
+          disabledOptions={landingSpot === null ? ["throwPosition"] : []}
           names={stepNames}
           value={step}
-          onChange={(next) => {
-            setStep(next);
-            setProblem(undefined);
-          }}
+          onChange={setStep}
         />
         <p className="text-xs text-muted-foreground">{instructions[step]}</p>
       </div>
@@ -153,11 +148,6 @@ export function PlacementPicker({
           </>
         )}
       />
-      {problem !== undefined && (
-        <p role="alert" className="text-xs text-destructive">
-          {problem}
-        </p>
-      )}
     </div>
   );
 }

@@ -42,6 +42,7 @@ export function SegmentedControl<A extends string>({
   id,
   label,
   options,
+  disabledOptions = [],
   value,
   onChange,
   names,
@@ -52,6 +53,7 @@ export function SegmentedControl<A extends string>({
   id?: string;
   label: string;
   options: ReadonlyArray<A>;
+  disabledOptions?: ReadonlyArray<A>;
   value: A;
   onChange: (value: A) => void;
   names: Record<A, string>;
@@ -61,7 +63,7 @@ export function SegmentedControl<A extends string>({
 }) {
   const look = toggleLooks[appearance];
   const pickedOption = (pressed: ReadonlyArray<string>) =>
-    options.find((option) => pressed.includes(option));
+    options.find((option) => pressed.includes(option) && !disabledOptions.includes(option));
   return (
     <ToggleGroup
       id={id}
@@ -80,6 +82,7 @@ export function SegmentedControl<A extends string>({
         <ToggleGroupItem
           key={option}
           value={option}
+          disabled={disabledOptions.includes(option)}
           aria-label={names[option]}
           title={names[option]}
           className={segmentedControlItemVariants({ appearance })}
