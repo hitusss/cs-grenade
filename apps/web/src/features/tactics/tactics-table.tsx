@@ -2,11 +2,20 @@ import type { Side } from "@cs-grenade/contracts/grenade-lineups";
 
 import { useQuery } from "@rocicorp/zero/react";
 import { Link } from "@tanstack/react-router";
-import { ArrowDownIcon, ArrowUpIcon, ArrowUpDownIcon, PlusIcon, RotateCcwIcon } from "lucide-react";
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  ArrowUpDownIcon,
+  PlusIcon,
+  RotateCcwIcon,
+  WaypointsIcon,
+  SearchIcon,
+} from "lucide-react";
 import { useState } from "react";
 
 import { can, queries } from "@cs-grenade/sync";
 
+import { ContentState, LoadingState } from "@/components/content-state";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -22,11 +31,11 @@ import { SideIcon } from "@/features/grenade-lineups/grenade-icon";
 import { sideNames } from "@/features/grenade-lineups/grenade-lineup-filter";
 import { SidePicker } from "@/features/grenade-lineups/side-picker";
 import { MapName, MapPicker } from "@/features/maps/map-picker";
-import { ProfileContributionState } from "@/features/members/profile-contribution-state";
+import { RestrictedPage } from "@/features/shell/restricted-page";
 
 export function TacticsPage() {
   const access = useAccess();
-  if (!can(access, "tactic.read")) return <p>You don’t have permission to view Tactics.</p>;
+  if (!can(access, "tactic.read")) return <RestrictedPage title="Tactics" />;
   return (
     <div className="mx-auto w-full max-w-5xl">
       <TacticsTable />
@@ -70,7 +79,7 @@ export function TacticsTable({ profile }: { profile?: { memberId: string; emptyH
   const value = ({ entry, map }: (typeof rows)[number]) =>
     sort.column === "Map" ? map.name : sort.column === "Side" ? sideNames[entry.side] : entry.name;
   rows.sort((a, b) => value(a).localeCompare(value(b)) * (sort.descending ? -1 : 1));
-  const loading = profile !== undefined && !available.length && details.type !== "complete";
+  const loading = !available.length && details.type !== "complete";
   const Heading = memberId === undefined ? "h1" : "h2";
   return (
     <section aria-labelledby="tactics" className="space-y-3">
@@ -91,14 +100,19 @@ export function TacticsTable({ profile }: { profile?: { memberId: string; emptyH
         )}
       </div>
       {!available.length ? (
-        profile ? (
-          <ProfileContributionState title="Tactics" hint={profile.emptyHint} loading={loading} />
+        loading ? (
+          <LoadingState label="Loading Tactics…" />
         ) : (
-          details.type === "complete" && (
-            <p className="rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">
-              No Tactics yet
-            </p>
-          )
+          <ContentState
+            icon={WaypointsIcon}
+            title="No Tactics yet"
+            hint={
+              profile?.emptyHint ??
+              (can(access, "tactic.create")
+                ? "Add your team’s first Tactic."
+                : "Tactics your team adds show up here.")
+            }
+          />
         )
       ) : (
         <>
@@ -183,8 +197,12 @@ export function TacticsTable({ profile }: { profile?: { memberId: string; emptyH
                 ))}
                 {!rows.length && (
                   <TableRow>
-                    <TableCell colSpan={3} className="py-8 text-center">
-                      No matching Tactics
+                    <TableCell colSpan={3} className="whitespace-normal">
+                      <ContentState
+                        icon={SearchIcon}
+                        title="No matching Tactics"
+                        hint="Try a different search or reset the filters."
+                      />
                     </TableCell>
                   </TableRow>
                 )}

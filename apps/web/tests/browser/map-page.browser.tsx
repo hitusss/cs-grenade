@@ -36,6 +36,8 @@ const zero = vi.hoisted(() => {
     },
     answer: undefined as undefined | ((result: Result) => void),
     landingSpots: [] as Array<unknown>,
+    owner: true,
+    complete: true,
   };
 });
 const navigate = vi.hoisted(() => vi.fn());
@@ -47,7 +49,7 @@ vi.mock("@rocicorp/zero/react", () => ({
       "maps.byId": map,
       "grenadeLineups.landingSpotsOfMap": zero.landingSpots,
     };
-    return [results[request.query.queryName], { type: "complete" }];
+    return [results[request.query.queryName], { type: zero.complete ? "complete" : "unknown" }];
   },
   useZero: () => ({
     mutate: () => {
@@ -69,7 +71,8 @@ vi.mock(import("@tanstack/react-router"), async (importOriginal) => ({
   useNavigate: () => navigate,
 }));
 vi.mock("@/features/access/access-provider", () => ({
-  useAccess: () => resolveAccess({ userID: "owner", ownerID: "owner", roles: [] }),
+  useAccess: () =>
+    resolveAccess({ userID: zero.owner ? "owner" : "member", ownerID: "owner", roles: [] }),
 }));
 vi.mock("@/features/maps/map-view", () => ({
   MapView: () => <div className="aspect-square">Radar</div>,
@@ -80,6 +83,23 @@ const root = createRoot(container);
 afterEach(() => {
   root.render(null);
   navigate.mockReset();
+  zero.owner = true;
+  zero.complete = true;
+});
+
+test("Maps distinguish loading, missing data and denied access", async () => {
+  zero.map = undefined;
+  const render = () => root.render(<MapPage mapId="nuke" view={{}} onViewChange={() => {}} />);
+  const status = page.getByRole("status");
+  zero.complete = false;
+  render();
+  await expect.element(status).toHaveTextContent("Loading Map…");
+  zero.complete = true;
+  render();
+  await expect.element(status.getByRole("heading", { name: "Map not found" })).toBeVisible();
+  zero.owner = false;
+  render();
+  await expect.element(status.getByText("You don’t have permission to view Maps.")).toBeVisible();
 });
 
 test("controls align with the Radar on the first frame after switching Maps", () => {

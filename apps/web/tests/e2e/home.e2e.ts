@@ -42,7 +42,9 @@ test("signed-out visitors can start Discord sign-in without seeing the app", asy
     route.fulfill({ body: "Discord authorization", contentType: "text/plain" }),
   );
 
+  const sessionChecked = page.waitForResponse(sessionEndpoint);
   await page.goto("/");
+  await sessionChecked;
   await expect(page.getByRole("heading", { name: signInHeading })).toBeVisible();
   await expect(page.getByRole("heading", { name: appHeading })).toHaveCount(0);
   await page.getByRole("button", { name: "Continue with Discord" }).click();

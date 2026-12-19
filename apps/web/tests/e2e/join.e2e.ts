@@ -47,12 +47,16 @@ const captureSignIn = async (page: Page) => {
 test.describe("Invite page", () => {
   test("a valid Invite asks Discord for a new account carrying the Invite", async ({ page }) => {
     await signedOut(page);
-    await page.route(`**/api/invites/${inviteId}`, (route) =>
-      route.fulfill({ json: { expiresAt: null } }),
-    );
+    const inviteEndpoint = `**/api/invites/${inviteId}`;
+    await page.route(inviteEndpoint, async (route) => {
+      await expect(page.getByRole("status")).toHaveText("Checking your Invite…");
+      await route.fulfill({ json: { expiresAt: null } });
+    });
     const signIn = await captureSignIn(page);
 
+    const inviteChecked = page.waitForResponse(inviteEndpoint);
     await page.goto(`/invite/${inviteId}`);
+    await inviteChecked;
     await expect(page.getByRole("heading", { name: "You’re invited to CS-Grenade" })).toBeVisible();
     await page.getByRole("button", { name: "Accept Invite with Discord" }).click();
 

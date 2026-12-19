@@ -2,12 +2,13 @@ import type { Grenade, Side } from "@cs-grenade/contracts/grenade-lineups";
 
 import { useQuery } from "@rocicorp/zero/react";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowLeftIcon, PencilIcon, PlusIcon, TrashIcon } from "lucide-react";
+import { ArrowLeftIcon, MapIcon, PencilIcon, PlusIcon, TrashIcon } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 
 import { mediaUrl } from "@cs-grenade/contracts/media";
 import { can, mutators, queries } from "@cs-grenade/sync";
 
+import { ContentState, LoadingState } from "@/components/content-state";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -32,11 +33,11 @@ import {
 } from "@/features/grenade-lineups/grenade-lineup-overlays";
 import { useGrenadeLineupEditor } from "@/features/grenade-lineups/use-grenade-lineup-editor";
 import { usePreloadGrenadeLineupMedia } from "@/features/grenade-lineups/use-preload-grenade-lineup-media";
+import { RestrictedPage } from "@/features/shell/restricted-page";
 import { useMutate } from "@/features/sync/use-mutate";
 import { mapFieldsOf } from "./map-form";
 import { MapFormDialog } from "./map-form-dialog";
 import { MapView } from "./map-view";
-import { NoMapAccess } from "./no-map-access";
 import { uppermostRadarOf } from "./radar-order";
 import { usePendingDelete } from "./use-pending-delete";
 
@@ -94,19 +95,23 @@ export function MapPage({
   );
   usePreloadGrenadeLineupMedia(selectedLandingSpot?.grenadeLineups);
 
-  if (!can(access, "map.read")) return <NoMapAccess />;
+  if (!can(access, "map.read")) return <RestrictedPage title="Maps" />;
 
   if (map === undefined && deleting !== undefined) {
-    return <p className="text-sm text-muted-foreground">Deleting {deleting}…</p>;
+    return <LoadingState label={`Deleting ${deleting}…`} />;
   }
 
   if (map === undefined) {
     return details.type === "complete" ? (
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold">Map not found</h1>
-        <p className="text-sm text-muted-foreground">It may have been deleted.</p>
-      </div>
-    ) : null;
+      <ContentState
+        icon={MapIcon}
+        heading="h1"
+        title="Map not found"
+        hint="It may have been deleted."
+      />
+    ) : (
+      <LoadingState label="Loading Map…" />
+    );
   }
 
   const radarId =

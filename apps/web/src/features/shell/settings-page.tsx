@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { PermissionState } from "@/components/content-state";
+
 export function SettingsPage({
   title,
   description,
@@ -29,13 +31,7 @@ export function SettingsPage({
           {error}
         </p>
       )}
-      {allowed ? (
-        children
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          You don’t have permission to view this page.
-        </p>
-      )}
+      {allowed ? children : <PermissionState action={`view ${title}`} />}
     </div>
   );
 }

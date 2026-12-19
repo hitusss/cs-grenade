@@ -2,6 +2,7 @@ import type { JoinError } from "@/features/auth/join-error";
 
 import { Link } from "@tanstack/react-router";
 
+import { LoadingState } from "@/components/content-state";
 import { buttonVariants } from "@/components/ui/button";
 import { AuthHeading, AuthLayout } from "@/features/auth/auth-layout";
 import { JoinWithDiscord, joinErrorMessage } from "@/features/auth/join-with-discord";
@@ -19,9 +20,7 @@ export function SetupPage({
   return (
     <AuthLayout>
       {status.status === "loading" ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          Checking setup…
-        </p>
+        <LoadingState label="Checking setup…" />
       ) : status.status === "failure" ? (
         <p role="alert" className="text-sm text-destructive">
           Could not check whether CS-Grenade is set up. Please reload the page.

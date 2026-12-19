@@ -3,6 +3,7 @@ import type { User } from "better-auth";
 import { Effect } from "effect";
 import { useState, type ReactNode } from "react";
 
+import { LoadingState } from "@/components/content-state";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { signInWithDiscord } from "./actions";
@@ -22,9 +23,7 @@ export function SessionGate({
   return (
     <AuthLayout>
       {isPending ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          Checking your session…
-        </p>
+        <LoadingState label="Checking your session…" />
       ) : error && error.status !== 401 ? (
         <>
           <p role="alert" className="text-sm text-destructive">

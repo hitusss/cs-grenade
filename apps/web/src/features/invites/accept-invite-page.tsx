@@ -3,6 +3,7 @@ import type { JoinError } from "@/features/auth/join-error";
 import { Link } from "@tanstack/react-router";
 import { DateTime } from "effect";
 
+import { LoadingState } from "@/components/content-state";
 import { buttonVariants } from "@/components/ui/button";
 import { AuthHeading, AuthLayout } from "@/features/auth/auth-layout";
 import { JoinWithDiscord, joinErrorMessage } from "@/features/auth/join-with-discord";
@@ -28,9 +29,7 @@ export function AcceptInvitePage({
   return (
     <AuthLayout>
       {session.isPending || preview.status === "loading" ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          Checking your Invite…
-        </p>
+        <LoadingState label="Checking your Invite…" />
       ) : session.data?.user ? (
         <>
           <AuthHeading

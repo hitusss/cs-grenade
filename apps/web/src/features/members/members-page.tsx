@@ -1,10 +1,11 @@
 import { useQuery } from "@rocicorp/zero/react";
 import { Link } from "@tanstack/react-router";
-import { CrownIcon, EllipsisIcon, PlusIcon, XIcon } from "lucide-react";
+import { CrownIcon, EllipsisIcon, PlusIcon, UsersIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 
 import { can, queries, type Role } from "@cs-grenade/sync";
 
+import { ContentState, LoadingState } from "@/components/content-state";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -35,7 +36,7 @@ import { MemberAvatar } from "./member-avatar";
 export function MembersPage() {
   const access = useAccess();
   const ownerID = useOwnerID();
-  const [members] = useQuery(queries.members.list());
+  const [members, details] = useQuery(queries.members.list());
   const [roles] = useQuery(queries.roles.list());
   const { optimistic, error } = useMutate();
   const [confirmation, setConfirmation] = useState<Confirmation>();
@@ -53,99 +54,127 @@ export function MembersPage() {
       allowed={can(access, "member.read")}
       error={error}
     >
-      <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
-        {members.map((member) => {
-          const { memberRoles, isOwner, assignable, removable, transferable, canTake, give, take } =
-            memberActions(access, ownerID, member, roles);
+      {!members.length ? (
+        details.type === "complete" ? (
+          <ContentState
+            icon={UsersIcon}
+            title="No Members yet"
+            hint="Members show up here when they join."
+          />
+        ) : (
+          <LoadingState label="Loading Members…" />
+        )
+      ) : (
+        <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
+          {members.map((member) => {
+            const {
+              memberRoles,
+              isOwner,
+              assignable,
+              removable,
+              transferable,
+              canTake,
+              give,
+              take,
+            } = memberActions(access, ownerID, member, roles);
 
-          return (
-            <li key={member.id} className="flex items-start gap-3 p-3" aria-label={member.name}>
-              <MemberAvatar member={member} />
-              <div className="flex min-w-0 flex-1 flex-col gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Link
-                    to="/members/$memberId"
-                    params={{ memberId: member.id }}
-                    className="truncate font-medium hover:underline"
-                  >
-                    {member.name}
-                  </Link>
-                  {isOwner && (
-                    <Badge variant="secondary">
-                      <CrownIcon /> Owner
-                    </Badge>
-                  )}
-                  {member.id === access.userID && <Badge variant="outline">You</Badge>}
-                  {member.createdAt !== null && (
-                    <span className="text-xs text-muted-foreground">
-                      Joined {formatDate(member.createdAt)}
-                    </span>
-                  )}
+            return (
+              <li key={member.id} className="flex items-start gap-3 p-3" aria-label={member.name}>
+                <MemberAvatar member={member} />
+                <div className="flex min-w-0 flex-1 flex-col gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Link
+                      to="/members/$memberId"
+                      params={{ memberId: member.id }}
+                      className="truncate font-medium hover:underline"
+                    >
+                      {member.name}
+                    </Link>
+                    {isOwner && (
+                      <Badge variant="secondary">
+                        <CrownIcon /> Owner
+                      </Badge>
+                    )}
+                    {member.id === access.userID && <Badge variant="outline">You</Badge>}
+                    {member.createdAt !== null && (
+                      <span className="text-xs text-muted-foreground">
+                        Joined {formatDate(member.createdAt)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {memberRoles.map((role) => (
+                      <RoleBadge key={role.id} role={role}>
+                        {canTake(role) && (
+                          <button
+                            type="button"
+                            aria-label={`Take ${role.name} from ${member.name}`}
+                            className="-mr-1 rounded-sm text-muted-foreground hover:text-foreground"
+                            onClick={() => optimistic(take(role.id))}
+                          >
+                            <XIcon className="size-3" />
+                          </button>
+                        )}
+                      </RoleBadge>
+                    ))}
+                    {assignable.length > 0 && (
+                      <AddRole
+                        memberName={member.name}
+                        roles={assignable}
+                        onAdd={(roleId) => optimistic(give(roleId))}
+                      />
+                    )}
+                  </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {memberRoles.map((role) => (
-                    <RoleBadge key={role.id} role={role}>
-                      {canTake(role) && (
-                        <button
-                          type="button"
-                          aria-label={`Take ${role.name} from ${member.name}`}
-                          className="-mr-1 rounded-sm text-muted-foreground hover:text-foreground"
-                          onClick={() => optimistic(take(role.id))}
+                {(removable || transferable) && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      render={
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`More for ${member.name}`}
+                        />
+                      }
+                    >
+                      <EllipsisIcon />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      {transferable && (
+                        <DropdownMenuItem
+                          onClick={() =>
+                            setConfirmation({
+                              kind: "transfer",
+                              userId: member.id,
+                              name: member.name,
+                            })
+                          }
                         >
-                          <XIcon className="size-3" />
-                        </button>
+                          <CrownIcon /> Transfer ownership
+                        </DropdownMenuItem>
                       )}
-                    </RoleBadge>
-                  ))}
-                  {assignable.length > 0 && (
-                    <AddRole
-                      memberName={member.name}
-                      roles={assignable}
-                      onAdd={(roleId) => optimistic(give(roleId))}
-                    />
-                  )}
-                </div>
-              </div>
-              {(removable || transferable) && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    render={
-                      <Button variant="ghost" size="icon" aria-label={`More for ${member.name}`} />
-                    }
-                  >
-                    <EllipsisIcon />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    {transferable && (
-                      <DropdownMenuItem
-                        onClick={() =>
-                          setConfirmation({
-                            kind: "transfer",
-                            userId: member.id,
-                            name: member.name,
-                          })
-                        }
-                      >
-                        <CrownIcon /> Transfer ownership
-                      </DropdownMenuItem>
-                    )}
-                    {removable && (
-                      <DropdownMenuItem
-                        variant="destructive"
-                        onClick={() =>
-                          setConfirmation({ kind: "remove", userId: member.id, name: member.name })
-                        }
-                      >
-                        <XIcon /> Remove Member
-                      </DropdownMenuItem>
-                    )}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+                      {removable && (
+                        <DropdownMenuItem
+                          variant="destructive"
+                          onClick={() =>
+                            setConfirmation({
+                              kind: "remove",
+                              userId: member.id,
+                              name: member.name,
+                            })
+                          }
+                        >
+                          <XIcon /> Remove Member
+                        </DropdownMenuItem>
+                      )}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
       <AlertDialog
         open={confirmation !== undefined}

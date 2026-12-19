@@ -6,13 +6,14 @@ import { MapIcon, PlusIcon } from "lucide-react";
 import { MapId } from "@cs-grenade/contracts/maps";
 import { can, mutators, queries } from "@cs-grenade/sync";
 
+import { ContentState, LoadingState } from "@/components/content-state";
 import { Button } from "@/components/ui/button";
 import { useAccess } from "@/features/access/access-provider";
+import { RestrictedPage } from "@/features/shell/restricted-page";
 import { useMutate } from "@/features/sync/use-mutate";
 import { emptyMapFields } from "./map-form";
 import { MapFormDialog } from "./map-form-dialog";
 import { MapLogo } from "./map-logo";
-import { NoMapAccess } from "./no-map-access";
 
 export function MapsPage() {
   const access = useAccess();
@@ -22,7 +23,7 @@ export function MapsPage() {
   const { mutateConfirmed } = useMutate();
   const navigate = useNavigate();
 
-  if (!can(access, "map.read")) return <NoMapAccess />;
+  if (!can(access, "map.read")) return <RestrictedPage title="Maps" />;
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
@@ -58,16 +59,18 @@ export function MapsPage() {
         )}
       </div>
       {maps.length === 0 ? (
-        details.type === "complete" && (
-          <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border p-10 text-center">
-            <MapIcon className="size-6 text-muted-foreground" />
-            <p className="text-sm font-medium">No Maps yet</p>
-            <p className="text-sm text-muted-foreground">
-              {can(access, "map.create")
+        details.type === "complete" ? (
+          <ContentState
+            icon={MapIcon}
+            title="No Maps yet"
+            hint={
+              can(access, "map.create")
                 ? "Add the first Map your team plays."
-                : "Ask a Member who can create Maps to add one."}
-            </p>
-          </div>
+                : "Ask a Member who can create Maps to add one."
+            }
+          />
+        ) : (
+          <LoadingState label="Loading Maps…" />
         )
       ) : (
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-3">

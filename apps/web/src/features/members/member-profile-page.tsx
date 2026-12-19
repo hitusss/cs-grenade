@@ -1,8 +1,9 @@
 import { useQuery } from "@rocicorp/zero/react";
-import { CrownIcon } from "lucide-react";
+import { CrownIcon, UserIcon } from "lucide-react";
 
 import { can, queries } from "@cs-grenade/sync";
 
+import { ContentState, LoadingState } from "@/components/content-state";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAccess, useOwnerID } from "@/features/access/access-provider";
@@ -19,13 +20,15 @@ export function MemberProfilePage({ memberId }: { memberId: string }) {
 
   if (member === undefined) {
     return details.type === "complete" ? (
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold">Member not found</h1>
-        <p className="text-sm text-muted-foreground">
-          They may have been removed, or you don’t have permission to view Members.
-        </p>
-      </div>
-    ) : null;
+      <ContentState
+        icon={UserIcon}
+        heading="h1"
+        title="Member not found"
+        hint="They may have been removed, or you don’t have permission to view Members."
+      />
+    ) : (
+      <LoadingState label="Loading Member Profile…" />
+    );
   }
 
   const roles = member.memberRoles

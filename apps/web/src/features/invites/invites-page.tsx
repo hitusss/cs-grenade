@@ -1,10 +1,11 @@
 import { useQuery } from "@rocicorp/zero/react";
 import { Clock, Effect, Schedule } from "effect";
-import { TrashIcon } from "lucide-react";
+import { MailIcon, TrashIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { can, queries } from "@cs-grenade/sync";
 
+import { ContentState, LoadingState } from "@/components/content-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useAccess } from "@/features/access/access-provider";
@@ -33,7 +34,7 @@ function useNow() {
 
 export function InvitesPage() {
   const access = useAccess();
-  const [invites] = useQuery(queries.invites.list());
+  const [invites, details] = useQuery(queries.invites.list());
   const { optimistic, mutateConfirmed, error } = useMutate();
   const now = useNow();
   const canCreate = can(access, "invite.create");
@@ -47,7 +48,17 @@ export function InvitesPage() {
       actions={canCreate && <CreateInviteDialog mutate={mutateConfirmed} />}
     >
       {invites.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No Invites waiting to be used.</p>
+        details.type === "complete" ? (
+          <ContentState
+            icon={MailIcon}
+            title="No Invites waiting to be used."
+            hint={
+              canCreate ? "Create an Invite to let someone join." : "Unused Invites show up here."
+            }
+          />
+        ) : (
+          <LoadingState label="Loading Invites…" />
+        )
       ) : (
         <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
           {invites.map((invite) => {

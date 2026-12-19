@@ -1,10 +1,11 @@
 import { useQuery } from "@rocicorp/zero/react";
-import { RotateCcwIcon } from "lucide-react";
+import { CrosshairIcon, RotateCcwIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { grenades, type Grenade, type Side } from "@cs-grenade/contracts/grenade-lineups";
 import { queries } from "@cs-grenade/sync";
 
+import { ContentState, LoadingState } from "@/components/content-state";
 import { SegmentedControl } from "@/components/segmented-control";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,7 +14,6 @@ import { grenadeLabels } from "@/features/grenade-lineups/labels";
 import { SidePicker } from "@/features/grenade-lineups/side-picker";
 import { MapPicker } from "@/features/maps/map-picker";
 import { MemberGrenadeLineupTable, useMemberTable } from "./member-grenade-lineup-table";
-import { ProfileContributionState } from "./profile-contribution-state";
 
 interface Filters {
   search: string;
@@ -78,7 +78,11 @@ export function MemberGrenadeLineups({
         )}
       </div>
       {!available.length ? (
-        <ProfileContributionState title="Grenade Lineups" hint={emptyHint} loading={loading} />
+        loading ? (
+          <LoadingState label="Loading Grenade Lineups…" />
+        ) : (
+          <ContentState icon={CrosshairIcon} title="No Grenade Lineups yet" hint={emptyHint} />
+        )
       ) : (
         <>
           <div className="flex flex-wrap items-end gap-3">

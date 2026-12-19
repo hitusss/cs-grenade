@@ -11,9 +11,10 @@ import {
   tableFeatures,
   useTable,
 } from "@tanstack/react-table";
-import { ArrowDownIcon, ArrowUpIcon, ArrowUpDownIcon } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, ArrowUpDownIcon, SearchIcon } from "lucide-react";
 import { useState } from "react";
 
+import { ContentState } from "@/components/content-state";
 import {
   Table,
   TableBody,
@@ -209,11 +210,12 @@ export function MemberGrenadeLineupTable({ table }: { table: ReturnType<typeof u
           ))}
           {!rows.length && (
             <TableRow>
-              <TableCell
-                colSpan={columns.length}
-                className="p-8 text-center whitespace-normal text-muted-foreground"
-              >
-                No Grenade Lineups match these filters.
+              <TableCell colSpan={columns.length} className="whitespace-normal">
+                <ContentState
+                  icon={SearchIcon}
+                  title="No Grenade Lineups match these filters."
+                  hint="Try a different search or reset the filters."
+                />
               </TableCell>
             </TableRow>
           )}

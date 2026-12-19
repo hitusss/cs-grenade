@@ -5,12 +5,21 @@ import type { Mention } from "@/components/markdown/mentions";
 import { useQuery } from "@rocicorp/zero/react";
 import { useNavigate } from "@tanstack/react-router";
 import { Effect, Exit } from "effect";
-import { PencilIcon, PlusIcon, TrashIcon, XIcon } from "lucide-react";
+import {
+  CrosshairIcon,
+  MapIcon,
+  PencilIcon,
+  PlusIcon,
+  TrashIcon,
+  WaypointsIcon,
+  XIcon,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { mediaUrl } from "@cs-grenade/contracts/media";
 import { can, mutators, queries } from "@cs-grenade/sync";
 
+import { ContentState, LoadingState } from "@/components/content-state";
 import { MarkdownEditor, MarkdownView } from "@/components/markdown/markdown";
 import {
   AlertDialog,
@@ -36,6 +45,7 @@ import { useGrenadeLineupEditor } from "@/features/grenade-lineups/use-grenade-l
 import { usePreloadGrenadeLineupMedia } from "@/features/grenade-lineups/use-preload-grenade-lineup-media";
 import { MapPicker } from "@/features/maps/map-picker";
 import { usePendingDelete } from "@/features/maps/use-pending-delete";
+import { RestrictedPage } from "@/features/shell/restricted-page";
 import { useMutate } from "@/features/sync/use-mutate";
 import { TacticBoard } from "./tactic-board";
 
@@ -50,7 +60,8 @@ interface Draft {
 
 export function NewTactic() {
   const access = useAccess();
-  if (!can(access, "tactic.create")) return <p>You don’t have permission to add Tactics.</p>;
+  if (!can(access, "tactic.create"))
+    return <RestrictedPage title="Add Tactic" action="add Tactics" />;
   return <TacticPage />;
 }
 
@@ -60,9 +71,19 @@ export function TacticDetails({ tacticId }: { tacticId: string }) {
   const [entry, details] = useQuery(queries.tactics.byId({ id: tacticId }));
   const { mutateConfirmed, error } = useMutate();
   const { deleting, confirmDelete } = usePendingDelete(tacticId);
-  if (!can(access, "tactic.read")) return <p>You don’t have permission to view Tactics.</p>;
-  if (deleting) return <p>Deleting {deleting}…</p>;
-  if (!entry) return details.type === "complete" ? <p role="alert">Tactic not found.</p> : null;
+  if (!can(access, "tactic.read")) return <RestrictedPage title="Tactics" />;
+  if (deleting) return <LoadingState label={`Deleting ${deleting}…`} />;
+  if (!entry)
+    return details.type === "complete" ? (
+      <ContentState
+        icon={WaypointsIcon}
+        heading="h1"
+        title="Tactic not found"
+        hint="It may have been deleted."
+      />
+    ) : (
+      <LoadingState label="Loading Tactic…" />
+    );
   return (
     <>
       {error && <p role="alert">{error}</p>}
@@ -338,7 +359,7 @@ function TacticPage({
                   </div>
                 ))}
               {!draft && !linked.size && (
-                <p className="text-sm text-muted-foreground">No Grenade Lineups linked.</p>
+                <ContentState icon={CrosshairIcon} title="No Grenade Lineups linked." />
               )}
             </div>
           )}
@@ -352,12 +373,19 @@ function TacticPage({
             onOpen={setGuide}
             onChange={draft ? (drawings) => setDraft({ ...draft, drawings }) : undefined}
           />
+        ) : mapDetails.type !== "complete" && (!maps.length || tactic.mapId) ? (
+          <LoadingState label="Loading Map…" />
         ) : (
-          <p className="grid min-h-60 place-items-center rounded-lg border border-dashed text-muted-foreground">
-            {!maps.length && mapDetails.type === "complete"
-              ? "Add a Map before creating a Tactic."
-              : "Choose a Map to see its Radar."}
-          </p>
+          <ContentState
+            icon={MapIcon}
+            title={
+              tactic.mapId
+                ? "Map not found"
+                : !maps.length
+                  ? "Add a Map before creating a Tactic."
+                  : "Choose a Map to see its Radar."
+            }
+          />
         )}
       </div>
       {error && <p role="alert">{error}</p>}
