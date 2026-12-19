@@ -113,6 +113,7 @@ export function PlacementPicker({
                 .map((existing) => (
                   <LandingSpotMarker
                     key={existing.id}
+                    compact
                     point={existing}
                     label={existing.name}
                     faded={landingSpot !== null}
@@ -134,6 +135,7 @@ export function PlacementPicker({
                   <MapLine from={throwPosition} to={landingSpot} />
                 )}
                 <LandingSpotMarker
+                  compact
                   point={landingSpot}
                   label={
                     landingSpot.radarId === shownRadarId

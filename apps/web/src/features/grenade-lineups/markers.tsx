@@ -73,7 +73,11 @@ function MarkerCount({ count }: { count: number }) {
 }
 
 export function LandingSpotMarker(
-  props: MarkerProps & { grenade?: Grenade | undefined; faded?: boolean },
+  props: MarkerProps & {
+    grenade?: Grenade | undefined;
+    faded?: boolean;
+    compact?: boolean;
+  },
 ) {
   const {
     point,
@@ -93,7 +97,8 @@ export function LandingSpotMarker(
       pressed={onSelect === undefined ? undefined : selected}
       zIndexOffset={selected ? 1000 : 0}
       className={cn(
-        "size-9 rounded-full border-2 border-primary bg-primary/85 text-primary-foreground shadow-md shadow-black/40 transition-transform dark:text-neutral-100",
+        "rounded-full border-2 border-primary bg-primary/85 text-primary-foreground shadow-md shadow-black/40 transition-transform dark:text-neutral-100",
+        props.compact ? "size-6" : "size-9",
         (actions.onSelect || actions.popover) && "hover:scale-110",
         selected && "scale-110 border-white",
         faded && "opacity-50",
