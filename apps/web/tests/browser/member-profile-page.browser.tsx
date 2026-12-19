@@ -38,6 +38,7 @@ const shown = vi.hoisted(() => ({
   member: undefined as unknown,
   grenadeLineups: [] as Array<unknown>,
   permissions: [] as Array<string>,
+  contributions: "populated" as "populated" | "unknown" | "complete",
 }));
 
 vi.mock("@rocicorp/zero/react", () => ({
@@ -63,6 +64,12 @@ vi.mock("@rocicorp/zero/react", () => ({
       "maps.byId": { ...mirage, radars: [] },
       "grenadeLineups.landingSpotsOfMap": [],
     };
+    if (
+      shown.contributions !== "populated" &&
+      ["tactics.list", "grenadeLineups.byCreator"].includes(request.query.queryName)
+    ) {
+      return [[], { type: shown.contributions }];
+    }
     return [results[request.query.queryName], { type: "complete" }];
   },
 }));
@@ -79,6 +86,7 @@ vi.mock("@/features/access/access-provider", () => ({
 const container = document.body.appendChild(document.createElement("div"));
 let root = createRoot(container);
 afterEach(() => {
+  shown.contributions = "populated";
   root.unmount();
   root = createRoot(container);
 });
@@ -131,6 +139,29 @@ test("shows the Member and the Grenade Lineups they added, by Map", async () => 
     grenadeLineup: "mid",
   });
 });
+
+test.each(["unknown", "complete"] as const)(
+  "shows matching Profile states when contribution queries are %s",
+  async (state) => {
+    shown.contributions = state;
+    open(["member.read", "tactic.read"]);
+    for (const name of ["Grenade Lineups", "Tactics"]) {
+      await page.getByRole("tab", { name }).click();
+      const section = page.getByRole("region", { name });
+      if (state === "unknown") {
+        await expect.element(section.getByText(`Loading ${name}…`)).toBeVisible();
+        await expect.element(section.getByText("0 of 0")).not.toBeInTheDocument();
+        await expect.element(section.getByText(`No ${name} yet`)).not.toBeInTheDocument();
+      } else {
+        await expect.element(section.getByText("0 of 0")).toBeVisible();
+        await expect.element(section.getByText(`No ${name} yet`)).toBeVisible();
+        await expect
+          .element(section.getByText(`${name} Author adds`, { exact: false }))
+          .toBeVisible();
+      }
+    }
+  },
+);
 
 test("filters a Member’s Tactics independently and links to the Tactic page", async () => {
   open(["member.read", "tactic.read"]);

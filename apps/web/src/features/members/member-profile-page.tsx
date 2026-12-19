@@ -80,7 +80,14 @@ export function MemberProfilePage({ memberId }: { memberId: string }) {
             {grenadeLineups}
           </TabsContent>
           <TabsContent value="tactics" keepMounted>
-            <TacticsTable memberId={member.id} />
+            <TacticsTable
+              profile={{
+                memberId: member.id,
+                emptyHint: isSelf
+                  ? "Tactics you add show up here."
+                  : `Tactics ${member.name} adds show up here.`,
+              }}
+            />
           </TabsContent>
         </Tabs>
       ) : (

@@ -22,6 +22,7 @@ import { SideIcon } from "@/features/grenade-lineups/grenade-icon";
 import { sideNames } from "@/features/grenade-lineups/grenade-lineup-filter";
 import { SidePicker } from "@/features/grenade-lineups/side-picker";
 import { MapName, MapPicker } from "@/features/maps/map-picker";
+import { ProfileContributionState } from "@/features/members/profile-contribution-state";
 
 export function TacticsPage() {
   const access = useAccess();
@@ -36,7 +37,8 @@ export function TacticsPage() {
 const columns = ["Name", "Map", "Side"] as const;
 type Column = (typeof columns)[number];
 
-export function TacticsTable({ memberId }: { memberId?: string }) {
+export function TacticsTable({ profile }: { profile?: { memberId: string; emptyHint: string } }) {
+  const memberId = profile?.memberId;
   const access = useAccess();
   const [entries, details] = useQuery(
     queries.tactics.list(memberId === undefined ? {} : { memberId }),
@@ -68,6 +70,7 @@ export function TacticsTable({ memberId }: { memberId?: string }) {
   const value = ({ entry, map }: (typeof rows)[number]) =>
     sort.column === "Map" ? map.name : sort.column === "Side" ? sideNames[entry.side] : entry.name;
   rows.sort((a, b) => value(a).localeCompare(value(b)) * (sort.descending ? -1 : 1));
+  const loading = profile !== undefined && !available.length && details.type !== "complete";
   const Heading = memberId === undefined ? "h1" : "h2";
   return (
     <section aria-labelledby="tactics" className="space-y-3">
@@ -75,9 +78,11 @@ export function TacticsTable({ memberId }: { memberId?: string }) {
         <Heading id="tactics" className="mr-auto text-lg font-semibold">
           Tactics
         </Heading>
-        <span role="status" className="text-sm tabular-nums text-muted-foreground">
-          {rows.length} of {available.length}
-        </span>
+        {!loading && (
+          <span role="status" className="text-sm tabular-nums text-muted-foreground">
+            {rows.length} of {available.length}
+          </span>
+        )}
         {memberId === undefined && can(access, "tactic.create") && (
           <Link className={buttonVariants()} to="/tactics/new">
             <PlusIcon />
@@ -86,10 +91,14 @@ export function TacticsTable({ memberId }: { memberId?: string }) {
         )}
       </div>
       {!available.length ? (
-        details.type === "complete" && (
-          <p className="rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">
-            No Tactics yet
-          </p>
+        profile ? (
+          <ProfileContributionState title="Tactics" hint={profile.emptyHint} loading={loading} />
+        ) : (
+          details.type === "complete" && (
+            <p className="rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">
+              No Tactics yet
+            </p>
+          )
         )
       ) : (
         <>

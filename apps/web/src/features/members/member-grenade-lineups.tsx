@@ -1,5 +1,5 @@
 import { useQuery } from "@rocicorp/zero/react";
-import { CrosshairIcon, RotateCcwIcon } from "lucide-react";
+import { RotateCcwIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { grenades, type Grenade, type Side } from "@cs-grenade/contracts/grenade-lineups";
@@ -13,6 +13,7 @@ import { grenadeLabels } from "@/features/grenade-lineups/labels";
 import { SidePicker } from "@/features/grenade-lineups/side-picker";
 import { MapPicker } from "@/features/maps/map-picker";
 import { MemberGrenadeLineupTable, useMemberTable } from "./member-grenade-lineup-table";
+import { ProfileContributionState } from "./profile-contribution-state";
 
 interface Filters {
   search: string;
@@ -63,23 +64,21 @@ export function MemberGrenadeLineups({
     [search, mapId, side, grenade],
   );
   const table = useMemberTable(available, columnFilters);
-  if (!available.length && details.type !== "complete") return null;
+  const loading = !available.length && details.type !== "complete";
   return (
     <section className="space-y-3" aria-labelledby="grenade-lineups">
       <div className="flex items-center justify-between gap-2">
         <h2 id="grenade-lineups" className="text-lg font-semibold">
           Grenade Lineups
         </h2>
-        <span role="status" className="text-sm tabular-nums text-muted-foreground">
-          {table.getRowModel().rows.length} of {available.length}
-        </span>
+        {!loading && (
+          <span role="status" className="text-sm tabular-nums text-muted-foreground">
+            {table.getRowModel().rows.length} of {available.length}
+          </span>
+        )}
       </div>
       {!available.length ? (
-        <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed p-10 text-center">
-          <CrosshairIcon className="size-6 text-muted-foreground" />
-          <p className="text-sm font-medium">No Grenade Lineups yet</p>
-          <p className="text-sm text-muted-foreground">{emptyHint}</p>
-        </div>
+        <ProfileContributionState title="Grenade Lineups" hint={emptyHint} loading={loading} />
       ) : (
         <>
           <div className="flex flex-wrap items-end gap-3">
