@@ -82,7 +82,8 @@ const requireInvite = Effect.fn(authOperation("Admission.requireInvite"))(functi
 
 export const admissionPolicy = (ownerSetupToken: string) => {
   const requireSetupToken = (token: string) =>
-    Schema.is(Schema.NonEmptyString)(token) && secretsMatch(token, ownerSetupToken)
+    Schema.is(Schema.NonEmptyString)(token) &&
+    secretsMatch({ given: token, expected: ownerSetupToken })
       ? Effect.void
       : Effect.fail(new InvalidSetupToken());
 

@@ -11,7 +11,11 @@ export const fallbackLogger = (telemetry: WorkerTelemetry) =>
       ...Record.filter(annotations, (_, key) => telemetry.fields.has(key)),
     };
 
-    if (logLevel === "Error" || logLevel === "Fatal") console.error(event);
-    else if (logLevel === "Warn") console.warn(event);
-    else console.info(event);
+    if (logLevel === "Error" || logLevel === "Fatal") {
+      console.error(event);
+    } else if (logLevel === "Warn") {
+      console.warn(event);
+    } else {
+      console.info(event);
+    }
   });

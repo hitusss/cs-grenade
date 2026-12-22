@@ -1,4 +1,4 @@
-import type { InviteLifetime } from "@cs-grenade/contracts";
+import type { InviteLifetime } from "@cs-grenade/contracts/invites";
 import type { MutationWorkflow, SubmitMutation } from "@/features/sync/mutation";
 
 import { Effect } from "effect";

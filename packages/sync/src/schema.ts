@@ -1,3 +1,7 @@
+import type { Schema } from "./zero-schema.gen.ts";
+
+export type TableName = Extract<keyof Schema["tables"], string>;
+
 export {
   schema,
   zql,

@@ -1,6 +1,6 @@
 import type { Input } from "mediabunny";
 
-import { Duration, Effect, Exit, Match, Option, Schema } from "effect";
+import { Array, Duration, Effect, Exit, Match, Option, Schema } from "effect";
 
 import { mediaKindRules, videoTypeOf } from "@cs-grenade/contracts/media";
 import { formatBytes } from "@cs-grenade/utils";
@@ -67,6 +67,7 @@ const loadMediabunny = Effect.runSync(
           const { registerAacEncoder } = await import("@mediabunny/aac-encoder");
           registerAacEncoder();
         }
+
         return mediabunny;
       },
       catch: (cause) => new VideoConverterUnavailable({ cause }),
@@ -105,14 +106,18 @@ const convertInput = Effect.fnUntraced(function* (
         ? new UnsupportedVideo()
         : new VideoInitializationFailed({ cause }),
   });
-  const video = conversion.utilizedTracks.some((track) => track.isVideoTrack());
+  const video = Array.some(conversion.utilizedTracks, (track) => track.isVideoTrack());
   if (!video || !conversion.isValid) {
-    const unencodable = conversion.discardedTracks.some(
+    const unencodable = Array.some(
+      conversion.discardedTracks,
       ({ track, reason }) => track.isVideoTrack() && reason === "no_encodable_target_codec",
     );
     return yield* unencodable ? new VideoEncodingUnavailable() : new VideoTrackUnavailable();
   }
-  if (onProgress !== undefined) conversion.onProgress = onProgress;
+
+  if (onProgress !== undefined) {
+    conversion.onProgress = onProgress;
+  }
   yield* Effect.tryPromise({
     try: (signal) => {
       signal.addEventListener("abort", () => void conversion.cancel(), { once: true });
@@ -124,8 +129,11 @@ const convertInput = Effect.fnUntraced(function* (
   if (buffer === null) {
     return yield* new VideoOutputMissing();
   }
+
   const { maxBytes } = mediaKindRules.grenadeLineupVideo;
-  if (buffer.byteLength > maxBytes) return yield* new VideoTooLarge({ maxBytes });
+  if (buffer.byteLength > maxBytes) {
+    return yield* new VideoTooLarge({ maxBytes });
+  }
 
   return new Uint8Array(buffer);
 });

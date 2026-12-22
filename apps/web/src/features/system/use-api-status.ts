@@ -31,7 +31,9 @@ export function useApiStatus(): ApiStatus {
       ),
     );
     runtime.runFork(poll, { signal: abort.signal });
+
     return () => abort.abort();
   }, []);
+
   return status;
 }

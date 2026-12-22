@@ -41,6 +41,7 @@ const captureSignIn = async (page: Page) => {
   await page.route(discordUrl, (route) =>
     route.fulfill({ body: "Discord authorization", contentType: "text/plain" }),
   );
+
   return { body };
 };
 

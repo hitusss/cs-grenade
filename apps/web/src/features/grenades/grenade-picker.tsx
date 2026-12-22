@@ -7,6 +7,7 @@ import { grenadeLabels } from "./labels";
 export type GrenadeChoice = Grenade | "all";
 
 const allGrenadeChoices: ReadonlyArray<GrenadeChoice> = ["all", ...grenades];
+
 const allGrenadeNames: globalThis.Record<GrenadeChoice, string> = {
   all: "All Grenades",
   ...grenadeLabels,

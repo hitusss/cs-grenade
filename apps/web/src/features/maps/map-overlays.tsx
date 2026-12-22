@@ -37,6 +37,7 @@ export function MarkerOverlay({
     });
     marker.current = created;
     created.addTo(map);
+
     return () => {
       created.remove();
       marker.current = undefined;
@@ -130,6 +131,7 @@ export function LineOverlay({ from, to, className }: MapLineProps) {
       },
     );
     line.addTo(map);
+
     return () => {
       line.remove();
     };

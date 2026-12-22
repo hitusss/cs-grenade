@@ -3,8 +3,7 @@ import { Array, Effect, Match, Schema } from "effect";
 import { PlusIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { inviteLifetimes, type InviteLifetime } from "@cs-grenade/contracts";
-import { InviteId } from "@cs-grenade/contracts/invites";
+import { InviteId, inviteLifetimes, type InviteLifetime } from "@cs-grenade/contracts/invites";
 import { canGiveRoleByInvite, permissionsOf, queries } from "@cs-grenade/sync";
 
 import { CopyButton } from "@/components/copy-button";
@@ -67,17 +66,17 @@ const creationErrorMessage = (failure: MutationError) =>
     MutationClientError: mutationErrorMessage,
     MutationServerError: mutationErrorMessage,
     MutationSubmissionError: () =>
-      "The sync client could not submit the Invite. Check Invites for the new link before trying again.",
+      "An unexpected error interrupted sending the Invite. Check Invites for the new link before trying again.",
     MutationDefect: () =>
       "An unexpected error interrupted Invite creation. Check Invites for the new link before trying again.",
     MutationSyncError: ({ phase }) =>
       phase === "client"
-        ? "A local sync error interrupted Invite creation. Check Invites for the new link before trying again."
-        : "A server sync error interrupted Invite creation. Check Invites for the new link before trying again.",
+        ? "An unexpected error interrupted Invite creation on this device. Check Invites for the new link before trying again."
+        : "An unexpected error interrupted Invite creation on the server. Check Invites for the new link before trying again.",
     MutationTransportError: ({ phase }) =>
       phase === "client"
-        ? "Local sync stopped before confirming Invite creation. Check Invites for the new link before trying again."
-        : "Server sync stopped before confirming Invite creation. Check Invites for the new link before trying again.",
+        ? "This device could not confirm Invite creation. Check Invites for the new link before trying again."
+        : "The server could not confirm Invite creation. Check Invites for the new link before trying again.",
   });
 
 export function CreateInviteDialog({ mutate }: { mutate: SubmitMutation }) {
@@ -89,8 +88,8 @@ export function CreateInviteDialog({ mutate }: { mutate: SubmitMutation }) {
   const [lifetime, setLifetime] = useState<InviteLifetime>("7d");
   const [roleIds, setRoleIds] = useState<ReadonlyArray<string>>([]);
   const [creation, setCreation] = useState<Creation>(draft);
-  const created = creation._tag === "Created";
-  const pending = creation._tag === "Pending";
+  const created = Creation.guards.Created(creation);
+  const pending = Creation.guards.Pending(creation);
   const createLabel = pending ? "Creating…" : "Create Invite";
   const expiryId = useId();
   const linkId = useId();
@@ -168,7 +167,9 @@ export function CreateInviteDialog({ mutate }: { mutate: SubmitMutation }) {
                 items={lifetimeItems}
                 value={lifetime}
                 onValueChange={(value) => {
-                  if (value !== null) setLifetime(value);
+                  if (value !== null) {
+                    setLifetime(value);
+                  }
                 }}
               >
                 <SelectTrigger id={expiryId} className="w-full">
@@ -214,7 +215,7 @@ export function CreateInviteDialog({ mutate }: { mutate: SubmitMutation }) {
             </div>
           </div>
         )}
-        {creation._tag === "Failed" && (
+        {Creation.guards.Failed(creation) && (
           <p role="alert" className="text-sm text-destructive">
             {creationErrorMessage(creation.error)}
           </p>

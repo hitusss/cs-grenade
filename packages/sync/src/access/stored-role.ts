@@ -11,7 +11,7 @@ export const GrantedRole = Schema.Struct({
   ...StoredRole.fields,
   rolePermissions: Schema.Array(Schema.Struct({ permission: Permission })),
 });
-export interface GrantedRole extends Schema.Schema.Type<typeof GrantedRole> {}
+export type GrantedRole = typeof GrantedRole.Type;
 
 export const roleGrant = ({ id, rank, rolePermissions }: GrantedRole) => ({
   id,

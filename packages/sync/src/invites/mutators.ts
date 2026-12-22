@@ -35,12 +35,14 @@ export const inviteMutators = {
         if (!can(ctx.access, "invite.create")) {
           return yield* Effect.fail(Rejection.cases.CannotCreateInvite.make({ inviteId: args.id }));
         }
+
         if (Array.isReadonlyArrayNonEmpty(roleIds)) {
           if (!can(ctx.access, "member.update")) {
             return yield* Effect.fail(
               Rejection.cases.CannotGrantInviteRoles.make({ inviteId: args.id, roleIds }),
             );
           }
+
           const roles = yield* query("Invites.roles", {
             schema: Schema.Array(GrantedRole),
             run: () => tx.run(zql.role.where("id", "IN", roleIds).related("rolePermissions")),
@@ -57,6 +59,7 @@ export const inviteMutators = {
               }),
             );
           }
+
           const forbiddenRoles = Array.filter(
             roles,
             (role) => !canGiveRoleByInvite(ctx.access, roleGrant(role)),
@@ -71,11 +74,14 @@ export const inviteMutators = {
           }
         }
       }
+
       yield* rejectExistingId(tx, {
         lookup: zql.invite.where("id", args.id).one(),
         onConflict: Rejection.cases.DuplicateInvite.make({ inviteId: args.id }),
       });
+
       const now = yield* Clock.currentTimeMillis;
+
       yield* operation("Invites.insert", () =>
         tx.mutate.invite.insert({
           id: args.id,
@@ -101,6 +107,7 @@ export const inviteMutators = {
       if (Option.isNone(invite)) {
         return;
       }
+
       yield* operation("Invites.delete", () => tx.mutate.invite.delete({ id: invite.value.id }));
     },
   }),

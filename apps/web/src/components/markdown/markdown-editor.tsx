@@ -123,7 +123,7 @@ type ListType = "bullet" | "number";
 function useSelectionFormat() {
   const [editor] = useLexicalComposerContext();
   const [state, setState] = useState<{ formats: ReadonlySet<TextFormatType>; list?: ListType }>({
-    formats: new Set(),
+    formats: new globalThis.Set(),
   });
 
   useEffect(
@@ -135,7 +135,7 @@ function useSelectionFormat() {
             return;
           }
 
-          const formats = new Set(
+          const formats = new globalThis.Set(
             pipe(
               textFormats,
               Array.map(({ format }) => format),

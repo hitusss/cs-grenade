@@ -44,8 +44,9 @@ export function useMutate() {
           runMutation(workflow, (request) => zero.mutate(request)),
           (failure) =>
             Effect.sync(() => {
-              if (!controller.signal.aborted)
+              if (!controller.signal.aborted) {
                 setStatus(submitFailed(mutationErrorMessage(failure)));
+              }
             }),
         );
       }),

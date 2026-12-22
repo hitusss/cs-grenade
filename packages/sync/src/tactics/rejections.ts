@@ -4,6 +4,7 @@ export const TacticLineupConflict = Schema.TaggedUnion({
   Repeated: { grenadeLineupId: Schema.String },
   UnavailableOnMap: { grenadeLineupId: Schema.String },
 });
+export type TacticLineupConflict = typeof TacticLineupConflict.Type;
 
 export const tacticRejections = {
   DrawingOutsideMap: {

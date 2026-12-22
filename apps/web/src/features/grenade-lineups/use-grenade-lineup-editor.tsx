@@ -54,9 +54,8 @@ export function useGrenadeLineupEditor({
     }
 
     const random = yield* SecureRandom.SecureRandom;
-    const id = Editing.guards.Edit(editing)
-      ? editing.grenadeLineupId
-      : GrenadeLineupId.make(yield* random.uuidV4());
+    const uuid = yield* random.uuidV4();
+    const id = Editing.guards.Edit(editing) ? editing.grenadeLineupId : GrenadeLineupId.make(uuid);
     const changes = Struct.assign(draft, { id });
     yield* mutateConfirmed(
       Editing.guards.Edit(editing)
@@ -90,7 +89,9 @@ export function useGrenadeLineupEditor({
     <GrenadeLineupFormDialog
       open={isOpen}
       onOpenChange={(open) => {
-        if (!open) setEditing(Editing.cases.Closed.make({}));
+        if (!open) {
+          setEditing(Editing.cases.Closed.make({}));
+        }
       }}
       title={isEditing ? "Edit Grenade Lineup" : "Add Grenade Lineup"}
       description="Place it on the Map, say how to throw it, and show it with images or a video."

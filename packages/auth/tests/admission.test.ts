@@ -23,6 +23,7 @@ import { authOptions, discordIdOf, discordSignup, mockDiscord } from "./discord-
 
 const client = migratedPGlite();
 const database = drizzle({ client, relations });
+
 const auth = createAuth({
   database: database as unknown as NodePgDatabase<typeof relations>,
   ...authOptions,

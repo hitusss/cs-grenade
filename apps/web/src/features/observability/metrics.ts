@@ -1,4 +1,4 @@
-import { Effect, Metric } from "effect";
+import { Effect, Metric, Record } from "effect";
 
 import { BrowserEvent } from "@cs-grenade/contracts/observability";
 import { requestFields, workerTelemetry } from "@cs-grenade/observability";
@@ -9,9 +9,9 @@ import { browser } from "@/telemetry-names";
 const { metrics, fields, messages } = browser;
 
 export const telemetry = workerTelemetry("browser", {
-  metrics: Object.values(metrics),
-  fields: Object.values(fields),
-  messages: Object.values(messages),
+  metrics: Record.values(metrics),
+  fields: Record.values(fields),
+  messages: Record.values(messages),
 });
 
 const seconds = (name: string, boundaries: number[]) =>
@@ -21,15 +21,19 @@ const timings = {
   LCP: seconds(metrics.LCP, [0.25, 0.5, 1, 1.5, 2, 2.5, 3, 4, 5, 10, 30]),
   INP: seconds(metrics.INP, [0.016, 0.05, 0.1, 0.2, 0.3, 0.5, 1, 2, 5]),
 };
+
 const sync = seconds(metrics.sync, [0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60, 300]);
 const media = seconds(metrics.media, [0.016, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60]);
+
 const layout = Metric.histogram(metrics.CLS, {
   boundaries: [0, 0.01, 0.05, 0.1, 0.15, 0.25, 0.5, 1, 2, 5],
 });
+
 const conversion = seconds(
   metrics.conversion,
   [0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60, 120, 300, 600],
 );
+
 const exceptions = Metric.counter(metrics.exceptions, { incremental: true });
 const mutationFailures = Metric.counter(metrics.mutationFailures, { incremental: true });
 const connections = Metric.counter(metrics.connection, { incremental: true });

@@ -10,7 +10,7 @@ const dependency = makeDependency({ metric: "test.operation.duration", slowThres
 
 const observed = <A, E>(effect: Effect.Effect<A, E>) =>
   Effect.gen(function* () {
-    const registry: Metric.MetricRegistry = new Map();
+    const registry: Metric.MetricRegistry = new globalThis.Map();
     const messages: unknown[] = [];
     const logger = Logger.make(({ message }) => {
       messages.push(globalThis.Array.isArray(message) ? message[0] : message);

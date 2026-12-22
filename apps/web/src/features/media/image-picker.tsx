@@ -49,7 +49,13 @@ export function ImagePicker({
     onConvertingChange,
   });
 
-  const converting = conversion._tag === "Converting";
+  const converting = phases.guards.Converting(conversion);
+  const failureMessage = phases.match(conversion, {
+    Idle: () => Option.none<string>(),
+    Converting: () => Option.none<string>(),
+    Failed: ({ error }) => Option.some(imageConversionMessage(error)),
+    Interrupted: () => Option.some("Image conversion stopped unexpectedly. Try another file."),
+  });
   const preview = Option.match(imageChoice, {
     onNone: () => <ImageIcon className="size-5 text-neutral-500" />,
     onSome: (image) => <ImagePreview image={image} />,
@@ -84,7 +90,9 @@ export function ImagePicker({
             onChange={(event) => {
               const file = event.target.files?.[0];
               event.target.value = "";
-              if (file !== undefined) void pick(file);
+              if (file !== undefined) {
+                void pick(file);
+              }
             }}
             onBlur={onBlur}
           />
@@ -105,11 +113,9 @@ export function ImagePicker({
           </span>
         </div>
       </div>
-      {(conversion._tag === "Failed" || conversion._tag === "Interrupted") && (
+      {Option.isSome(failureMessage) && (
         <p role="alert" className="text-xs text-destructive">
-          {conversion._tag === "Failed"
-            ? imageConversionMessage(conversion.error)
-            : "Image conversion stopped unexpectedly. Try another file."}
+          {failureMessage.value}
         </p>
       )}
     </div>

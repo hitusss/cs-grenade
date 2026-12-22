@@ -46,15 +46,20 @@ export function mediaTiming(entry: MediaResource, origin: string): Option.Option
 const mediaSampleRate = 0.05;
 
 export function observeMedia(record: (event: BrowserEvent) => void, signal: AbortSignal) {
-  if (!globalThis.PerformanceObserver?.supportedEntryTypes?.includes("resource")) return;
+  if (!globalThis.PerformanceObserver?.supportedEntryTypes?.includes("resource")) {
+    return;
+  }
 
   const observer = new PerformanceObserver((list) => {
     for (const entry of list.getEntries()) {
-      if (!(entry instanceof PerformanceResourceTiming)) continue;
+      if (!(entry instanceof PerformanceResourceTiming)) {
+        continue;
+      }
 
       const timing = mediaTiming(entry, location.origin);
-      if (Option.isSome(timing) && Effect.runSync(Random.next) < mediaSampleRate)
+      if (Option.isSome(timing) && Effect.runSync(Random.next) < mediaSampleRate) {
         record(timing.value);
+      }
     }
   });
 

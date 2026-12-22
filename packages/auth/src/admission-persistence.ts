@@ -40,7 +40,7 @@ export const layerAdmissionReader = <Relations extends AnyRelations>(
       }).pipe(Effect.withSpan(authOperation("AdmissionReader.hasOwner"))),
       findInvite: Effect.fn(authOperation("AdmissionReader.findInvite"))(function* (id, now) {
         return yield* Effect.mapError(
-          findUsableInvite(zeroDrizzle(schema, db), id, now),
+          findUsableInvite(zeroDrizzle(schema, db), { inviteId: id, now }),
           (cause) =>
             new AdmissionPersistenceError({ operation: "AdmissionReader.findInvite", cause }),
         );

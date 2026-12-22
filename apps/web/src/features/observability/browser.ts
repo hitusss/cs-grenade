@@ -42,13 +42,17 @@ export const sendBrowserBatch = Effect.fn("BrowserTelemetry.send")(function* (
 });
 
 export function recordBrowserEvent(event: BrowserEvent) {
-  if (Option.isSome(recorder)) recorder.value(event);
+  if (Option.isSome(recorder)) {
+    recorder.value(event);
+  }
 }
 
 const browserSession = Effect.gen(function* () {
   const batch = yield* makeBrowserBatcher((events) =>
-    sendBrowserBatch(events).pipe(
-      Effect.catchTag(["BrowserDeliveryFailed", "BrowserDeliveryRejected"], () => Effect.void),
+    Effect.catchTag(
+      sendBrowserBatch(events),
+      ["BrowserDeliveryFailed", "BrowserDeliveryRejected"],
+      () => Effect.void,
     ),
   );
   const controller = yield* Effect.acquireRelease(
@@ -73,7 +77,9 @@ const browserSession = Effect.gen(function* () {
     options,
   );
   const recordVital = (vital: Option.Option<BrowserEvent>) => {
-    if (Option.isSome(vital)) batch.record(vital.value);
+    if (Option.isSome(vital)) {
+      batch.record(vital.value);
+    }
   };
   onLCP(({ value }) => recordVital(BrowserEvent.cases.LCP.makeOption({ value })));
   onINP(({ value }) => recordVital(BrowserEvent.cases.INP.makeOption({ value })));
@@ -83,12 +89,16 @@ const browserSession = Effect.gen(function* () {
   let leaving = false;
   const flush = () => {
     batch.flush();
-    if (leaving && document.visibilityState === "hidden") Deferred.doneUnsafe(exited, Effect.void);
+    if (leaving && document.visibilityState === "hidden") {
+      Deferred.doneUnsafe(exited, Effect.void);
+    }
   };
   document.addEventListener(
     "visibilitychange",
     () => {
-      if (document.visibilityState === "hidden") flush();
+      if (document.visibilityState === "hidden") {
+        flush();
+      }
     },
     options,
   );
@@ -106,5 +116,7 @@ const browserSession = Effect.gen(function* () {
 }).pipe(Effect.scoped);
 
 export function startBrowserTelemetry() {
-  if (Option.isNone(recorder)) Effect.runFork(browserSession);
+  if (Option.isNone(recorder)) {
+    Effect.runFork(browserSession);
+  }
 }

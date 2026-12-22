@@ -11,16 +11,17 @@ import {
   dropTargetForElements,
   monitorForElements,
 } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
-import { Array, Equal, Option, Schema } from "effect";
+import { Array, Equal, Option, pipe, Schema } from "effect";
 import { ChevronDownIcon, ChevronUpIcon, GripVerticalIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { everyoneRoleId, RoleId, type RoleIdsHighestFirst } from "@cs-grenade/contracts";
+import { everyoneRoleId, RoleId, type RoleIdsHighestFirst } from "@cs-grenade/contracts/access";
 
 import { cn } from "@/lib/utils";
 import { RoleDot } from "./role-badge";
 
 const isRoleId = Schema.is(RoleId);
+
 const roleIdOf = (data: globalThis.Record<string | symbol, unknown>) =>
   data["type"] === "role" && isRoleId(data["roleId"])
     ? Option.some(data["roleId"])
@@ -35,9 +36,12 @@ const moveRole = (
     return order;
   }
 
-  const updatedOrder = Array.insertAt(Array.remove(order, index), index + by, roleId.value);
-
-  return Option.getOrElse(updatedOrder, () => order);
+  return pipe(
+    order,
+    Array.remove(index),
+    Array.insertAt(index + by, roleId.value),
+    Option.getOrElse(() => order),
+  );
 };
 
 export function RoleList({
@@ -150,7 +154,7 @@ function RoleListItem({
   const ref = useRef<HTMLLIElement>(null);
   const handleRef = useRef<HTMLSpanElement>(null);
   const [dragging, setDragging] = useState(false);
-  const [edge, setEdge] = useState<Edge | null>(null);
+  const [edge, setEdge] = useState(Option.none<Edge>());
 
   useEffect(() => {
     const element = ref.current;
@@ -176,21 +180,21 @@ function RoleListItem({
           Option.exists(roleIdOf(source.data), (sourceId) => sourceId !== role.id),
         getData: ({ input, element }) =>
           attachClosestEdge(data, { input, element, allowedEdges: ["top", "bottom"] }),
-        onDrag: ({ self }) => setEdge(extractClosestEdge(self.data)),
-        onDragLeave: () => setEdge(null),
-        onDrop: () => setEdge(null),
+        onDrag: ({ self }) => setEdge(Option.fromNullishOr(extractClosestEdge(self.data))),
+        onDragLeave: () => setEdge(Option.none()),
+        onDrop: () => setEdge(Option.none()),
       }),
     );
   }, [role.id, canMove]);
 
   return (
     <li ref={ref} className={cn("group/role relative", dragging && "opacity-40")}>
-      {edge !== null && (
+      {Option.isSome(edge) && (
         <span
           aria-hidden
           className={cn(
             "absolute inset-x-1 z-10 h-0.5 rounded-full bg-primary",
-            edge === "top" ? "-top-px" : "-bottom-px",
+            edge.value === "top" ? "-top-px" : "-bottom-px",
           )}
         />
       )}

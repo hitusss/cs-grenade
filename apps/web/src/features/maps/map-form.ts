@@ -18,7 +18,13 @@ import { MediaChoice } from "@/features/media/media-choice";
 const chosen = (message: string) =>
   Schema.Option(Schema.toType(MediaChoice)).pipe(Schema.refine(Option.isSome, { message }));
 
-const nameOf = (what: string, savedName: Schema.Codec<string>, maxLength: number) => {
+const nameOf = (
+  what: string,
+  {
+    savedName,
+    maxLength,
+  }: { readonly savedName: Schema.Codec<string>; readonly maxLength: number },
+) => {
   const isSaved = Schema.is(savedName);
   return Schema.String.check(
     Schema.makeFilter(
@@ -35,13 +41,13 @@ const nameOf = (what: string, savedName: Schema.Codec<string>, maxLength: number
 
 const RadarFields = Schema.Struct({
   id: RadarId,
-  name: nameOf("Radar", RadarName, maxRadarNameLength),
+  name: nameOf("Radar", { savedName: RadarName, maxLength: maxRadarNameLength }),
   image: chosen("The Radar has no image. Choose an image."),
 });
 export type RadarFields = typeof RadarFields.Encoded;
 
 export const MapFields = Schema.Struct({
-  name: nameOf("Map", MapName, maxMapNameLength),
+  name: nameOf("Map", { savedName: MapName, maxLength: maxMapNameLength }),
   logo: chosen("The Map has no logo. Choose a logo."),
   radars: Schema.mutable(Schema.Array(RadarFields)).check(
     Schema.makeFilter(

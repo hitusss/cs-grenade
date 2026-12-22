@@ -27,7 +27,9 @@ const fixture = Effect.fnUntraced(function* ({
   const container = {
     running: false,
     start: vi.fn(() => {
-      if (container.running) throw new Error("already running");
+      if (container.running) {
+        throw new Error("already running");
+      }
 
       container.running = true;
     }),

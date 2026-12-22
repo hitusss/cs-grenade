@@ -80,6 +80,7 @@ vi.mock("@rocicorp/zero/react", () => ({
     }
   },
 }));
+
 vi.mock("@/features/access/access-provider", () => ({
   useOwnerID: () => Option.some("author"),
   useAccess: () =>
@@ -92,6 +93,7 @@ vi.mock("@/features/access/access-provider", () => ({
 
 const container = document.body.appendChild(document.createElement("div"));
 let root = createRoot(container);
+
 afterEach(() => {
   shown.contributions = "populated";
   root.unmount();

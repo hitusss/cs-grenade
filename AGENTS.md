@@ -2,6 +2,8 @@
 
 Name product concepts with the terms in [GLOSSARY.md](GLOSSARY.md), never with the words in their _Avoid_ lists.
 
+Before writing or reviewing TypeScript, read [CODING_STANDARDS.md](CODING_STANDARDS.md) completely.
+
 ## Technology stack
 
 Use TypeScript and Effect v4 everywhere, including infrastructure. Before writing Effect code, read `node_modules/effect/AGENTS.md` completely; for APIs it doesn't cover, search `node_modules/effect/src`.

@@ -17,6 +17,7 @@ const isTouched = async ({ table, where }: { readonly table: string; readonly wh
     `select updated_at from ${table} where ${where}`,
   );
   assert.isTrue(Array.isArrayNonEmpty(rows));
+
   return Array.every(rows, (row) => row.updated_at > longAgo);
 };
 

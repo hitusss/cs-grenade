@@ -85,7 +85,7 @@ const columns = column.columns([
     id: "side",
     header: "Side",
     sortFn: "text",
-    filterFn: (row, _, side: Side) => matchesSide(side, row.original.entry.side),
+    filterFn: (row, _, side: Side) => matchesSide({ filter: side, side: row.original.entry.side }),
     cell: ({ row, getValue }) => (
       <span className="flex items-center gap-2">
         <SideIcon side={row.original.entry.side} className="size-5" />

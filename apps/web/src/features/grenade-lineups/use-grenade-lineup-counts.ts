@@ -12,7 +12,9 @@ export function useGrenadeLineupCounts(enabled: boolean) {
 
   if (hasCounts && counts) {
     return Option.some(
-      new Map(Array.map(counts, ({ throwRadarId, count }) => [throwRadarId, count] as const)),
+      new globalThis.Map(
+        Array.map(counts, ({ throwRadarId, count }) => [throwRadarId, count] as const),
+      ),
     );
   } else {
     if (!grenadeLineups || (listDetails.type !== "cached" && listDetails.type !== "complete")) {
@@ -20,8 +22,11 @@ export function useGrenadeLineupCounts(enabled: boolean) {
     }
 
     return Option.some(
-      Array.reduce(grenadeLineups, new Map<string, number>(), (byRadar, { throwRadarId }) =>
-        byRadar.set(throwRadarId, (byRadar.get(throwRadarId) ?? 0) + 1),
+      Array.reduce(
+        grenadeLineups,
+        new globalThis.Map<string, number>(),
+        (byRadar, { throwRadarId }) =>
+          byRadar.set(throwRadarId, (byRadar.get(throwRadarId) ?? 0) + 1),
       ),
     );
   }

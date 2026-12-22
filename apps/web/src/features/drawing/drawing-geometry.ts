@@ -33,10 +33,12 @@ export function translated(
           textSize.minimum,
           Math.min(textSize.maximum, Math.round(size * factor)),
         );
+
         return size === nextFontSize ? label : { ...label, fontSize: nextFontSize };
       } else {
-        const x = fraction(label.at.x + offsetX),
-          y = fraction(label.at.y + offsetY);
+        const x = fraction(label.at.x + offsetX);
+        const y = fraction(label.at.y + offsetY);
+
         return x === label.at.x && y === label.at.y ? label : { ...label, at: { x, y } };
       }
     },
@@ -58,8 +60,8 @@ export function translated(
     Arrow: (arrow) => {
       if (handle === "from" || handle === "to") {
         const point = arrow[handle];
-        const x = fraction(point.x + offsetX),
-          y = fraction(point.y + offsetY);
+        const x = fraction(point.x + offsetX);
+        const y = fraction(point.y + offsetY);
 
         return x === point.x && y === point.y ? arrow : { ...arrow, [handle]: { x, y } };
       } else {
@@ -90,7 +92,9 @@ export function handleAt(
     event.target.matches('[data-handle="resize"]')
   ) {
     const box = event.target.parentElement?.getBoundingClientRect();
-    if (box?.width && box.height) handle = { width: box.width, height: box.height };
+    if (box?.width && box.height) {
+      handle = { width: box.width, height: box.height };
+    }
   }
 
   if (selected && Drawing.guards.Arrow(drawing) && bounds) {
@@ -106,8 +110,9 @@ export function handleAt(
       y: (drawing.from.y + drawing.to.y) / 2,
     });
 
-    if (Math.min(start, end) <= gripRadius && Math.min(start, end) < middle)
+    if (Math.min(start, end) <= gripRadius && Math.min(start, end) < middle) {
       handle = start < end ? "from" : "to";
+    }
   }
 
   return handle;

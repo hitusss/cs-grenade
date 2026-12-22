@@ -12,7 +12,9 @@ import { mutateBatch, queryBatch } from "./zero-adapter.ts";
 const unauthorized = (error: string) => HttpServerResponse.jsonUnsafe({ error }, { status: 401 });
 
 class MissingSyncKey extends Data.TaggedError("MissingSyncKey") {}
+
 class InvalidSyncKey extends Data.TaggedError("InvalidSyncKey") {}
+
 class SyncSessionMissing extends Data.TaggedError("SyncSessionMissing") {}
 
 const signedInRequest = Effect.fnUntraced(function* () {
@@ -20,8 +22,11 @@ const signedInRequest = Effect.fnUntraced(function* () {
   const request = yield* HttpServerRequest.toWeb(incoming);
   const apiKey = yield* ZeroApiKey;
   const given = request.headers.get("x-api-key");
-  if (given === null) return yield* new MissingSyncKey();
-  if (!secretsMatch(given, Redacted.value(apiKey))) {
+  if (given === null) {
+    return yield* new MissingSyncKey();
+  }
+
+  if (!secretsMatch({ given, expected: Redacted.value(apiKey) })) {
     return yield* new InvalidSyncKey();
   }
 
@@ -38,30 +43,32 @@ const respondToSignedIn = <A, E, R>(
   handle: (request: Request, userID: UserId) => Effect.Effect<A, E, R>,
 ) =>
   Effect.gen(function* () {
-    const input = yield* signedInRequest().pipe(
-      Effect.catchTags({
-        MissingSyncKey: () =>
-          Effect.succeed(
-            unauthorized(
-              "Sync failed because the zero-cache API key is missing. Configure zero-cache to send ZERO_API_KEY and reconnect.",
-            ),
+    const input = yield* Effect.catchTags(signedInRequest(), {
+      MissingSyncKey: () =>
+        Effect.succeed(
+          unauthorized(
+            "Sync failed because the zero-cache API key is missing. Configure zero-cache to send ZERO_API_KEY and reconnect.",
           ),
-        InvalidSyncKey: () =>
-          Effect.succeed(
-            unauthorized(
-              "Sync failed because the zero-cache API key does not match. Set the same ZERO_API_KEY on zero-cache and the server, then reconnect.",
-            ),
+        ),
+      InvalidSyncKey: () =>
+        Effect.succeed(
+          unauthorized(
+            "Sync failed because the zero-cache API key does not match. Set the same ZERO_API_KEY on zero-cache and the server, then reconnect.",
           ),
-        SyncSessionMissing: () =>
-          Effect.succeed(
-            unauthorized(
-              "Sync failed because there is no signed-in session. Sign in again and reconnect.",
-            ),
+        ),
+      SyncSessionMissing: () =>
+        Effect.succeed(
+          unauthorized(
+            "Sync failed because there is no signed-in session. Sign in again and reconnect.",
           ),
-      }),
-    );
-    if (HttpServerResponse.isHttpServerResponse(input)) return input;
+        ),
+    });
+    if (HttpServerResponse.isHttpServerResponse(input)) {
+      return input;
+    }
+
     const result = yield* handle(input.request, input.userID);
+
     return yield* HttpServerResponse.json(result);
   });
 

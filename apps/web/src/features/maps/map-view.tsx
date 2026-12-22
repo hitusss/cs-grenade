@@ -9,12 +9,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { MapLine, MapMarker } from "./map-marker";
 
+export type PointSelectHandler = (radarId: string, point: RadarPoint) => void;
+
 export interface MapViewProps {
   readonly radars: RadarsUpperFloorFirst;
   readonly radarId?: string | undefined;
   readonly onRadarChange?: ((radarId: string) => void) | undefined;
   readonly overlays?: ((radarId: string) => ReactNode) | undefined;
-  readonly onPointSelect?: ((radarId: string, point: RadarPoint) => void) | undefined;
+  readonly onPointSelect?: PointSelectHandler | undefined;
   readonly placingMarker?: boolean | undefined;
   readonly className?: string | undefined;
 }

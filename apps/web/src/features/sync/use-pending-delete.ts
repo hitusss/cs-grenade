@@ -1,4 +1,4 @@
-import type { Mutation } from "@/features/sync/mutation";
+import type { Mutation } from "./mutation";
 
 import { Effect, Exit, Schema } from "effect";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -18,6 +18,7 @@ export function usePendingDelete(id: string) {
     const controller = new AbortController();
     lifetime.current = controller;
     setDeletion(notDeleting);
+
     return () => {
       lifetime.current = null;
       controller.abort();
@@ -47,7 +48,9 @@ export function usePendingDelete(id: string) {
 
     setDeletion(notDeleting);
 
-    if (Exit.isSuccess(exit)) onDeleted();
+    if (Exit.isSuccess(exit)) {
+      onDeleted();
+    }
   };
 
   return { deletion, confirmDelete };

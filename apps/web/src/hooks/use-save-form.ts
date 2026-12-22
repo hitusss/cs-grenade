@@ -2,12 +2,18 @@ import { type Effect, Exit } from "effect";
 import { useLayoutEffect, useRef, useState } from "react";
 
 import { runtime, type ApiClient } from "@/lib/api";
-import { submitFailed, submitIdle, submitting, type SubmitStatus } from "@/lib/submit-status";
+import {
+  submitFailed,
+  submitIdle,
+  submitting,
+  type SubmitFailed,
+  type SubmitStatus,
+} from "@/lib/submit-status";
 
 export function useSaveForm<E>(
   withSaveStatus: (
     workflow: Effect.Effect<void, E, ApiClient>,
-  ) => Effect.Effect<void | typeof SubmitStatus.cases.Failed.Type, never, ApiClient>,
+  ) => Effect.Effect<void | SubmitFailed, never, ApiClient>,
   fallback: string,
 ) {
   const [saveStatus, setSaveStatus] = useState<SubmitStatus>(submitIdle);
@@ -15,6 +21,7 @@ export function useSaveForm<E>(
   useLayoutEffect(() => {
     const controller = new AbortController();
     session.current = controller;
+
     return () => {
       session.current = null;
       controller.abort();

@@ -4,6 +4,7 @@ export const RadarUse = Schema.TaggedUnion({
   LandingSpot: {},
   ThrowPosition: {},
 });
+export type RadarUse = typeof RadarUse.Type;
 
 export const mapRejections = {
   MissingMap: { mapId: Schema.String },

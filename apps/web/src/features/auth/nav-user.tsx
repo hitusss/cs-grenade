@@ -28,10 +28,11 @@ const SignOut = Schema.TaggedUnion({
   SigningOut: {},
   Failed: { message: Schema.String },
 });
+type SignOut = typeof SignOut.Type;
 
 export function NavUser({ user }: { user: User }) {
   const { isMobile } = useSidebar();
-  const [state, setState] = useState<typeof SignOut.Type>(() => SignOut.cases.Idle.make({}));
+  const [state, setState] = useState<SignOut>(() => SignOut.cases.Idle.make({}));
   const isSigningOut = SignOut.guards.SigningOut(state);
 
   async function signOut() {

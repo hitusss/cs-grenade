@@ -22,7 +22,7 @@ export const RadarName = Schema.String.check(
 export const RadarFraction = Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 1 }));
 
 export const RadarPoint = Schema.Struct({ x: RadarFraction, y: RadarFraction });
-export interface RadarPoint extends Schema.Schema.Type<typeof RadarPoint> {}
+export type RadarPoint = typeof RadarPoint.Type;
 
 export const RadarId = Schema.String.pipe(
   Schema.check(Schema.isNonEmpty()),
@@ -35,10 +35,11 @@ export const RadarDraft = Schema.Struct({
   name: RadarName,
   imageMediaId: MediaId,
 });
-export interface RadarDraft extends Schema.Schema.Type<typeof RadarDraft> {}
+export type RadarDraft = typeof RadarDraft.Type;
 
 export const hasDistinctRadarNames = (radars: ReadonlyArray<{ readonly name: string }>) =>
-  new Set(Array.map(radars, (radar) => radar.name.toLocaleLowerCase())).size === radars.length;
+  new globalThis.Set(Array.map(radars, (radar) => radar.name.toLocaleLowerCase())).size ===
+  radars.length;
 
 export const Radars = Schema.Array(RadarDraft).check(
   Schema.isMinLength(1),

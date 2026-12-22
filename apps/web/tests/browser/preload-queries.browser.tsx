@@ -14,14 +14,19 @@ const shown = vi.hoisted(() => ({
   preloaded: [] as string[],
   finishGrenadeLineups: (_outcome: "synced" | "failed") => {},
 }));
+
 const zero = vi.hoisted(() => ({
   preload: ({ query }: { query: { queryName: string } }) => {
     shown.preloaded.push(query.queryName);
     const complete = new Promise<void>((resolve, reject) => {
-      if (query.queryName !== "grenadeLineups.list") return;
+      if (query.queryName !== "grenadeLineups.list") {
+        return;
+      }
+
       shown.finishGrenadeLineups = (outcome) =>
         outcome === "synced" ? resolve() : reject(new Error("refused"));
     });
+
     return { cleanup: () => {}, complete };
   },
 }));
@@ -30,6 +35,7 @@ vi.mock("@rocicorp/zero/react", () => ({
   useZero: () => zero,
   useQuery: () => [[], { type: shown.mapsType }],
 }));
+
 vi.mock("@/features/access/access-provider", () => ({
   useAccess: () =>
     resolveAccess({
@@ -41,6 +47,7 @@ vi.mock("@/features/access/access-provider", () => ({
 
 const container = document.body.appendChild(document.createElement("div"));
 let root = createRoot(container);
+
 beforeEach(() => {
   Object.assign(shown, {
     mapsType: "unknown",
@@ -48,12 +55,14 @@ beforeEach(() => {
     preloaded: [],
   });
 });
+
 afterEach(() => {
   root.unmount();
   root = createRoot(container);
 });
 
 const render = () => root.render(<PreloadQueries />);
+
 const settled = () => new Promise((resolve) => setTimeout(resolve, 50));
 
 test("preloads Maps, then Grenade Lineups, then Tactics", async () => {

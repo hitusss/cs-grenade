@@ -24,6 +24,7 @@ export const operations = {
   cleanup: "Media.cleanUpUnused",
   deletePage: "Media.deletePage",
 } as const;
+
 export const messages = {
   cleanupFailed:
     "Media cleanup stopped unexpectedly. Inspect the cleanup trace for the last operation.",
@@ -45,6 +46,7 @@ export const messages = {
     "Media cleanup left deletions pending because storage could not delete some files. Inspect the pending deletions.",
   cleanedUp: "Cleaned up unused media",
 } as const;
+
 export const metrics = {
   mediaDuration: "media.operation.duration",
   deleted: "media.deleted",
@@ -52,6 +54,7 @@ export const metrics = {
   deletionRetries: "media.deletion.retries",
   deferredDeletions: "media.deletion.deferred",
 } as const;
+
 export const fields = {
   deletedCount: "media.deleted.count",
   mediaKind: "media.kind",

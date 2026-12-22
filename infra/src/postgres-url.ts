@@ -1,6 +1,6 @@
 import type { PostgresOrigin } from "@alchemy.run/neon";
 
-import { Redacted } from "effect";
+import { Record, Redacted } from "effect";
 
 export const postgresUrl = (
   origin: PostgresOrigin,
@@ -10,7 +10,7 @@ export const postgresUrl = (
   url.username = origin.user;
   url.password = Redacted.value(origin.password);
 
-  for (const [key, value] of Object.entries(queryParameters)) {
+  for (const [key, value] of Record.toEntries(queryParameters)) {
     url.searchParams.set(key, value);
   }
 

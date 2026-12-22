@@ -20,6 +20,7 @@ const draw = async ({
   context.fillRect(0, 0, width / 2, height);
   context.fillStyle = "#f08c00";
   context.fillRect(width / 2, 0, width / 4, height / 2);
+
   return canvas.convertToBlob({ type, quality: 0.9 });
 };
 
@@ -28,6 +29,7 @@ const pixelsOf = async (bytes: Uint8Array<ArrayBuffer>) => {
   const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
   const context = canvas.getContext("2d")!;
   context.drawImage(bitmap, 0, 0);
+
   return context.getImageData(0, 0, bitmap.width, bitmap.height);
 };
 

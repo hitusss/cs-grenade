@@ -36,6 +36,7 @@ const webp = (size = 64) => {
   const bytes = new Uint8Array(size);
   bytes.set([0x52, 0x49, 0x46, 0x46], 0);
   bytes.set([0x57, 0x45, 0x42, 0x50], 8);
+
   return bytes;
 };
 
@@ -44,12 +45,16 @@ const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0
 const mp4 = (size = 64) => {
   const bytes = new Uint8Array(size);
   bytes.set([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70], 0);
+
   return bytes;
 };
 
 const rangeVideo = () => {
   const video = mp4(100);
-  for (let index = 8; index < video.length; index++) video[index] = index;
+  for (let index = 8; index < video.length; index++) {
+    video[index] = index;
+  }
+
   return video;
 };
 
@@ -66,23 +71,28 @@ interface RangeHeaders {
 
 const requestFor = ({ range, ifRange }: RangeHeaders) => {
   const headers = new Headers({ range });
-  if (ifRange !== undefined) headers.set("if-range", ifRange);
+  if (ifRange !== undefined) {
+    headers.set("if-range", ifRange);
+  }
+
   return HttpServerRequest.fromWeb(
     new globalThis.Request("http://server.test/api/media", { headers }),
   );
 };
 
 const memoryMedia = () => {
-  const files = new Map<string, { bytes: Uint8Array; contentType: string }>();
-  const pending = new Set<MediaId>();
-  const rows = new Map<MediaId, MediaRecord & { readonly createdAt: number }>();
+  const files = new globalThis.Map<string, { bytes: Uint8Array; contentType: string }>();
+  const pending = new globalThis.Set<MediaId>();
+  const rows = new globalThis.Map<MediaId, MediaRecord & { readonly createdAt: number }>();
   const bucket: MediaBucket = {
     put: async (key, bytes, { httpMetadata }) => {
       files.set(key, { bytes, contentType: httpMetadata.contentType });
     },
     head: async (key) => {
       const file = files.get(key);
-      if (!file) return null;
+      if (!file) {
+        return null;
+      }
 
       return {
         size: file.bytes.byteLength,
@@ -92,7 +102,9 @@ const memoryMedia = () => {
     },
     get: async (key, options) => {
       const file = files.get(key);
-      if (!file) return null;
+      if (!file) {
+        return null;
+      }
 
       const { bytes, contentType } = file;
       const size = bytes.byteLength;
@@ -100,11 +112,14 @@ const memoryMedia = () => {
       let body = bytes;
       if (range) {
         const requested = "suffix" in range ? RangeRequest.Last(range) : RangeRequest.From(range);
-        if (RangeRequest.$is("From")(requested))
+        if (RangeRequest.$is("From")(requested)) {
           assert.isTrue(globalThis.Number.isSafeInteger(requested.offset));
+        }
         const requestedPart = servedRange(requested, size);
         const part = Option.getOrThrow(requestedPart);
-        if (part.length === 0) throw new Error("Requested range cannot be satisfied (10039)");
+        if (part.length === 0) {
+          throw new Error("Requested range cannot be satisfied (10039)");
+        }
 
         body = bytes.slice(part.offset, part.offset + part.length);
       }
@@ -117,7 +132,9 @@ const memoryMedia = () => {
       };
     },
     delete: async (keys) => {
-      for (const key of keys) files.delete(key);
+      for (const key of keys) {
+        files.delete(key);
+      }
     },
   };
   const store = mediaStoreFromBucket(bucket);
@@ -162,14 +179,18 @@ const memoryMedia = () => {
     acknowledgeDeletion: (ids) =>
       Effect.sync(() => {
         const before = pending.size;
-        for (const id of ids) pending.delete(id);
+        for (const id of ids) {
+          pending.delete(id);
+        }
 
         return before - pending.size;
       }),
   });
   const attach = (id: MediaId) => {
     const row = rows.get(id);
-    if (!row) throw new Error(`Unknown media: ${id}`);
+    if (!row) {
+      throw new Error(`Unknown media: ${id}`);
+    }
 
     rows.set(id, {
       id,
@@ -596,8 +617,9 @@ describe("downloading parts of media", () => {
     const bytes = yield* Effect.tryPromise(() => response.arrayBuffer());
     const body = new Uint8Array(bytes);
 
-    if (response.status === 416)
+    if (response.status === 416) {
       assert.strictEqual(response.headers.get("cache-control"), "private, no-store");
+    }
 
     return {
       status: response.status,
@@ -798,7 +820,9 @@ describe("cleaning up media", () => {
   it.effect("isolates a rejected key and still processes later pages and fresh uploads", () =>
     Effect.gen(function* () {
       const media = memoryMedia();
-      for (let n = 0; n < 502; n++) yield* uploaded(media);
+      for (let n = 0; n < 502; n++) {
+        yield* uploaded(media);
+      }
 
       yield* TestClock.adjust("2 days");
       const now = yield* Clock.currentTimeMillis;
@@ -834,7 +858,9 @@ describe("cleaning up media", () => {
   it.effect("works through any number of unused uploads", () =>
     Effect.gen(function* () {
       const media = memoryMedia();
-      for (let n = 0; n < 1_200; n++) yield* uploaded(media);
+      for (let n = 0; n < 1_200; n++) {
+        yield* uploaded(media);
+      }
 
       yield* TestClock.adjust("2 days");
       const removed = yield* cleanUp(media);

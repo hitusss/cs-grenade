@@ -1,36 +1,44 @@
+import { assert, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { Digest } from "effect/crypto";
-import { expect, test } from "vite-plus/test";
 
 import { migrationHashes, migrationsDir } from "../src/migrations.ts";
 
-const checkFailure = async (fs: Partial<FileSystem.FileSystem>, tag: string, path: string) => {
-  const failure = await migrationHashes.pipe(
+const checkFailure = Effect.fnUntraced(function* (
+  fs: Partial<FileSystem.FileSystem>,
+  { tag, path }: { readonly tag: string; readonly path: string },
+) {
+  const failure = yield* migrationHashes.pipe(
     Effect.provide([FileSystem.layerNoop(fs), Path.layer, Digest.layerWebCrypto]),
     Effect.flip,
-    Effect.runPromise,
   );
-  expect(failure.cause).toMatchObject({ _tag: "SourceError", cause: { _tag: tag, path } });
-  expect(failure.message).toContain(path);
-  expect(failure.message).toContain("NotFound");
-};
+
+  assert.nestedInclude(failure.cause, {
+    _tag: "SourceError",
+    "cause._tag": tag,
+    "cause.path": path,
+  });
+  assert.include(failure.message, path);
+  assert.include(failure.message, "NotFound");
+});
 
 const directory = { readDirectory: () => Effect.succeed(["001"]) };
 const file = `${migrationsDir}/001/migration.sql`;
 
-test("identifies a migration directory that cannot be listed", () =>
-  checkFailure({}, "MigrationDirectoryListingFailed", migrationsDir));
+it.effect("identifies a migration directory that cannot be listed", () =>
+  checkFailure({}, { tag: "MigrationDirectoryListingFailed", path: migrationsDir }),
+);
 
-test("distinguishes a failed migration check from an absent file", () =>
+it.effect("distinguishes a failed migration check from an absent file", () =>
   checkFailure(
     { ...directory, exists: (path) => Effect.as(FileSystem.makeNoop({}).access(path), true) },
-    "MigrationFileCheckFailed",
-    file,
-  ));
+    { tag: "MigrationFileCheckFailed", path: file },
+  ),
+);
 
-test("identifies a migration that disappeared after the file check", () =>
+it.effect("identifies a migration that disappeared after the file check", () =>
   checkFailure(
     { ...directory, exists: () => Effect.succeed(true) },
-    "MigrationFileReadFailed",
-    file,
-  ));
+    { tag: "MigrationFileReadFailed", path: file },
+  ),
+);

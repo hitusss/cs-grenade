@@ -19,6 +19,7 @@ export const ownershipMutators = {
             Rejection.cases.OwnershipRequired.make({ userId: args.userId }),
           );
         }
+
         const member = yield* query("Ownership.member", {
           schema: Schema.OptionFromUndefinedOr(Schema.Struct({ id: UserId })),
           run: () => tx.run(zql.user.where("id", args.userId).one()),
@@ -28,6 +29,7 @@ export const ownershipMutators = {
         }
       }
       const nextUpdatedAt = yield* Clock.currentTimeMillis;
+
       yield* operation("Ownership.update", () =>
         tx.mutate.instance.update({
           id: "instance",

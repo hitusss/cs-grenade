@@ -7,7 +7,7 @@ import { can } from "./access.ts";
 export const readable = (ctx: SyncContext, permission: Permission): boolean =>
   ctx.location === "client" || can(ctx.access, permission);
 
-/** Zero compiles an empty `or()` to invalid SQL. */
+// Zero compiles an empty `or()` to invalid SQL.
 export const nothing = {
   tactic: () => zql.tactic.where("id", "IS", null),
   role: () => zql.role.where("id", "IS", null),

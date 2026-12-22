@@ -11,6 +11,7 @@ import { TacticBoard } from "@/features/tactics/tactic-board";
 import "@/styles.css";
 
 const imageUrl = document.createElement("canvas").toDataURL();
+
 const radars = [
   { id: "upper", name: "Upper", imageUrl },
   { id: "lower", name: "Lower", imageUrl },
@@ -70,7 +71,9 @@ test("Select shows handles only on the active drawing and supports moving and re
     await expect.poll(surface, { timeout: 10000 }).toBeTruthy();
 
     const rect = surface();
-    if (!rect) throw new Error("Missing drawing surface");
+    if (!rect) {
+      throw new Error("Missing drawing surface");
+    }
 
     await userEvent.dragAndDrop(rect, rect, {
       sourcePosition: { x: 50, y: 60 },
@@ -83,7 +86,9 @@ test("Select shows handles only on the active drawing and supports moving and re
     await click("Text");
 
     const textSurface = surface();
-    if (!textSurface) throw new Error("Missing text surface");
+    if (!textSurface) {
+      throw new Error("Missing text surface");
+    }
 
     await page.elementLocator(textSurface).click();
     await userEvent.keyboard("Hold{Enter}");
@@ -92,13 +97,17 @@ test("Select shows handles only on the active drawing and supports moving and re
 
     const map = container.querySelector(".leaflet-container");
     const arrow = line();
-    if (!map || !arrow) throw new Error("Missing arrow");
+    if (!map || !arrow) {
+      throw new Error("Missing arrow");
+    }
 
     const start = arrow.getBoundingClientRect();
     expect(container.querySelectorAll("[data-handle]")).toHaveLength(0);
 
     const shaft = container.querySelector('line[stroke="transparent"]');
-    if (!shaft) throw new Error("Missing arrow shaft");
+    if (!shaft) {
+      throw new Error("Missing arrow shaft");
+    }
 
     await page.elementLocator(shaft).click();
     expect(container.querySelectorAll("[data-handle]")).toHaveLength(2);
@@ -123,7 +132,9 @@ test("Select shows handles only on the active drawing and supports moving and re
     await page.getByText("Hold").click();
 
     const resize = container.querySelector('[data-handle="resize"]');
-    if (!resize) throw new Error("Missing text resize handle");
+    if (!resize) {
+      throw new Error("Missing text resize handle");
+    }
 
     const originalWidth = label.getBoundingClientRect().width;
 
@@ -144,7 +155,9 @@ test("Select shows handles only on the active drawing and supports moving and re
 
     const tail = container.querySelector('[data-handle="from"]');
     const head = container.querySelector('[data-handle="to"]');
-    if (!tail || !head) throw new Error("Missing arrow handles");
+    if (!tail || !head) {
+      throw new Error("Missing arrow handles");
+    }
 
     const end = arrow.getAttribute("x2");
     expect(tail.getBoundingClientRect().width).toBeCloseTo(44, 0);
@@ -191,7 +204,9 @@ test("drawings stay on their Radar across tool changes, undo and redo", async ()
       .getBoundingClientRect();
 
     const radar = container.querySelector(".leaflet-container")?.getBoundingClientRect();
-    if (!radar) throw new Error("Missing Radar");
+    if (!radar) {
+      throw new Error("Missing Radar");
+    }
 
     expect(toolbar.left + toolbar.width / 2).toBeCloseTo(radar.left + radar.width / 2, 0);
     expect(toolbar.top).toBeGreaterThan(radar.top);
@@ -207,7 +222,9 @@ test("drawings stay on their Radar across tool changes, undo and redo", async ()
     await expect.poll(surface).toBeTruthy();
 
     const rect = surface();
-    if (!rect) throw new Error("Missing drawing surface");
+    if (!rect) {
+      throw new Error("Missing drawing surface");
+    }
 
     await page.elementLocator(rect).click();
     await expect.element(editor).toHaveFocus();
@@ -246,7 +263,9 @@ test("drawings stay on their Radar across tool changes, undo and redo", async ()
     await expect.poll(surface).toBeTruthy();
 
     const pen = surface();
-    if (!pen) throw new Error("Missing drawing surface");
+    if (!pen) {
+      throw new Error("Missing drawing surface");
+    }
 
     await page.elementLocator(pen).click();
     await expect.poll(() => container.querySelector("svg polyline")).toBeTruthy();

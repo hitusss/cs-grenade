@@ -1,0 +1,158 @@
+# Coding standards
+
+How TypeScript is written in this repository. Every rule applies to every line you write or change, tests included. Where nearby code differs, follow this document and leave code outside your change as it is.
+
+Generated files, `packages/db/migrations/` and the shadcn files in `apps/web/src/components/ui/` are exempt.
+
+## Modules
+
+- **Owner**: put code in the narrowest feature whose requirements would make it change. Code that only _uses_ another feature stays with its own feature, and a feature's code stays home even when others import it.
+- **One job per module**: name the file for that job (`save-tactic.ts`, `radar-order.ts`, `can-change.ts`). Parsing, formatting, settings and reusable rules each get their own module; a module that wires others together holds only the wiring.
+- **Shared domain rules stand alone**: a validation schema, authorization decision or display label that more than one module needs lives in a module that imports no component, mutator or database adapter, so the UI and the server can share it. One that a single module uses stays private to that module.
+- **Declare each list once**: a feature declares its own mutators, queries, rejections or endpoints, and the package root merges them (`{ tactics: tacticMutators, roles: roleMutators }`). Derive any other list from that one.
+- **Imports**: `./` within a feature and `@/` across features in the apps; relative paths within a package. Relative imports end in `.ts`, except in `apps/web`, which omits extensions. Import contracts by subpath: `@cs-grenade/contracts/maps`.
+- Extract shared code when a second real use exists.
+
+## Names and types
+
+- Name a decision or transformation when the name explains the caller better than the mechanics do. Keep short, obvious expressions inline.
+- Name a function that derives one thing from another `<result>Of`: `columnsOf(tactic)`, `rankOf(roles)`.
+- Name a computed replacement value `next<Field>`: `nextUpdatedAt`, `nextName`.
+- Name options for the caller's purpose (`drawings`, `onSaved`), not its mechanics (`shows`), pair counterparts (`reads`/`changes`), reuse Effect's word for the same concept (`pollInterval`, `maxAttempts`), and keep one name per concept.
+- After the main subject, pass related parameters as one object with `readonly` fields: `checkMap(tx, tactic)`, but `saveLinks(tx, { tactic, previous })`. Always do this when two parameters share a type. One or two obvious parameters may stay positional, and a callback keeps the shape its API calls it with.
+- Give a schema and its type the same name, on adjacent lines: `export const Tactic = Schema.Struct({…})`, then `export type Tactic = typeof Tactic.Type`.
+- Name a composed schema, layer or policy where it is declared (`TacticName`) and refer to it by name. A one-off composition whose meaning is obvious may stay inline.
+- Annotate with the named type or let TypeScript infer. If a schema or one of its variants has no named type, add one beside it instead of computing the type at the use site. A service's shape as `Tag["Service"]` and a constant list's element as `(typeof list)[number]` already count as named. Compute a type, as in `ReturnType<typeof authClient.useSession>`, when its owner exports no name and inference can't supply it.
+- Use `interface` for object shapes and `type` for unions and schema types.
+- Keep Effect module names unaliased and qualify the native global of the same name, even in a file that doesn't import the module: `Array.map(…)`, `new globalThis.Set(…)`, `globalThis.Record<string, string>`.
+
+## Values and state
+
+- **Absence** is `Option<A>`, and `Schema.Option(A)` in schemas. Wire formats, database rows and other external shapes keep their `null`; convert with `Option.fromNullishOr` where the value enters application code. Optional props and option fields use `?`. A plain yes/no presence check needs no `Option`, and a component returns `null` to render nothing.
+- **Exclusive phases** are one tagged union with each phase's data on its variant, in place of several booleans and optional fields. Independent facts stay separate, and a truly binary flag stays a boolean. Wire formats and database rows keep their shape; model the phases where they are decoded.
+- **Time and randomness** come from Effect: `Clock`, `DateTime`, `Random` and `SecureRandom`, read inside the Effect that needs them. Synchronous code with no Effect context may use `SecureRandom`'s `*Unsafe` functions. Components read them in event handlers or `useEffect` and keep the result in state, so rendering stays pure.
+- **Variants** are declared once, with `Schema.TaggedUnion` (or `Data.taggedEnum` for in-process values that never become workflow state, such as the result of a pure function), and always built and tested through the union:
+
+```ts
+const SaveStatus = Schema.TaggedUnion({
+  Idle: {},
+  Saving: {},
+  Failed: { message: Schema.String },
+});
+type SaveStatus = typeof SaveStatus.Type;
+
+SaveStatus.cases.Failed.make({ message }); // build
+SaveStatus.guards.Failed(status); // test one case
+SaveStatus.match(status, { Idle: …, Saving: …, Failed: … }); // handle every case
+```
+
+A `Data.taggedEnum` spells these `Reorder.Reordered({ ranks })`, `Reorder.$is("Reordered")` and `Reorder.$match(…)`. When an external shape fixes another discriminant, keep it with `Schema.toTaggedUnion("kind")`.
+
+## Control flow
+
+- Dispatch on a closed union with its own `match`, `Match.valueTags` or another exhaustive `Match`, or a handler record typed with `satisfies`, so a new variant is a type error. These replace `switch`. For an open set or a partial match, name the fallback.
+- Use a ternary for one short two-way choice. For more outcomes, use a match or `if`/`else`.
+- Return early for guards: failed preconditions, stale input, nothing to do. Write two ordinary alternatives as `if`/`else`.
+- Put a blank line between phases: setup, a read with the guard that consumes it, each independent check, writes, the return. Keep one operation's statements together, and a trivial function unpadded.
+- In a generator, put a blank line between the last `yield*` and the `return`, even in a two-line body.
+- Put a blank line between top-level definitions. A schema with its type, or a group of related constants, counts as one definition.
+
+## Collections and pipes
+
+- Use Effect's `Array`, `Record` and `Option` functions to derive, search and fold. Keep a `for` loop for inherently imperative work, such as effects with an early exit.
+- Test emptiness with `Array.isReadonlyArrayEmpty` or `Array.isReadonlyArrayNonEmpty`, or their mutable forms `Array.isArrayEmpty` and `Array.isArrayNonEmpty`. Use `Array.match` when both cases produce a value.
+- Prefer the combinator that already exists: `Option.getOrNull`, `Option.toArray`, `Array.getSomes`, `Effect.fromResult`, `Record.map`. Pass a function itself, `f`, when a lambda would only forward its argument, unless the combinator's index would land in an optional second parameter, `f` is a method that needs its receiver (`(id) => known.has(id)`), or `f`'s wider parameter would widen the inferred type.
+- Give each step one job: filter, transform or collect. Drop items with `Array.filter`, and keep `flatMap` for items that expand into several. `Array.filterMap` suits a step whose decoding decides what to keep. Filter with a union's guard so the type narrows.
+- Keep predicates pure. Compute sets and counts before testing them.
+- Choose the form by the number of steps. The call that builds the starting value isn't a step. Name an intermediate value when the name tells the reader something.
+
+```ts
+// One step: call it directly
+Array.map(radars, viewedRadarOf);
+
+// Two or more: one pipe, starting from the value
+pipe(tactic.drawings, Array.filter(Drawing.guards.Text), Array.map(labelOf));
+
+// One step on a multi-line subject: .pipe, so the step sits after the body
+Effect.gen(function* () {
+  // …
+}).pipe(Effect.provide(layer));
+
+// One step with no data-first form: .pipe
+Schema.NonEmptyString.pipe(Schema.brand("MapId"));
+```
+
+## Effects
+
+- When a later effect reads an earlier result, write `Effect.gen` or `Effect.fn` and bind each result with `yield*`. The same goes for `Option.gen` and `Result.gen`. A single `flatMap` into one last call can stay as it is.
+- When an object, array, argument list or ternary uses a yielded result, bind the `yield*` to a name first. An effect run only for what it does is a bare `yield*` statement.
+- Keep what wraps the whole effect (`provide`, `catchTags`, `retry`, `withSpan`) outside the generator. With `Effect.fn`, pass it as extra arguments after the body.
+
+## Errors
+
+- **One tag per reason.** Two failures that need different handling or wording are two errors. An error carries data the caller can act on and safe identifiers, never wording. Include the operation and the `cause` when they help diagnose it.
+- Declare an error with `Schema.TaggedError`, and brand it so that errors with the same fields stay distinct types. An in-process error without a `cause` may use `Data.TaggedError` instead.
+
+```ts
+export class MediaStoreError extends Schema.TaggedError<
+  MediaStoreError,
+  { readonly brand: unique symbol }
+>()("MediaStoreError", { operation: Schema.String, cause: Schema.Defect() }) {}
+```
+
+- Translate failures by name with `Effect.catchTag` or `Effect.catchTags`, and leave unknown tags in the error channel so that a new failure is a type error. Add `Effect.satisfiesErrorType<never>()` where every failure must be handled. Use `Effect.mapError` only when the whole channel means one thing.
+- Classify exceptions from non-Effect code once, in the `catch` of `Effect.try` or `Effect.tryPromise`.
+
+### Wording
+
+Write the message where the error is shown. Wording for errors defined in a shared package lives in that package's `*-messages.ts`, keyed by tag. An error that only a runner prints (Vitest, Alchemy, `NodeRuntime.runMain`) words itself in its `message` getter.
+
+A message starts with literal, searchable text, says **what failed and why** as specifically as the tag allows, and ends with **one way forward**. Keep it calm, blame nobody, and use the reader's words: Members see glossary terms, operators see the operation to inspect. If the outcome is uncertain, send the reader to check it before retrying. Write an error code as one complete literal, so searching for it finds its source.
+
+> The Tactic links to the same Grenade Lineup more than once. Remove the duplicate link and try again.
+
+> The server could not confirm your changes. Check whether your changes were saved.
+
+## Comments
+
+Write a comment only for a surprise the code can't show: a platform or library quirk, an ordering constraint, the reason for a workaround. State just the surprising fact:
+
+```ts
+// Direct endpoint: Neon's pooler can't carry logical replication.
+```
+
+Tool directives (`/// <reference …>`) and bare links to a specification also stay. Express everything else, doc comments included, as a better name or structure.
+
+## Telemetry
+
+Workers export only allowlisted names. An unlisted metric or field is dropped, an unlisted span or error is reported as "internal", and an unlisted log message becomes "Application event". So with any new one:
+
+- Add its literal to the feature's `telemetry-names.ts`, make sure the package or app root `telemetry-names.ts` merges it, and refer to it from there: `Effect.fn(operations.upload)`. In `packages/sync`, pass the literal itself; its `SyncOperation` type checks it against the list.
+- Add a new infrastructure error to its module's `…Errors` category map (such as `mediaStoreErrors`), and make sure the Worker's `observability.ts` includes that map.
+- Keep log messages constant and put values in `Effect.annotateLogs` under a registered field.
+
+## Sync
+
+- Define mutators with `defineWorkflow`, wrap writes in `operation(name, …)`, and read through `query(name, { schema, run })` so that rows are decoded.
+- Order a mutator as: permission, existing state, validation, writes. When the permission depends on the stored row, such as its creator, read the row and handle its absence first, then check permission immediately. A refusal reachable without permission reveals nothing about the stored data beyond the ID the caller sent. A helper that saves child rows may validate them after the parent's write, because a refusal rolls back the transaction, and one SQL statement may check and write together. Check permissions only when `ctx.location === "server"`; in queries, use `readable` with `nothing`.
+- Refuse with a `Rejection` case. Declare its fields in the feature's `rejections.ts` and its wording in `rejection-messages.ts`.
+- Mutators run again on every rebase and on the server, so the web workflow that submits one generates its IDs and other random values and passes them as args. A mutator may read `Clock`, because the server's run replaces the client's.
+- Call `rejectExistingId` before inserting a client-supplied ID: Zero's server insert silently keeps an existing row. For rows saved again with their parent, such as a Map's Radars, look only under other parents. Upserts, link rows keyed by the pair they connect, and rows keyed by a Media ID that `attachMedia` claimed need no check.
+- In the client's run, delete the dependent rows a query would still show without their parent, children first; Postgres cascades don't reach the client store. In the server's run, leave dependents to the cascade and delete only those held by a foreign key that doesn't cascade, such as `throw_radar_id`.
+
+## React
+
+- Route files only wire: params, breadcrumb and a component from `src/features/`.
+- Write components and hooks as `function` declarations, with props typed inline. Name the props type when it is reused or long.
+- Move save workflows, draft rules and other logic out of components into plain modules that tests can call without rendering.
+- Submit mutations through `useMutate`, and word failures with `mutationErrorMessage` or `mutationFailureHandlers`.
+- Tie effects started by a component to its lifetime with an `AbortController` signal, and set state only while it is live.
+- Gate pages with `can(access, …)` and `RestrictedPage`. Show loading and empty states with `LoadingState` and `ContentState`, and errors in an element with `role="alert"`.
+
+## Tests
+
+- Name a test for the behavior someone relies on, in glossary terms: "a refused Invite never displays a shareable link".
+- Test code that returns an Effect with `it.effect` from `@effect/vitest`: `assert` for values, `deepStrictEqual` from `@effect/vitest/utils` for errors, `Effect.flip` to reach a failure, `TestClock` to move time. Yield the Effect in the test body and let the test run it; use `it.live` when it needs the real clock and `it.layer` to share a layer. Plain functions, rendered components and Playwright specs use their runner's `test` and `expect`.
+- Fake the outermost boundary and run our own services for real. When Effect provides the boundary service, fake that one: supply `FetchHttpClient.Fetch` beneath the real `ApiClient`, script its responses, then assert on what was sent. Otherwise fake our service that wraps the database or storage, such as `MediaStore` or `AdmissionReader`. A fake returns or fails as scripted and leaves the far side's rules to the far side's tests.
+- Run mutators, queries and database code against PGlite from `@cs-grenade/db/testing`.
+- In browser tests, find elements by role and accessible name.

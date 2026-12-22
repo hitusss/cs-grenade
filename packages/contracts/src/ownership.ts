@@ -4,7 +4,7 @@ import { HttpApiEndpoint, HttpApiError, HttpApiGroup } from "effect/http-api";
 export const SetupStatus = Schema.Struct({
   claimed: Schema.Boolean,
 });
-export interface SetupStatus extends Schema.Schema.Type<typeof SetupStatus> {}
+export type SetupStatus = typeof SetupStatus.Type;
 
 export const Ownership = HttpApiGroup.make("ownership").add(
   HttpApiEndpoint.get("setupStatus", "/setup", {

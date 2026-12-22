@@ -4,7 +4,7 @@ import type { SyncSchema } from "../src/schema.ts";
 import { InputValidationError } from "@rocicorp/zero";
 import { zeroDrizzle } from "@rocicorp/zero/server/adapters/drizzle";
 import { drizzle } from "drizzle-orm/pglite";
-import { Data, Effect, Predicate } from "effect";
+import { Data, Effect, Predicate, Schema } from "effect";
 
 import { UserId } from "@cs-grenade/contracts/auth";
 import { relations } from "@cs-grenade/db/relations";
@@ -22,10 +22,10 @@ interface Request {
 
 export class TransactionAborted extends Data.TaggedError("TransactionAborted") {}
 
-class TransactionFailed extends Data.TaggedError("TransactionFailed")<{
-  readonly cause: unknown;
-  readonly mutatorName: string;
-}> {
+class TransactionFailed extends Schema.TaggedError<
+  TransactionFailed,
+  { readonly brand: unique symbol }
+>()("TransactionFailed", { cause: Schema.Defect(), mutatorName: Schema.String }) {
   override get message() {
     const reason = Predicate.isError(this.cause) ? this.cause.message : "unknown cause";
     return `The ${this.mutatorName} test transaction failed: ${reason}. Inspect the transaction cause.`;

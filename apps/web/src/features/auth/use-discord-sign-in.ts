@@ -1,11 +1,11 @@
-import type { Admission } from "@cs-grenade/contracts";
+import type { Admission } from "@cs-grenade/contracts/auth";
 
 import { Effect, Schema } from "effect";
 import { useState } from "react";
 
 import { SignInError, signInWithDiscord } from "./actions";
 
-const DiscordSignIn = Schema.TaggedUnion({
+export const DiscordSignIn = Schema.TaggedUnion({
   Idle: {},
   Connecting: {},
   CallbackFailed: {},

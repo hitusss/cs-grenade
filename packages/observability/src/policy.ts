@@ -4,6 +4,7 @@ import { durationMsField, operationField, slowDependency } from "./dependency.ts
 import { outcomeField } from "./outcome.ts";
 
 export const requestDuration = "http.server.request.duration";
+
 export const requestFailures = {
   configuration:
     "Worker request failed because configuration could not be loaded. Check the Worker bindings.",
@@ -20,6 +21,7 @@ export const requestFailures = {
   internal:
     "Worker request failed unexpectedly. Check the request trace for the failing operation.",
 } satisfies globalThis.Record<ErrorCategory | "internal", string>;
+
 export const slowRequest =
   "Worker request took at least two seconds. Check the request trace for slow operations.";
 
@@ -61,15 +63,15 @@ export const workerTelemetry = (
   const categories = { ...policy.errors };
   const tags = Record.keys(categories);
   const requestSpan = `${service}.fetch`;
-  const fields = new Set([
-    ...Object.values(requestFields),
+  const fields = new globalThis.Set([
+    ...Record.values(requestFields),
     operationField,
     outcomeField,
     ...(policy.fields ?? []),
   ]);
-  const messages = new Set([
-    ...Object.values(requestFailures),
-    ...Object.values(failureMessages),
+  const messages = new globalThis.Set([
+    ...Record.values(requestFailures),
+    ...Record.values(failureMessages),
     slowRequest,
     slowDependency,
     ...(policy.messages ?? []),
@@ -79,9 +81,9 @@ export const workerTelemetry = (
     service,
     requestSpan,
     fields,
-    operations: new Set([requestSpan, ...(policy.operations ?? [])]),
-    metrics: new Set([requestDuration, ...(policy.metrics ?? [])]),
-    expectedErrors: policy.expectedErrors ?? new Set<string>(),
+    operations: new globalThis.Set([requestSpan, ...(policy.operations ?? [])]),
+    metrics: new globalThis.Set([requestDuration, ...(policy.metrics ?? [])]),
+    expectedErrors: policy.expectedErrors ?? new globalThis.Set<string>(),
     safeMessage: (value: unknown) =>
       Predicate.isString(value) && messages.has(value) ? value : "Application event",
     failureMessage: (type: unknown, category: ErrorCategory | "internal") => {

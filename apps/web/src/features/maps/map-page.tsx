@@ -119,6 +119,7 @@ export function MapPage({
         Array.some(grenadeLineups, (grenadeLineup) => grenadeLineup.throwRadarId === radar.id),
       ),
   );
+  const otherThrowRadarNames = Array.map(otherThrowRadars, (radar) => radar.name);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
@@ -189,8 +190,8 @@ export function MapPage({
               </Button>
               <span className="rounded-md bg-black/70 px-2 py-1 text-xs text-white">
                 {selectedLandingSpot.value.name}: pick a Throw Position
-                {Array.isReadonlyArrayNonEmpty(otherThrowRadars) &&
-                  `, also on ${Array.map(otherThrowRadars, (radar) => radar.name).join(", ")}`}
+                {Array.isReadonlyArrayNonEmpty(otherThrowRadarNames) &&
+                  `, also on ${Array.join(otherThrowRadarNames, ", ")}`}
               </span>
             </div>
           )}

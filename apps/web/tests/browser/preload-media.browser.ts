@@ -1,4 +1,4 @@
-import { Option } from "effect";
+import { Array, Option } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { createElement } from "react";
 import { flushSync } from "react-dom";
@@ -21,10 +21,12 @@ function trackImages() {
         const image = document.createElement("img");
         images.push(image);
         Object.defineProperty(image, "src", { writable: true });
+
         return image;
       }
     },
   );
+
   return images;
 }
 
@@ -82,15 +84,17 @@ test("selecting a Landing Spot preloads every guide's images and video, prioriti
     for (let render = 0; render < 2; render++) {
       flushSync(() => root.render(createElement(Selection, { lineups: [...lineups] })));
     }
-    expect(images.map((image) => [image.src, image.fetchPriority])).toEqual([
-      ...lineups.map(({ images }) => [mediaUrl(images[0].mediaId), "auto"]),
-      ...lineups.map(({ images }) => [mediaUrl(images[1].mediaId), "low"]),
+    expect(Array.map(images, (image) => [image.src, image.fetchPriority])).toEqual([
+      ...Array.map(lineups, ({ images }) => [mediaUrl(images[0].mediaId), "auto"]),
+      ...Array.map(lineups, ({ images }) => [mediaUrl(images[1].mediaId), "low"]),
     ]);
-    expect(fetch.mock.calls.map(([url]) => url)).toEqual(
-      lineups.map(({ videoMediaId }) => mediaUrl(videoMediaId)),
+    expect(Array.map(fetch.mock.calls, ([url]) => url)).toEqual(
+      Array.map(lineups, ({ videoMediaId }) => mediaUrl(videoMediaId)),
     );
   } finally {
-    for (const image of images) image.dispatchEvent(new Event("load"));
+    for (const image of images) {
+      image.dispatchEvent(new Event("load"));
+    }
     root.unmount();
   }
 });

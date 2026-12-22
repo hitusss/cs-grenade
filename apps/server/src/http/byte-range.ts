@@ -39,7 +39,7 @@ export const rangeRequestOf = (rangeHeader: string | undefined): RangeRequest =>
   }
 };
 
-/** R2 refuses a range starting past the end, so it's never asked for here. */
+// R2 refuses a range starting past the end, so it's never asked for here.
 export const servedRange = (request: RangeRequest, size: number): Option.Option<ByteRange> =>
   RangeRequest.$match(request, {
     Whole: () => Option.none<ByteRange>(),

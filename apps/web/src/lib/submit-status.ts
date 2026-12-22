@@ -6,6 +6,7 @@ export const SubmitStatus = Schema.TaggedUnion({
   Failed: { message: Schema.String },
 });
 export type SubmitStatus = typeof SubmitStatus.Type;
+export type SubmitFailed = typeof SubmitStatus.cases.Failed.Type;
 
 export const submitIdle = SubmitStatus.cases.Idle.make({});
 

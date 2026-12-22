@@ -2,7 +2,7 @@ import { Array, Option } from "effect";
 import { TrashIcon, TriangleAlertIcon } from "lucide-react";
 import { useId, useState } from "react";
 
-import { everyoneRoleId, type Permission } from "@cs-grenade/contracts";
+import { everyoneRoleId, type Permission } from "@cs-grenade/contracts/access";
 import {
   can,
   canChangePermissions,
@@ -171,6 +171,7 @@ export function RoleEditor({
                 const changeable =
                   editable &&
                   canChangePermissions(access, { before: [], after: [info.permission] });
+
                 return (
                   <li key={info.permission} className="flex items-start gap-4 py-3">
                     <div className="flex flex-1 flex-col gap-0.5">

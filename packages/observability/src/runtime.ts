@@ -14,9 +14,9 @@ export interface Lifetime {
 
 const localContext = (telemetry: WorkerTelemetry) =>
   Context.add(
-    Context.make(Metric.MetricRegistry, new Map()),
+    Context.make(Metric.MetricRegistry, new globalThis.Map()),
     Logger.CurrentLoggers,
-    new Set([fallbackLogger(telemetry)]),
+    new globalThis.Set([fallbackLogger(telemetry)]),
   );
 
 interface WorkerBindings {
@@ -48,10 +48,14 @@ const workerContext = Effect.fnUntraced(function* (
     Effect.catchTag("ConfigError", invalidSettings),
     Effect.catchDefect(invalidSettings),
   );
-  if (Option.isNone(settings)) return localContext(telemetry);
+  if (Option.isNone(settings)) {
+    return localContext(telemetry);
+  }
 
   const { AXIOM: config, AXIOM_INGEST_TOKEN: token, CF_VERSION_METADATA: version } = settings.value;
-  if (!config) return localContext(telemetry);
+  if (!config) {
+    return localContext(telemetry);
+  }
 
   const stage = Option.some(config.stage);
   if (!token || Redacted.value(token) === "") {

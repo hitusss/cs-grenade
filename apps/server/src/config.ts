@@ -8,6 +8,7 @@ const auth = Schema.Struct({
   DISCORD_CLIENT_ID: Schema.String,
   DISCORD_CLIENT_SECRET: Schema.Redacted(Schema.String),
 });
+
 const apiKey = "ZERO_API_KEY";
 const appOrigin = "APP_ORIGIN";
 const keys = [...Struct.keys(auth.fields), apiKey, appOrigin] as const;

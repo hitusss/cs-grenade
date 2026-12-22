@@ -19,22 +19,29 @@ export function AccessProvider({ userID, children }: { userID: string; children:
     [userID, instance?.ownerId, roles],
   );
   useResyncOnPermissionChange(access);
+
   return <AccessContext value={access}>{children}</AccessContext>;
 }
 
 const accessToken = (access: Access) =>
-  [
-    access.isOwner ? "owner" : "member",
-    access.rank,
-    ...Array.sort(access.permissions, Order.String),
-  ].join(" ");
+  Array.join(
+    [
+      access.isOwner ? "owner" : "member",
+      globalThis.String(access.rank),
+      ...Array.sort(access.permissions, Order.String),
+    ],
+    " ",
+  );
 
 export function useResyncOnPermissionChange(access: Access) {
   const zero = useZero();
   const token = accessToken(access);
   const previous = useRef(token);
   useEffect(() => {
-    if (previous.current === token) return;
+    if (previous.current === token) {
+      return;
+    }
+
     previous.current = token;
     void zero.connection.connect({ auth: token });
   }, [token, zero]);

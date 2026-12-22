@@ -32,7 +32,9 @@ export function MentionLinks({ mentions }: { mentions: Mentions }) {
     links: { prefix, urlOf },
   } = mentions;
   useEffect(() => {
-    const ids = new Map(Array.map(options, (option) => [urlOf(option.id), option.id] as const));
+    const ids = new globalThis.Map(
+      Array.map(options, (option) => [urlOf(option.id), option.id] as const),
+    );
     const report = (state: EditorState) =>
       state.read(() => {
         const found = pipe(
@@ -48,7 +50,9 @@ export function MentionLinks({ mentions }: { mentions: Mentions }) {
     report(editor.getEditorState());
 
     return editor.registerUpdateListener(({ editorState, dirtyElements }) => {
-      if (dirtyElements.size) report(editorState);
+      if (dirtyElements.size) {
+        report(editorState);
+      }
     });
   }, [editor, options, onChange, urlOf]);
   useEffect(() => {
@@ -66,7 +70,9 @@ export function MentionLinks({ mentions }: { mentions: Mentions }) {
       event.stopPropagation();
 
       const mention = Array.findFirst(options, (item) => urlOf(item.id) === href);
-      if (Option.isSome(mention)) onOpen(mention.value.id);
+      if (Option.isSome(mention)) {
+        onOpen(mention.value.id);
+      }
     };
 
     return editor.registerRootListener((root, previous) => {
@@ -74,6 +80,7 @@ export function MentionLinks({ mentions }: { mentions: Mentions }) {
       root?.addEventListener("click", open, true);
     });
   }, [editor, onOpen, options, prefix, urlOf]);
+
   return null;
 }
 
@@ -101,25 +108,28 @@ export function MentionPicker({ mentions }: { mentions: Mentions }) {
     options,
     links: { urlOf },
   } = mentions;
-  const [query, setQuery] = useState<string | null>(null);
+  const [query, setQuery] = useState(Option.none<string>());
   const choices = useMemo(
     () =>
-      query === null
-        ? []
-        : pipe(
+      Option.match(query, {
+        onNone: () => [],
+        onSome: (query) =>
+          pipe(
             options,
             Array.filter((item) =>
               `${item.name} ${item.detail}`.toLowerCase().includes(query.toLowerCase()),
             ),
             Array.map((item) => new Choice(item)),
           ),
+      }),
     [options, query],
   );
+
   return (
     <LexicalTypeaheadMenuPlugin
       triggerFn={trigger}
       options={choices}
-      onQueryChange={setQuery}
+      onQueryChange={(next) => setQuery(Option.fromNullishOr(next))}
       anchorClassName="z-[1100]"
       onSelectOption={({ mention }, node, close) => {
         if (node) {

@@ -12,6 +12,7 @@ import { MutationServerError } from "@/features/sync/mutation";
 import "@/styles.css";
 
 vi.mock("@rocicorp/zero/react", () => ({ useQuery: () => [[]] }));
+
 vi.mock("@/features/access/access-provider", () => ({
   useAccess: () => resolveAccess({ userID: "owner", ownerID: Option.some("owner"), roles: [] }),
 }));
@@ -24,7 +25,7 @@ test("after an Invite is created, opening the dialog again creates a new one", a
   const mutate = vi.fn(() => Effect.void);
   root.render(<CreateInviteDialog mutate={mutate} />);
 
-  const links = new Set<string>();
+  const links = new globalThis.Set<string>();
 
   for (const close of ["Done", "Close"]) {
     await page.getByRole("button", { name: "Create Invite" }).click();

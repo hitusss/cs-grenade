@@ -26,10 +26,12 @@ vi.mock("@/features/media/convert-to-webp", async (original) => ({
 
 const container = document.body.appendChild(document.createElement("div"));
 let root = createRoot(container);
+
 afterEach(() => {
   root.unmount();
   root = createRoot(container);
 });
+
 beforeEach(() => {
   conversions.length = 0;
 });
@@ -216,7 +218,7 @@ test("an image finishing after its Radar was removed lands nowhere", async () =>
 
 test("previews of picked images are released when replaced, removed or the dialog closes", async () => {
   const created: string[] = [];
-  const revoked = new Set<string>();
+  const revoked = new globalThis.Set<string>();
   const createObjectURL = vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
     const url = `blob:test/${created.length}`;
     created.push(url);
@@ -255,7 +257,7 @@ test("previews of picked images are released when replaced, removed or the dialo
     await page.getByRole("button", { name: "Cancel" }).click();
     await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
     conversions[4]!(new Uint8Array(8));
-    await expect.poll(() => new Set(revoked)).toEqual(new Set(created));
+    await expect.poll(() => new globalThis.Set(revoked)).toEqual(new globalThis.Set(created));
   } finally {
     createObjectURL.mockRestore();
     revokeObjectURL.mockRestore();

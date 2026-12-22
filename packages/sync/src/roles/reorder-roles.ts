@@ -32,6 +32,7 @@ export const reorderRoles = (
   if (!can(access, "role.update")) {
     return Reorder.NotAllowed();
   }
+
   const ranked = pipe(
     current,
     Array.filter((role) => role.id !== everyoneRoleId),
@@ -45,6 +46,7 @@ export const reorderRoles = (
   if (!sameRoles) {
     return Reorder.OutOfDate();
   }
+
   const fixed = Array.every(
     ranked,
     (role, index) => outranksRole(access, role) || order[index] === role.id,
@@ -52,5 +54,6 @@ export const reorderRoles = (
   if (!fixed) {
     return Reorder.MovesHigherRole();
   }
+
   return Reorder.Reordered({ ranks: ranksOf(order) });
 };

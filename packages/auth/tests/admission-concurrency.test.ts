@@ -13,6 +13,7 @@ beforeEach(async () => {
   mockDiscord();
   await database().$client.query('truncate "user", role cascade');
 });
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -48,13 +49,22 @@ const race = async (admission: Admission) => {
       ),
       releaseWhenBothBlocked(),
     ]);
-    if (attempts.status === "rejected") throw attempts.reason;
-    if (barrier.status === "rejected") throw barrier.reason;
+    if (attempts.status === "rejected") {
+      throw attempts.reason;
+    }
+
+    if (barrier.status === "rejected") {
+      throw barrier.reason;
+    }
+
     const results = attempts.value;
     const winners = Array.filter(results, ({ redirect }) => redirect.pathname === "/");
     expect(winners).toHaveLength(1);
     const winner = winners[0]?.name;
-    if (!winner) throw new Error("Missing winner");
+    if (!winner) {
+      throw new Error("Missing winner");
+    }
+
     expect(
       pipe(
         results,
@@ -71,6 +81,7 @@ const race = async (admission: Admission) => {
         )
       ).rows,
     ).toEqual([{ name: winner, account_id: discordIdOf(winner), signed_in: true }]);
+
     return winner;
   } finally {
     gate.release(true);

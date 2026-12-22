@@ -104,7 +104,7 @@ export const storedTypeOf = (bytes: Uint8Array): Option.Option<StoredType> =>
   pipe(bytes, typeOf, Option.filter(isStoredType));
 
 export const UploadedMedia = Schema.Struct({ id: MediaId });
-export interface UploadedMedia extends Schema.Schema.Type<typeof UploadedMedia> {}
+export type UploadedMedia = typeof UploadedMedia.Type;
 
 export class UploadNotAllowed extends Schema.TaggedError<
   UploadNotAllowed,

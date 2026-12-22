@@ -7,7 +7,9 @@ import { MemberAvatar } from "./member-avatar";
 export function MemberBreadcrumb({ memberId }: { memberId: string }) {
   const [member] = useQuery(queries.members.byId({ id: memberId }));
 
-  if (member === undefined) return null;
+  if (member === undefined) {
+    return null;
+  }
 
   return (
     <>

@@ -1,8 +1,7 @@
-import type { DiscordSignIn } from "./use-discord-sign-in";
-
 import { Match } from "effect";
 
 import { Button } from "@/components/ui/button";
+import { DiscordSignIn } from "./use-discord-sign-in";
 
 export function DiscordSignInButton({
   state,
@@ -13,8 +12,8 @@ export function DiscordSignInButton({
   onSignIn: () => void;
   children: string;
 }) {
-  const connecting = state._tag === "Connecting";
-  const message = Match.valueTags(state, {
+  const connecting = DiscordSignIn.guards.Connecting(state);
+  const message = DiscordSignIn.match(state, {
     Idle: () => null,
     Connecting: () => null,
     CallbackFailed: () =>
@@ -29,6 +28,7 @@ export function DiscordSignInButton({
           "Could not open Discord because the sign-in response had no redirect link. Try signing in again.",
       }),
   });
+
   return (
     <>
       <Button size="lg" onClick={onSignIn} disabled={connecting}>

@@ -7,6 +7,7 @@ import { reorderRoles, Reorder } from "../src/roles/reorder-roles.ts";
 import { admin, member, moderator, owner, player } from "./access-fixtures.ts";
 
 const order = (...ids: string[]) => Array.map(ids, (id) => RoleId.make(id));
+
 const roles = [admin, moderator, player];
 
 describe("reordering Roles", () => {

@@ -21,5 +21,6 @@ export interface MapLineProps {
 }
 
 const loadOverlays = () => import("./map-overlays");
+
 export const MapMarker = lazyRouteComponent(loadOverlays, "MarkerOverlay");
 export const MapLine = lazyRouteComponent(loadOverlays, "LineOverlay");

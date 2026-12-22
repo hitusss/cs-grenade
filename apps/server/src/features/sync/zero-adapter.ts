@@ -42,6 +42,7 @@ const syncFailures = Metric.counter(metrics.syncFailures, { incremental: true })
 
 const syncOperations = Metric.counter(metrics.syncOperations, { incremental: true });
 const batchFailures = Metric.counter(metrics.syncBatchFailures, { incremental: true });
+
 type SyncOperation = (typeof batchOperations)[keyof typeof batchOperations];
 
 const messagesForBatchFailure = {
@@ -66,9 +67,11 @@ const recordSync = Effect.fnUntraced(function* (
   if ("reason" in body) {
     return yield* recordBatchFailure(operation, body.reason);
   }
+
   if ("error" in body) {
     return yield* recordBatchFailure(operation, body.error);
   }
+
   if (globalThis.Array.isArray(body) && body[0] === "transformFailed") {
     return yield* recordBatchFailure(operation, body[1].reason);
   }
@@ -130,6 +133,7 @@ export const queryBatch = Effect.fn(operations.query)(function* (request: Reques
   const members = yield* MemberAccess;
   const access = yield* members.load(userID);
   const ctx: ServerSyncContext = { location: "server", userID, access };
+
   return yield* tryZero("query", () =>
     handleQueryRequest({
       handler: (name, args) => {
@@ -152,6 +156,7 @@ export const mutateBatch = Effect.fn(operations.mutate)(function* (
   const context = yield* Effect.context<never>();
   const runFork = Effect.runForkWith(context);
   const runMutation = Effect.runPromiseWith(context);
+
   return yield* tryZero("mutate", () =>
     handleMutateRequest({
       dbProvider: zeroDrizzle(schema, database),

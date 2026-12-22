@@ -6,7 +6,9 @@ import { recordBrowserEvent, startBrowserTelemetry } from "@/features/observabil
 import { routeTree } from "./routeTree.gen";
 
 export function getRouter() {
-  if (import.meta.env.PROD && typeof window !== "undefined") startBrowserTelemetry();
+  if (import.meta.env.PROD && typeof window !== "undefined") {
+    startBrowserTelemetry();
+  }
   const router = createTanStackRouter({
     defaultOnCatch: () => recordBrowserEvent(BrowserEvent.cases.exception.make({ kind: "react" })),
     routeTree,

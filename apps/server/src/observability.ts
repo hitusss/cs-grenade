@@ -1,4 +1,4 @@
-import { Array, pipe, Predicate, SchemaAST } from "effect";
+import { Array, pipe, Predicate, Record, SchemaAST } from "effect";
 import { HttpApi } from "effect/http-api";
 
 import { authOperations } from "@cs-grenade/auth";
@@ -16,7 +16,7 @@ import { ownershipErrors } from "@/features/ownership/ownership";
 import { syncErrors } from "@/features/sync/zero-adapter";
 import { failureMessages, fields, messages, metrics, operations } from "./telemetry-names.ts";
 
-const expectedErrors = new Set([RangeNotSatisfiable.identifier]);
+const expectedErrors = new globalThis.Set([RangeNotSatisfiable.identifier]);
 
 HttpApi.reflect(ServerApi, {
   onGroup: () => {},
@@ -39,10 +39,10 @@ HttpApi.reflect(ServerApi, {
 });
 
 export const telemetry = workerTelemetry("server", {
-  operations: [...Object.values(operations), ...syncOperations, ...authOperations],
-  messages: [...Object.values(messages), ...Object.values(databaseMessages)],
-  metrics: Object.values(metrics),
-  fields: Object.values(fields),
+  operations: [...Record.values(operations), ...syncOperations, ...authOperations],
+  messages: [...Record.values(messages), ...Record.values(databaseMessages)],
+  metrics: Record.values(metrics),
+  fields: Record.values(fields),
   failureMessages,
   errors: {
     SyncForwardFailed: "sync",

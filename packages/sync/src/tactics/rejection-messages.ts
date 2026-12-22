@@ -1,18 +1,19 @@
 import type { RejectionMessages } from "../rejection-message.ts";
 
+import { TacticLineupConflict } from "./rejections.ts";
+
 export const tacticRejectionMessages = {
   DrawingOutsideMap: () =>
     "The Tactic cannot be saved because a drawing uses a Radar outside this Map. Redraw it on this Map and try again.",
-  InvalidTacticLineups: ({ conflict }) => {
-    switch (conflict?._tag) {
-      case "Repeated":
-        return "The Tactic links to the same Grenade Lineup more than once. Remove the duplicate link and try again.";
-      case "UnavailableOnMap":
-        return "The Tactic links to a Grenade Lineup that is unavailable on this Map. Remove that link and try again.";
-      case undefined:
-        return "The Tactic contains repeated or unavailable Grenade Lineups. Choose distinct Grenade Lineups from this Map and try again.";
-    }
-  },
+  InvalidTacticLineups: ({ conflict }) =>
+    conflict === undefined
+      ? "The Tactic contains repeated or unavailable Grenade Lineups. Choose distinct Grenade Lineups from this Map and try again."
+      : TacticLineupConflict.match(conflict, {
+          Repeated: () =>
+            "The Tactic links to the same Grenade Lineup more than once. Remove the duplicate link and try again.",
+          UnavailableOnMap: () =>
+            "The Tactic links to a Grenade Lineup that is unavailable on this Map. Remove that link and try again.",
+        }),
   CannotCreateTactic: () =>
     "Your Roles do not grant Permission to add Tactics. Check your Roles with the Owner before trying again.",
   DuplicateTactic: () =>

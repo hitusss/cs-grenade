@@ -1,4 +1,5 @@
 import { Zero } from "@rocicorp/zero";
+import { Array } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { expect, test } from "vite-plus/test";
 
@@ -20,10 +21,17 @@ function openClient(storageKey: string) {
       log(level, _context, ...args) {
         // Closing an offline client rejects all outstanding server acknowledgements.
         if (
-          args.some((arg) => arg instanceof Error && "kind" in arg && arg.kind === "ClientClosed")
-        )
+          Array.some(
+            args,
+            (arg) => arg instanceof Error && "kind" in arg && arg.kind === "ClientClosed",
+          )
+        ) {
           return;
-        if (level === "error") console.error(...args);
+        }
+
+        if (level === "error") {
+          console.error(...args);
+        }
       },
     },
   });
@@ -66,7 +74,11 @@ test("Zero materializes Maps with Radars, updates the live view and recovers off
       const incrementalMs = performance.now() - update;
       expect(result.type).toBe("success");
       expect(updated).toHaveLength(count);
-      expect(updated.at(-1)).toMatchObject({ id, name: "Updated", radars: [{ name: "Upper" }] });
+      expect(updated[count - 1]).toMatchObject({
+        id,
+        name: "Updated",
+        radars: [{ name: "Upper" }],
+      });
       console.info("Zero local profile (ms)", { count, initialMs, incrementalMs });
     } finally {
       view.destroy();
@@ -75,7 +87,7 @@ test("Zero materializes Maps with Radars, updates the live view and recovers off
     const reader = openClient(key);
     const replica = reader.materialize(query);
     try {
-      await expect.poll(() => replica.data.at(-1)?.name, { timeout: 8000 }).toBe("Updated");
+      await expect.poll(() => replica.data[count - 1]?.name, { timeout: 8000 }).toBe("Updated");
     } finally {
       replica.destroy();
       await reader.close();
@@ -87,19 +99,27 @@ test("Zero materializes Maps with Radars, updates the live view and recovers off
     try {
       let recoveryMs: number | undefined;
       restored.addListener((data) => {
-        if (data.length === count) recoveryMs ??= performance.now() - restart;
+        if (data.length === count) {
+          recoveryMs ??= performance.now() - restart;
+        }
       });
       await expect.poll(() => recoveryMs).toBeDefined();
       const recovered = restored.data;
       expect(recovered).toHaveLength(count);
-      expect(recovered.at(-1)).toMatchObject({ id, name: "Updated", radars: [{ name: "Upper" }] });
+      expect(recovered[count - 1]).toMatchObject({
+        id,
+        name: "Updated",
+        radars: [{ name: "Upper" }],
+      });
       console.info("Zero offline profile (ms)", { count, recoveryMs });
     } finally {
       restored.destroy();
       await reopened.close();
     }
   } finally {
-    if (!zero.closed) await zero.close();
+    if (!zero.closed) {
+      await zero.close();
+    }
     indexedDB.deleteDatabase(zero.idbName);
   }
 }, 15000);

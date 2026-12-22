@@ -8,6 +8,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 
 const solidGroup = "w-fit! overflow-hidden rounded-md bg-secondary shadow-sm";
+
 const solidItem =
   "rounded-none! text-neutral-100 hover:bg-white/10 hover:text-neutral-100 data-pressed:bg-primary data-pressed:text-primary-foreground dark:data-pressed:text-neutral-100";
 
@@ -66,8 +67,9 @@ export function SegmentedControl<A extends string>({
   const pickedOption = (pressed: ReadonlyArray<string>) =>
     Array.findFirst(
       options,
-      (option) => pressed.includes(option) && !disabledOptions.includes(option),
+      (option) => Array.contains(pressed, option) && !Array.contains(disabledOptions, option),
     );
+
   return (
     <ToggleGroup
       id={id}
@@ -78,7 +80,9 @@ export function SegmentedControl<A extends string>({
       value={[value]}
       onValueChange={(pressed: ReadonlyArray<string>) => {
         const next = pickedOption(pressed);
-        if (Option.isSome(next)) onChange(next.value);
+        if (Option.isSome(next)) {
+          onChange(next.value);
+        }
       }}
       className={cn(segmentedControlVariants({ appearance }), className)}
     >
@@ -86,7 +90,7 @@ export function SegmentedControl<A extends string>({
         <ToggleGroupItem
           key={option}
           value={option}
-          disabled={disabledOptions.includes(option)}
+          disabled={Array.contains(disabledOptions, option)}
           aria-label={names[option]}
           title={names[option]}
           className={segmentedControlItemVariants({ appearance })}

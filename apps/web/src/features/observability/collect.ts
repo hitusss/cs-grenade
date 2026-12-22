@@ -14,6 +14,7 @@ export interface BrowserBindings extends TelemetryBindings {
 }
 
 const decode = Schema.decodeUnknownEffect(BrowserBatch, { onExcessProperty: "error" });
+
 const empty = (status: number) => new Response(null, { status });
 
 class RateLimiterUnavailable extends Schema.TaggedError<

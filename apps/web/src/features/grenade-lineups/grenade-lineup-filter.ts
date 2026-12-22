@@ -18,7 +18,8 @@ export const matchesFilter = (
   grenadeLineup: { readonly grenade: Grenade; readonly side: Side },
   filter: GrenadeLineupFilter,
 ): boolean =>
-  grenadeLineup.grenade === filter.grenade && matchesSide(filter.side, grenadeLineup.side);
+  grenadeLineup.grenade === filter.grenade &&
+  matchesSide({ filter: filter.side, side: grenadeLineup.side });
 
 export const filterLandingSpots = <
   T extends LandingSpot & { readonly grenadeLineups: ReadonlyArray<GrenadeLineup> },

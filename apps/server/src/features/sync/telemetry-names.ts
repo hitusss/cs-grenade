@@ -4,6 +4,7 @@ export const batchOperations = {
 } as const;
 
 export const operations = { ...batchOperations, forward: "ZeroCache.forward" } as const;
+
 export const messages = {
   syncFailed:
     "Sync batch failed because Zero encountered an internal error. Inspect the batch trace.",
@@ -14,12 +15,14 @@ export const messages = {
   mutationError:
     "Mutation processing encountered an error in Zero. Inspect the mutation batch trace.",
 } as const;
+
 export const metrics = {
   syncDuration: "sync.batch.duration",
   syncOperations: "sync.operations",
   syncBatchFailures: "sync.batch.failures",
   syncFailures: "sync.failures",
 } as const;
+
 export const fields = {
   syncKind: "sync.kind",
   syncFailureCount: "sync.failures.count",

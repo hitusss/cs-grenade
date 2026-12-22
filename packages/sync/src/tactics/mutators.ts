@@ -25,6 +25,7 @@ const checkMap = Effect.fnUntraced(function* (tx: Transaction<SyncSchema>, tacti
   if (Option.isNone(map)) {
     return yield* Effect.fail(Rejection.cases.MissingMap.make({ mapId: tactic.mapId }));
   }
+
   const ids = new globalThis.Set(Array.map(map.value.radars, (radar) => radar.id));
   const outside = Array.findFirst(tactic.drawings, (drawing) => !ids.has(drawing.radarId));
   if (Option.isSome(outside)) {
@@ -36,8 +37,9 @@ const checkMap = Effect.fnUntraced(function* (tx: Transaction<SyncSchema>, tacti
       }),
     );
   }
+
   if (Array.isReadonlyArrayNonEmpty(tactic.grenadeLineupIds)) {
-    const invalidLink = (conflict: typeof TacticLineupConflict.Type) =>
+    const invalidLink = (conflict: TacticLineupConflict) =>
       Rejection.cases.InvalidTacticLineups.make({
         mapId: tactic.mapId,
         tacticId: tactic.id,
@@ -50,6 +52,7 @@ const checkMap = Effect.fnUntraced(function* (tx: Transaction<SyncSchema>, tacti
           invalidLink(TacticLineupConflict.cases.Repeated.make({ grenadeLineupId })),
         );
       }
+
       linked.add(grenadeLineupId);
     }
     const entries = yield* query("Tactics.grenadeLineups", {
@@ -63,7 +66,9 @@ const checkMap = Effect.fnUntraced(function* (tx: Transaction<SyncSchema>, tacti
             ),
         ),
     });
-    for (const { id } of entries) linked.delete(id);
+    for (const { id } of entries) {
+      linked.delete(id);
+    }
     const unavailable = Iterable.head(linked);
     if (Option.isSome(unavailable)) {
       return yield* Effect.fail(
@@ -90,10 +95,11 @@ const saveLinks = Effect.fnUntraced(function* (
       );
     }
   }
-  for (const grenadeLineupId of next)
+  for (const grenadeLineupId of next) {
     yield* operation("Tactics.link", () =>
       tx.mutate.tacticGrenadeLineup.insert({ tacticId: tactic.id, grenadeLineupId }),
     );
+  }
 });
 
 const columnsOf = ({ id, name, side, mapId, description, drawings }: Tactic) => ({
@@ -112,12 +118,16 @@ export const tacticMutators = {
       if (ctx.location === "server" && !can(ctx.access, "tactic.create")) {
         return yield* Effect.fail(Rejection.cases.CannotCreateTactic.make({ tacticId: args.id }));
       }
+
       yield* rejectExistingId(tx, {
         lookup: zql.tactic.where("id", args.id).one(),
         onConflict: Rejection.cases.DuplicateTactic.make({ tacticId: args.id }),
       });
+
       yield* checkMap(tx, args);
+
       const now = yield* Clock.currentTimeMillis;
+
       yield* operation("Tactics.insert", () =>
         tx.mutate.tactic.insert({
           ...columnsOf(args),
@@ -135,6 +145,7 @@ export const tacticMutators = {
       if (ctx.location === "server" && !can(ctx.access, "tactic.update")) {
         return yield* Effect.fail(Rejection.cases.CannotEditTactic.make({ tacticId: args.id }));
       }
+
       const current = yield* query("Tactics.lookup", {
         schema: Schema.OptionFromUndefinedOr(
           Schema.Struct({
@@ -149,8 +160,11 @@ export const tacticMutators = {
           Rejection.cases.MissingTactic.make({ tacticId: args.id, mapId: args.mapId }),
         );
       }
+
       yield* checkMap(tx, args);
+
       const nextUpdatedAt = yield* Clock.currentTimeMillis;
+
       yield* operation("Tactics.updateRow", () =>
         tx.mutate.tactic.update({ ...columnsOf(args), updatedAt: nextUpdatedAt }),
       );
@@ -163,6 +177,7 @@ export const tacticMutators = {
       if (ctx.location === "server" && !can(ctx.access, "tactic.delete")) {
         return yield* Effect.fail(Rejection.cases.CannotDeleteTactic.make({ tacticId: args.id }));
       }
+
       yield* operation("Tactics.deleteRow", () => tx.mutate.tactic.delete({ id: args.id }));
     },
   }),

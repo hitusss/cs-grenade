@@ -33,7 +33,7 @@ export const inviteExpiresAt = (lifetime: InviteLifetime, now: number): number |
 export const InvitePreview = Schema.Struct({
   expiresAt: Schema.NullOr(Schema.DateTimeUtcFromMillis),
 });
-export interface InvitePreview extends Schema.Schema.Type<typeof InvitePreview> {}
+export type InvitePreview = typeof InvitePreview.Type;
 
 export class InviteNotFound extends Schema.TaggedError<
   InviteNotFound,

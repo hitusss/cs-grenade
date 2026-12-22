@@ -1,14 +1,18 @@
-import { Data, Effect, Option } from "effect";
+import { Data, Effect, Option, Schema } from "effect";
 
 import { AppOrigin } from "@/config";
 import { operations } from "./telemetry-names.ts";
 
 class SyncMethodNotAllowed extends Data.TaggedError("SyncMethodNotAllowed") {}
+
 class WebSocketUpgradeRequired extends Data.TaggedError("WebSocketUpgradeRequired") {}
+
 class SyncOriginRejected extends Data.TaggedError("SyncOriginRejected") {}
-export class SyncForwardFailed extends Data.TaggedError("SyncForwardFailed")<{
-  readonly cause: unknown;
-}> {}
+
+export class SyncForwardFailed extends Schema.TaggedError<
+  SyncForwardFailed,
+  { readonly brand: unique symbol }
+>()("SyncForwardFailed", { cause: Schema.Defect() }) {}
 
 const connectPath = /^\/api\/sync\/v\d+\/connect$/;
 
@@ -23,16 +27,24 @@ interface ForwardOptions {
 
 const forward = Effect.fn(operations.forward)(
   function* (request: Request, { zeroCache, traceparent }: ForwardOptions) {
-    if (request.method !== "GET") return yield* new SyncMethodNotAllowed();
+    if (request.method !== "GET") {
+      return yield* new SyncMethodNotAllowed();
+    }
+
     if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") {
       return yield* new WebSocketUpgradeRequired();
     }
+
     const app = yield* AppOrigin;
     if (request.headers.get("origin") !== app.origin) {
       return yield* new SyncOriginRejected();
     }
+
     const headers = new Headers(request.headers);
-    if (traceparent) headers.set("traceparent", traceparent);
+    if (traceparent) {
+      headers.set("traceparent", traceparent);
+    }
+
     return yield* Effect.tryPromise({
       try: (signal) => zeroCache.getByName("primary").fetch(request, { headers, signal }),
       catch: (cause) => new SyncForwardFailed({ cause }),

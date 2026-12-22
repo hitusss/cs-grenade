@@ -5,6 +5,8 @@ import { deepStrictEqual } from "@effect/vitest/utils";
 import { Array, Effect } from "effect";
 
 import { UserId } from "@cs-grenade/contracts/auth";
+import { LandingSpotChoice, LandingSpotId } from "@cs-grenade/contracts/grenade-lineups";
+import { RadarId } from "@cs-grenade/contracts/maps";
 
 import { loadAccess } from "../src/access/load.ts";
 import { mutators } from "../src/mutators.ts";
@@ -14,6 +16,7 @@ import { zql as builder } from "../src/schema.ts";
 import { makeZero } from "./zero.ts";
 
 const { client, zql, mutateAs, rejectionOf, upload, attached, uploadAs, nextMediaId } = makeZero();
+
 const radar = ({
   id,
   name,
@@ -46,6 +49,7 @@ const mapById = (id: string) =>
 const radarNames = async (id: string) => {
   const map = await mapById(id);
   assert.isDefined(map);
+
   return Array.map(map.radars, (radar) => `${radar.id}:${radar.name}`);
 };
 
@@ -345,14 +349,42 @@ describe("media of Maps", () => {
         "owner",
         mapWith({ id: "train", name: "Train", radars: [main], logoMediaId: logo }),
       );
+      const image = upload("grenadeLineupImage");
+      const video = upload("grenadeLineupVideo");
+      yield* mutateAs(
+        "owner",
+        mutators.grenadeLineups.create({
+          id: "train-smoke",
+          landingSpot: LandingSpotChoice.cases.New.make({
+            id: LandingSpotId.make("train-connector"),
+            radarId: RadarId.make(main.id),
+            name: "Connector",
+            x: 0.5,
+            y: 0.25,
+          }),
+          name: "Connector smoke",
+          grenade: "smoke",
+          side: "t",
+          throwPosition: { radarId: main.id, x: 0.1, y: 0.9 },
+          mouseButton: "left",
+          jumpThrow: false,
+          movement: "standing",
+          otherMovement: null,
+          airTime: null,
+          description: "Aim at the antenna.",
+          media: { imageMediaIds: [image], videoMediaId: video },
+        }),
+      );
       yield* Effect.promise(() =>
-        zql.transaction((tx) =>
-          mutators.maps.delete.fn({
+        zql.transaction(async (tx) => {
+          // Zero's client store has no foreign keys, so this keeps Postgres from cascading.
+          await tx.dbTransaction.query("set local session_replication_role = replica", []);
+          await mutators.maps.delete.fn({
             args: { id: "train" },
             tx,
             ctx: { location: "client", userID: "owner" },
-          }),
-        ),
+          });
+        }),
       );
       const optimisticMap = yield* Effect.promise(() => mapById("train"));
       assert.isUndefined(optimisticMap);
@@ -362,11 +394,25 @@ describe("media of Maps", () => {
       );
       assert.deepEqual(remainingRadars, []);
 
-      const logoAfterDeletion = yield* Effect.promise(() => attached(logo));
-      assert.strictEqual(logoAfterDeletion, true);
+      const remainingLandingSpots = yield* Effect.promise(() =>
+        zql.run(builder.landingSpot.where("id", "train-connector")),
+      );
+      assert.deepEqual(remainingLandingSpots, []);
 
-      const radarAfterDeletion = yield* Effect.promise(() => attached(main.imageMediaId));
-      assert.strictEqual(radarAfterDeletion, true);
+      const remainingGrenadeLineups = yield* Effect.promise(() =>
+        zql.run(builder.grenadeLineup.where("id", "train-smoke")),
+      );
+      assert.deepEqual(remainingGrenadeLineups, []);
+
+      const remainingImages = yield* Effect.promise(() =>
+        zql.run(builder.grenadeLineupImage.where("grenadeLineupId", "train-smoke")),
+      );
+      assert.deepEqual(remainingImages, []);
+
+      for (const mediaId of [logo, main.imageMediaId, image, video]) {
+        const stillAttached = yield* Effect.promise(() => attached(mediaId));
+        assert.strictEqual(stillAttached, true);
+      }
     }),
   );
 

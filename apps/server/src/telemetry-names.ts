@@ -27,13 +27,16 @@ export const operations = {
   ...media.operations,
   ...sync.operations,
 } as const;
+
 export const messages = { ...auth.messages, ...media.messages, ...sync.messages } as const;
+
 export const metrics = {
   databaseDuration: database.metric,
   ...auth.metrics,
   ...media.metrics,
   ...sync.metrics,
 } as const;
+
 export const fields = { ...auth.fields, ...media.fields, ...sync.fields } as const;
 
 export const failureMessages = {

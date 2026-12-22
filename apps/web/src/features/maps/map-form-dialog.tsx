@@ -109,7 +109,9 @@ function MapForm({
       className="flex flex-col gap-6"
       onSubmit={(event) => {
         event.preventDefault();
-        if (canSave) void form.handleSubmit();
+        if (canSave) {
+          void form.handleSubmit();
+        }
       }}
     >
       <FieldGroup>

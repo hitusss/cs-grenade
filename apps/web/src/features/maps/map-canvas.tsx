@@ -1,4 +1,4 @@
-import type { MapViewProps } from "./map-view";
+import type { MapViewProps, PointSelectHandler } from "./map-view";
 import type { RadarsUpperFloorFirst, ViewedRadar } from "./viewed-radar";
 
 import { Array, Option, pipe } from "effect";
@@ -25,10 +25,8 @@ import "leaflet/dist/leaflet.css";
 
 const zoomSnap = 0.25;
 
-/**
- * Not Leaflet's `getBoundsZoom`, which clamps to the current zoom limits that this sets.
- * In the simple CRS, zoom 0 draws one unit per pixel and each level doubles that.
- */
+// Not Leaflet's `getBoundsZoom`, which clamps to the current zoom limits that this sets.
+// In the simple CRS, zoom 0 draws one unit per pixel and each level doubles that.
 const fitZoomOf = (size: L.Point, space: RadarSpace) =>
   Math.floor(Math.log2(Math.min(size.x / space.width, size.y / space.height)) / zoomSnap) *
   zoomSnap;
@@ -65,6 +63,7 @@ export default function MapCanvas({
   }
 
   const radar = selectedRadar.value;
+
   return (
     <div className="absolute inset-0">
       <MapContainer
@@ -113,7 +112,7 @@ function usePick(
   }: {
     readonly radar: Option.Option<ViewedRadar>;
     readonly space: Option.Option<RadarSpace>;
-    readonly onPointSelect: MapViewProps["onPointSelect"];
+    readonly onPointSelect: PointSelectHandler | undefined;
   },
 ) {
   const onClick = useEffectEvent((event: L.LeafletMouseEvent) => {
@@ -157,14 +156,16 @@ function useRadarSpace(radar: Option.Option<ViewedRadar>): Option.Option<RadarSp
 
     let active = true;
     void loadImageSize(url).then((imageSize) => {
-      if (active && Option.isSome(imageSize))
+      if (active && Option.isSome(imageSize)) {
         setLoaded({ url, space: radarSpaceOf(imageSize.value) });
+      }
     });
 
     return () => {
       active = false;
     };
   }, [url, cachedSpace]);
+
   return useMemo(
     () =>
       Option.orElse(cachedSpace, () =>
@@ -228,7 +229,9 @@ function useFitRadar(map: L.Map | null, radarSpace: Option.Option<RadarSpace>): 
       const fitZoom = fitZoomOf(size, space);
       map.setMinZoom(fitZoom - 1);
       map.setMaxZoom(fitZoom + zoomInLevels);
-      if (refit) fit();
+      if (refit) {
+        fit();
+      }
     };
 
     map.setMaxBounds(bounds.pad(0.5));
@@ -283,7 +286,9 @@ function RadarSwitch({
         items={items}
         value={radar.id}
         onValueChange={(value) => {
-          if (value !== null) onChange(value);
+          if (value !== null) {
+            onChange(value);
+          }
         }}
       >
         <SelectTrigger

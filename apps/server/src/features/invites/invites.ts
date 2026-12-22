@@ -41,7 +41,7 @@ export class InviteRepository extends Context.Service<
       const db = zeroDrizzle(schema, database);
       const findUsable = Effect.fn(operations.invite)(function* (id: InviteId, now: number) {
         const invite = yield* Effect.catchTag(
-          findUsableInvite(db, id, now),
+          findUsableInvite(db, { inviteId: id, now }),
           "SyncOperationError",
           (cause) => Effect.fail(new InviteLookupError({ cause })),
         );

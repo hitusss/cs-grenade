@@ -14,6 +14,7 @@ export const AuthRoutes = HttpRouter.add(
   "/api/auth/*",
   Effect.gen(function* () {
     const auth = yield* Auth;
-    return yield* HttpEffect.fromWebHandler(auth.handler).pipe(Effect.withSpan(operations.auth));
+
+    return yield* Effect.withSpan(HttpEffect.fromWebHandler(auth.handler), operations.auth);
   }).pipe(Effect.provide(AuthServices), Effect.catchTag("ConfigError", unavailableResponse)),
 );

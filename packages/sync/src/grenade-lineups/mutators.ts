@@ -26,7 +26,7 @@ const SaveGrenadeLineup = Schema.Struct({
   id: GrenadeLineupId,
   ...GrenadeLineupDraft.fields,
 }).check(describesOtherMovement);
-interface SaveGrenadeLineup extends Schema.Schema.Type<typeof SaveGrenadeLineup> {}
+type SaveGrenadeLineup = typeof SaveGrenadeLineup.Type;
 const DeleteGrenadeLineup = Schema.Struct({ id: GrenadeLineupId });
 
 export const StoredGrenadeLineup = Schema.Struct({
@@ -35,7 +35,7 @@ export const StoredGrenadeLineup = Schema.Struct({
   createdById: Schema.NullOr(Schema.NonEmptyString),
   videoMediaId: Schema.NullOr(MediaId),
 });
-export interface StoredGrenadeLineup extends Schema.Schema.Type<typeof StoredGrenadeLineup> {}
+export type StoredGrenadeLineup = typeof StoredGrenadeLineup.Type;
 const StoredImage = Schema.Struct({ mediaId: MediaId, sortOrder: Schema.Int });
 const RadarMap = Schema.Struct({ mapId: MapId });
 const LandingSpotMap = Schema.Struct({ radar: Schema.OptionFromUndefinedOr(RadarMap) });
@@ -59,6 +59,7 @@ const chooseLandingSpot = Effect.fn(syncOperation("GrenadeLineups.chooseLandingS
       lookup: zql.landingSpot.where("id", choice.id).one(),
       onConflict: Rejection.cases.DuplicateLandingSpot.make({ landingSpotId: choice.id }),
     });
+
     const radar = yield* query("GrenadeLineups.radar", {
       schema: Schema.OptionFromUndefinedOr(Schema.Struct({ id: RadarId })),
       run: () => tx.run(zql.radar.where("id", choice.radarId).one()),
@@ -66,6 +67,7 @@ const chooseLandingSpot = Effect.fn(syncOperation("GrenadeLineups.chooseLandingS
     if (Option.isNone(radar)) {
       return yield* Effect.fail(Rejection.cases.MissingRadar.make({ radarId: choice.radarId }));
     }
+
     yield* operation("GrenadeLineups.insertLandingSpot", () =>
       tx.mutate.landingSpot.insert({
         id: choice.id,
@@ -98,6 +100,7 @@ const rejectThrowFromAnotherMap = Effect.fn(
   if (Option.isNone(landingSpot) || Option.isNone(landingSpot.value.radar)) {
     return yield* Effect.fail(Rejection.cases.MissingLandingSpot.make({ landingSpotId }));
   }
+
   const throwRadar = yield* query("GrenadeLineups.throwRadar", {
     schema: Schema.OptionFromUndefinedOr(RadarMap),
     run: () => tx.run(zql.radar.where("id", throwRadarId).one()),
@@ -105,6 +108,7 @@ const rejectThrowFromAnotherMap = Effect.fn(
   if (Option.isNone(throwRadar)) {
     return yield* Effect.fail(Rejection.cases.MissingThrowRadar.make({ throwRadarId }));
   }
+
   if (landingSpot.value.radar.value.mapId !== throwRadar.value.mapId) {
     return yield* Effect.fail(
       Rejection.cases.ThrowOnAnotherMap.make({ landingSpotId, throwRadarId }),
@@ -138,6 +142,7 @@ const saveImages = Effect.fn(syncOperation("GrenadeLineups.saveImages"))(functio
     schema: Schema.Array(StoredImage),
     run: () => tx.run(zql.grenadeLineupImage.where("grenadeLineupId", grenadeLineupId)),
   });
+
   for (const image of current) {
     if (!Array.contains(mediaIds, image.mediaId)) {
       yield* operation("GrenadeLineups.deleteImage", () =>
@@ -205,10 +210,12 @@ export const grenadeLineupMutators = {
           Rejection.cases.CannotCreateGrenadeLineup.make({ grenadeLineupId: args.id }),
         );
       }
+
       yield* rejectExistingId(tx, {
         lookup: zql.grenadeLineup.where("id", args.id).one(),
         onConflict: Rejection.cases.DuplicateGrenadeLineup.make({ grenadeLineupId: args.id }),
       });
+
       const now = yield* Clock.currentTimeMillis;
       const use = { tx, ctx, now };
       const landingSpotId = yield* chooseLandingSpot(use, args.landingSpot);
@@ -219,6 +226,7 @@ export const grenadeLineupMutators = {
       if (args.media.videoMediaId !== null) {
         yield* attachMedia(use, { mediaId: args.media.videoMediaId, kind: "grenadeLineupVideo" });
       }
+
       yield* operation("GrenadeLineups.insert", () =>
         tx.mutate.grenadeLineup.insert({
           ...columnsOf(args, { landingSpotId, now }),
@@ -241,15 +249,20 @@ export const grenadeLineupMutators = {
           Rejection.cases.MissingGrenadeLineup.make({ grenadeLineupId: args.id }),
         );
       }
+
       const current = existingGrenadeLineup.value;
       if (
         ctx.location === "server" &&
-        !canChangeGrenadeLineup(ctx.access, current, "grenadeLineup.update")
+        !canChangeGrenadeLineup(ctx.access, {
+          grenadeLineup: current,
+          permission: "grenadeLineup.update",
+        })
       ) {
         return yield* Effect.fail(
           Rejection.cases.CannotEditGrenadeLineup.make({ grenadeLineupId: args.id }),
         );
       }
+
       const nextUpdatedAt = yield* Clock.currentTimeMillis;
       const use = { tx, ctx, now: nextUpdatedAt };
       const nextLandingSpotId = yield* chooseLandingSpot(use, args.landingSpot);
@@ -269,6 +282,7 @@ export const grenadeLineupMutators = {
       } else if (video.current !== null) {
         yield* detachMedia(use, video.current);
       }
+
       yield* operation("GrenadeLineups.updateRow", () =>
         tx.mutate.grenadeLineup.update(
           columnsOf(args, { landingSpotId: nextLandingSpotId, now: nextUpdatedAt }),
@@ -290,15 +304,17 @@ export const grenadeLineupMutators = {
       if (Option.isNone(storedGrenadeLineup)) {
         return;
       }
+
       const grenadeLineup = storedGrenadeLineup.value;
       if (
         ctx.location === "server" &&
-        !canChangeGrenadeLineup(ctx.access, grenadeLineup, "grenadeLineup.delete")
+        !canChangeGrenadeLineup(ctx.access, { grenadeLineup, permission: "grenadeLineup.delete" })
       ) {
         return yield* Effect.fail(
           Rejection.cases.CannotDeleteGrenadeLineup.make({ grenadeLineupId: args.id }),
         );
       }
+
       const now = yield* Clock.currentTimeMillis;
       const use = { tx, ctx, now };
       yield* deleteGrenadeLineupKeepingLandingSpot(use, grenadeLineup);

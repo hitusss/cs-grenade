@@ -91,10 +91,9 @@ export class MediaStore extends Context.Service<MediaStore, MediaStoreService>()
   "@cs-grenade/server/features/media/MediaStore",
 ) {}
 
-/** R2 deletes up to 1,000 keys at a time. */
 const r2MaxDeleteKeys = 1000;
 
-/** R2 rejects a range it can't satisfy with an error whose message ends in this code. */
+// R2 rejects a range it can't satisfy with an error whose message ends in this code.
 const r2UnsatisfiableRangeCode = "(10039)";
 
 const isUnsatisfiableRange = (cause: unknown) =>

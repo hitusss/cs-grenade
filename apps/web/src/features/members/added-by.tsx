@@ -10,6 +10,7 @@ export function AddedBy({ memberId }: { memberId: string }) {
   if (member === undefined) {
     return null;
   }
+
   return (
     <p className="flex items-center gap-2 text-sm text-muted-foreground">
       Added by

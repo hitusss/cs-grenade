@@ -114,8 +114,10 @@ const TacticEditing = Schema.TaggedUnion({
   Editing: { draft: TacticDraft, saveStatus: SubmitStatus },
 });
 type TacticEditing = typeof TacticEditing.Type;
+type EditingTactic = typeof TacticEditing.cases.Editing.Type;
 
 const viewing = TacticEditing.cases.Viewing.make({});
+
 const editing = (draft: TacticDraft) =>
   TacticEditing.cases.Editing.make({ draft, saveStatus: submitIdle });
 
@@ -137,9 +139,7 @@ function TacticPage({ current, onDelete }: { current?: SavedTactic; onDelete?: (
   );
   const draft = TacticEditing.guards.Editing(editState) ? editState.draft : undefined;
   const saveStatus = TacticEditing.guards.Editing(editState) ? editState.saveStatus : submitIdle;
-  const updateEditing = (
-    update: (state: typeof TacticEditing.cases.Editing.Type) => TacticEditing,
-  ) =>
+  const updateEditing = (update: (state: EditingTactic) => TacticEditing) =>
     setEditState((previous) =>
       TacticEditing.guards.Editing(previous) ? update(previous) : previous,
     );
@@ -182,7 +182,7 @@ function TacticPage({ current, onDelete }: { current?: SavedTactic; onDelete?: (
   });
 
   const { linked, shown, shownLineups } = useMemo(() => {
-    const linked = new Set([...ids, ...(tactic?.grenadeLineupIds ?? [])]);
+    const linked = new globalThis.Set([...ids, ...(tactic?.grenadeLineupIds ?? [])]);
     const shown = pipe(
       landingSpots ?? [],
       Array.map((spot) => ({
@@ -229,13 +229,15 @@ function TacticPage({ current, onDelete }: { current?: SavedTactic; onDelete?: (
         ),
       );
     } else if (typeof result.value === "string") {
-      if (current) setEditState(viewing);
-      else
+      if (current) {
+        setEditState(viewing);
+      } else {
         void navigate({
           to: "/tactics/$tacticId",
           params: { tacticId: result.value },
           replace: true,
         });
+      }
     } else {
       setSaveStatus(result.value);
     }

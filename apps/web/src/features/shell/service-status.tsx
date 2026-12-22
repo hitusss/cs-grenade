@@ -35,6 +35,7 @@ const dotColors = {
 export function ServiceStatus() {
   const api = apiStates[useApiStatus()._tag];
   const sync = syncStates[useSyncStatus()];
+
   return (
     <div className="flex items-center gap-2 px-2">
       <StatusBadge name="API" {...api} />

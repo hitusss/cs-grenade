@@ -72,7 +72,7 @@ export const exporters = (
   },
 ) => {
   const stage = Option.some(config.stage);
-  const reportedDrops = new Set<Signal>();
+  const reportedDrops = new globalThis.Set<Signal>();
 
   const options = (signal: "logs" | "traces" | "metrics") => {
     const { url, name } = config[signal];
@@ -90,7 +90,9 @@ export const exporters = (
       shutdownTimeout: Duration.seconds(2),
       maxQueueSize: 128,
       onDrop: () => {
-        if (reportedDrops.has(signal)) return;
+        if (reportedDrops.has(signal)) {
+          return;
+        }
 
         reportedDrops.add(signal);
         reportExportIssue(telemetry, { stage, signal, issue: "queue_full" });
@@ -106,7 +108,7 @@ export const exporters = (
       temporality: "delta",
     }),
   ).pipe(
-    Layer.provideMerge(Layer.sync(Metric.MetricRegistry, () => new Map())),
+    Layer.provideMerge(Layer.sync(Metric.MetricRegistry, () => new globalThis.Map())),
     Layer.provide([
       safeSerialization(telemetry),
       Layer.provide(transport, Layer.succeed(FetchHttpClient.RequestInit, { redirect: "manual" })),

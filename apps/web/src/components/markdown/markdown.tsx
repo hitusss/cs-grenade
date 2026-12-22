@@ -10,6 +10,7 @@ const LexicalEditor = lazy(() =>
     default: module.MarkdownEditor,
   })),
 );
+
 const LexicalView = lazyRouteComponent(() => import("./markdown-view"), "MarkdownView");
 
 export const preloadMarkdownView = () => LexicalView.preload?.();

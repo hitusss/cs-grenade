@@ -1,7 +1,7 @@
 import type { Permission, RoleColor } from "@cs-grenade/contracts/access";
 import type { Role, RolePermission } from "@cs-grenade/sync";
 
-import { Array, Equal, Option, Schema } from "effect";
+import { Array, Equal, Option, Schema, Struct } from "effect";
 
 import { RoleName } from "@cs-grenade/contracts/access";
 
@@ -15,7 +15,7 @@ export type RoleEdits = Partial<Draft>;
 
 export interface RoleChanges {
   readonly name?: string;
-  readonly color?: typeof RoleColor.Type;
+  readonly color?: RoleColor;
   readonly permissions?: ReadonlyArray<Permission>;
 }
 
@@ -45,7 +45,7 @@ export function editRole(
   return {
     draft,
     changes,
-    dirty: Array.isReadonlyArrayNonEmpty(Object.keys(changes)),
+    dirty: Array.isReadonlyArrayNonEmpty(Struct.keys(changes)),
     valid: Schema.is(RoleName)(nextName),
   };
 }

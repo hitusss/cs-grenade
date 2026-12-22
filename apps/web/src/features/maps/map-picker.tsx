@@ -1,5 +1,6 @@
 import type { Map as GameMap } from "@cs-grenade/sync";
 
+import { Array } from "effect";
 import { MapIcon } from "lucide-react";
 
 import {
@@ -34,6 +35,7 @@ export function MapPicker({
       {allowAll ? "All Maps" : "Choose a Map"}
     </span>
   );
+
   return (
     <div className="flex w-full min-w-0 flex-col gap-1.5 sm:w-48">
       <span className="text-sm font-semibold">Map</span>
@@ -41,7 +43,9 @@ export function MapPicker({
         disabled={disabled}
         value={value || (allowAll ? "" : null)}
         onValueChange={(id) => {
-          if (id !== null) onChange(id);
+          if (id !== null) {
+            onChange(id);
+          }
         }}
       >
         <SelectTrigger aria-label="Map" className="w-full text-sm data-[size=default]:h-10">
@@ -55,7 +59,7 @@ export function MapPicker({
               {placeholder}
             </SelectItem>
           )}
-          {[...maps.values()].map((map) => (
+          {Array.map([...maps.values()], (map) => (
             <SelectItem className={mapOption} key={map.id} value={map.id} label={map.name}>
               <MapName map={map} />
             </SelectItem>

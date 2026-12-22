@@ -47,6 +47,7 @@ const savesAs = (
     if (trimmed === "") {
       return messages.empty ?? true;
     }
+
     return isSaved(trimmed) || messages.invalid;
   };
 };
@@ -145,7 +146,7 @@ export const ValidGrenadeLineupFields = Schema.Struct({
       ),
       Schema.makeFilter(
         (images: ReadonlyArray<MediaChoice>) =>
-          new Set(Array.map(images, keyOf)).size === images.length ||
+          new globalThis.Set(Array.map(images, keyOf)).size === images.length ||
           "The Grenade Lineup contains duplicate images. Remove the duplicates and try again.",
       ),
     ),

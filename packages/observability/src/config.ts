@@ -9,13 +9,14 @@ const Axiom = Schema.Struct({
   traces: Dataset,
   metrics: Dataset,
 });
-export interface Axiom extends Schema.Schema.Type<typeof Axiom> {}
+export type Axiom = typeof Axiom.Type;
 
 const Settings = Schema.Struct({
   CF_VERSION_METADATA: Schema.optionalKey(Schema.Struct({ id: Schema.String })),
   AXIOM: Schema.optionalKey(Axiom),
   AXIOM_INGEST_TOKEN: Schema.optionalKey(Schema.RedactedFromValue(Schema.String)),
 });
+
 export interface TelemetryBindings extends Schema.Codec.Encoded<typeof Settings> {}
 
 const settings = Config.schema(Settings);

@@ -13,10 +13,12 @@ export const authOptions = {
 };
 
 const discordIds = new globalThis.Map<string, string>();
+
 export const discordIdOf = (name: string) => {
   const id =
     discordIds.get(name) ?? globalThis.String(1_000_000_000_000_000n + BigInt(discordIds.size));
   discordIds.set(name, id);
+
   return id;
 };
 
@@ -28,9 +30,13 @@ export const mockDiscord = () => {
       const code = new URLSearchParams(await request.text()).get("code");
       return Response.json({ access_token: code, token_type: "Bearer", expires_in: 600 });
     }
+
     if (decodeURIComponent(request.url).startsWith("https://discord.com/api/users/@me")) {
       const name = request.headers.get("authorization")?.replace(/^Bearer /, "");
-      if (!name) throw new Error("Missing Discord token");
+      if (!name) {
+        throw new Error("Missing Discord token");
+      }
+
       return Response.json({
         id: discordIdOf(name),
         username: name,
@@ -41,6 +47,7 @@ export const mockDiscord = () => {
         discriminator: "0",
       });
     }
+
     return realFetch(request);
   });
 };
@@ -83,6 +90,9 @@ export const discordSignup =
       ),
     );
     const location = callback.headers.get("location");
-    if (!location) throw new Error(`Missing Discord callback redirect: ${callback.status}`);
+    if (!location) {
+      throw new Error(`Missing Discord callback redirect: ${callback.status}`);
+    }
+
     return new URL(location, baseURL);
   };

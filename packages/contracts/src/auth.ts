@@ -13,7 +13,7 @@ export const Admission = Schema.Union([
 export type Admission = typeof Admission.Type;
 
 export const AdmissionState = Schema.Struct({ admission: Admission });
-export interface AdmissionState extends Schema.Schema.Type<typeof AdmissionState> {}
+export type AdmissionState = typeof AdmissionState.Type;
 
 export const AdmissionError = Schema.TaggedUnion({
   INVITE_REQUIRED: {},

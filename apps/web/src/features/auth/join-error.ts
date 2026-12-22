@@ -1,6 +1,6 @@
 import { Match, Schema } from "effect";
 
-import { AdmissionError } from "@cs-grenade/contracts";
+import { AdmissionError } from "@cs-grenade/contracts/auth";
 import { admissionErrorMessage } from "@cs-grenade/contracts/auth-messages";
 
 const CallbackError = Schema.TaggedUnion({
@@ -8,6 +8,7 @@ const CallbackError = Schema.TaggedUnion({
   unable_to_create_user: {},
   UnknownJoinError: {},
 });
+
 const JoinError = Schema.Union([AdmissionError, CallbackError]);
 export type JoinError = typeof JoinError.Type;
 const isJoinError = Schema.is(JoinError);

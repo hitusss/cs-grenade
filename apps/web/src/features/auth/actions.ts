@@ -1,8 +1,8 @@
-import type { Admission, AdmissionState } from "@cs-grenade/contracts";
+import type { Admission, AdmissionState } from "@cs-grenade/contracts/auth";
 
 import { Effect, Schema } from "effect";
 
-import { authClient } from "@/features/auth/auth-client";
+import { authClient } from "./auth-client";
 
 const requestFailure = {
   operation: Schema.Literals(["signInWithDiscord", "signOut"]),

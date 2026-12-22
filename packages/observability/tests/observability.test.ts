@@ -6,6 +6,7 @@ import { afterEach, expect, test, vi } from "vite-plus/test";
 import { makeWorkerRuntime, traceparent, workerTelemetry } from "../src/index.ts";
 
 const webTelemetry = workerTelemetry("web");
+
 const serverTelemetry = workerTelemetry("server", {
   errors: { MediaStoreError: "storage" },
   operations: ["MediaStore.get", "Media.scheduledCleanup"],

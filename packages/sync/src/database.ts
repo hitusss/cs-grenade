@@ -17,6 +17,7 @@ export const query = Effect.fnUntraced(function* <A>(
   { schema, run }: { readonly schema: Schema.Decoder<A>; readonly run: () => Promise<unknown> },
 ) {
   const rows = yield* operation(name, run);
+
   return yield* Effect.mapError(
     Schema.decodeUnknownEffect(schema)(rows),
     (cause) => new SyncOperationError({ operation: name, cause }),

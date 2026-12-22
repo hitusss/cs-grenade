@@ -59,6 +59,7 @@ test("signed-in visitors land on Maps, see service status and can log out", asyn
   await page.route("**/api/auth/sign-out", (route) => {
     expect(route.request().method()).toBe("POST");
     signedIn = false;
+
     return route.fulfill({ json: { success: true } });
   });
   await page.route("**/api/health", (route) => route.fulfill({ json: { status: "ok" } }));

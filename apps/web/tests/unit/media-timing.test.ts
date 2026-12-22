@@ -6,6 +6,7 @@ import { BrowserBatch } from "@cs-grenade/contracts/observability";
 import { mediaTiming } from "@/features/media/load-telemetry";
 
 const origin = "https://web.test";
+
 const resource = {
   name: `${origin}/api/media/private-canary`,
   initiatorType: "img",

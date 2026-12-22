@@ -19,12 +19,14 @@ const apiHandlers = Layer.mergeAll(
   InviteHandlers,
   MediaHandlers,
 );
+
 const externalRoutes = Layer.merge(AuthRoutes, SyncRoutes);
 
 const routeTelemetry = HttpRouter.middleware((handler) =>
   Effect.gen(function* () {
     const { route } = yield* HttpRouter.RouteContext;
     yield* Effect.annotateCurrentSpan(requestFields.route, route.path);
+
     return yield* Effect.tapCause(handler, (cause) =>
       Effect.annotateCurrentSpan(requestFields.errorType, telemetry.errorType(cause)),
     );

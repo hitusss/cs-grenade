@@ -84,7 +84,11 @@ function Shape({
     Text: (drawing) => <Label drawing={drawing} handleScale={handleScale} />,
     Pen: (drawing) => (
       <polyline
-        points={Array.map(drawing.points, ({ x, y }) => `${x * width},${y * height}`).join(" ")}
+        points={pipe(
+          drawing.points,
+          Array.map(({ x, y }) => `${x * width},${y * height}`),
+          Array.join(" "),
+        )}
         fill="none"
         stroke={color}
         strokeWidth={6}
@@ -225,7 +229,9 @@ function Label({
 
             if (event.key === "Enter" || event.key === "Escape") {
               event.preventDefault();
-              if (event.key === "Escape") event.currentTarget.textContent = drawing.text;
+              if (event.key === "Escape") {
+                event.currentTarget.textContent = drawing.text;
+              }
               event.currentTarget.blur();
             }
           }}
@@ -338,7 +344,9 @@ export function DrawingOverlay({
     }
 
     const nextLabel = Drawing.cases.Text.make({ ...editing, text });
-    if (selectable) setSelected(nextLabel);
+    if (selectable) {
+      setSelected(nextLabel);
+    }
 
     if (Array.some(drawings, (item) => item === editing)) {
       onChange(Array.map(drawings, (item) => (item === editing ? nextLabel : item)));
@@ -357,10 +365,14 @@ export function DrawingOverlay({
     const handlers = Array.filter([map.dragging, map.touchZoom, map.doubleClickZoom], (handler) =>
       handler.enabled(),
     );
-    for (const handler of handlers) handler.disable();
+    for (const handler of handlers) {
+      handler.disable();
+    }
 
     return () => {
-      for (const handler of handlers) handler.enable();
+      for (const handler of handlers) {
+        handler.enable();
+      }
     };
   }, [active, map]);
 
@@ -423,8 +435,9 @@ export function DrawingOverlay({
           fill="transparent"
           style={{ pointerEvents: "all", cursor: "text" }}
           onClick={(event) => {
-            if (drawings.length < drawingLimits.drawings)
+            if (drawings.length < drawingLimits.drawings) {
               editLabel({ ...style, at: pointOf(event), text: "" });
+            }
           }}
         />
       )}
@@ -433,17 +446,23 @@ export function DrawingOverlay({
           key={i}
           style={drawingStyle(drawing, { tool, selected: drawing === selected })}
           onClick={() => {
-            if (tool === "Text" && Drawing.guards.Text(drawing)) editLabel(drawing);
+            if (tool === "Text" && Drawing.guards.Text(drawing)) {
+              editLabel(drawing);
+            }
           }}
           onDoubleClick={() => {
-            if (selectable && Drawing.guards.Text(drawing)) editLabel(drawing);
+            if (selectable && Drawing.guards.Text(drawing)) {
+              editLabel(drawing);
+            }
           }}
           onPointerDown={(event) => {
             if (event.button !== 0 || !event.isPrimary) {
               return;
             }
 
-            if (tool === "Erase") onChange(Array.filter(drawings, (_, index) => index !== i));
+            if (tool === "Erase") {
+              onChange(Array.filter(drawings, (_, index) => index !== i));
+            }
             if (!selectable) {
               return;
             }

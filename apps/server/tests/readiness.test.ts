@@ -72,7 +72,7 @@ it.effect("a failed probe can retry and a restarted container needs a fresh prob
     const runShared = yield* FiberSet.makeRuntime();
     const readiness = new Readiness<NotListening>(runShared);
     const probe = vi.fn(() => Effect.void);
-    const registry: Metric.MetricRegistry = new Map();
+    const registry: Metric.MetricRegistry = new globalThis.Map();
 
     const failed = yield* readiness
       .wait(Effect.fail(new NotListening()))

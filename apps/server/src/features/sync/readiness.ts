@@ -19,10 +19,12 @@ const readinessState = <E>() =>
     Ready: {},
   });
 
+type ReadinessState<E> = ReturnType<typeof readinessState<E>>["Type"];
+
 export class Readiness<E> {
   private generation = 0;
   private readonly State = readinessState<E>();
-  private state: typeof this.State.Type = this.State.cases.Idle.make({});
+  private state: ReadinessState<E> = this.State.cases.Idle.make({});
 
   private readonly runShared: RunShared;
 

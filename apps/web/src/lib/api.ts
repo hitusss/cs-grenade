@@ -11,7 +11,11 @@ export class ApiClient extends Context.Service<ApiClient, HttpApiClient.ForApi<t
 ) {
   static readonly layer = Layer.effect(
     ApiClient,
-    Effect.flatMap(browserOrigin, (baseUrl) => HttpApiClient.make(ServerApi, { baseUrl })),
+    Effect.gen(function* () {
+      const baseUrl = yield* browserOrigin;
+
+      return yield* HttpApiClient.make(ServerApi, { baseUrl });
+    }),
   );
 }
 

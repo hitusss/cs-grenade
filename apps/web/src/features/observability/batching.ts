@@ -15,14 +15,18 @@ export const makeBrowserBatcher = Effect.fnUntraced(function* (
 
   const drain = Effect.gen(function* () {
     const events = yield* Queue.clear(pending);
-    if (Array.isReadonlyArrayNonEmpty(events)) yield* send(events);
+    if (Array.isReadonlyArrayNonEmpty(events)) {
+      yield* send(events);
+    }
   });
   const flush = () => {
     deliver(drain);
   };
   const delayed = Effect.delay(Effect.sync(flush), "10 seconds");
   const record = (event: BrowserEvent) => {
-    if (Queue.offerUnsafe(pending, event) && Queue.sizeUnsafe(pending) === 1) schedule(delayed);
+    if (Queue.offerUnsafe(pending, event) && Queue.sizeUnsafe(pending) === 1) {
+      schedule(delayed);
+    }
   };
 
   return { record, flush, awaitDelivery: FiberSet.awaitEmpty(deliveries) };

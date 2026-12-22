@@ -22,7 +22,9 @@ const Placement = Schema.TaggedUnion({
   landingSpot: { landingSpot: Schema.UndefinedOr(LandingSpotField) },
   throwPosition: { landingSpot: LandingSpotField },
 });
-type Step = typeof Placement.Type._tag;
+type Placement = typeof Placement.Type;
+type Step = Placement["_tag"];
+
 const steps = ["landingSpot", "throwPosition"] as const;
 
 const stepNames: globalThis.Record<Step, string> = {
@@ -82,7 +84,10 @@ export function PlacementPicker({
 
   const pick = (pickedRadarId: string, point: RadarPoint) => {
     if (step === "landingSpot") {
-      const draft = landingSpot?._tag === "New" ? landingSpot : undefined;
+      const draft =
+        landingSpot !== undefined && LandingSpotField.guards.New(landingSpot)
+          ? landingSpot
+          : undefined;
 
       chooseLandingSpot(
         LandingSpotField.cases.New.make({

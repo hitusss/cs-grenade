@@ -15,6 +15,7 @@ function MapRoute() {
   const { mapId } = Route.useParams();
   const view = Route.useSearch();
   const navigate = Route.useNavigate();
+
   return (
     <MapPage
       key={mapId}

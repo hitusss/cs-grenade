@@ -1,5 +1,5 @@
 import type { HumanReadable, Query } from "@rocicorp/zero";
-import type { SyncSchema } from "../schema.ts";
+import type { SyncSchema, TableName } from "../schema.ts";
 
 import { Array, Option, Effect, Schema } from "effect";
 
@@ -13,7 +13,7 @@ import { accessForMember, memberRankOf } from "./access.ts";
 import { GrantedRole, roleGrant, StoredRole } from "./stored-role.ts";
 
 export interface QueryRunner {
-  run<TTable extends Extract<keyof SyncSchema["tables"], string>, TReturn>(
+  run<TTable extends TableName, TReturn>(
     query: Query<TTable, SyncSchema, TReturn>,
   ): Promise<HumanReadable<TReturn>>;
 }

@@ -29,6 +29,7 @@ export const attachMedia = Effect.fn(syncOperation("Media.attach"))(function* (
   if (ctx.location === "client") {
     return;
   }
+
   const upload = yield* query("Media.upload", {
     schema: Schema.OptionFromUndefinedOr(Upload),
     run: () => tx.run(zql.media.where("id", mediaId).where("uploadedById", ctx.userID).one()),
@@ -36,12 +37,14 @@ export const attachMedia = Effect.fn(syncOperation("Media.attach"))(function* (
   if (Option.isNone(upload)) {
     return yield* Effect.fail(Rejection.cases.UnavailableUpload.make({ mediaId, expected: kind }));
   }
+
   const media = upload.value;
   if (media.kind !== kind) {
     return yield* Effect.fail(
       Rejection.cases.WrongUploadKind.make({ mediaId, expected: kind, actual: media.kind }),
     );
   }
+
   if (media.attachedAt !== null) {
     return yield* Effect.fail(
       Rejection.cases.UploadAlreadyAttached.make({ mediaId, expected: kind }),
@@ -60,6 +63,7 @@ export const detachMedia = Effect.fn(syncOperation("Media.detach"))(function* (
   if (ctx.location === "client") {
     return;
   }
+
   yield* operation("Media.clearAttachment", () =>
     tx.mutate.media.update({ id: mediaId, attachedAt: null }),
   );
@@ -76,6 +80,7 @@ export const replaceMedia = Effect.fn(syncOperation("Media.replace"))(function* 
   if (current === next) {
     return;
   }
+
   yield* attachMedia(use, { mediaId: next, kind });
   yield* detachMedia(use, current);
 });

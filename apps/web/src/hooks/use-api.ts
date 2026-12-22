@@ -21,8 +21,8 @@ export function useApi<A, E>(
 export function useApi(
   call: (api: ApiClient["Service"]) => Effect.Effect<unknown, unknown>,
   dependencies: ReadonlyArray<unknown>,
-): typeof ApiResult.Type {
-  const [result, setResult] = useState<typeof ApiResult.Type>(() =>
+): ApiResult<unknown, unknown> {
+  const [result, setResult] = useState<ApiResult<unknown, unknown>>(() =>
     ApiResult.cases.Loading.make({}),
   );
   const latestCall = useRef(call);

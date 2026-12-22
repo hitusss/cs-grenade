@@ -10,7 +10,7 @@ import { migrationHashes, migrationsDir } from "./migrations.ts";
 import { postgresUrl } from "./postgres-url.ts";
 import { isLocalRun, isPersistentStage } from "./stage.ts";
 
-/** Fixed when the project is created; changing it means a new project. */
+// Fixed when the project is created; changing it means a new project.
 const neonRegion = "aws-eu-central-1";
 
 const HostedDatabase = Effect.gen(function* () {

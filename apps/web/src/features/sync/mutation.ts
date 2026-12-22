@@ -142,7 +142,9 @@ const checkResult = Effect.fn("Sync.checkResult")(function* (
     if (details.error.type === "zero") {
       return yield* new MutationSyncError({ phase, cause: details.error });
     }
+
     const fields = { reason: decodeRejection(details.error.details), cause: details.error };
+
     return yield* phase === "client"
       ? new MutationClientError(fields)
       : new MutationServerError(fields);

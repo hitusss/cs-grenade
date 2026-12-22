@@ -11,26 +11,33 @@ export const mediaConversion = <E>(error: Schema.Schema<E>) =>
     Interrupted: {},
   });
 
+type MediaConversionPhases<E> = ReturnType<typeof mediaConversion<E>>;
+type MediaConversion<E> = MediaConversionPhases<E>["Type"];
+
 export function useMediaConversion<E>({
   phases,
   convert,
   onChange,
   onConvertingChange,
 }: {
-  phases: ReturnType<typeof mediaConversion<E>>;
+  phases: MediaConversionPhases<E>;
   convert: (file: File, onProgress: (done: number) => void) => Effect.Effect<Uint8Array, E>;
   onChange: (choice: Option.Option<MediaChoice>) => void;
   onConvertingChange: (converting: boolean) => void;
 }) {
   const conversion = useRef<AbortController | null>(null);
-  const [state, setState] = useState<typeof phases.Type>(() => phases.cases.Idle.make({}));
-  const converting = state._tag === "Converting";
+  const [state, setState] = useState<MediaConversion<E>>(() => phases.cases.Idle.make({}));
+  const converting = phases.guards.Converting(state);
 
   useEffect(() => () => conversion.current?.abort(), []);
 
   useEffect(() => {
-    if (!converting) return;
+    if (!converting) {
+      return;
+    }
+
     onConvertingChange(true);
+
     return () => onConvertingChange(false);
   }, [converting, onConvertingChange]);
 
@@ -42,7 +49,9 @@ export function useMediaConversion<E>({
     const exit = await Effect.runPromiseExit(
       Effect.result(
         convert(file, (progress) => {
-          if (!controller.signal.aborted) setState(phases.cases.Converting.make({ progress }));
+          if (!controller.signal.aborted) {
+            setState(phases.cases.Converting.make({ progress }));
+          }
         }),
       ),
       { signal: controller.signal },

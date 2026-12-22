@@ -17,6 +17,7 @@ export const Route = createFileRoute("/invite/$inviteId")({
 function Invite() {
   const { inviteId } = Route.useParams();
   const { error } = Route.useSearch();
+
   return (
     <AcceptInvitePage
       inviteId={inviteId}

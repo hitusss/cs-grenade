@@ -29,6 +29,7 @@ const cacheOptions = {
   timeToLive: (exit: Exit.Exit<unknown, unknown>) =>
     Exit.isSuccess(exit) ? Duration.infinity : Duration.zero,
 };
+
 const imageSizes = Effect.runSync(Cache.makeWith(measureImage, cacheOptions));
 
 export const cachedImageSize = (url: string) => Effect.runSync(Cache.getSuccess(imageSizes, url));

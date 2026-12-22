@@ -28,12 +28,14 @@ vi.mock("@rocicorp/zero/react", () => ({
   ],
   useZero: () => ({ mutate: vi.fn() }),
 }));
+
 vi.mock("@/features/access/access-provider", () => ({
   useAccess: () => resolveAccess({ userID: "viewer", ownerID: Option.some("owner"), roles: [] }),
 }));
 
 const container = document.body.appendChild(document.createElement("div"));
 let root = createRoot(container);
+
 afterEach(() => {
   root.unmount();
   root = createRoot(container);

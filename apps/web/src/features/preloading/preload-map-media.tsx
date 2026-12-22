@@ -14,15 +14,23 @@ export function PreloadMapMedia() {
   const [maps] = useQuery(queries.maps.list());
 
   useEffect(() => {
-    if (!canReadMaps) return;
+    if (!canReadMaps) {
+      return;
+    }
+
     void preloadMapCanvas();
   }, [canReadMaps]);
 
   useEffect(() => {
-    if (!canReadMaps || savesData()) return;
+    if (!canReadMaps || savesData()) {
+      return;
+    }
+
     for (const map of maps) {
       preloadImage(map.logoMediaId);
-      for (const radar of map.radars) preloadImage(radar.imageMediaId);
+      for (const radar of map.radars) {
+        preloadImage(radar.imageMediaId);
+      }
     }
   }, [maps, canReadMaps]);
 

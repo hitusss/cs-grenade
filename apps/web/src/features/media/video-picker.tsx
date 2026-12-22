@@ -41,7 +41,13 @@ export function VideoPicker({
     onConvertingChange,
   });
 
-  const converting = conversion._tag === "Converting";
+  const converting = phases.guards.Converting(conversion);
+  const failureMessage = phases.match(conversion, {
+    Idle: () => Option.none<string>(),
+    Converting: () => Option.none<string>(),
+    Failed: ({ error }) => Option.some(videoConversionMessage(error)),
+    Interrupted: () => Option.some("Video conversion stopped unexpectedly. Try another file."),
+  });
   const preview = Option.match(videoChoice, {
     onNone: () => <FilmIcon className="size-6 text-neutral-500" />,
     onSome: (video) => <VideoPreview video={video} />,
@@ -76,7 +82,9 @@ export function VideoPicker({
           onChange={(event) => {
             const file = event.target.files?.[0];
             event.target.value = "";
-            if (file !== undefined) void pick(file);
+            if (file !== undefined) {
+              void pick(file);
+            }
           }}
         />
         {converting ? (
@@ -105,11 +113,9 @@ export function VideoPicker({
           ? `MP4, ${formatBytes(pickedVideo.value.bytes.byteLength)}`
           : `One MP4, up to ${formatBytes(mediaKindRules.grenadeLineupVideo.maxBytes)} once converted to H.264 and AAC, at most ${maxVideoHeight}p.`}
       </span>
-      {(conversion._tag === "Failed" || conversion._tag === "Interrupted") && (
+      {Option.isSome(failureMessage) && (
         <p role="alert" className="text-xs text-destructive">
-          {conversion._tag === "Failed"
-            ? videoConversionMessage(conversion.error)
-            : "Video conversion stopped unexpectedly. Try another file."}
+          {failureMessage.value}
         </p>
       )}
     </div>

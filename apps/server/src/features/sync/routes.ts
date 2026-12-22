@@ -9,9 +9,11 @@ import { Auth } from "@/features/auth/auth";
 import { unavailableResponse } from "@/http/unavailable";
 import { syncMutate, syncQuery } from "./handlers.ts";
 
-const QueryServices = Layer.mergeAll(Auth.layer, MemberAccess.layer, ZeroApiKey.layer).pipe(
-  Layer.provide(Database.layer),
+const QueryServices = Layer.provide(
+  Layer.mergeAll(Auth.layer, MemberAccess.layer, ZeroApiKey.layer),
+  Database.layer,
 );
+
 const MutationServices = Layer.provideMerge(
   Layer.merge(Auth.layer, ZeroApiKey.layer),
   Database.layer,

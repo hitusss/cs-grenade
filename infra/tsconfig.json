@@ -12,6 +12,21 @@
           "effect/crypto",
           "effect/FileSystem",
           "effect/Path"
+        ],
+        "overrides": [
+          {
+            "include": ["tests/**/*.ts"],
+            "options": {
+              "allowedUnstableApis": [
+                "effect/http-api",
+                "effect/http",
+                "effect/crypto",
+                "effect/FileSystem",
+                "effect/Path",
+                "@effect/vitest"
+              ]
+            }
+          }
         ]
       }
     ]

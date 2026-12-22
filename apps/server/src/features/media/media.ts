@@ -44,6 +44,7 @@ export const uploadMedia = Effect.fn(operations.upload)(function* (
   if (!Array.some(rules.upload, (permission) => can(access, permission))) {
     return yield* new UploadNotAllowed();
   }
+
   if (bytes.byteLength > rules.maxBytes) {
     return yield* new MediaTooLarge({ maxBytes: rules.maxBytes });
   }
@@ -52,6 +53,7 @@ export const uploadMedia = Effect.fn(operations.upload)(function* (
   if (Option.isNone(contentType)) {
     return yield* new UnrecognizedMediaType({ kind });
   }
+
   if (!Array.contains(rules.types, contentType.value)) {
     return yield* new MediaTypeNotAllowed({ kind, contentType: contentType.value });
   }

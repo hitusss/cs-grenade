@@ -41,6 +41,7 @@ const ZeroCacheFailure = Schema.TaggedUnion({
   IdleTimeoutFailed: { cause: Schema.Defect() },
   ProbeFailed: { cause: Schema.Defect() },
 });
+type ZeroCacheFailure = typeof ZeroCacheFailure.Type;
 
 export class ZeroCacheError extends Schema.TaggedError<
   ZeroCacheError,
@@ -56,13 +57,16 @@ const containerSettings = Schema.Struct({
   ZERO_QUERY_URL: Schema.URLFromString,
   ZERO_MUTATE_URL: Schema.URLFromString,
 });
+
 const containerKeys = Struct.keys(containerSettings.fields);
 const containerConfig = Config.schema(containerSettings);
+
 export interface ZeroCacheBindings
   extends TelemetryBindings, globalThis.Record<(typeof containerKeys)[number], string> {}
 
 const starts = Metric.counter(zeroCache.metrics.starts, { incremental: true });
 const { operations, messages } = zeroCache;
+
 const failureMessages = {
   ContainerMissing:
     "Sync connection failed because zero-cache has no container. Check the container binding.",
@@ -80,12 +84,13 @@ const failureMessages = {
     "Sync connection failed because the container idle timeout could not be set. Inspect the container logs.",
   ProbeFailed:
     "Sync connection failed because the zero-cache readiness probe failed. Check whether the container is listening on port 4848.",
-} satisfies globalThis.Record<ZeroCacheError["reason"]["_tag"], string>;
+} satisfies globalThis.Record<ZeroCacheFailure["_tag"], string>;
+
 const telemetry = workerTelemetry("zero-cache", {
-  operations: Object.values(operations),
-  messages: Object.values(messages),
-  fields: Object.values(zeroCache.fields),
-  metrics: Object.values(zeroCache.metrics),
+  operations: Record.values(operations),
+  messages: Record.values(messages),
+  fields: Record.values(zeroCache.fields),
+  metrics: Record.values(zeroCache.metrics),
   failureMessages,
   errors: {
     ...Record.map(failureMessages, () => "sync" as const),
@@ -169,6 +174,7 @@ export class ZeroCacheProxy {
           reason: ZeroCacheFailure.cases.ContainerMissing.make({}),
         });
       }
+
       yield* this.ensureRunning(container);
       yield* this.readiness.wait(
         Effect.suspend(() =>
@@ -176,6 +182,7 @@ export class ZeroCacheProxy {
         ).pipe(Effect.andThen(waitUntilListening(container)), deadline),
       );
       const port = yield* getPort(container);
+
       return yield* Effect.tryPromise({
         try: () => port.fetch(request.url.replace(/^https:/, "http:"), request),
         catch: (cause) =>
@@ -192,6 +199,7 @@ export class ZeroCacheProxy {
       if (Option.isSome(this.startup)) {
         return yield* Deferred.await(this.startup.value);
       }
+
       if (running) {
         return;
       }
@@ -219,6 +227,7 @@ export class ZeroCacheProxy {
           Effect.asVoid,
         ),
       );
+
       return yield* Deferred.await(pending);
     },
   );
@@ -230,6 +239,7 @@ export class ZeroCacheProxy {
       if (running) {
         return;
       }
+
       const config = yield* containerConfig;
       yield* Effect.logInfo(messages.starting);
       yield* Effect.try({
@@ -281,7 +291,7 @@ export class ZeroCacheProxy {
   );
 }
 
-/** The container counts as running before zero-cache opens its port. */
+// The container counts as running before zero-cache opens its port.
 const waitUntilListening = Effect.fn(operations.probe)(function* (container: CacheContainer) {
   const port = yield* getPort(container);
   yield* Effect.tryPromise({

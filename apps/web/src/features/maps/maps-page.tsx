@@ -57,7 +57,8 @@ export function MapsPage() {
             onSave={(map) =>
               Effect.gen(function* () {
                 const random = yield* SecureRandom.SecureRandom;
-                const id = MapId.make(yield* random.uuidV4());
+                const uuid = yield* random.uuidV4();
+                const id = MapId.make(uuid);
                 yield* mutateConfirmed(mutators.maps.create({ id, ...map }));
                 void navigate({ to: "/maps/$mapId", params: { mapId: id } });
               }).pipe(Effect.provide(SecureRandom.layerWebCrypto))

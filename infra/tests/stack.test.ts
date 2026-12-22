@@ -19,6 +19,7 @@ vi.mock(import("../src/observability.ts"), async (load) => {
 });
 
 const axiom = await localAxiom();
+
 onFinish(() => {
   axiom.close();
 });
@@ -57,10 +58,10 @@ class MissingWebUrl extends Data.TaggedError("MissingWebUrl")<{ stage: string }>
 
 const failureKind = (cause: unknown) => (cause instanceof Error ? cause.name : "unknown error");
 
-class StackRequestFailed extends Data.TaggedError("StackRequestFailed")<{
-  path: string;
-  cause: unknown;
-}> {
+class StackRequestFailed extends Schema.TaggedError<
+  StackRequestFailed,
+  { readonly brand: unique symbol }
+>()("StackRequestFailed", { path: Schema.String, cause: Schema.Defect() }) {
   override get message() {
     return `The test HTTP request to ${this.path} failed before a response arrived (${failureKind(this.cause)}). Check the Worker logs for this path.`;
   }
@@ -74,7 +75,10 @@ class WebSocketConnectionFailed extends Data.TaggedError("WebSocketConnectionFai
   }
 }
 
-class SetupStatusReadFailed extends Data.TaggedError("SetupStatusReadFailed")<{ cause: unknown }> {
+class SetupStatusReadFailed extends Schema.TaggedError<
+  SetupStatusReadFailed,
+  { readonly brand: unique symbol }
+>()("SetupStatusReadFailed", { cause: Schema.Defect() }) {
   override get message() {
     return `The Setup status check failed while reading the response body (${failureKind(this.cause)}). Inspect the /api/setup response body.`;
   }
@@ -120,6 +124,7 @@ const openWebSocket = (url: string) =>
     socket.addEventListener("error", () =>
       resume(Effect.fail(new WebSocketConnectionFailed({ path: new URL(url).pathname }))),
     );
+
     return Effect.sync(() => socket.close());
   });
 

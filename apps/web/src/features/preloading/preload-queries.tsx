@@ -17,13 +17,19 @@ export function PreloadQueries() {
   const canPreloadTactics = grenadeLineupsSettled && can(access, "tactic.read");
 
   useEffect(() => {
-    if (!canPreloadGrenadeLineups) return;
+    if (!canPreloadGrenadeLineups) {
+      return;
+    }
+
     let active = true;
     const settle = () => {
-      if (active) setGrenadeLineupsSettled(true);
+      if (active) {
+        setGrenadeLineupsSettled(true);
+      }
     };
     const { cleanup, complete } = zero.preload(queries.grenadeLineups.list({}));
     void complete.then(settle, settle);
+
     return () => {
       active = false;
       setGrenadeLineupsSettled(false);
@@ -32,7 +38,10 @@ export function PreloadQueries() {
   }, [zero, canPreloadGrenadeLineups]);
 
   useEffect(() => {
-    if (!canPreloadTactics) return;
+    if (!canPreloadTactics) {
+      return;
+    }
+
     return zero.preload(queries.tactics.list({})).cleanup;
   }, [zero, canPreloadTactics]);
 

@@ -26,7 +26,7 @@ const nuke = {
 
 const zero = vi.hoisted(() => {
   let map: unknown;
-  const listeners = new Set<() => void>();
+  const listeners = new globalThis.Set<() => void>();
 
   return {
     get map() {
@@ -34,7 +34,9 @@ const zero = vi.hoisted(() => {
     },
     set map(next: unknown) {
       map = next;
-      listeners.forEach((listener) => listener());
+      for (const listener of listeners) {
+        listener();
+      }
     },
     subscribe: (listener: () => void) => {
       listeners.add(listener);
@@ -47,6 +49,7 @@ const zero = vi.hoisted(() => {
     complete: true,
   };
 });
+
 const navigate = vi.hoisted(() => vi.fn());
 
 vi.mock("@rocicorp/zero/react", () => ({
@@ -78,10 +81,12 @@ vi.mock("@rocicorp/zero/react", () => ({
     },
   }),
 }));
+
 vi.mock(import("@tanstack/react-router"), async (importOriginal) => ({
   ...(await importOriginal()),
   useNavigate: () => navigate,
 }));
+
 vi.mock("@/features/access/access-provider", () => ({
   useAccess: () =>
     resolveAccess({
@@ -90,12 +95,14 @@ vi.mock("@/features/access/access-provider", () => ({
       roles: [],
     }),
 }));
+
 vi.mock("@/features/maps/map-view", () => ({
   MapView: () => <div className="aspect-square">Radar</div>,
 }));
 
 const container = document.body.appendChild(document.createElement("div"));
 const root = createRoot(container);
+
 afterEach(() => {
   root.render(null);
   navigate.mockReset();
@@ -215,7 +222,9 @@ test("unrelated Map renders do not rescan the active Map's Grenade Lineups", () 
     render("t");
     expect(reads).toBeGreaterThanOrEqual(1000);
     reads = 0;
-    for (let i = 0; i < 10; i++) render("t");
+    for (let i = 0; i < 10; i++) {
+      render("t");
+    }
     expect(reads).toBe(0);
     render("ct");
     expect(reads).toBeGreaterThanOrEqual(1000);

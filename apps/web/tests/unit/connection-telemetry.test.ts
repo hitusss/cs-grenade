@@ -1,3 +1,4 @@
+import { Array } from "effect";
 import { expect, test, vi } from "vite-plus/test";
 
 import { connectionReporter } from "@/features/sync/connection-telemetry";
@@ -36,7 +37,7 @@ test("an already connected client and an out-of-range outage do not report misle
   report("connected", 3_600_002);
   report("connecting", 3_600_003);
   report("closed", 3_600_005);
-  expect(record.mock.calls.flat().map((event) => event.type)).toEqual(
-    globalThis.Array(5).fill("connection"),
+  expect(Array.map(record.mock.calls, ([event]) => event.type)).toEqual(
+    Array.replicate("connection", 5),
   );
 });

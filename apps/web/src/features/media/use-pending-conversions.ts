@@ -6,5 +6,6 @@ export function usePendingConversions() {
     (converting: boolean) => setPendingConversions((count) => count + (converting ? 1 : -1)),
     [],
   );
+
   return { pendingConversions, onConvertingChange };
 }

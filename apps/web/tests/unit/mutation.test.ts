@@ -77,8 +77,8 @@ for (const phase of ["client", "server"] as const) {
       assert.strictEqual(
         mutationErrorMessage(failure),
         phase === "client"
-          ? "Local sync stopped before confirming your changes. Check whether your changes were saved."
-          : "Server sync stopped before confirming your changes. Check whether your changes were saved.",
+          ? "This device could not confirm your changes. Check whether your changes were saved."
+          : "The server could not confirm your changes. Check whether your changes were saved.",
       );
     }),
   );

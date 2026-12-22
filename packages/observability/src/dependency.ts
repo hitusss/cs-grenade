@@ -4,6 +4,7 @@ import { observeExit, outcomeField, outcomeOf } from "./outcome.ts";
 
 export const operationField = "operation";
 export const durationMsField = "duration_ms";
+
 export const slowDependency =
   "Slow dependency operation. Check the dependency trace for the reported operation.";
 
@@ -56,7 +57,9 @@ export const observeDependency =
           elapsedMs / 1000,
         );
 
-        if (elapsedMs < slowThresholdMs) return;
+        if (elapsedMs < slowThresholdMs) {
+          return;
+        }
 
         yield* Effect.annotateLogs(Effect.logWarning(slowDependency), {
           ...attributes,

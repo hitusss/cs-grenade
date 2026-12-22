@@ -30,8 +30,11 @@ export class Database extends Context.Service<Database, NodePgDatabase<typeof re
           });
           // Idle socket failures otherwise emit an unhandled EventEmitter error.
           pool.on("error", () => {
-            if (!pool.ending) runFork(Effect.logError(databaseMessages.idleConnectionLost));
+            if (!pool.ending) {
+              runFork(Effect.logError(databaseMessages.idleConnectionLost));
+            }
           });
+
           return pool;
         }),
         (pool) =>

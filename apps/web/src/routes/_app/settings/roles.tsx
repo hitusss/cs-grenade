@@ -15,6 +15,7 @@ export const Route = createFileRoute("/_app/settings/roles")({
 function Roles() {
   const { role } = Route.useSearch();
   const navigate = Route.useNavigate();
+
   return (
     <RolesPage
       selectedId={role}

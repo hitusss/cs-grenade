@@ -14,7 +14,7 @@ export const radarSpaceOf = (image: { readonly width: number; readonly height: n
   height: (sharedRadarWidth * image.height) / image.width,
 });
 
-/** Leaflet's simple CRS grows `lat` upwards, so the image's top edge is at `lat = height`. */
+// Leaflet's simple CRS grows `lat` upwards, so the image's top edge is at `lat = height`.
 export const boundsOf = (space: RadarSpace): [[number, number], [number, number]] => [
   [0, 0],
   [space.height, space.width],
@@ -31,5 +31,6 @@ export const radarPointOf = (
 ): Option.Option<RadarPoint> => {
   const x = latLng.lng / space.width;
   const y = 1 - latLng.lat / space.height;
+
   return x < 0 || x > 1 || y < 0 || y > 1 ? Option.none() : Option.some({ x, y });
 };

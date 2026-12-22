@@ -1,4 +1,4 @@
-import type { Admission } from "@cs-grenade/contracts";
+import type { Admission } from "@cs-grenade/contracts/auth";
 
 import { DiscordSignInButton } from "./discord-sign-in-button";
 import { useDiscordSignIn } from "./use-discord-sign-in";

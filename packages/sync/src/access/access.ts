@@ -2,6 +2,8 @@ import { Array, Option, Schema, pipe } from "effect";
 
 import { Permission, permissions, everyoneRoleId } from "@cs-grenade/contracts/access";
 
+import { MemberRemovalBlock, RoleChangeBlock, RoleGrantBlock } from "../members/rejections.ts";
+
 interface RoleRank {
   readonly rank: number;
 }
@@ -54,39 +56,32 @@ const implied: Partial<globalThis.Record<Permission, ReadonlyArray<Permission>>>
   "grenadeLineup.delete": ["grenadeLineup.read"],
 };
 
+const withImplied = (permission: Permission): ReadonlyArray<Permission> => [
+  permission,
+  ...Array.flatMap(implied[permission] ?? [], withImplied),
+];
+
 export const effectivePermissions = (granted: Iterable<Permission>): ReadonlySet<Permission> => {
-  const held = new globalThis.Set<Permission>();
-  const add = (permission: Permission) => {
-    if (held.has(permission)) {
-      return;
-    }
-    held.add(permission);
-    for (const extra of implied[permission] ?? []) add(extra);
-  };
-  for (const permission of granted) {
-    if (permission === "administrator") {
-      return new globalThis.Set(permissions);
-    }
-    add(permission);
-  }
-  return held;
+  const held = Array.fromIterable(granted);
+
+  return new globalThis.Set(
+    Array.contains(held, "administrator") ? permissions : Array.flatMap(held, withImplied),
+  );
 };
 
-export const rankOf = (roles: Iterable<RoleRank>): number => {
-  return Array.reduce(roles, 0, (rank, role) => Math.max(rank, role.rank));
-};
+export const rankOf = (roles: Iterable<RoleRank>): number =>
+  Array.reduce(roles, 0, (rank, role) => Math.max(rank, role.rank));
 
 export const resolveAccess = (input: {
   readonly userID: string;
   readonly ownerID: Option.Option<string>;
   readonly roles: ReadonlyArray<RoleGrant>;
-}): Access => {
-  return accessForMember({
+}): Access =>
+  accessForMember({
     userID: input.userID,
     isOwner: Option.contains(input.ownerID, input.userID),
     roles: input.roles,
   });
-};
 
 export interface MemberRank {
   readonly userID: string;
@@ -116,14 +111,12 @@ export const accessForMember = ({
   readonly userID: string;
   readonly isOwner: boolean;
   readonly roles: ReadonlyArray<RoleGrant>;
-}): Access => {
-  return {
-    ...memberRankOf({ userID, isOwner, roles }),
-    permissions: isOwner
-      ? new globalThis.Set(permissions)
-      : effectivePermissions(Array.flatMap(roles, (role) => role.permissions)),
-  };
-};
+}): Access => ({
+  ...memberRankOf({ userID, isOwner, roles }),
+  permissions: isOwner
+    ? new globalThis.Set(permissions)
+    : effectivePermissions(Array.flatMap(roles, (role) => role.permissions)),
+});
 
 export const can = (access: Access, permission: Permission): boolean =>
   access.permissions.has(permission);
@@ -139,33 +132,45 @@ export const holdsPermissionsOf = (access: Access, role: RolePermissions): boole
 export const roleChangeBlock = (
   access: Access,
   { member, role }: { readonly member: MemberRank; readonly role: RankedRole },
-) => {
-  if (role.id === everyoneRoleId) return { _tag: "EveryoneRole" } as const;
-  if (!outranksRole(access, role)) return { _tag: "RoleTooHigh" } as const;
-  if (member.userID !== access.userID && !outranksMember(access, member)) {
-    return member.isOwner ? ({ _tag: "Owner" } as const) : ({ _tag: "MemberTooHigh" } as const);
+): Option.Option<RoleChangeBlock> => {
+  if (role.id === everyoneRoleId) {
+    return Option.some(RoleChangeBlock.cases.EveryoneRole.make({}));
   }
-  return undefined;
+
+  if (!outranksRole(access, role)) {
+    return Option.some(RoleChangeBlock.cases.RoleTooHigh.make({}));
+  }
+
+  if (member.userID !== access.userID && !outranksMember(access, member)) {
+    return Option.some(
+      member.isOwner
+        ? RoleChangeBlock.cases.Owner.make({})
+        : RoleChangeBlock.cases.MemberTooHigh.make({}),
+    );
+  }
+
+  return Option.none();
 };
 
 export const roleGrantBlock = (
   access: Access,
   assignment: { readonly member: MemberRank; readonly role: RoleGrant },
-) =>
-  roleChangeBlock(access, assignment) ??
-  (holdsPermissionsOf(access, assignment.role)
-    ? undefined
-    : ({ _tag: "MissingPermissions" } as const));
+): Option.Option<RoleGrantBlock> =>
+  Option.orElse(roleChangeBlock(access, assignment), () =>
+    holdsPermissionsOf(access, assignment.role)
+      ? Option.none()
+      : Option.some(RoleGrantBlock.cases.MissingPermissions.make({})),
+  );
 
 export const canTakeRole = (
   access: Access,
   assignment: { readonly member: MemberRank; readonly role: RankedRole },
-): boolean => can(access, "member.update") && roleChangeBlock(access, assignment) === undefined;
+): boolean => can(access, "member.update") && Option.isNone(roleChangeBlock(access, assignment));
 
 export const canGiveRole = (
   access: Access,
   assignment: { readonly member: MemberRank; readonly role: RoleGrant },
-): boolean => can(access, "member.update") && roleGrantBlock(access, assignment) === undefined;
+): boolean => can(access, "member.update") && Option.isNone(roleGrantBlock(access, assignment));
 
 export const canGiveRoleByInvite = (access: Access, role: RoleGrant): boolean =>
   can(access, "member.update") &&
@@ -173,15 +178,27 @@ export const canGiveRoleByInvite = (access: Access, role: RoleGrant): boolean =>
   outranksRole(access, role) &&
   holdsPermissionsOf(access, role);
 
-export const memberRemovalBlock = (access: Access, member: MemberRank) => {
-  if (member.isOwner) return { _tag: "Owner" } as const;
-  if (member.userID === access.userID) return { _tag: "Self" } as const;
-  if (!outranksMember(access, member)) return { _tag: "MemberTooHigh" } as const;
-  return undefined;
+export const memberRemovalBlock = (
+  access: Access,
+  member: MemberRank,
+): Option.Option<MemberRemovalBlock> => {
+  if (member.isOwner) {
+    return Option.some(MemberRemovalBlock.cases.Owner.make({}));
+  }
+
+  if (member.userID === access.userID) {
+    return Option.some(MemberRemovalBlock.cases.Self.make({}));
+  }
+
+  if (!outranksMember(access, member)) {
+    return Option.some(MemberRemovalBlock.cases.MemberTooHigh.make({}));
+  }
+
+  return Option.none();
 };
 
 export const canRemoveMember = (access: Access, member: MemberRank): boolean =>
-  can(access, "member.delete") && memberRemovalBlock(access, member) === undefined;
+  can(access, "member.delete") && Option.isNone(memberRemovalBlock(access, member));
 
 export const canChangePermissions = (
   access: Access,
@@ -196,6 +213,7 @@ export const canChangePermissions = (
     [...previous, ...next],
     (permission) => previous.has(permission) !== next.has(permission),
   );
+
   return Array.every(changed, (permission) => can(access, permission));
 };
 

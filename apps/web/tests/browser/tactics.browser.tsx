@@ -1,4 +1,4 @@
-import { Option } from "effect";
+import { Array, Option, pipe } from "effect";
 import { createRoot } from "react-dom/client";
 import { expect, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
@@ -12,11 +12,12 @@ import { InRouter } from "./in-router";
 import "@/styles.css";
 
 const maps = [{ id: "mirage", name: "Mirage", radars: [] }];
+
 const landingSpots = [
   {
     id: "mid",
     name: "Mid",
-    grenadeLineups: ["Window", "Short"].map((name) => ({
+    grenadeLineups: Array.map(["Window", "Short"], (name) => ({
       id: name.toLowerCase(),
       name: `${name} smoke`,
       grenade: "smoke",
@@ -26,6 +27,7 @@ const landingSpots = [
     })),
   },
 ];
+
 const tactic = {
   id: "first",
   name: "First round",
@@ -35,17 +37,21 @@ const tactic = {
   drawings: [],
   links: [{ grenadeLineupId: "window" }],
 };
+
 vi.mock("@/features/media/preload-media", () => ({
   preloadImage: vi.fn(),
   preloadVideo: vi.fn(),
 }));
+
 vi.mock("@/features/media/save-data", () => ({
   savesData: () => false,
 }));
+
 const mutate = vi.fn(() => ({
   client: Promise.resolve({ type: "success" }),
   server: Promise.resolve({ type: "success" }),
 }));
+
 vi.mock("@rocicorp/zero/react", () => ({
   useZero: () => ({ mutate }),
   useQuery: (request: false | { query: { queryName: string } }) => {
@@ -61,12 +67,21 @@ vi.mock("@rocicorp/zero/react", () => ({
     return [results[request.query.queryName] ?? landingSpots, { type: "complete" }];
   },
 }));
+
 vi.mock("@/features/access/access-provider", () => ({
   useAccess: () => resolveAccess({ userID: "owner", ownerID: Option.some("owner"), roles: [] }),
 }));
+
 vi.mock("@/features/tactics/tactic-board", () => ({
   TacticBoard: ({ landingSpots }: { landingSpots: { name: string }[] }) => (
-    <div>Radar: {landingSpots.map((item) => item.name).join(", ")}</div>
+    <div>
+      Radar:{" "}
+      {pipe(
+        landingSpots,
+        Array.map((item) => item.name),
+        Array.join(", "),
+      )}
+    </div>
   ),
 }));
 

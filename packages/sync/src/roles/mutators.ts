@@ -42,18 +42,21 @@ export const roleMutators = {
       if (ctx.location === "server" && !can(ctx.access, "role.create")) {
         return yield* Effect.fail(Rejection.cases.CannotCreateRole.make({ roleId: args.id }));
       }
+
       yield* rejectExistingId(tx, {
         lookup: zql.role.where("id", args.id).one(),
         onConflict: Rejection.cases.DuplicateRole.make({ roleId: args.id }),
       });
-      const now = yield* Clock.currentTimeMillis;
+
+      const nextUpdatedAt = yield* Clock.currentTimeMillis;
       const roles = yield* query("Roles.aboveEveryone", {
         schema: Schema.Array(StoredRole),
         run: () => tx.run(rolesAboveEveryone),
       });
+
       for (const role of roles) {
         yield* operation("Roles.raiseRank", () =>
-          tx.mutate.role.update({ id: role.id, rank: role.rank + 1, updatedAt: now }),
+          tx.mutate.role.update({ id: role.id, rank: role.rank + 1, updatedAt: nextUpdatedAt }),
         );
       }
       yield* operation("Roles.insert", () =>
@@ -73,6 +76,7 @@ export const roleMutators = {
       if (ctx.location === "server" && !can(ctx.access, "role.update")) {
         return yield* Effect.fail(Rejection.cases.CannotEditRole.make({ roleId: args.id }));
       }
+
       const storedRole = yield* query("Roles.grants", {
         schema: Schema.OptionFromUndefinedOr(GrantedRole),
         run: () => tx.run(zql.role.where("id", args.id).related("rolePermissions").one()),
@@ -80,12 +84,14 @@ export const roleMutators = {
       if (Option.isNone(storedRole)) {
         return yield* Effect.fail(Rejection.cases.MissingRole.make({ roleId: args.id }));
       }
+
       const role = storedRole.value;
       const before = roleGrant(role).permissions;
       if (ctx.location === "server") {
         if (!canEditRole(ctx.access, role)) {
           return yield* Effect.fail(Rejection.cases.RoleTooHighToEdit.make({ roleId: args.id }));
         }
+
         if (
           args.permissions !== undefined &&
           !canChangePermissions(ctx.access, { before, after: args.permissions })
@@ -98,6 +104,7 @@ export const roleMutators = {
       if (role.id === everyoneRoleId && (args.name !== undefined || args.color !== undefined)) {
         return yield* Effect.fail(Rejection.cases.CannotRenameEveryone.make({}));
       }
+
       if (args.name !== undefined || args.color !== undefined) {
         const nextUpdatedAt = yield* Clock.currentTimeMillis;
         yield* operation("Roles.updateDetails", () =>
@@ -135,9 +142,11 @@ export const roleMutators = {
       if (ctx.location === "server" && !can(ctx.access, "role.delete")) {
         return yield* Effect.fail(Rejection.cases.CannotDeleteRole.make({ roleId: args.id }));
       }
+
       if (args.id === everyoneRoleId) {
         return yield* Effect.fail(Rejection.cases.CannotDeleteEveryone.make({}));
       }
+
       const storedRole = yield* query("Roles.lookup", {
         schema: Schema.OptionFromUndefinedOr(StoredRole),
         run: () => tx.run(zql.role.where("id", args.id).one()),
@@ -145,10 +154,12 @@ export const roleMutators = {
       if (Option.isNone(storedRole)) {
         return;
       }
+
       const role = storedRole.value;
       if (ctx.location === "server" && !canDeleteRole(ctx.access, role)) {
         return yield* Effect.fail(Rejection.cases.RoleTooHighToDelete.make({ roleId: args.id }));
       }
+
       yield* operation("Roles.deleteRow", () => tx.mutate.role.delete({ id: role.id }));
     },
   }),
@@ -159,6 +170,7 @@ export const roleMutators = {
       if (ctx.location === "server" && !can(ctx.access, "role.update")) {
         return yield* Effect.fail(Rejection.cases.CannotReorderRoles.make({}));
       }
+
       const current = yield* query("Roles.aboveEveryone", {
         schema: Schema.Array(StoredRole),
         run: () => tx.run(rolesAboveEveryone),
@@ -176,12 +188,13 @@ export const roleMutators = {
       const ranks = new globalThis.Map<RoleId, number>(
         Array.map(current, (role) => [role.id, role.rank]),
       );
-      const now = yield* Clock.currentTimeMillis;
+      const nextUpdatedAt = yield* Clock.currentTimeMillis;
+
       for (const role of ordered) {
         const previousRank = Option.fromUndefinedOr(ranks.get(role.id));
         if (Option.isSome(previousRank) && previousRank.value !== role.rank) {
           yield* operation("Roles.updateRank", () =>
-            tx.mutate.role.update({ ...role, updatedAt: now }),
+            tx.mutate.role.update({ ...role, updatedAt: nextUpdatedAt }),
           );
         }
       }

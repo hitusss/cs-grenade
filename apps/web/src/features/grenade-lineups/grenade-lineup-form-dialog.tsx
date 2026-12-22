@@ -136,7 +136,9 @@ function GrenadeLineupForm({
       className="flex min-h-0 flex-1 flex-col"
       onSubmit={(event) => {
         event.preventDefault();
-        if (canSave) void form.handleSubmit();
+        if (canSave) {
+          void form.handleSubmit();
+        }
       }}
     >
       <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pb-4">
@@ -150,6 +152,7 @@ function GrenadeLineupForm({
                     const invalid =
                       invalidOf(landingSpotField.state.meta) || invalidOf(throwField.state.meta);
                     const landingSpot = Option.getOrUndefined(landingSpotField.state.value);
+
                     return (
                       <>
                         <PlacementPicker
@@ -342,6 +345,7 @@ function GrenadeLineupForm({
           {(mediaField) => {
             const invalid = invalidOf(mediaField.state.meta);
             const { images, video } = mediaField.state.value;
+
             return (
               <FieldSet>
                 <FieldLegend>Images and video</FieldLegend>
@@ -381,7 +385,7 @@ function GrenadeLineupForm({
                               field.removeValue(index);
                               mediaField.handleBlur();
                             }}
-                            onMove={(from, to) => field.moveValue(from, to)}
+                            onMove={({ from, to }) => field.moveValue(from, to)}
                           />
                           {invalidOf(field.state.meta) && (
                             <FieldError errors={field.state.meta.errors} />

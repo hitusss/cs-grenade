@@ -4,7 +4,7 @@ import { Headers, HttpTraceContext } from "effect/http";
 import { observeExit } from "./outcome.ts";
 import { requestDuration, requestFields, slowRequest, type WorkerTelemetry } from "./policy.ts";
 
-const methods = new Set([
+const methods = new globalThis.Set([
   "GET",
   "POST",
   "HEAD",
@@ -84,7 +84,9 @@ const recordRequest = Effect.fnUntraced(function* (
   };
   yield* Effect.annotateCurrentSpan(details);
 
-  if (route === "/api/*" && Exit.isSuccess(exit)) return;
+  if (route === "/api/*" && Exit.isSuccess(exit)) {
+    return;
+  }
 
   if (status >= 500 || elapsed >= 2000) {
     const log =

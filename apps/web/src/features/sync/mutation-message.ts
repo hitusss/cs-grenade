@@ -9,12 +9,13 @@ import { submitFailed } from "@/lib/submit-status";
 export const mutationErrorMessage = (failure: MutationError): string =>
   Match.valueTags(failure, {
     MutationSubmissionError: () =>
-      "An unexpected error in the sync client interrupted submission. Check whether your changes were saved.",
+      "An unexpected error interrupted sending your changes. Check whether your changes were saved.",
     MutationDefect: () =>
       "An unexpected error interrupted saving. Check whether your changes were saved.",
     MutationClientError: ({ reason }) =>
       Option.match(reason, {
-        onNone: () => "The local sync client rejected the changes. Check the data and try again.",
+        onNone: () =>
+          "Your changes could not be applied on this device. Check the data and try again.",
         onSome: rejectionMessage,
       }),
     MutationServerError: ({ reason }) =>
@@ -25,12 +26,12 @@ export const mutationErrorMessage = (failure: MutationError): string =>
       }),
     MutationSyncError: ({ phase }) =>
       phase === "client"
-        ? "An internal sync error interrupted local processing. Check whether your changes were saved."
-        : "An internal sync error interrupted server processing. Check whether your changes were saved.",
+        ? "An unexpected error interrupted saving on this device. Check whether your changes were saved."
+        : "An unexpected error interrupted saving on the server. Check whether your changes were saved.",
     MutationTransportError: ({ phase }) =>
       phase === "client"
-        ? "Local sync stopped before confirming your changes. Check whether your changes were saved."
-        : "Server sync stopped before confirming your changes. Check whether your changes were saved.",
+        ? "This device could not confirm your changes. Check whether your changes were saved."
+        : "The server could not confirm your changes. Check whether your changes were saved.",
   });
 
 const mutationFailed = (failure: MutationError) =>

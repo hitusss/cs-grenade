@@ -17,8 +17,10 @@ function ConnectionTelemetry() {
     const report = ({ name }: typeof state.current) =>
       observe(name, Effect.runSync(Clock.currentTimeMillis));
     report(state.current);
+
     return state.subscribe(report);
   }, [zero]);
+
   return null;
 }
 

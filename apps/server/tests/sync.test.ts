@@ -87,7 +87,7 @@ describe("Zero query endpoint", () => {
 
   it.effect("counts a malformed batch separately from individual operations", () =>
     Effect.gen(function* () {
-      const registry: Metric.MetricRegistry = new Map();
+      const registry: Metric.MetricRegistry = new globalThis.Map();
       yield* respond(syncQuery, {
         request: syncRequest("query", { body: ["transform", null] }),
         userID: Option.some("user-1"),
@@ -115,7 +115,7 @@ describe("Zero query endpoint", () => {
 
   it.effect("answers for the signed-in user and reports unknown queries per query", () =>
     Effect.gen(function* () {
-      const registry: Metric.MetricRegistry = new Map();
+      const registry: Metric.MetricRegistry = new globalThis.Map();
       const response = yield* respond(syncQuery, {
         request: queryRequest([{ id: "q1", name: "lineups.all" }]),
         userID: Option.some("user-1"),

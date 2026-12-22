@@ -31,6 +31,7 @@ function markerActions({
   if (disabled) {
     return { onSelect: undefined, renderChoices: undefined };
   }
+
   const many = grenadeLineups !== undefined && grenadeLineups.length > 1;
   const first = grenadeLineups?.[0];
   const openFirst = first && onOpenGrenadeLineup ? () => onOpenGrenadeLineup(first.id) : undefined;
@@ -92,6 +93,7 @@ export function LandingSpotMarker(
     grenadeLineups,
   } = props;
   const actions = markerActions(props);
+
   return (
     <MapMarker
       point={point}
@@ -117,6 +119,7 @@ export function ThrowPositionMarker(props: MarkerProps) {
   const { point, label, selected = false, grenadeLineups } = props;
   const actions = markerActions(props);
   const count = grenadeLineups?.length ?? 0;
+
   return (
     <MapMarker
       point={point}

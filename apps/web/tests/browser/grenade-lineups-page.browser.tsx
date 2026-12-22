@@ -13,14 +13,17 @@ import { InRouter } from "./in-router";
 import "@/styles.css";
 
 const mediaId = "00000000-0000-4000-8000-000000000001";
+
 const mapNamed = (name: string) => ({
   id: name.toLowerCase(),
   name,
   logoMediaId: mediaId,
   radars: [{ id: `${name}-main`, name: `${name} Main`, imageMediaId: mediaId }],
 });
+
 const mirage = mapNamed("Mirage");
 const inferno = mapNamed("Inferno");
+
 const grenadeLineupOn = (map: typeof mirage, name: string) => ({
   id: name,
   name,
@@ -61,6 +64,7 @@ vi.mock("@rocicorp/zero/react", () => ({
     return [results[request.query.queryName], { type: "complete" }];
   },
 }));
+
 vi.mock("@/features/access/access-provider", () => ({
   useAccess: () =>
     resolveAccess({
@@ -72,6 +76,7 @@ vi.mock("@/features/access/access-provider", () => ({
 
 const container = document.body.appendChild(document.createElement("div"));
 let root = createRoot(container);
+
 afterEach(() => {
   root.unmount();
   root = createRoot(container);
@@ -115,7 +120,7 @@ test("adds a Grenade Lineup on the chosen Map", async () => {
   await expect
     .element(page.getByRole("dialog").getByRole("heading", { name: "Add Grenade Lineup" }))
     .toBeVisible();
-  expect(new Set(shown.landingSpotsOf)).toEqual(new Set(["mirage"]));
+  expect(new globalThis.Set(shown.landingSpotsOf)).toEqual(new globalThis.Set(["mirage"]));
 });
 
 test("asks for a Map before a Grenade Lineup can be added", async () => {

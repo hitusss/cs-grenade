@@ -1,5 +1,5 @@
 import start from "@tanstack/react-start/server-entry";
-import { Effect, Schema } from "effect";
+import { Effect, Record, Schema } from "effect";
 
 import { browserTelemetryPath } from "@cs-grenade/contracts/observability";
 import { runRequest, traceparent, workerTelemetry, type Lifetime } from "@cs-grenade/observability";
@@ -28,7 +28,7 @@ class ServerUnreachable extends Schema.TaggedError<
 >()("ServerUnreachable", { cause: Schema.Defect() }) {}
 
 const telemetry = workerTelemetry("web", {
-  operations: Object.values(operations),
+  operations: Record.values(operations),
   errors: {
     [RenderFailed.identifier]: "rendering",
     [ServerUnreachable.identifier]: "upstream",

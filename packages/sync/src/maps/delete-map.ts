@@ -53,14 +53,15 @@ export const deleteMapOnServer = Effect.fn(syncOperation("Maps.deleteOnServer"))
   if (!can(access, "map.delete")) {
     return yield* Effect.fail(Rejection.cases.CannotDeleteMap.make({ mapId: id }));
   }
+
   if (tx.location !== "server") {
     return yield* Effect.fail(Rejection.cases.ServerTransactionRequired.make({ mapId: id }));
   }
-  const canDeleteOwn = canChangeGrenadeLineup(
-    access,
-    { createdById: access.userID },
-    "grenadeLineup.delete",
-  );
+
+  const canDeleteOwn = canChangeGrenadeLineup(access, {
+    grenadeLineup: { createdById: access.userID },
+    permission: "grenadeLineup.delete",
+  });
   const blocked = yield* query("Maps.deleteBulk", {
     schema: Schema.Array(
       Schema.Struct({
@@ -83,6 +84,7 @@ export const deleteMapOnServer = Effect.fn(syncOperation("Maps.deleteOnServer"))
   if (Option.isSome(block)) {
     const { name, reason } = block.value;
     const conflict = { mapId: id, name };
+
     return yield* Effect.fail(
       reason === "tactics"
         ? Rejection.cases.MapHasProtectedTactics.make(conflict)

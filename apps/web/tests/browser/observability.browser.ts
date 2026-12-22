@@ -47,8 +47,9 @@ it.effect(
         const image = new File(["private-canary"], "private-canary.jpg");
         yield* Effect.flip(convertToWebp(image, "radar"));
 
-        for (let i = 0; i < 20; i++)
+        for (let i = 0; i < 20; i++) {
           recordBrowserEvent(BrowserEvent.cases.connection.make({ state: "connected" }));
+        }
         window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
         assert.lengthOf(send.mock.calls, 1);
         const [url, options] = send.mock.calls[0]!;

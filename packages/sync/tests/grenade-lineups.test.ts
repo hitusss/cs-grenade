@@ -11,10 +11,12 @@ import { LandingSpotId, LandingSpotChoice } from "@cs-grenade/contracts/grenade-
 import { RadarId } from "@cs-grenade/contracts/maps";
 
 import { loadAccess } from "../src/access/load.ts";
+import { RadarUse } from "../src/maps/rejections.ts";
 import { mutators } from "../src/mutators.ts";
 import { queries } from "../src/queries.ts";
 import { Rejection } from "../src/rejection.ts";
 import { zql as builder } from "../src/schema.ts";
+import { TacticLineupConflict } from "../src/tactics/rejections.ts";
 import { TransactionAborted, makeZero } from "./zero.ts";
 
 const { client, zql, runTransaction, mutateAs, rejectionOf, upload, attached } = makeZero();
@@ -162,7 +164,7 @@ it.effect("Tactics persist drawings only for their Map and respect permissions",
       Rejection.cases.InvalidTacticLineups.make({
         mapId: "mirage",
         tacticId: "round",
-        conflict: { _tag: "UnavailableOnMap", grenadeLineupId: "pinned" },
+        conflict: TacticLineupConflict.cases.UnavailableOnMap.make({ grenadeLineupId: "pinned" }),
       }),
     );
     const repeated = yield* rejectionOf(
@@ -174,7 +176,7 @@ it.effect("Tactics persist drawings only for their Map and respect permissions",
       Rejection.cases.InvalidTacticLineups.make({
         mapId: "mirage",
         tacticId: "round",
-        conflict: { _tag: "Repeated", grenadeLineupId: "pinned" },
+        conflict: TacticLineupConflict.cases.Repeated.make({ grenadeLineupId: "pinned" }),
       }),
     );
 
@@ -702,7 +704,7 @@ describe("Grenade Lineups", () => {
             mapId: "mirage",
             radarId: "mirage-main",
             name: "Main",
-            use: { _tag: "LandingSpot" },
+            use: RadarUse.cases.LandingSpot.make({}),
           }),
         );
 
@@ -719,7 +721,7 @@ describe("Grenade Lineups", () => {
             mapId: "mirage",
             radarId: "mirage-roof",
             name: "Roof",
-            use: { _tag: "ThrowPosition" },
+            use: RadarUse.cases.ThrowPosition.make({}),
           }),
         );
 
@@ -732,7 +734,8 @@ describe("Grenade Lineups", () => {
           Rejection.cases.MapHasProtectedLineups.make({ mapId: "mirage", name: "Mirage" }),
         );
 
-        const image = (yield* Effect.promise(() => grenadeLineupById("b")))!.images[0]!.mediaId;
+        const storedLineup = yield* Effect.promise(() => grenadeLineupById("b"));
+        const image = storedLineup!.images[0]!.mediaId;
         yield* mutateAs("owner", mutators.maps.delete({ id: "mirage" }));
         const remainingSpots = yield* Effect.promise(() => zql.run(builder.landingSpot));
         assert.deepEqual(remainingSpots, []);
@@ -788,7 +791,7 @@ describe("a Grenade Lineup thrown from another Radar than its Landing Spot's", (
           mapId: "nuke",
           radarId: "nuke-upper",
           name: "Upper",
-          use: { _tag: "ThrowPosition" },
+          use: RadarUse.cases.ThrowPosition.make({}),
         }),
       );
 
@@ -918,6 +921,7 @@ describe("viewing Grenade Lineups", () => {
         const userID = UserId.make(id);
         const access = yield* loadAccess(zql, userID);
         const ctx = { location: "server", userID, access } as const;
+
         return yield* Effect.promise(() =>
           zql.run(queries.grenadeLineups.byId.fn({ args: { id: "visible" }, ctx })),
         );
@@ -956,6 +960,7 @@ describe("viewing Grenade Lineups", () => {
           assert.deepEqual(counts, []);
           assert.deepEqual(onMap, []);
         }
+
         return onMap;
       });
       const hiddenLineup = yield* serverQueryAs("player");
@@ -1035,6 +1040,7 @@ describe("a Member Profile", () => {
         );
         const byOtherAs = Effect.fnUntraced(function* (viewer: string) {
           const ctx = yield* serverContextOf(viewer);
+
           return yield* Effect.promise(() =>
             zql.run(
               queries.grenadeLineups.list.fn({
@@ -1088,11 +1094,15 @@ describe("a Member Profile", () => {
         const listed = yield* Effect.promise(() =>
           zql.run(queries.grenadeLineups.list.fn({ args: {}, ctx })),
         );
+
         return Array.map(listed, (grenadeLineup) => grenadeLineup.id);
       });
 
-      assert.includeMembers(yield* listedAs("viewer"), ["by-owner", "by-other"]);
-      assert.deepEqual(yield* listedAs("player"), []);
+      const listedAsViewer = yield* listedAs("viewer");
+      assert.includeMembers(listedAsViewer, ["by-owner", "by-other"]);
+
+      const listedAsPlayer = yield* listedAs("player");
+      assert.deepEqual(listedAsPlayer, []);
     }),
   );
 
@@ -1100,6 +1110,7 @@ describe("a Member Profile", () => {
     Effect.gen(function* () {
       const memberAs = Effect.fnUntraced(function* (viewer: string) {
         const ctx = yield* serverContextOf(viewer);
+
         return yield* Effect.promise(() =>
           zql.run(queries.members.byId.fn({ args: { id: "author" }, ctx })),
         );

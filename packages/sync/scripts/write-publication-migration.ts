@@ -17,7 +17,7 @@ class UnexpectedMigrations extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("UnexpectedMigrations", { created: Schema.Array(Schema.String) }) {
   override get message() {
-    return `Expected drizzle-kit to create one migration, found: ${this.created.join(", ") || "none"}. Inspect packages/db/migrations before regenerating the publication.`;
+    return `Expected drizzle-kit to create one migration, found: ${Array.join(this.created, ", ") || "none"}. Inspect packages/db/migrations before regenerating the publication.`;
   }
 }
 
@@ -68,6 +68,7 @@ export const writePublicationMigration = Effect.fn("writePublicationMigration")(
   if (!Array.isArrayNonEmpty(created) || created.length > 1) {
     return yield* new UnexpectedMigrations({ created });
   }
+
   const [migration] = created;
   yield* fs.writeFileString(migrationFile(migration), sql);
   yield* Effect.log(`Wrote Zero publication migration ${migration}`);

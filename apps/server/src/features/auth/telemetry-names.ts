@@ -5,9 +5,11 @@ export const operations = {
   auth: "Auth.handle",
   signedInUser: "Auth.signedInUser",
 } as const;
+
 export const messages = {
   authError: "Authentication provider reported an error. Check the sign-in request trace.",
 } as const;
+
 export const metrics = { authSessions: "auth.session.lookups" } as const;
 export const fields = { authSession: "auth.session" } as const;
 

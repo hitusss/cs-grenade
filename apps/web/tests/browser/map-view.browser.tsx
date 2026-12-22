@@ -14,6 +14,7 @@ const radarImage = (color: string) => {
   const context = canvas.getContext("2d")!;
   context.fillStyle = color;
   context.fillRect(0, 0, 256, 256);
+
   return canvas.toDataURL("image/png");
 };
 
@@ -122,6 +123,7 @@ const radarRect = () => container.querySelector("img.leaflet-image-layer")!.getB
 const fractionOf = (element: Element) => {
   const box = element.getBoundingClientRect();
   const image = radarRect();
+
   return {
     x: (box.left + box.width / 2 - image.left) / image.width,
     y: (box.top + box.height / 2 - image.top) / image.height,

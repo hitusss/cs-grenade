@@ -40,6 +40,7 @@ export type RoleId = typeof RoleId.Type;
 
 export const RoleName = Schema.String.check(Schema.isTrimmed(), Schema.isBetweenLength(1, 100));
 export const RoleColor = Schema.NullOr(Schema.String.check(Schema.isPattern(/^#[0-9a-f]{6}$/)));
+export type RoleColor = typeof RoleColor.Type;
 
 export const everyoneRoleId = RoleId.make("everyone");
 export const everyoneRoleName = "@everyone";

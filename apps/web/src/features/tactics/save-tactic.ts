@@ -20,7 +20,8 @@ export const saveTactic = Effect.fn("Tactics.save")(
     submit: (tactic: SavedTactic) => Mutation,
   ) {
     const random = yield* SecureRandom.SecureRandom;
-    const id = Option.isSome(existingId) ? existingId.value : yield* random.uuidV4();
+    const uuid = yield* random.uuidV4();
+    const id = Option.getOrElse(existingId, () => uuid);
 
     yield* submit({
       id,

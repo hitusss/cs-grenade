@@ -1,5 +1,5 @@
 import { assert, it } from "@effect/vitest";
-import { Effect } from "effect";
+import { Array, Effect, Option } from "effect";
 import {
   ALL_FORMATS,
   AudioBufferSource,
@@ -47,6 +47,7 @@ const makeVideo = async (options: {
   const sound = new AudioBuffer({ length: 48_000, numberOfChannels: 2, sampleRate: 48_000 });
   await audio.add(sound);
   await output.finalize();
+
   return new Blob([output.target.buffer!], { type: "video/mp4" });
 };
 
@@ -58,6 +59,7 @@ const tracksOf = async (bytes: Uint8Array) => {
   const format = await input.getFormat();
   const video = await input.getPrimaryVideoTrack();
   const audio = await input.getPrimaryAudioTrack();
+
   return {
     mimeType: format.mimeType,
     video: video && { codec: video.codec, height: await video.getDisplayHeight() },
@@ -98,7 +100,7 @@ it.effect.runIf(encodesH264)(
       assert.include(tracks.mimeType, "video/mp4");
       assert.deepStrictEqual(tracks.video, { codec: "avc", height: 1080 });
       assert.deepStrictEqual(tracks.audio, { codec: "aac" });
-      assert.strictEqual(progress.at(-1), 1);
+      assert.deepStrictEqual(Array.last(progress), Option.some(1));
     }),
   30_000,
 );

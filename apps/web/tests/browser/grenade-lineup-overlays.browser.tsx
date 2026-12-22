@@ -1,6 +1,9 @@
+import type { Grenade } from "@cs-grenade/contracts/grenades";
+import type { Side } from "@cs-grenade/contracts/sides";
 import type { GrenadeLineup } from "@cs-grenade/sync";
 import type { LandingSpotWithGrenadeLineups } from "@/features/grenade-lineups/grenade-lineup-overlays";
 
+import { Array } from "effect";
 import { useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -41,8 +44,8 @@ const grenadeLineup = (
     throwX = 0.1,
     throwRadarId = "upper",
   }: {
-    readonly grenade: GrenadeLineup["grenade"];
-    readonly side: GrenadeLineup["side"];
+    readonly grenade: Grenade;
+    readonly side: Side;
     readonly throwX?: number;
     readonly throwRadarId?: string;
   },
@@ -120,6 +123,7 @@ const landingSpots = [
 const container = document.body.appendChild(document.createElement("div"));
 container.style.cssText = "width: 500px; height: 600px; display: flex; flex-direction: column;";
 let root = createRoot(container);
+
 afterEach(() => {
   root.unmount();
   root = createRoot(container);
@@ -130,6 +134,7 @@ function Harness({ onOpenGrenadeLineup }: { onOpenGrenadeLineup: (id: string) =>
   const [selected, setSelected] = useState<string>();
   const [radarId, setRadarId] = useState("upper");
   const shown = filterLandingSpots(landingSpots, filter);
+
   return (
     <>
       <GrenadeLineupFilterBar filter={filter} onChange={setFilter} />
@@ -157,7 +162,9 @@ function Harness({ onOpenGrenadeLineup }: { onOpenGrenadeLineup: (id: string) =>
 }
 
 const landingSpot = (name: string) => page.getByRole("button", { name: new RegExp(`^${name}, `) });
+
 const lines = () => container.querySelectorAll("path.stroke-primary").length;
+
 const throwPosition = (name: string) => page.getByRole("button", { name, exact: true });
 
 test("a preloaded Map renders without suspending on its first markers or lines", async () => {
@@ -166,8 +173,10 @@ test("a preloaded Map renders without suspending on its first markers or lines",
   expect(container.querySelector(".leaflet-container")).not.toBeNull();
   await expect.poll(() => container.querySelector("img.leaflet-image-layer")).not.toBeNull();
   const windowMarker = landingSpot("Window").element();
-  if (!(windowMarker instanceof HTMLButtonElement))
+  if (!(windowMarker instanceof HTMLButtonElement)) {
     throw new Error("Expected a Landing Spot button");
+  }
+
   flushSync(() => windowMarker.click());
   expect(throwPosition("Grenade Lineup t-smoke").elements()).toHaveLength(1);
   expect(lines()).toBe(3);
@@ -176,11 +185,9 @@ test("a preloaded Map renders without suspending on its first markers or lines",
 test("filters by Side and Grenade, in order, starting from Any Side and Smoke", async () => {
   root.render(<Harness onOpenGrenadeLineup={() => {}} />);
   const namesIn = (group: string) => () =>
-    page
-      .getByRole("group", { name: group })
-      .getByRole("button")
-      .elements()
-      .map((button) => button.getAttribute("aria-label"));
+    Array.map(page.getByRole("group", { name: group }).getByRole("button").elements(), (button) =>
+      button.getAttribute("aria-label"),
+    );
   await expect.poll(namesIn("Side")).toEqual(["Any Side", "CT", "T"]);
   await expect.poll(namesIn("Grenade")).toEqual(["Smoke", "Flash", "Molotov", "HE"]);
   await expect
@@ -253,12 +260,7 @@ test("Grenade Lineups thrown from the same place share a Throw Position listing 
   await shared.click();
   const list = page.getByRole("list", { name: "2 Grenade Lineups thrown from here" });
   await expect
-    .poll(() =>
-      list
-        .getByRole("button")
-        .elements()
-        .map((button) => button.textContent),
-    )
+    .poll(() => Array.map(list.getByRole("button").elements(), (button) => button.textContent))
     .toEqual(["Grenade Lineup stairs-a", "Grenade Lineup stairs-b"]);
   await list.getByRole("button", { name: "Grenade Lineup stairs-b" }).click();
   expect(onOpenGrenadeLineup).toHaveBeenCalledWith("stairs-b");

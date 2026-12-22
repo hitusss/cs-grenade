@@ -27,8 +27,7 @@ export interface UsableInvite {
 
 export const findUsableInvite = Effect.fn(syncOperation("Invites.findUsable"))(function* (
   db: QueryRunner,
-  inviteId: InviteId,
-  now: number,
+  { inviteId, now }: { readonly inviteId: InviteId; readonly now: number },
 ) {
   const storedInvite = yield* query("Invites.lookup", {
     schema: Schema.OptionFromUndefinedOr(StoredInvite),
@@ -46,11 +45,13 @@ export const findUsableInvite = Effect.fn(syncOperation("Invites.findUsable"))(f
   if (Option.isNone(storedInvite)) {
     return Option.none<UsableInvite>();
   }
+
   const invite = storedInvite.value;
   const creator = yield* loadAccess(db, invite.createdById);
   if (!can(creator, "invite.create")) {
     return Option.none<UsableInvite>();
   }
+
   const roles = Array.map(invite.inviteRoles, ({ role }) => roleGrant(role));
   const givable = Array.every(roles, (role) => canGiveRoleByInvite(creator, role));
   if (!givable) {

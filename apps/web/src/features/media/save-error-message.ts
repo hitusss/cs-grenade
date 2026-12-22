@@ -1,3 +1,4 @@
+import type { UploadRefusal } from "@cs-grenade/contracts/media-messages";
 import type { HttpClientError } from "effect/http";
 import type { UploadError } from "./upload-media";
 import type { MutationError } from "@/features/sync/mutation";
@@ -12,7 +13,7 @@ import { submitFailed } from "@/lib/submit-status";
 
 type SaveError = MutationError | Schema.SchemaError | UploadError;
 
-const uploadFailed = (error: Parameters<typeof uploadErrorMessage>[0]) =>
+const uploadFailed = (error: UploadRefusal) =>
   Effect.succeed(submitFailed(uploadErrorMessage(error)));
 
 const uploadRequestMessage = (reason: HttpClientError.HttpClientErrorReason) =>

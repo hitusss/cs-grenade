@@ -9,6 +9,7 @@ export const makeMediaFixtures = (client: PGlite) => {
   const upload = (kind: MediaKind) => {
     const id = nextMediaId();
     pending.push({ id, kind });
+
     return id;
   };
   const uploadAs = async (userID: string) => {
@@ -28,5 +29,6 @@ export const makeMediaFixtures = (client: PGlite) => {
     );
     return rows[0]?.attached_at != null;
   };
+
   return { upload, uploadAs, attached, nextMediaId };
 };

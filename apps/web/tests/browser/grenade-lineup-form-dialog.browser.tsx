@@ -10,6 +10,7 @@ import { page } from "vite-plus/test/browser";
 
 import {
   LandingSpotChoice,
+  LandingSpotId,
   maxGrenadeLineupImages,
   type GrenadeLineupDraft,
 } from "@cs-grenade/contracts/grenade-lineups";
@@ -62,6 +63,7 @@ const window: LandingSpot = {
 
 const container = document.body.appendChild(document.createElement("div"));
 let root = createRoot(container);
+
 afterEach(() => {
   root.unmount();
   root = createRoot(container);
@@ -282,7 +284,9 @@ test("throws to a Landing Spot already on the Map, from another floor too", asyn
   await expect.poll(() => onSave.mock.calls.length).toBe(1);
 
   const saved = onSave.mock.calls[0]![0];
-  expect(saved.landingSpot).toEqual({ _tag: "Existing", id: "window" });
+  expect(saved.landingSpot).toEqual(
+    LandingSpotChoice.cases.Existing.make({ id: LandingSpotId.make("window") }),
+  );
   expect(saved.throwPosition.radarId).toBe("lower");
 });
 

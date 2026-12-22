@@ -5,7 +5,7 @@ import * as Axiom from "@alchemy.run/axiom";
 import { Array, Effect, Layer, Option, Queue, Redacted, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
 
-const resource = Schema.fromJsonString(
+const Resource = Schema.fromJsonString(
   Schema.Struct({
     name: Schema.String,
     description: Schema.optionalKey(Schema.String),
@@ -14,13 +14,16 @@ const resource = Schema.fromJsonString(
     orgCapabilities: Schema.optionalKey(Schema.Unknown),
   }),
 );
+type Resource = typeof Resource.Type;
 
 export async function localAxiom() {
-  const creations: { path: string; body: typeof resource.Type }[] = [];
+  const creations: { path: string; body: Resource }[] = [];
   const requests: { path: string; headers: IncomingHttpHeaders; body: Buffer }[] = [];
   const received = Effect.runSync(Queue.sliding<void>(1));
   const waitFor = Effect.fn("LocalAxiom.waitFor")(function* (ready: () => boolean) {
-    while (!ready()) yield* Queue.take(received);
+    while (!ready()) {
+      yield* Queue.take(received);
+    }
   }, Effect.timeout("5 seconds"));
 
   // Worker processes send OTLP over the network, outside the test's Effect context.
@@ -46,7 +49,7 @@ export async function localAxiom() {
 
   const apiBaseUrl = `http://127.0.0.1:${address.port}`;
   const creationAt = (path: string) => Array.findFirst(creations, (entry) => entry.path === path);
-  const reply = (item: typeof resource.Type) =>
+  const reply = (item: Resource) =>
     Response.json({
       ...item,
       id: item.name,
@@ -77,7 +80,7 @@ export async function localAxiom() {
     }
 
     if (request.method === "POST") {
-      const body = Schema.decodeSync(resource)(await request.text());
+      const body = Schema.decodeSync(Resource)(await request.text());
       creations.push({ path: `${url.pathname}/${body.name}`, body });
 
       return reply(body);

@@ -10,11 +10,14 @@ import "@/styles.css";
 const container = document.body.appendChild(document.createElement("div"));
 container.style.width = "260px";
 const imageUrl = document.createElement("canvas").toDataURL();
+
 const radars = [
   { id: "upper", name: "Upper floor overlooking the courtyard", imageUrl },
   { id: "lower", name: "Lower", imageUrl },
 ];
+
 let root = createRoot(container);
+
 afterEach(() => {
   root.unmount();
   root = createRoot(container);

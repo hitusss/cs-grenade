@@ -42,7 +42,7 @@ it.effect(
       });
 
       const ownerAccess = yield* load(owner);
-      assert.deepEqual(ownerAccess.permissions, new Set(permissions));
+      assert.deepEqual(ownerAccess.permissions, new globalThis.Set(permissions));
 
       yield* Effect.tryPromise(async () => {
         await db.insert(role).values([
@@ -69,15 +69,20 @@ it.effect(
         userID: member,
         isOwner: false,
         rank: 2,
-        permissions: new Set(["member.read", "map.update", "map.read", "role.read"] as const),
+        permissions: new globalThis.Set([
+          "member.read",
+          "map.update",
+          "map.read",
+          "role.read",
+        ] as const),
       });
       assert.strictEqual(statements, 1);
 
       yield* Effect.tryPromise(() => db.delete(memberRole).where(eq(memberRole.userId, member)));
       const remaining = yield* load(member);
-      assert.deepEqual(remaining.permissions, new Set(["member.read"]));
+      assert.deepEqual(remaining.permissions, new globalThis.Set(["member.read"]));
       const missing = yield* load(UserId.make("missing"));
-      assert.deepEqual(missing.permissions, new Set());
+      assert.deepEqual(missing.permissions, new globalThis.Set());
 
       yield* Effect.tryPromise(async () => {
         await db.insert(role).values({ id: "", name: "Invalid", rank: 1 });

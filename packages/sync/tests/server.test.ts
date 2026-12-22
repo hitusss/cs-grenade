@@ -10,6 +10,7 @@ import { InviteId } from "@cs-grenade/contracts/invites";
 import { loadAccess, findMemberRank } from "../src/access/load.ts";
 import { MutationRejected, SyncOperationError } from "../src/errors.ts";
 import { findUsableInvite } from "../src/invites/usable.ts";
+import { MemberRemovalBlock, RoleChangeBlock, RoleGrantBlock } from "../src/members/rejections.ts";
 import { mutators } from "../src/mutators.ts";
 import { queries } from "../src/queries.ts";
 import { Rejection } from "../src/rejection.ts";
@@ -101,7 +102,7 @@ describe("server mutations", () => {
           });
           yield* invalidGrant(loadAccess(zql, UserId.make("viewer")), "Access.roles");
           yield* invalidGrant(
-            findUsableInvite(zql, InviteId.make("AAAAAAAAAAAAAAAAAAAAAA"), 0),
+            findUsableInvite(zql, { inviteId: InviteId.make("AAAAAAAAAAAAAAAAAAAAAA"), now: 0 }),
             "Invites.lookup",
           );
           yield* invalidGrant(
@@ -146,22 +147,44 @@ describe("server mutations", () => {
   it.effect("Member rejections distinguish protected Roles, the Owner and self-removal", () =>
     Effect.gen(function* () {
       const assignment = { userId: "viewer", roleId: "everyone" };
+      const everyoneRole = yield* rejectionOf("owner", mutators.members.addRole(assignment));
       deepStrictEqual(
-        yield* rejectionOf("owner", mutators.members.addRole(assignment)),
-        Rejection.cases.CannotGiveRole.make({ ...assignment, block: { _tag: "EveryoneRole" } }),
+        everyoneRole,
+        Rejection.cases.CannotGiveRole.make({
+          ...assignment,
+          block: RoleGrantBlock.cases.EveryoneRole.make({}),
+        }),
       );
+
       const protectedRole = { userId: "viewer", roleId: "mods" };
+      const roleTooHigh = yield* rejectionOf("mod", mutators.members.removeRole(protectedRole));
       deepStrictEqual(
-        yield* rejectionOf("mod", mutators.members.removeRole(protectedRole)),
-        Rejection.cases.CannotTakeRole.make({ ...protectedRole, block: { _tag: "RoleTooHigh" } }),
+        roleTooHigh,
+        Rejection.cases.CannotTakeRole.make({
+          ...protectedRole,
+          block: RoleChangeBlock.cases.RoleTooHigh.make({}),
+        }),
+      );
+
+      const ownerRemoval = yield* rejectionOf(
+        "admin",
+        mutators.members.remove({ userId: "owner" }),
       );
       deepStrictEqual(
-        yield* rejectionOf("admin", mutators.members.remove({ userId: "owner" })),
-        Rejection.cases.ProtectedMember.make({ userId: "owner", block: { _tag: "Owner" } }),
+        ownerRemoval,
+        Rejection.cases.ProtectedMember.make({
+          userId: "owner",
+          block: MemberRemovalBlock.cases.Owner.make({}),
+        }),
       );
+
+      const selfRemoval = yield* rejectionOf("admin", mutators.members.remove({ userId: "admin" }));
       deepStrictEqual(
-        yield* rejectionOf("admin", mutators.members.remove({ userId: "admin" })),
-        Rejection.cases.ProtectedMember.make({ userId: "admin", block: { _tag: "Self" } }),
+        selfRemoval,
+        Rejection.cases.ProtectedMember.make({
+          userId: "admin",
+          block: MemberRemovalBlock.cases.Self.make({}),
+        }),
       );
     }),
   );
@@ -172,21 +195,25 @@ describe("server mutations", () => {
       const inviteWith = (roleIds: ReadonlyArray<string>) =>
         mutators.invites.create({ id: inviteId, lifetime: "1d", roleIds });
 
+      const missingRole = yield* rejectionOf("mod", inviteWith(["viewers", "missing"]));
       deepStrictEqual(
-        yield* rejectionOf("mod", inviteWith(["viewers", "missing"])),
+        missingRole,
         Rejection.cases.MissingInviteRoles.make({ inviteId, roleIds: ["missing"] }),
       );
+
+      const forbiddenRole = yield* rejectionOf("mod", inviteWith(["viewers", "admins"]));
       deepStrictEqual(
-        yield* rejectionOf("mod", inviteWith(["viewers", "admins"])),
+        forbiddenRole,
         Rejection.cases.InvalidInviteRoles.make({ inviteId, roleIds: ["admins"] }),
       );
 
       const existingId = "AAAAAAAAAAAAAAAAAAAAAA";
+      const duplicateInvite = yield* rejectionOf(
+        "mod",
+        mutators.invites.create({ id: existingId, lifetime: "1d", roleIds: [] }),
+      );
       deepStrictEqual(
-        yield* rejectionOf(
-          "mod",
-          mutators.invites.create({ id: existingId, lifetime: "1d", roleIds: [] }),
-        ),
+        duplicateInvite,
         Rejection.cases.DuplicateInvite.make({ inviteId: existingId }),
       );
     }),
@@ -251,6 +278,39 @@ describe("server mutations", () => {
   );
 });
 
+describe("optimistic mutations", () => {
+  it.effect("removing a Member deletes their Invites and keeps everyone else's", () =>
+    Effect.gen(function* () {
+      yield* Effect.promise(() =>
+        sql(`
+          insert into "user" (id, name, email) values ('inviter', 'Inviter', 'inviter@test');
+          insert into invite (id, created_by_id) values
+            ('FFFFFFFFFFFFFFFFFFFFFF', 'inviter'), ('GGGGGGGGGGGGGGGGGGGGGG', 'inviter'),
+            ('HHHHHHHHHHHHHHHHHHHHHH', 'admin');
+        `),
+      );
+      yield* Effect.promise(() =>
+        zql.transaction(async (tx) => {
+          // Zero's client store has no foreign keys, so this keeps Postgres from cascading.
+          await tx.dbTransaction.query("set local session_replication_role = replica", []);
+          await mutators.members.remove.fn({
+            args: { userId: "inviter" },
+            tx,
+            ctx: { location: "client", userID: "owner" },
+          });
+        }),
+      );
+
+      const { rows } = yield* Effect.promise(() =>
+        client.query(
+          `select id from invite where created_by_id in ('inviter', 'admin') order by id`,
+        ),
+      );
+      assert.deepEqual(rows, [{ id: "HHHHHHHHHHHHHHHHHHHHHH" }]);
+    }),
+  );
+});
+
 describe("database", () => {
   test("refuses a Role color that isn't #rrggbb, even from writers that skip the mutators", async () => {
     await expect(sql(`update role set color = 'red' where id = 'viewers'`)).rejects.toThrow(
@@ -273,7 +333,12 @@ describe("server queries", () => {
         ["Access.owner", Effect.asVoid(findMemberRank(unavailable, member))],
         [
           "Invites.lookup",
-          Effect.asVoid(findUsableInvite(unavailable, InviteId.make("AAAAAAAAAAAAAAAAAAAAAA"), 0)),
+          Effect.asVoid(
+            findUsableInvite(unavailable, {
+              inviteId: InviteId.make("AAAAAAAAAAAAAAAAAAAAAA"),
+              now: 0,
+            }),
+          ),
         ],
       ] as const) {
         const failure = yield* Effect.flip(lookup);

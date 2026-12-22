@@ -1,6 +1,6 @@
 import type { Permission } from "@cs-grenade/contracts/access";
 
-import { Deferred, Effect, Option } from "effect";
+import { Array, Deferred, Effect, Option } from "effect";
 import { useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vite-plus/test";
@@ -34,7 +34,11 @@ const grenadeLineup = {
   createdById: "author",
   createdAt: 0,
   updatedAt: 0,
-  images: [1, 2, 3].map((n) => ({ mediaId: mediaId(n), grenadeLineupId: "mid", sortOrder: n })),
+  images: Array.map([1, 2, 3], (n) => ({
+    mediaId: mediaId(n),
+    grenadeLineupId: "mid",
+    sortOrder: n,
+  })),
   landingSpot: {
     id: "window",
     radarId: "main",
@@ -51,15 +55,18 @@ const viewer = vi.hoisted(() => ({
 }));
 
 const zero = vi.hoisted(() => {
-  const listeners = new Set<() => void>();
+  const listeners = new globalThis.Set<() => void>();
   let shown: unknown;
+
   return {
     get shown() {
       return shown;
     },
     set shown(next: unknown) {
       shown = next;
-      listeners.forEach((listener) => listener());
+      for (const listener of listeners) {
+        listener();
+      }
     },
     subscribe: (listener: () => void) => {
       listeners.add(listener);
@@ -80,6 +87,7 @@ vi.mock("@rocicorp/zero/react", () => ({
   },
   useZero: () => ({ mutate }),
 }));
+
 vi.mock("@/features/access/access-provider", () => ({
   useAccess: () =>
     resolveAccess({
@@ -91,6 +99,7 @@ vi.mock("@/features/access/access-provider", () => ({
 
 const container = document.body.appendChild(document.createElement("div"));
 let root = createRoot(container);
+
 afterEach(() => {
   root.unmount();
   root = createRoot(container);
@@ -116,7 +125,7 @@ test("shows where it lands, how to throw it, and its images, video and descripti
   await expect.element(page.getByText("Mirage · Window · T · Smoke")).toBeVisible();
   const details = page.getByRole("definition");
   await expect
-    .poll(() => details.elements().map((detail) => detail.textContent))
+    .poll(() => Array.map(details.elements(), (detail) => detail.textContent))
     .toEqual(["Left", "Yes", "Standing", "1.9 s"]);
   await expect.element(page.getByText("Aim", { exact: true })).toHaveClass(/font-bold/);
   await expect.element(page.getByRole("listitem").filter({ hasText: "jump" })).toBeVisible();
@@ -232,11 +241,6 @@ test("shows a movement described in the Member's own words", async () => {
     { ...grenadeLineup, movement: "other", otherMovement: "Crouch-jumping" },
   );
   await expect
-    .poll(() =>
-      page
-        .getByRole("definition")
-        .elements()
-        .map((detail) => detail.textContent),
-    )
+    .poll(() => Array.map(page.getByRole("definition").elements(), (detail) => detail.textContent))
     .toEqual(["Left", "Yes", "Crouch-jumping", "1.9 s"]);
 });

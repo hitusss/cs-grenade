@@ -10,6 +10,7 @@ test("navigation submits the final CLS measurement even for a stable layout", as
         sessionStorage.setItem("lastBatch", init.body);
         return Promise.resolve(new Response(null, { status: 204 }));
       }
+
       return send(input, init);
     };
   }, browserTelemetryPath);

@@ -23,8 +23,9 @@ import { serveMedia } from "./media-response.ts";
 import { uploadMedia, visibleMedia } from "./media.ts";
 import { operations } from "./telemetry-names.ts";
 
-const MediaServices = Layer.mergeAll(Auth.layer, MemberAccess.layer, MediaRecords.layer).pipe(
-  Layer.provide(Database.layer),
+const MediaServices = Layer.provide(
+  Layer.mergeAll(Auth.layer, MemberAccess.layer, MediaRecords.layer),
+  Database.layer,
 );
 
 export const upload = Effect.fn(operations.uploadRequest)(function* (

@@ -13,6 +13,7 @@ import {
   Metric,
   Option,
   pipe,
+  Record,
   Schedule,
 } from "effect";
 
@@ -28,8 +29,8 @@ import { fields, messages, metrics, operations } from "./telemetry-names.ts";
 export const unusedMediaKeptFor = Duration.days(1);
 
 const batchSize = 500;
-const deletedMedia = Metric.counter(metrics.deleted, { incremental: true });
 
+const deletedMedia = Metric.counter(metrics.deleted, { incremental: true });
 const retries = Metric.counter(metrics.deletionRetries, { incremental: true });
 const deferred = Metric.counter(metrics.deferredDeletions, { incremental: true });
 
@@ -106,6 +107,7 @@ export const cleanUpUnusedMedia = Effect.fn(operations.cleanup)(function* () {
       if (ids.length < batchSize) {
         break;
       }
+
       after = Array.last(ids);
     }
   }
@@ -122,6 +124,12 @@ export const cleanUpUnusedMedia = Effect.fn(operations.cleanup)(function* () {
 });
 
 const cleanupRuns = Metric.counter(metrics.cleanupRuns, { incremental: true });
+
+const recordsFailureMessages: globalThis.Record<string, string> = {
+  [operations.pendingDeletions]: messages.pendingDeletionsFailed,
+  [operations.forgetUnused]: messages.forgetUnusedFailed,
+  [operations.acknowledgeDeletion]: messages.acknowledgmentFailed,
+};
 
 export const scheduledCleanup = cleanUpUnusedMedia().pipe(
   Effect.provide(Layer.provide(MediaRecords.layer, Database.layer)),
@@ -142,18 +150,11 @@ export const scheduledCleanup = cleanUpUnusedMedia().pipe(
                 : messages.cleanupFailed,
             onSome: Match.valueTags({
               ConfigError: () => messages.cleanupConfigurationFailed,
-              MediaRecordsError: ({ operation }) => {
-                switch (operation) {
-                  case operations.pendingDeletions:
-                    return messages.pendingDeletionsFailed;
-                  case operations.forgetUnused:
-                    return messages.forgetUnusedFailed;
-                  case operations.acknowledgeDeletion:
-                    return messages.acknowledgmentFailed;
-                  default:
-                    return messages.cleanupRecordsFailed;
-                }
-              },
+              MediaRecordsError: ({ operation }) =>
+                Option.getOrElse(
+                  Record.get(recordsFailureMessages, operation),
+                  () => messages.cleanupRecordsFailed,
+                ),
               MediaStoreError: (error) =>
                 isTransientMediaStoreError(error)
                   ? messages.deletionRetriesExhausted

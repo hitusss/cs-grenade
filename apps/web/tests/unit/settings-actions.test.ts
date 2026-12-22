@@ -23,6 +23,7 @@ const role = {
   updatedAt: 0,
   rolePermissions: [],
 };
+
 const owner = resolveAccess({ userID: "owner", ownerID: Option.some("owner"), roles: [] });
 
 it("excludes held Roles and never offers Ownership Transfer to the Owner", () => {
@@ -80,6 +81,7 @@ it.effect("a new Role is selected before server confirmation", () =>
     yield* runMutation(workflow, (request) => {
       assert.isDefined(selected);
       assert.deepStrictEqual<unknown>(request.args, { id: selected, name: "new role" });
+
       return {
         client: Promise.resolve({ type: "success" }),
         server: Promise.resolve({ type: "success" }),

@@ -1,6 +1,6 @@
 import { useQuery } from "@rocicorp/zero/react";
 import { Link } from "@tanstack/react-router";
-import { Array } from "effect";
+import { Array, pipe, Predicate } from "effect";
 import { PencilIcon, TrashIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -89,15 +89,16 @@ function GuideContent({ grenadeLineupId, onClose, onEdit, onDeleted, showMapLink
 
   const landingSpot = grenadeLineup.landingSpot;
   const map = landingSpot?.radar?.map;
-  const subtitle = Array.filter(
+  const subtitle = pipe(
     [
       map?.name,
       landingSpot?.name,
       sideNames[grenadeLineup.side],
       grenadeLabels[grenadeLineup.grenade],
     ],
-    (part) => part !== undefined,
-  ).join(" · ");
+    Array.filter(Predicate.isNotUndefined),
+    Array.join(" · "),
+  );
   const imageIds = Array.map(grenadeLineup.images, (image) => image.mediaId);
   const video = grenadeLineup.videoMediaId;
   const shownTab = shownTabOf(pickedTab, {
@@ -112,8 +113,14 @@ function GuideContent({ grenadeLineupId, onClose, onEdit, onDeleted, showMapLink
       ? []
       : [["Air time", formatAirTime(grenadeLineup.airTime)] as const]),
   ];
-  const canEdit = canChangeGrenadeLineup(access, grenadeLineup, "grenadeLineup.update");
-  const canDelete = canChangeGrenadeLineup(access, grenadeLineup, "grenadeLineup.delete");
+  const canEdit = canChangeGrenadeLineup(access, {
+    grenadeLineup,
+    permission: "grenadeLineup.update",
+  });
+  const canDelete = canChangeGrenadeLineup(access, {
+    grenadeLineup,
+    permission: "grenadeLineup.delete",
+  });
 
   return (
     <div className="flex flex-col gap-6">

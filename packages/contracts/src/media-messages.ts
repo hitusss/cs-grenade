@@ -42,9 +42,13 @@ const unsupportedMediaMessage = ({ reason }: UnsupportedMediaType) =>
           `Could not upload the ${mediaNames[kind]} because its file is ${formatNames[contentType]} instead of ${acceptedFormats(kind)}. Select a different file.`,
       });
 
-export const uploadErrorMessage = (
-  error: SignInRequired | UploadNotAllowed | MediaTooLarge | UnsupportedMediaType,
-): string =>
+export type UploadRefusal =
+  | SignInRequired
+  | UploadNotAllowed
+  | MediaTooLarge
+  | UnsupportedMediaType;
+
+export const uploadErrorMessage = (error: UploadRefusal): string =>
   Match.valueTags(error, {
     SignInRequired: () => "Your session ended. Sign in again to upload files.",
     UploadNotAllowed: () =>

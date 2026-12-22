@@ -59,8 +59,8 @@ describe("auth factory", () => {
 describe("secretsMatch", () => {
   test("matches only the same secret", async () => {
     const expected = "setup-token";
-    expect(secretsMatch(expected, expected)).toBe(true);
-    expect(secretsMatch("setup-tokem", expected)).toBe(false);
-    expect(secretsMatch("", expected)).toBe(false);
+    expect(secretsMatch({ given: expected, expected })).toBe(true);
+    expect(secretsMatch({ given: "setup-tokem", expected })).toBe(false);
+    expect(secretsMatch({ given: "", expected })).toBe(false);
   });
 });

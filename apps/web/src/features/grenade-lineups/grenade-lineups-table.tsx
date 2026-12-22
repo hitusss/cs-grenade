@@ -74,7 +74,10 @@ function GuideDialog({
   mapId: string;
   onClose: () => void;
 }) {
-  const canEdit = canChangeGrenadeLineup(useAccess(), entry, "grenadeLineup.update");
+  const canEdit = canChangeGrenadeLineup(useAccess(), {
+    grenadeLineup: entry,
+    permission: "grenadeLineup.update",
+  });
   const [map] = useQuery(queries.maps.byId({ id: mapId }), { enabled: canEdit });
   const [landingSpots] = useQuery(queries.grenadeLineups.landingSpotsOfMap({ mapId }), {
     enabled: canEdit,
@@ -85,6 +88,7 @@ function GuideDialog({
     filter: entry,
     onSaved: onClose,
   });
+
   return editor.isOpen ? (
     editor.dialog
   ) : (
@@ -171,7 +175,7 @@ const columns = column.columns([
     id: "side",
     header: "Side",
     sortFn: "text",
-    filterFn: (row, _, side: Side) => matchesSide(side, row.original.entry.side),
+    filterFn: (row, _, side: Side) => matchesSide({ filter: side, side: row.original.entry.side }),
     cell: ({ row, getValue }) => (
       <span className="flex items-center gap-2">
         <SideIcon side={row.original.entry.side} className="size-5" />

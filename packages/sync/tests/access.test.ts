@@ -1,4 +1,4 @@
-import { Option } from "effect";
+import { Array, Option, Order } from "effect";
 import { describe, expect, test } from "vite-plus/test";
 
 import { permissions } from "@cs-grenade/contracts/access";
@@ -26,13 +26,17 @@ const ownerRank = { userID: "owner", isOwner: true, rank: owner.rank };
 
 describe("resolving Access", () => {
   test("the Owner holds every Permission and outranks every Role", () => {
-    expect([...owner.permissions].sort()).toEqual([...permissions].sort());
+    expect(Array.sort(owner.permissions, Order.String)).toEqual(
+      Array.sort(permissions, Order.String),
+    );
     expect(owner.rank).toBe(globalThis.Number.POSITIVE_INFINITY);
   });
 
   test("Administrator grants every Permission but keeps the Member's rank", () => {
     const access = member("ada", admin);
-    expect([...access.permissions].sort()).toEqual([...permissions].sort());
+    expect(Array.sort(access.permissions, Order.String)).toEqual(
+      Array.sort(permissions, Order.String),
+    );
     expect(access.isOwner).toBe(false);
     expect(access.rank).toBe(3);
   });
@@ -43,16 +47,22 @@ describe("resolving Access", () => {
       ownerID: Option.some("owner"),
       roles: [{ ...everyone, permissions: ["invite.create"] }, moderator],
     });
-    expect([...access.permissions].sort()).toEqual(
-      ["invite.create", "member.read", "member.update", "role.read", "role.update"].sort(),
-    );
+    expect(Array.sort(access.permissions, Order.String)).toEqual([
+      "invite.create",
+      "member.read",
+      "member.update",
+      "role.read",
+      "role.update",
+    ]);
   });
 
   test("what a Permission implies brings what that implies too", () => {
     const author: RoleGrant = { id: "author", rank: 1, permissions: ["grenadeLineup.create"] };
-    expect([...member("al", author).permissions].sort()).toEqual(
-      ["grenadeLineup.create", "grenadeLineup.read", "map.read"].sort(),
-    );
+    expect(Array.sort(member("al", author).permissions, Order.String)).toEqual([
+      "grenadeLineup.create",
+      "grenadeLineup.read",
+      "map.read",
+    ]);
   });
 
   test("stored Permissions this version doesn't know are dropped when read", () => {

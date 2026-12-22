@@ -24,7 +24,9 @@ it.effect(
 
       batch.record(first);
       yield* TestClock.adjust("9 seconds");
-      for (let i = 0; i < 20; i++) batch.record(next);
+      for (let i = 0; i < 20; i++) {
+        batch.record(next);
+      }
       assert.deepStrictEqual(sent, []);
       yield* TestClock.adjust("1 second");
       assert.deepStrictEqual(sent, [[first, ...Array.replicate(next, 15)]]);

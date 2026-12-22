@@ -51,6 +51,7 @@ const bindings = {
   DISCORD_CLIENT_ID: "test-client",
   DISCORD_CLIENT_SECRET: "test-secret",
 };
+
 const config = requestConfig(bindings, "postgres://user:password@127.0.0.1:1/unused");
 const env = Context.make(ConfigProvider.ConfigProvider, config);
 

@@ -11,7 +11,9 @@ export function useGesture() {
   }, []);
   const endGesture = useCallback(
     (tag: Exclude<Gesture["_tag"], "Idle">) => {
-      if (latest.current._tag === tag) setGesture(idle);
+      if (latest.current._tag === tag) {
+        setGesture(idle);
+      }
     },
     [setGesture],
   );

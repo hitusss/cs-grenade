@@ -1,6 +1,6 @@
-import type { ImageKind, ImageConversionError } from "./convert-to-webp";
+import type { ImageKind } from "./convert-to-webp";
 
-import { Array, Data, Effect, Exit, Match, Result } from "effect";
+import { Array, Effect, Exit, pipe, Result, Schema } from "effect";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -15,19 +15,24 @@ import { formatBytes } from "@cs-grenade/utils";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { acceptedImages, imageConversionMessage, convertToWebp } from "./convert-to-webp";
+import {
+  acceptedImages,
+  convertToWebp,
+  ImageConversionError,
+  imageConversionMessage,
+} from "./convert-to-webp";
 import { keyOf, picked, type MediaChoice } from "./media-choice";
 import { usePreviewUrl } from "./use-preview-url";
 
-type ImageSelectionError = Data.TaggedEnum<{
-  ImageLimitExceeded: { maxImages: number; skipped: number };
-  ConversionInterrupted: { fileName: string };
-  ConversionFailed: { fileName: string; error: ImageConversionError };
-}>;
-const ImageSelectionError = Data.taggedEnum<ImageSelectionError>();
+const ImageSelectionError = Schema.TaggedUnion({
+  ImageLimitExceeded: { maxImages: Schema.Finite, skipped: Schema.Finite },
+  ConversionInterrupted: { fileName: Schema.String },
+  ConversionFailed: { fileName: Schema.String, error: ImageConversionError },
+});
+type ImageSelectionError = typeof ImageSelectionError.Type;
 
 const selectionErrorMessage = (error: ImageSelectionError) =>
-  Match.valueTags(error, {
+  ImageSelectionError.match(error, {
     ConversionFailed: ({ fileName, error }) =>
       `Could not add ${fileName}. ${imageConversionMessage(error)}`,
     ImageLimitExceeded: ({ maxImages, skipped }) =>
@@ -54,17 +59,21 @@ export function ImagesPicker({
   invalid: boolean;
   onAdd: (image: MediaChoice) => void;
   onRemove: (index: number) => void;
-  onMove: (from: number, to: number) => void;
+  onMove: (move: { readonly from: number; readonly to: number }) => void;
   onConvertingChange: (converting: boolean) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
-  const conversions = useRef(new Set<AbortController>());
+  const conversions = useRef(new globalThis.Set<AbortController>());
   const [converting, setConverting] = useState(0);
   const [errors, setErrors] = useState<ReadonlyArray<ImageSelectionError>>([]);
 
   useEffect(() => {
     const running = conversions.current;
-    return () => running.forEach((controller) => controller.abort());
+    return () => {
+      for (const controller of running) {
+        controller.abort();
+      }
+    };
   }, []);
 
   const busy = converting > 0;
@@ -72,7 +81,9 @@ export function ImagesPicker({
     if (!busy) {
       return;
     }
+
     onConvertingChange(true);
+
     return () => onConvertingChange(false);
   }, [busy, onConvertingChange]);
 
@@ -90,10 +101,10 @@ export function ImagesPicker({
     if (Exit.isFailure(exit)) {
       setErrors((current) => [
         ...current,
-        ImageSelectionError.ConversionInterrupted({ fileName: file.name }),
+        ImageSelectionError.cases.ConversionInterrupted.make({ fileName: file.name }),
       ]);
     } else if (Result.isFailure(exit.value)) {
-      const failure = ImageSelectionError.ConversionFailed({
+      const failure = ImageSelectionError.cases.ConversionFailed.make({
         fileName: file.name,
         error: exit.value.failure,
       });
@@ -108,7 +119,10 @@ export function ImagesPicker({
     conversions.current.add(controller);
     setConverting((count) => count + files.length);
     for (const file of files) {
-      if (controller.signal.aborted) break;
+      if (controller.signal.aborted) {
+        break;
+      }
+
       await convert(file, controller);
     }
     conversions.current.delete(controller);
@@ -118,14 +132,14 @@ export function ImagesPicker({
     setErrors(
       files.length > room
         ? [
-            ImageSelectionError.ImageLimitExceeded({
+            ImageSelectionError.cases.ImageLimitExceeded.make({
               maxImages,
               skipped: files.length - room,
             }),
           ]
         : [],
     );
-    void convertInOrder(files.slice(0, room));
+    void convertInOrder(Array.take(files, room));
   };
 
   return (
@@ -147,7 +161,7 @@ export function ImagesPicker({
                   className="text-white hover:bg-white/20 hover:text-white"
                   aria-label={`Move image ${index + 1} earlier`}
                   disabled={index === 0}
-                  onClick={() => onMove(index, index - 1)}
+                  onClick={() => onMove({ from: index, to: index - 1 })}
                 >
                   <ArrowLeftIcon />
                 </Button>
@@ -158,7 +172,7 @@ export function ImagesPicker({
                   className="text-white hover:bg-white/20 hover:text-white"
                   aria-label={`Move image ${index + 1} later`}
                   disabled={index === value.length - 1}
-                  onClick={() => onMove(index, index + 1)}
+                  onClick={() => onMove({ from: index, to: index + 1 })}
                 >
                   <ArrowRightIcon />
                 </Button>
@@ -219,11 +233,15 @@ export function ImagesPicker({
         Up to {maxImages} JPEG, PNG or WebP images, each up to{" "}
         {formatBytes(mediaKindRules[kind].maxBytes)} as WebP.
       </span>
-      {Array.map(Array.map(errors, selectionErrorMessage), (error) => (
-        <p key={error} role="alert" className="text-xs text-destructive">
-          {error}
-        </p>
-      ))}
+      {pipe(
+        errors,
+        Array.map(selectionErrorMessage),
+        Array.map((message) => (
+          <p key={message} role="alert" className="text-xs text-destructive">
+            {message}
+          </p>
+        )),
+      )}
     </div>
   );
 }

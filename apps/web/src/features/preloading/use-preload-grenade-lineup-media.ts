@@ -1,5 +1,6 @@
 import type { MediaId } from "@cs-grenade/contracts/media";
 
+import { Array } from "effect";
 import { useEffect } from "react";
 
 import { preloadMarkdownView } from "@/components/markdown/markdown";
@@ -16,12 +17,28 @@ export function usePreloadGrenadeLineupMedia(
     | undefined,
 ) {
   useEffect(() => {
-    if (grenadeLineups === undefined || savesData()) return;
-    if (grenadeLineups.some(({ description }) => description)) void preloadMarkdownView();
-    const imageIds = grenadeLineups.map(({ images }) => images.map((image) => image.mediaId));
-    for (const [first] of imageIds) if (first !== undefined) preloadImage(first, "auto");
-    for (const [, ...rest] of imageIds) for (const id of rest) preloadImage(id);
-    for (const { videoMediaId } of grenadeLineups)
-      if (videoMediaId !== null) preloadVideo(videoMediaId);
+    if (grenadeLineups === undefined || savesData()) {
+      return;
+    }
+
+    if (Array.some(grenadeLineups, ({ description }) => globalThis.Boolean(description))) {
+      void preloadMarkdownView();
+    }
+
+    const firstImages = Array.flatMap(grenadeLineups, ({ images }) => Array.take(images, 1));
+    for (const { mediaId } of firstImages) {
+      preloadImage(mediaId, "auto");
+    }
+
+    const otherImages = Array.flatMap(grenadeLineups, ({ images }) => Array.drop(images, 1));
+    for (const { mediaId } of otherImages) {
+      preloadImage(mediaId);
+    }
+
+    for (const { videoMediaId } of grenadeLineups) {
+      if (videoMediaId !== null) {
+        preloadVideo(videoMediaId);
+      }
+    }
   }, [grenadeLineups]);
 }

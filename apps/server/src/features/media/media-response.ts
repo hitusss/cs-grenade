@@ -88,6 +88,7 @@ export const serveMedia = Effect.fnUntraced(function* (
   }
 
   const store = yield* MediaStore;
+
   return yield* Effect.gen(function* () {
     const media = yield* store.get(key, wanted);
     if (Option.isNone(media)) {

@@ -3,7 +3,7 @@ import type { JoinError } from "@/features/auth/join-error";
 import { Link } from "@tanstack/react-router";
 import { Match, Option } from "effect";
 
-import { Admission } from "@cs-grenade/contracts";
+import { Admission } from "@cs-grenade/contracts/auth";
 
 import { LoadingState } from "@/components/content-state";
 import { buttonVariants } from "@/components/ui/button";

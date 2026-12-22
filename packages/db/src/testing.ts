@@ -21,7 +21,10 @@ class PGliteTemplateMissing extends Data.TaggedError("PGliteTemplateMissing") {
 
 export const migratedPGlite = () => {
   const template = process.env[pgliteTemplateVariable];
-  if (template === undefined) throw new PGliteTemplateMissing();
+  if (template === undefined) {
+    throw new PGliteTemplateMissing();
+  }
+
   return new PGlite({ loadDataDir: new Blob([readFileSync(template)]) });
 };
 

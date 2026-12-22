@@ -6,10 +6,8 @@ import { Option } from "effect";
 
 export type AuthTransaction<Relations extends AnyRelations> = NodePgTransaction<Relations>;
 
-/**
- * Better Auth creates a user and their account in one transaction, but its
- * database hooks only see its own adapter.
- */
+// Better Auth creates a user and their account in one transaction, but its
+// database hooks only see its own adapter.
 export const trackAuthTransactions = <Relations extends AnyRelations>(
   database: NodePgDatabase<Relations>,
 ) => {
@@ -18,13 +16,13 @@ export const trackAuthTransactions = <Relations extends AnyRelations>(
     get(target, property, receiver) {
       if (property !== "transaction") {
         return Reflect.get(target, property, receiver);
-      } else {
-        return ((run, config) =>
-          target.transaction(
-            (tx) => current.run(tx, () => run(tx)),
-            config,
-          )) satisfies NodePgDatabase<Relations>["transaction"];
       }
+
+      return ((run, config) =>
+        target.transaction(
+          (tx) => current.run(tx, () => run(tx)),
+          config,
+        )) satisfies NodePgDatabase<Relations>["transaction"];
     },
   });
 
