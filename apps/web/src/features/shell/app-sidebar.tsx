@@ -14,6 +14,7 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { NavUser } from "@/features/auth/nav-user";
+import { NavGrenadeLineups } from "@/features/grenade-lineups/nav-grenade-lineups";
 import { NavMaps } from "@/features/maps/nav-maps";
 import { NavTactics } from "@/features/tactics/nav-tactics";
 import { ModeToggle } from "@/features/theme/mode-toggle";
@@ -35,6 +36,7 @@ export function AppSidebar({ user, ...props }: ComponentProps<typeof Sidebar> & 
       </SidebarHeader>
       <SidebarContent>
         <NavMaps />
+        <NavGrenadeLineups />
         <NavTactics />
         <NavSettings />
       </SidebarContent>

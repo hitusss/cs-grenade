@@ -56,7 +56,7 @@ vi.mock("@rocicorp/zero/react", () => ({
         { id: "early", name: "Early round", map: mirage, side: "ct" },
         { id: "late", name: "Late round", map: inferno, side: "t" },
       ],
-      "grenadeLineups.byCreator": shown.grenadeLineups,
+      "grenadeLineups.list": shown.grenadeLineups,
       "grenadeLineups.byId": {
         ...grenadeLineupOn({ id: "mid", name: "Mid Flash", map: mirage }),
         createdById: "author",
@@ -72,7 +72,7 @@ vi.mock("@rocicorp/zero/react", () => ({
     };
     if (
       shown.contributions !== "populated" &&
-      Array.contains(["tactics.list", "grenadeLineups.byCreator"], request.query.queryName)
+      Array.contains(["tactics.list", "grenadeLineups.list"], request.query.queryName)
     ) {
       return [[], { type: shown.contributions }];
     } else {

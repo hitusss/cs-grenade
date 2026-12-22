@@ -1,0 +1,40 @@
+import type { SyncContext, SyncSchema } from "@cs-grenade/sync";
+
+import { useQuery, useZero } from "@rocicorp/zero/react";
+import { useEffect, useState } from "react";
+
+import { can, queries } from "@cs-grenade/sync";
+
+import { useAccess } from "@/features/access/access-provider";
+
+export function PreloadQueries() {
+  const access = useAccess();
+  const zero = useZero<SyncSchema, undefined, SyncContext>();
+  const [, mapDetails] = useQuery(queries.maps.list());
+  const [grenadeLineupsSettled, setGrenadeLineupsSettled] = useState(false);
+  const canPreloadGrenadeLineups =
+    mapDetails.type === "complete" && can(access, "grenadeLineup.read");
+  const canPreloadTactics = grenadeLineupsSettled && can(access, "tactic.read");
+
+  useEffect(() => {
+    if (!canPreloadGrenadeLineups) return;
+    let active = true;
+    const settle = () => {
+      if (active) setGrenadeLineupsSettled(true);
+    };
+    const { cleanup, complete } = zero.preload(queries.grenadeLineups.list({}));
+    void complete.then(settle, settle);
+    return () => {
+      active = false;
+      setGrenadeLineupsSettled(false);
+      cleanup();
+    };
+  }, [zero, canPreloadGrenadeLineups]);
+
+  useEffect(() => {
+    if (!canPreloadTactics) return;
+    return zero.preload(queries.tactics.list({})).cleanup;
+  }, [zero, canPreloadTactics]);
+
+  return null;
+}

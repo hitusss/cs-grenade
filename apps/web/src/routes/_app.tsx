@@ -6,11 +6,10 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/s
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AccessProvider } from "@/features/access/access-provider";
 import { SessionGate } from "@/features/auth/session-gate";
-import { PreloadMaps } from "@/features/maps/preload-maps";
+import { Preload } from "@/features/preloading/preload";
 import { AppBreadcrumb } from "@/features/shell/app-breadcrumb";
 import { AppSidebar } from "@/features/shell/app-sidebar";
 import { SyncProvider } from "@/features/sync/sync-provider";
-import { PreloadTactics } from "@/features/tactics/preload-tactics";
 
 const AppSearch = Schema.Struct({
   signIn: Schema.Literal("failed").pipe(
@@ -31,8 +30,7 @@ function AppLayout() {
       {(user) => (
         <SyncProvider userID={user.id}>
           <AccessProvider userID={user.id}>
-            <PreloadMaps />
-            <PreloadTactics />
+            <Preload />
             <TooltipProvider>
               <SidebarProvider>
                 <AppSidebar user={user} />

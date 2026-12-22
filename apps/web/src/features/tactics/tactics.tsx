@@ -34,11 +34,11 @@ import { GrenadeLineupGuide } from "@/features/grenade-lineups/grenade-lineup-gu
 import { GrenadeLineupPicker } from "@/features/grenade-lineups/grenade-lineup-picker";
 import { grenadeLineupLinks } from "@/features/grenade-lineups/mention";
 import { useGrenadeLineupEditor } from "@/features/grenade-lineups/use-grenade-lineup-editor";
-import { usePreloadGrenadeLineupMedia } from "@/features/grenade-lineups/use-preload-grenade-lineup-media";
 import { grenadeLabels } from "@/features/grenades/labels";
 import { mapChoices } from "@/features/maps/map-choices";
 import { MapPicker } from "@/features/maps/map-picker";
 import { viewedRadarOf } from "@/features/maps/viewed-radar";
+import { usePreloadGrenadeLineupMedia } from "@/features/preloading/use-preload-grenade-lineup-media";
 import { RestrictedPage } from "@/features/shell/restricted-page";
 import { sideLabels, sideNames } from "@/features/sides/labels";
 import { SidePicker } from "@/features/sides/side-picker";

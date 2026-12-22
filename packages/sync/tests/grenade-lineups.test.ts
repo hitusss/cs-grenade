@@ -342,19 +342,19 @@ describe("Grenade Lineups", () => {
           }),
         ),
       );
-      const everyLandingSpot = yield* Effect.promise(() =>
+      const spots = yield* Effect.promise(() => landingSpotsOfMirage());
+      const listed = yield* Effect.promise(() =>
         zql.run(
-          queries.grenadeLineups.landingSpots.fn({
-            args: undefined,
+          queries.grenadeLineups.list.fn({
+            args: {},
             ctx: { location: "client", userID: "owner" },
           }),
         ),
       );
-      const spots = yield* Effect.promise(() => landingSpotsOfMirage());
-      for (const landingSpots of [everyLandingSpot, spots]) {
+      const onMap = Array.flatMap(spots, (landingSpot) => landingSpot.grenadeLineups);
+      for (const grenadeLineups of [onMap, listed]) {
         const images = pipe(
-          landingSpots,
-          Array.flatMap((landingSpot) => landingSpot.grenadeLineups),
+          grenadeLineups,
           Array.findFirst((lineup) => lineup.id === "ordered"),
           Option.map((lineup) => Array.map(lineup.images, (image) => image.mediaId)),
         );
@@ -956,9 +956,7 @@ describe("viewing Grenade Lineups", () => {
           assert.deepEqual(counts, []);
           assert.deepEqual(onMap, []);
         }
-        return yield* Effect.promise(() =>
-          zql.run(queries.grenadeLineups.landingSpots.fn({ args: undefined, ctx })),
-        );
+        return onMap;
       });
       const hiddenLineup = yield* serverQueryAs("player");
       assert.isUndefined(hiddenLineup);
@@ -1039,7 +1037,7 @@ describe("a Member Profile", () => {
           const ctx = yield* serverContextOf(viewer);
           return yield* Effect.promise(() =>
             zql.run(
-              queries.grenadeLineups.byCreator.fn({
+              queries.grenadeLineups.list.fn({
                 args: { memberId: "other" },
                 ctx,
               }),
@@ -1065,6 +1063,37 @@ describe("a Member Profile", () => {
         const lineups = yield* byOtherAs("player");
         assert.deepEqual(lineups, []);
       }),
+  );
+
+  it.effect("lists every Member's Grenade Lineups when none is chosen", () =>
+    Effect.gen(function* () {
+      yield* mutateAs(
+        "owner",
+        mutators.grenadeLineups.create(
+          grenadeLineupArgs("by-owner", {
+            landingSpot: newLandingSpot("ruins", { radarId: "ancient-main" }),
+          }),
+        ),
+      );
+      yield* mutateAs(
+        "other",
+        mutators.grenadeLineups.create(
+          grenadeLineupArgs("by-other", {
+            landingSpot: newLandingSpot("bridge", { radarId: "anubis-main" }),
+          }),
+        ),
+      );
+      const listedAs = Effect.fnUntraced(function* (viewer: string) {
+        const ctx = yield* serverContextOf(viewer);
+        const listed = yield* Effect.promise(() =>
+          zql.run(queries.grenadeLineups.list.fn({ args: {}, ctx })),
+        );
+        return Array.map(listed, (grenadeLineup) => grenadeLineup.id);
+      });
+
+      assert.includeMembers(yield* listedAs("viewer"), ["by-owner", "by-other"]);
+      assert.deepEqual(yield* listedAs("player"), []);
+    }),
   );
 
   it.effect("shows a Member to those who can view Members, and to that Member", () =>

@@ -8,7 +8,7 @@ import { CrosshairIcon, RotateCcwIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { type Side } from "@cs-grenade/contracts/sides";
-import { canChangeGrenadeLineup, queries } from "@cs-grenade/sync";
+import { can, canChangeGrenadeLineup, queries } from "@cs-grenade/sync";
 
 import { ContentState, LoadingState } from "@/components/content-state";
 import {
@@ -27,12 +27,28 @@ import { MapName } from "@/features/maps/map-name";
 import { MapPicker } from "@/features/maps/map-picker";
 import { useMapFilter } from "@/features/maps/use-map-filter";
 import { viewedRadarOf } from "@/features/maps/viewed-radar";
+import { RestrictedPage } from "@/features/shell/restricted-page";
 import { sideNames } from "@/features/sides/labels";
 import { matchesSide, sideFilterValue } from "@/features/sides/side-filter";
 import { SideIcon } from "@/features/sides/side-icon";
 import { SidePicker } from "@/features/sides/side-picker";
+import { AddGrenadeLineup } from "./add-grenade-lineup";
 import { GrenadeLineupGuide } from "./grenade-lineup-guide";
 import { useGrenadeLineupEditor } from "./use-grenade-lineup-editor";
+
+export function GrenadeLineupsPage() {
+  const access = useAccess();
+
+  if (!can(access, "grenadeLineup.read")) {
+    return <RestrictedPage title="Grenade Lineups" />;
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-5xl">
+      <GrenadeLineupsTable />
+    </div>
+  );
+}
 
 interface GrenadeLineupRow {
   entry: GrenadeLineup;
@@ -187,10 +203,12 @@ const columnStyles: globalThis.Record<string, string> = {
 export function GrenadeLineupsTable({
   profile,
 }: {
-  profile: { memberId: string; emptyHint: string };
+  profile?: { memberId: string; emptyHint: string };
 }) {
+  const memberId = profile?.memberId;
+  const access = useAccess();
   const [entries, details] = useQuery(
-    queries.grenadeLineups.byCreator({ memberId: profile.memberId }),
+    queries.grenadeLineups.list(memberId === undefined ? {} : { memberId }),
   );
   const [filters, setFilters] = useState(defaults);
   const { search, side, grenade } = filters;
@@ -231,17 +249,24 @@ export function GrenadeLineupsTable({
     initialState: { sorting: [{ id: "map", desc: false }] },
   });
 
+  const canAdd = memberId === undefined && can(access, "grenadeLineup.create");
+  const emptyHint = canAdd
+    ? "Add your team’s first Grenade Lineup to a Map."
+    : "Grenade Lineups your team adds show up here.";
+  const Heading = memberId === undefined ? "h1" : "h2";
+
   return (
     <section className="space-y-3" aria-labelledby="grenade-lineups">
       <div className="flex items-center gap-3">
-        <h2 id="grenade-lineups" className="mr-auto text-lg font-semibold">
+        <Heading id="grenade-lineups" className="mr-auto text-lg font-semibold">
           Grenade Lineups
-        </h2>
+        </Heading>
         {!loading && (
           <span role="status" className="text-sm tabular-nums text-muted-foreground">
             {table.getRowModel().rows.length} of {available.length}
           </span>
         )}
+        {canAdd && <AddGrenadeLineup />}
       </div>
       {Array.match(available, {
         onEmpty: () =>
@@ -251,7 +276,7 @@ export function GrenadeLineupsTable({
             <ContentState
               icon={CrosshairIcon}
               title="No Grenade Lineups yet"
-              hint={profile.emptyHint}
+              hint={profile?.emptyHint ?? emptyHint}
             />
           ),
         onNonEmpty: () => (

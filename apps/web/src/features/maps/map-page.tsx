@@ -31,7 +31,7 @@ import { GrenadeLineupFilterBar } from "@/features/grenade-lineups/grenade-lineu
 import { GrenadeLineupGuide } from "@/features/grenade-lineups/grenade-lineup-guide";
 import { GrenadeLineupOverlays } from "@/features/grenade-lineups/grenade-lineup-overlays";
 import { useGrenadeLineupEditor } from "@/features/grenade-lineups/use-grenade-lineup-editor";
-import { usePreloadGrenadeLineupMedia } from "@/features/grenade-lineups/use-preload-grenade-lineup-media";
+import { usePreloadGrenadeLineupMedia } from "@/features/preloading/use-preload-grenade-lineup-media";
 import { RestrictedPage } from "@/features/shell/restricted-page";
 import { useMutate } from "@/features/sync/use-mutate";
 import { Deletion, usePendingDelete } from "@/features/sync/use-pending-delete";

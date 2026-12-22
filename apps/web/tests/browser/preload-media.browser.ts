@@ -7,8 +7,8 @@ import { afterEach, expect, test, vi } from "vite-plus/test";
 
 import { MediaId, mediaUrl } from "@cs-grenade/contracts/media";
 
-import { usePreloadGrenadeLineupMedia } from "@/features/grenade-lineups/use-preload-grenade-lineup-media";
 import { cachedImageSize, loadImageSize, preloadImage } from "@/features/media/preload-media";
+import { usePreloadGrenadeLineupMedia } from "@/features/preloading/use-preload-grenade-lineup-media";
 
 const newId = () => MediaId.make(SecureRandom.uuidV4Unsafe());
 

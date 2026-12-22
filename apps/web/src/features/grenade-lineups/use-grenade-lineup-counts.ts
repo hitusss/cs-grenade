@@ -6,8 +6,8 @@ import { queries } from "@cs-grenade/sync";
 export function useGrenadeLineupCounts(enabled: boolean) {
   const [counts, details] = useQuery(enabled && queries.grenadeLineups.countsByThrowRadar());
   const hasCounts = details.type === "complete" || details.type === "cached";
-  const [landingSpots, spotsDetails] = useQuery(
-    enabled && !hasCounts && queries.grenadeLineups.landingSpots(),
+  const [grenadeLineups, listDetails] = useQuery(
+    enabled && !hasCounts && queries.grenadeLineups.list({}),
   );
 
   if (hasCounts && counts) {
@@ -15,13 +15,13 @@ export function useGrenadeLineupCounts(enabled: boolean) {
       new Map(Array.map(counts, ({ throwRadarId, count }) => [throwRadarId, count] as const)),
     );
   } else {
-    if (!landingSpots || (spotsDetails.type !== "cached" && spotsDetails.type !== "complete")) {
+    if (!grenadeLineups || (listDetails.type !== "cached" && listDetails.type !== "complete")) {
       return Option.none();
     }
 
     return Option.some(
-      Array.reduce(landingSpots, new Map<string, number>(), (byRadar, spot) =>
-        byRadar.set(spot.radarId, (byRadar.get(spot.radarId) ?? 0) + spot.grenadeLineups.length),
+      Array.reduce(grenadeLineups, new Map<string, number>(), (byRadar, { throwRadarId }) =>
+        byRadar.set(throwRadarId, (byRadar.get(throwRadarId) ?? 0) + 1),
       ),
     );
   }

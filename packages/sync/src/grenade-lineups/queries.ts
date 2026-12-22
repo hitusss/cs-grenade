@@ -10,7 +10,7 @@ import { zql } from "../schema.ts";
 
 const ByMap = Schema.Struct({ mapId: MapId });
 const ById = Schema.Struct({ id: GrenadeLineupId });
-const ByCreator = Schema.Struct({ memberId: UserId });
+const OptionallyByMember = Schema.Struct({ memberId: Schema.optionalKey(UserId) });
 
 const withImages = (grenadeLineups: typeof zql.grenadeLineup) =>
   grenadeLineups.related("images", (image) => image.orderBy("sortOrder", "asc"));
@@ -21,12 +21,6 @@ export const grenadeLineupQueries = {
       .groupBy("throwRadarId")
       .count(),
   ),
-  landingSpots: defineQuery(({ ctx }) =>
-    (readable(ctx, "grenadeLineup.read") ? zql.landingSpot : nothing.landingSpot()).related(
-      "grenadeLineups",
-      withImages,
-    ),
-  ),
   landingSpotsOfMap: defineQuery(Schema.toStandardSchemaV1(ByMap), ({ args, ctx }) =>
     (readable(ctx, "grenadeLineup.read") ? zql.landingSpot : nothing.landingSpot())
       .whereExists("radar", (radar) => radar.where("mapId", args.mapId))
@@ -35,14 +29,20 @@ export const grenadeLineupQueries = {
       )
       .orderBy("name", "asc"),
   ),
-  byCreator: defineQuery(Schema.toStandardSchemaV1(ByCreator), ({ args, ctx }) =>
-    withImages(readable(ctx, "grenadeLineup.read") ? zql.grenadeLineup : nothing.grenadeLineup())
-      .where("createdById", args.memberId)
+  list: defineQuery(Schema.toStandardSchemaV1(OptionallyByMember), ({ args, ctx }) => {
+    const grenadeLineups = withImages(
+      readable(ctx, "grenadeLineup.read") ? zql.grenadeLineup : nothing.grenadeLineup(),
+    );
+    return (
+      args.memberId === undefined
+        ? grenadeLineups
+        : grenadeLineups.where("createdById", args.memberId)
+    )
       .related("landingSpot", (landingSpot) =>
         landingSpot.related("radar", (radar) => radar.related("map")),
       )
-      .orderBy("createdAt", "desc"),
-  ),
+      .orderBy("createdAt", "desc");
+  }),
   byId: defineQuery(Schema.toStandardSchemaV1(ById), ({ args, ctx }) =>
     withImages(readable(ctx, "grenadeLineup.read") ? zql.grenadeLineup : nothing.grenadeLineup())
       .where("id", args.id)
