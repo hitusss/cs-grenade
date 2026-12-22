@@ -3,6 +3,7 @@ packages:
   - apps/*
   - packages/*
   - tools/*
+  - traits
 
 catalogMode: prefer
 

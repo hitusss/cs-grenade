@@ -1,0 +1,22 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ESNext"],
+    "types": ["node"],
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "allowedUnstableApis": ["effect/ai"],
+        "overrides": [
+          {
+            "include": ["tests/**/*.ts"],
+            "options": {
+              "allowedUnstableApis": ["effect/ai", "@effect/vitest"]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "include": ["*.ts", "tests"]
+}
