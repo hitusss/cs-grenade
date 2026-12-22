@@ -1,17 +1,22 @@
-import { Deferred, Effect, Schema } from "effect";
+import { Deferred, Effect, Option, Schema } from "effect";
 import { onCLS, onINP, onLCP } from "web-vitals";
 
-import { browserTelemetryPath, type BrowserEvent } from "@cs-grenade/contracts/observability";
+import { browserTelemetryPath, BrowserEvent } from "@cs-grenade/contracts/observability";
 
+import { observeMedia } from "@/features/media/load-telemetry";
 import { makeBrowserBatcher } from "./batching";
-import { observeMedia } from "./media";
 
-let record: ((event: BrowserEvent) => void) | undefined;
+let recorder = Option.none<(event: BrowserEvent) => void>();
 
 class BrowserDeliveryFailed extends Schema.TaggedError<
   BrowserDeliveryFailed,
   { readonly brand: unique symbol }
 >()("BrowserDeliveryFailed", { cause: Schema.Defect() }) {}
+
+class BrowserDeliveryRejected extends Schema.TaggedError<
+  BrowserDeliveryRejected,
+  { readonly brand: unique symbol }
+>()("BrowserDeliveryRejected", { status: Schema.Int }) {}
 
 export const sendBrowserBatch = Effect.fn("BrowserTelemetry.send")(function* (
   events: ReadonlyArray<BrowserEvent>,
@@ -31,40 +36,49 @@ export const sendBrowserBatch = Effect.fn("BrowserTelemetry.send")(function* (
       }),
     catch: (cause) => new BrowserDeliveryFailed({ cause }),
   });
-  if (!response.ok)
-    return yield* new BrowserDeliveryFailed({ cause: new Error(`HTTP ${response.status}`) });
+  if (!response.ok) {
+    return yield* new BrowserDeliveryRejected({ status: response.status });
+  }
 });
 
 export function recordBrowserEvent(event: BrowserEvent) {
-  record?.(event);
+  if (Option.isSome(recorder)) recorder.value(event);
 }
 
 const browserSession = Effect.gen(function* () {
-  const batch = yield* makeBrowserBatcher(sendBrowserBatch);
+  const batch = yield* makeBrowserBatcher((events) =>
+    sendBrowserBatch(events).pipe(
+      Effect.catchTag(["BrowserDeliveryFailed", "BrowserDeliveryRejected"], () => Effect.void),
+    ),
+  );
   const controller = yield* Effect.acquireRelease(
     Effect.sync(() => new AbortController()),
     (controller) =>
       Effect.sync(() => {
         controller.abort();
-        record = undefined;
+        recorder = Option.none();
       }),
   );
   const options = { signal: controller.signal };
-  record = batch.record;
+  recorder = Option.some(batch.record);
   observeMedia(batch.record, controller.signal);
   window.addEventListener(
     "error",
-    () => batch.record({ type: "exception", kind: "error" }),
+    () => batch.record(BrowserEvent.cases.exception.make({ kind: "error" })),
     options,
   );
   window.addEventListener(
     "unhandledrejection",
-    () => batch.record({ type: "exception", kind: "rejection" }),
+    () => batch.record(BrowserEvent.cases.exception.make({ kind: "rejection" })),
     options,
   );
-  onLCP(({ value }) => batch.record({ type: "LCP", value }));
-  onINP(({ value }) => batch.record({ type: "INP", value }));
-  onCLS(({ value }) => batch.record({ type: "CLS", value }));
+  const recordVital = (vital: Option.Option<BrowserEvent>) => {
+    if (Option.isSome(vital)) batch.record(vital.value);
+  };
+  onLCP(({ value }) => recordVital(BrowserEvent.cases.LCP.makeOption({ value })));
+  onINP(({ value }) => recordVital(BrowserEvent.cases.INP.makeOption({ value })));
+  onCLS(({ value }) => recordVital(BrowserEvent.cases.CLS.makeOption({ value })));
+
   const exited = yield* Deferred.make<void>();
   let leaving = false;
   const flush = () => {
@@ -92,5 +106,5 @@ const browserSession = Effect.gen(function* () {
 }).pipe(Effect.scoped);
 
 export function startBrowserTelemetry() {
-  if (!record) Effect.runFork(browserSession);
+  if (Option.isNone(recorder)) Effect.runFork(browserSession);
 }

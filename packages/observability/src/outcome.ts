@@ -5,11 +5,10 @@ export const outcomeField = "outcome";
 export type Outcome = "success" | "failure" | "interrupted";
 
 export const outcomeOf = (exit: Exit.Exit<unknown, unknown>): Outcome =>
-  Exit.isSuccess(exit)
-    ? "success"
-    : Cause.hasInterruptsOnly(exit.cause)
-      ? "interrupted"
-      : "failure";
+  Exit.match(exit, {
+    onSuccess: () => "success",
+    onFailure: (cause) => (Cause.hasInterruptsOnly(cause) ? "interrupted" : "failure"),
+  });
 
 export const observeExit = <A, E, R, X>(
   effect: Effect.Effect<A, E, R>,
@@ -17,9 +16,12 @@ export const observeExit = <A, E, R, X>(
 ): Effect.Effect<A, E, R | X> =>
   Effect.gen(function* () {
     const start = yield* Clock.currentTimeMillis;
-    return yield* effect.pipe(
-      Effect.onExit((exit) =>
-        Effect.flatMap(Clock.currentTimeMillis, (end) => onExit(exit, end - start)),
-      ),
+
+    return yield* Effect.onExit(effect, (exit) =>
+      Effect.gen(function* () {
+        const end = yield* Clock.currentTimeMillis;
+
+        return yield* onExit(exit, end - start);
+      }),
     );
   });

@@ -1,4 +1,4 @@
-export { Admission, AdmissionError, admissionErrors, AdmissionState, UserId } from "./auth.ts";
+export { Admission, AdmissionError, AdmissionState, SignInRequired, UserId } from "./auth.ts";
 export {
   everyoneRoleId,
   everyoneRoleName,
@@ -6,18 +6,18 @@ export {
   Permission,
   permissions,
   ranksOf,
+  RoleColor,
   RoleId,
   RoleIdsHighestFirst,
+  RoleName,
 } from "./access.ts";
 export {
   AirTime,
-  Grenade,
   GrenadeLineupDescription,
   GrenadeLineupDraft,
   GrenadeLineupId,
   GrenadeLineupMedia,
   GrenadeLineupName,
-  grenades,
   LandingSpotChoice,
   LandingSpotId,
   LandingSpotName,
@@ -34,10 +34,9 @@ export {
   OtherMovement,
   movements,
   showsHowToThrow,
-  Side,
-  sides,
   ThrowPosition,
 } from "./grenade-lineups.ts";
+export { Grenade, grenades } from "./grenades.ts";
 export {
   InviteId,
   inviteIdBytes,
@@ -49,6 +48,7 @@ export {
   Invites,
 } from "./invites.ts";
 export {
+  hasDistinctRadarNames,
   MapId,
   MapName,
   maxMapNameLength,
@@ -74,7 +74,7 @@ export {
   mediaUrl,
   storedTypeOf,
   storedTypes,
-  SignInRequired,
+  UnsupportedMediaReason,
   UnsupportedMediaType,
   UploadedMedia,
   UploadNotAllowed,
@@ -86,4 +86,5 @@ export {
   type VideoType,
 } from "./media.ts";
 export { Ownership, SetupStatus } from "./ownership.ts";
+export { Side, sides } from "./sides.ts";
 export { System } from "./system.ts";

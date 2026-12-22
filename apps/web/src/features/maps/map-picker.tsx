@@ -9,16 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { MapLogo } from "./map-logo";
-
-export function MapName({ map }: { map: GameMap }) {
-  return (
-    <span className="flex min-w-0 items-center gap-2">
-      <MapLogo mediaId={map.logoMediaId} className="size-6" />
-      <span className="truncate">{map.name}</span>
-    </span>
-  );
-}
+import { MapName } from "./map-name";
 
 const mapOption =
   "h-10 rounded-md pr-8 text-sm [&>span:first-child]:min-w-0 [&>span:first-child]:shrink";

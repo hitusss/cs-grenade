@@ -1,4 +1,4 @@
-export const authOperations = [
+const admissionOperations = [
   "Admission.beforeAccount",
   "Admission.beforeUser",
   "Admission.check",
@@ -6,15 +6,27 @@ export const authOperations = [
   "Admission.decode",
   "Admission.getOAuthState",
   "Admission.requireInvite",
+] as const;
+
+const readerOperations = [
   "AdmissionReader.findInvite",
   "AdmissionReader.hasOwner",
   "AdmissionReader.lookupOwner",
+] as const;
+
+const writerOperations = [
   "AdmissionWriter.claimOwnership",
   "AdmissionWriter.consumeInvite",
   "AdmissionWriter.createEveryone",
   "AdmissionWriter.deleteInvite",
   "AdmissionWriter.grantRoles",
   "AdmissionWriter.insertOwner",
+] as const;
+
+export const authOperations = [
+  ...admissionOperations,
+  ...readerOperations,
+  ...writerOperations,
 ] as const;
 
 export type AuthOperation = (typeof authOperations)[number];

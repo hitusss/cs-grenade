@@ -8,7 +8,14 @@ export const isLocalRun = Effect.map(Alchemy.AlchemyContext, (context) => contex
 
 export const stageState = Layer.unwrap(
   Effect.gen(function* () {
-    const local = (yield* isLocalRun) || (yield* Alchemy.Stage).startsWith("dev_");
-    return local ? Alchemy.localState() : Cloudflare.state();
+    const local = yield* isLocalRun;
+
+    if (local) {
+      return Alchemy.localState();
+    } else {
+      const stage = yield* Alchemy.Stage;
+
+      return stage.startsWith("dev_") ? Alchemy.localState() : Cloudflare.state();
+    }
   }),
 );

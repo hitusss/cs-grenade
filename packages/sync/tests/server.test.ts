@@ -1,82 +1,63 @@
-import type { Permission } from "@cs-grenade/contracts/access";
-import type { ReadonlyJSONValue } from "@rocicorp/zero";
-
-import { fileURLToPath } from "node:url";
-import { it } from "@effect/vitest";
-import { PGlite } from "@electric-sql/pglite";
-import { zeroDrizzle } from "@rocicorp/zero/server/adapters/drizzle";
-import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
-import { Effect, Schema } from "effect";
+import { assert, it, afterAll, beforeAll, describe, expect, test } from "@effect/vitest";
+import { deepStrictEqual } from "@effect/vitest/utils";
+import { Array, Effect, Schema } from "effect";
 import { TestClock } from "effect/testing";
-import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
 
-import { RoleId } from "@cs-grenade/contracts/access";
+import { type Permission, RoleId } from "@cs-grenade/contracts/access";
 import { UserId } from "@cs-grenade/contracts/auth";
 import { InviteId } from "@cs-grenade/contracts/invites";
-import { relations } from "@cs-grenade/db/relations";
 
-import { loadAccess, loadMemberRank } from "../src/access/load.ts";
+import { loadAccess, findMemberRank } from "../src/access/load.ts";
+import { MutationRejected, SyncOperationError } from "../src/errors.ts";
 import { findUsableInvite } from "../src/invites/usable.ts";
 import { mutators } from "../src/mutators.ts";
 import { queries } from "../src/queries.ts";
-import { runMutationWithFreshAccess } from "../src/run-mutation.ts";
-import { schema } from "../src/schema.ts";
+import { Rejection } from "../src/rejection.ts";
+import { makeZero } from "./zero.ts";
 
-const client = new PGlite();
-const database = drizzle({ client, relations });
-const zql = zeroDrizzle(schema, database);
-
-interface Request {
-  readonly mutator: { readonly mutatorName: string };
-  readonly args: ReadonlyJSONValue | undefined;
-}
-
-const mutateAs = (userID: string, request: Request) =>
-  zql.transaction((tx) =>
-    Effect.runPromise(
-      runMutationWithFreshAccess(
-        tx,
-        UserId.make(userID),
-        request.mutator.mutatorName,
-        request.args,
-      ),
-    ),
-  );
-
-const rejectionOf = (userID: string, request: Request) =>
-  mutateAs(userID, request).then(
-    () => undefined,
-    (error: unknown) => (error instanceof Error ? error.message : String(error)),
-  );
+const { client, zql, mutateAs, rejectionOf } = makeZero();
 
 const sql = (query: string) => client.exec(query);
 
-const memberWith = async (userID: string, roleID: string, permissions: Array<Permission>) => {
-  await mutateAs("owner", mutators.roles.create({ id: roleID, name: roleID }));
-  await mutateAs("owner", mutators.roles.update({ id: roleID, permissions }));
-  await mutateAs("owner", mutators.members.addRole({ userId: userID, roleId: roleID }));
-};
+const memberWith = Effect.fnUntraced(function* (
+  userID: string,
+  {
+    roleID,
+    permissions,
+  }: { readonly roleID: string; readonly permissions: ReadonlyArray<Permission> },
+) {
+  yield* mutateAs("owner", mutators.roles.create({ id: roleID, name: roleID }));
+  yield* mutateAs("owner", mutators.roles.update({ id: roleID, permissions }));
+  yield* mutateAs("owner", mutators.members.addRole({ userId: userID, roleId: roleID }));
+});
 
-beforeAll(async () => {
-  await migrate(database, {
-    migrationsFolder: fileURLToPath(new URL("../../db/migrations", import.meta.url)),
-  });
-  await sql(`
+beforeAll(() =>
+  Effect.gen(function* () {
+    yield* Effect.promise(() =>
+      sql(`
     insert into "user" (id, name, email) values
       ('owner', 'Owner', 'owner@test'), ('admin', 'Admin', 'admin@test'),
       ('mod', 'Mod', 'mod@test'), ('viewer', 'Viewer', 'viewer@test');
     insert into instance (owner_id) values ('owner');
     insert into role (id, name, rank) values ('everyone', '@everyone', 0);
-  `);
-  await memberWith("admin", "admins", ["administrator"]);
-  await memberWith("mod", "mods", ["member.update", "invite.create", "invite.read"]);
-  await memberWith("viewer", "viewers", ["member.read", "invite.read"]);
-  await mutateAs(
-    "mod",
-    mutators.invites.create({ id: "AAAAAAAAAAAAAAAAAAAAAA", lifetime: "1d", roleIds: ["viewers"] }),
-  );
-});
+  `),
+    );
+    yield* memberWith("admin", { roleID: "admins", permissions: ["administrator"] });
+    yield* memberWith("mod", {
+      roleID: "mods",
+      permissions: ["member.update", "invite.create", "invite.read"],
+    });
+    yield* memberWith("viewer", { roleID: "viewers", permissions: ["member.read", "invite.read"] });
+    yield* mutateAs(
+      "mod",
+      mutators.invites.create({
+        id: "AAAAAAAAAAAAAAAAAAAAAA",
+        lifetime: "1d",
+        roleIds: ["viewers"],
+      }),
+    );
+  }),
+);
 
 afterAll(() => client.close());
 
@@ -87,107 +68,187 @@ describe("server mutations", () => {
       const id = "DDDDDDDDDDDDDDDDDDDDDD";
       const request = mutators.invites.create({ id, lifetime: "1d", roleIds: [] });
       yield* TestClock.setTime(now);
-      const run = Effect.runPromiseWith(yield* Effect.context());
-      yield* Effect.promise(() =>
-        zql.transaction((tx) =>
-          run(
-            runMutationWithFreshAccess(
-              tx,
-              UserId.make("owner"),
-              request.mutator.mutatorName,
-              request.args,
-            ),
-          ),
-        ),
-      );
+      yield* mutateAs("owner", request);
       const { rows } = yield* Effect.promise(() =>
         client.query(
           "select created_at at time zone 'UTC' as created_at, expires_at from invite where id = $1",
           [id],
         ),
       );
-      expect(rows).toEqual([{ created_at: new Date(now), expires_at: new Date(now + 86_400_000) }]);
+      assert.deepEqual(rows, [
+        { created_at: new Date(now), expires_at: new Date(now + 86_400_000) },
+      ]);
     }),
   );
 
-  test("unknown stored Permissions block authorization, granting, editing and Invite redemption", async () => {
-    await sql(
-      `insert into role_permission (role_id, permission) values ('viewers', 'future.permission')`,
-    );
-    try {
-      await expect(Effect.runPromise(loadAccess(zql, UserId.make("viewer")))).rejects.toMatchObject(
-        {
-          _tag: "SyncOperationError",
-          operation: "Access.roles",
-        },
+  it.effect(
+    "unknown stored Permissions block authorization, granting, editing and Invite redemption",
+    () =>
+      Effect.gen(function* () {
+        yield* Effect.promise(() =>
+          sql(
+            `insert into role_permission (role_id, permission) values ('viewers', 'future.permission')`,
+          ),
+        );
+        try {
+          const invalidGrant = Effect.fnUntraced(function* <A, E>(
+            effect: Effect.Effect<A, E>,
+            operation: string,
+          ) {
+            const error = yield* Effect.flip(effect);
+            assert.instanceOf(error, SyncOperationError);
+            assert.strictEqual(error.operation, operation);
+          });
+          yield* invalidGrant(loadAccess(zql, UserId.make("viewer")), "Access.roles");
+          yield* invalidGrant(
+            findUsableInvite(zql, InviteId.make("AAAAAAAAAAAAAAAAAAAAAA"), 0),
+            "Invites.lookup",
+          );
+          yield* invalidGrant(
+            mutateAs("owner", mutators.members.addRole({ userId: "mod", roleId: "viewers" })),
+            "Members.grantedRole",
+          );
+          yield* invalidGrant(
+            mutateAs(
+              "owner",
+              mutators.invites.create({
+                id: "EEEEEEEEEEEEEEEEEEEEEE",
+                lifetime: "1d",
+                roleIds: ["viewers"],
+              }),
+            ),
+            "Invites.roles",
+          );
+          yield* invalidGrant(
+            mutateAs("owner", mutators.roles.update({ id: "viewers", permissions: [] })),
+            "Roles.grants",
+          );
+        } finally {
+          yield* Effect.promise(() =>
+            sql(`delete from role_permission where permission = 'future.permission'`),
+          );
+        }
+      }),
+  );
+
+  it.effect("a domain rejection survives Zero validation and transaction rollback", () =>
+    Effect.gen(function* () {
+      const failure = yield* Effect.flip(mutateAs("mod", mutators.roles.delete({ id: "admins" })));
+      deepStrictEqual(
+        failure,
+        new MutationRejected({
+          reason: Rejection.cases.CannotDeleteRole.make({ roleId: "admins" }),
+        }),
       );
-      await expect(
-        Effect.runPromise(findUsableInvite(zql, InviteId.make("AAAAAAAAAAAAAAAAAAAAAA"), 0)),
-      ).rejects.toMatchObject({ _tag: "SyncOperationError", operation: "Invites.lookup" });
-      await expect(
-        mutateAs("owner", mutators.members.addRole({ userId: "mod", roleId: "viewers" })),
-      ).rejects.toMatchObject({ _tag: "SyncOperationError", operation: "Members.grantedRole" });
-      await expect(
-        mutateAs(
-          "owner",
-          mutators.invites.create({
-            id: "EEEEEEEEEEEEEEEEEEEEEE",
-            lifetime: "1d",
-            roleIds: ["viewers"],
-          }),
+    }),
+  );
+
+  it.effect("Member rejections distinguish protected Roles, the Owner and self-removal", () =>
+    Effect.gen(function* () {
+      const assignment = { userId: "viewer", roleId: "everyone" };
+      deepStrictEqual(
+        yield* rejectionOf("owner", mutators.members.addRole(assignment)),
+        Rejection.cases.CannotGiveRole.make({ ...assignment, block: { _tag: "EveryoneRole" } }),
+      );
+      const protectedRole = { userId: "viewer", roleId: "mods" };
+      deepStrictEqual(
+        yield* rejectionOf("mod", mutators.members.removeRole(protectedRole)),
+        Rejection.cases.CannotTakeRole.make({ ...protectedRole, block: { _tag: "RoleTooHigh" } }),
+      );
+      deepStrictEqual(
+        yield* rejectionOf("admin", mutators.members.remove({ userId: "owner" })),
+        Rejection.cases.ProtectedMember.make({ userId: "owner", block: { _tag: "Owner" } }),
+      );
+      deepStrictEqual(
+        yield* rejectionOf("admin", mutators.members.remove({ userId: "admin" })),
+        Rejection.cases.ProtectedMember.make({ userId: "admin", block: { _tag: "Self" } }),
+      );
+    }),
+  );
+
+  it.effect("Invite rejections identify the Invite and only the Roles at fault", () =>
+    Effect.gen(function* () {
+      const inviteId = "FFFFFFFFFFFFFFFFFFFFFF";
+      const inviteWith = (roleIds: ReadonlyArray<string>) =>
+        mutators.invites.create({ id: inviteId, lifetime: "1d", roleIds });
+
+      deepStrictEqual(
+        yield* rejectionOf("mod", inviteWith(["viewers", "missing"])),
+        Rejection.cases.MissingInviteRoles.make({ inviteId, roleIds: ["missing"] }),
+      );
+      deepStrictEqual(
+        yield* rejectionOf("mod", inviteWith(["viewers", "admins"])),
+        Rejection.cases.InvalidInviteRoles.make({ inviteId, roleIds: ["admins"] }),
+      );
+
+      const existingId = "AAAAAAAAAAAAAAAAAAAAAA";
+      deepStrictEqual(
+        yield* rejectionOf(
+          "mod",
+          mutators.invites.create({ id: existingId, lifetime: "1d", roleIds: [] }),
         ),
-      ).rejects.toMatchObject({ _tag: "SyncOperationError", operation: "Invites.roles" });
-      await expect(
-        mutateAs("owner", mutators.roles.update({ id: "viewers", permissions: [] })),
-      ).rejects.toMatchObject({ _tag: "SyncOperationError", operation: "Roles.grants" });
-    } finally {
-      await sql(`delete from role_permission where permission = 'future.permission'`);
-    }
-  });
-
-  test("a domain rejection survives Zero validation and transaction rollback", async () => {
-    await expect(mutateAs("mod", mutators.roles.delete({ id: "admins" }))).rejects.toMatchObject({
-      _tag: "MutationRejected",
-      message: "You can't delete Roles.",
-    });
-  });
-
-  test("a Member without the Permission learns nothing about whether a Role exists", async () => {
-    for (const id of ["admins", "missing"]) {
-      expect(await rejectionOf("mod", mutators.roles.update({ id, name: "X" }))).toBe(
-        "You can't edit Roles.",
+        Rejection.cases.DuplicateInvite.make({ inviteId: existingId }),
       );
-      expect(await rejectionOf("mod", mutators.roles.delete({ id }))).toBe(
-        "You can't delete Roles.",
+    }),
+  );
+
+  it.effect("a Member without the Permission learns nothing about whether a Role exists", () =>
+    Effect.gen(function* () {
+      for (const id of ["admins", "missing"]) {
+        const updateDenied = yield* rejectionOf("mod", mutators.roles.update({ id, name: "X" }));
+        deepStrictEqual(updateDenied, Rejection.cases.CannotEditRole.make({ roleId: id }));
+
+        const deleteDenied = yield* rejectionOf("mod", mutators.roles.delete({ id }));
+        deepStrictEqual(deleteDenied, Rejection.cases.CannotDeleteRole.make({ roleId: id }));
+
+        const reorderDenied = yield* rejectionOf("mod", mutators.roles.reorder({ order: [id] }));
+        deepStrictEqual(reorderDenied, Rejection.cases.CannotReorderRoles.make({}));
+      }
+    }),
+  );
+
+  it.effect("a Role taken away no longer counts for the Member's next change", () =>
+    Effect.gen(function* () {
+      const invite = (id: string) => mutators.invites.create({ id, lifetime: "1d", roleIds: [] });
+      const beforeRemoval = yield* rejectionOf("mod", invite("BBBBBBBBBBBBBBBBBBBBBB"));
+      assert.isUndefined(beforeRemoval);
+
+      yield* mutateAs("owner", mutators.members.removeRole({ userId: "mod", roleId: "mods" }));
+      const afterRemoval = yield* rejectionOf("mod", invite("CCCCCCCCCCCCCCCCCCCCCC"));
+      deepStrictEqual(
+        afterRemoval,
+        Rejection.cases.CannotCreateInvite.make({ inviteId: "CCCCCCCCCCCCCCCCCCCCCC" }),
       );
-    }
-  });
 
-  test("a Role taken away no longer counts for the Member's next change", async () => {
-    const invite = (id: string) => mutators.invites.create({ id, lifetime: "1d", roleIds: [] });
-    expect(await rejectionOf("mod", invite("BBBBBBBBBBBBBBBBBBBBBB"))).toBeUndefined();
-    await mutateAs("owner", mutators.members.removeRole({ userId: "mod", roleId: "mods" }));
-    expect(await rejectionOf("mod", invite("CCCCCCCCCCCCCCCCCCCCCC"))).toBe(
-      "You can't create Invites.",
-    );
-    await mutateAs("owner", mutators.members.addRole({ userId: "mod", roleId: "mods" }));
-  });
+      yield* mutateAs("owner", mutators.members.addRole({ userId: "mod", roleId: "mods" }));
+    }),
+  );
 
-  test("a removed Member's later mutations get nothing from @everyone", async () => {
-    await sql(`insert into "user" (id, name, email) values ('leaving', 'Leaving', 'leaving@test')`);
-    await mutateAs(
-      "owner",
-      mutators.roles.update({ id: "everyone", permissions: ["role.create"] }),
-    );
-    try {
-      const create = (id: string) => mutators.roles.create({ id, name: id });
-      expect(await rejectionOf("leaving", create("while-member"))).toBeUndefined();
-      await mutateAs("owner", mutators.members.remove({ userId: "leaving" }));
-      expect(await rejectionOf("leaving", create("after-removal"))).toBe("You can't create Roles.");
-    } finally {
-      await mutateAs("owner", mutators.roles.update({ id: "everyone", permissions: [] }));
-    }
-  });
+  it.effect("a removed Member's later mutations get nothing from @everyone", () =>
+    Effect.gen(function* () {
+      yield* Effect.promise(() =>
+        sql(`insert into "user" (id, name, email) values ('leaving', 'Leaving', 'leaving@test')`),
+      );
+      yield* mutateAs(
+        "owner",
+        mutators.roles.update({ id: "everyone", permissions: ["role.create"] }),
+      );
+      try {
+        const create = (id: string) => mutators.roles.create({ id, name: id });
+        const whileMember = yield* rejectionOf("leaving", create("while-member"));
+        assert.isUndefined(whileMember);
+
+        yield* mutateAs("owner", mutators.members.remove({ userId: "leaving" }));
+        const afterRemoval = yield* rejectionOf("leaving", create("after-removal"));
+        deepStrictEqual(
+          afterRemoval,
+          Rejection.cases.CannotCreateRole.make({ roleId: "after-removal" }),
+        );
+      } finally {
+        yield* mutateAs("owner", mutators.roles.update({ id: "everyone", permissions: [] }));
+      }
+    }),
+  );
 });
 
 describe("database", () => {
@@ -209,44 +270,55 @@ describe("server queries", () => {
       const unavailable = { run: () => Promise.reject(cause) };
       for (const [operation, lookup] of [
         ["Access.member", Effect.asVoid(loadAccess(unavailable, member))],
-        ["Access.owner", Effect.asVoid(loadMemberRank(unavailable, member))],
+        ["Access.owner", Effect.asVoid(findMemberRank(unavailable, member))],
         [
           "Invites.lookup",
           Effect.asVoid(findUsableInvite(unavailable, InviteId.make("AAAAAAAAAAAAAAAAAAAAAA"), 0)),
         ],
       ] as const) {
         const failure = yield* Effect.flip(lookup);
-        expect(failure._tag).toBe("SyncOperationError");
-        expect(failure.operation).toBe(operation);
-        expect(failure.cause).toBe(cause);
+        deepStrictEqual(failure, new SyncOperationError({ operation, cause }));
       }
     }),
   );
 
   const decodeGrants = Schema.decodeUnknownSync(Schema.Array(Schema.Struct({ roleId: RoleId })));
-  const reachableRolePermissions = (value: unknown): Array<string> => {
-    if (Array.isArray(value)) return value.flatMap(reachableRolePermissions);
-    if (typeof value !== "object" || value === null) return [];
-    return Object.entries(value).flatMap(([key, child]) =>
-      key === "rolePermissions"
-        ? decodeGrants(child).map((row) => row.roleId)
-        : reachableRolePermissions(child),
-    );
+  const reachableRolePermissions = (value: unknown): globalThis.Array<string> => {
+    if (typeof value !== "object" || value === null) {
+      return [];
+    }
+
+    if (globalThis.Array.isArray(value)) {
+      return Array.flatMap(value, reachableRolePermissions);
+    } else {
+      return Array.flatMap(globalThis.Object.entries(value), ([key, child]) =>
+        key === "rolePermissions"
+          ? Array.map(decodeGrants(child), (row) => row.roleId)
+          : reachableRolePermissions(child),
+      );
+    }
   };
 
-  test("lists show a Member the Permissions of their own Roles only, without View Roles", async () => {
-    const userID = UserId.make("viewer");
-    const access = await Effect.runPromise(loadAccess(zql, userID));
-    const ctx = { location: "server", userID, access } as const;
-    const args = undefined;
-    const results = [
-      await zql.run(queries.access.viewerRoles.fn({ args, ctx })),
-      await zql.run(queries.access.instance.fn({ args, ctx })),
-      await zql.run(queries.members.list.fn({ args, ctx })),
-      await zql.run(queries.invites.list.fn({ args, ctx })),
-      await zql.run(queries.roles.list.fn({ args, ctx })),
-    ];
-    expect(JSON.stringify(results)).toContain('"admins"');
-    expect(new Set(results.flatMap(reachableRolePermissions))).toEqual(new Set(["viewers"]));
-  });
+  it.effect("lists show a Member the Permissions of their own Roles only, without View Roles", () =>
+    Effect.gen(function* () {
+      const userID = UserId.make("viewer");
+      const access = yield* loadAccess(zql, userID);
+      const ctx = { location: "server", userID, access } as const;
+      const args = undefined;
+      const results = yield* Effect.promise(() =>
+        Promise.all([
+          zql.run(queries.access.viewerRoles.fn({ args, ctx })),
+          zql.run(queries.access.instance.fn({ args, ctx })),
+          zql.run(queries.members.list.fn({ args, ctx })),
+          zql.run(queries.invites.list.fn({ args, ctx })),
+          zql.run(queries.roles.list.fn({ args, ctx })),
+        ]),
+      );
+      assert.include(JSON.stringify(results), '"admins"');
+      assert.deepEqual(
+        new globalThis.Set(Array.flatMap(results, reachableRolePermissions)),
+        new globalThis.Set(["viewers"]),
+      );
+    }),
+  );
 });

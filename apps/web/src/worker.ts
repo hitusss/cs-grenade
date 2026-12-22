@@ -9,8 +9,12 @@ import { web } from "@/telemetry-names";
 
 const { operations } = web;
 
+interface Server {
+  fetch(request: Request): Promise<Response>;
+}
+
 interface WebBindings extends BrowserBindings {
-  SERVER: { fetch(request: Request): Promise<Response> };
+  SERVER: Server;
 }
 
 class RenderFailed extends Schema.TaggedError<RenderFailed, { readonly brand: unique symbol }>()(
@@ -40,11 +44,11 @@ const render = Effect.fn(operations.render)(function* (request: Request) {
 
 const forward = Effect.fn(operations.forward)(function* (
   request: Request,
-  server: WebBindings["SERVER"],
-  parent: string,
+  { server, parent }: { readonly server: Server; readonly parent: string },
 ) {
   const headers = new Headers(request.headers);
   headers.set("traceparent", parent);
+
   for (const key of [
     "tracestate",
     "baggage",
@@ -56,6 +60,7 @@ const forward = Effect.fn(operations.forward)(function* (
   ]) {
     headers.delete(key);
   }
+
   return yield* Effect.tryPromise({
     try: () => server.fetch(new Request(request, { headers })),
     catch: (cause) => new ServerUnreachable({ cause }),
@@ -65,16 +70,19 @@ const forward = Effect.fn(operations.forward)(function* (
 export default {
   fetch(request: Request, env: WebBindings, context: Lifetime) {
     const path = new URL(request.url).pathname;
-    if (path === browserTelemetryPath) return collectBrowserTelemetry(request, env, context);
+    if (path === browserTelemetryPath) {
+      return collectBrowserTelemetry(request, { env, lifetime: context });
+    }
+
     const api = path.startsWith("/api/");
-    return runRequest(
-      telemetry,
+
+    return runRequest(telemetry, {
       env,
-      context,
+      lifetime: context,
       request,
-      api ? "/api/*" : "ssr",
-      (span): Effect.Effect<Response, RenderFailed | ServerUnreachable> =>
-        api ? forward(request, env.SERVER, traceparent(span)) : render(request),
-    );
+      route: api ? "/api/*" : "ssr",
+      handle: (span): Effect.Effect<Response, RenderFailed | ServerUnreachable> =>
+        api ? forward(request, { server: env.SERVER, parent: traceparent(span) }) : render(request),
+    });
   },
 };

@@ -1,25 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Effect, Schema } from "effect";
+import { Schema } from "effect";
 
-import { Grenade, Side } from "@cs-grenade/contracts/grenade-lineups";
-
-import { MapPage, type MapPageView } from "@/features/maps/map-page";
-
-const lenient = <S extends Schema.Top>(schema: S) =>
-  Schema.optional(schema.pipe(Schema.catchDecoding(() => Effect.succeedNone)));
-
-const MapSearch = Schema.Struct({
-  radar: Schema.optional(Schema.String),
-  side: lenient(Side),
-  grenade: lenient(Grenade),
-  landingSpot: Schema.optional(Schema.String),
-  grenadeLineup: Schema.optional(Schema.String),
-});
-
-const isHistoryStep = (change: MapPageView): boolean => change.grenadeLineup !== undefined;
+import { MapBreadcrumb } from "@/features/maps/map-breadcrumb";
+import { MapPage } from "@/features/maps/map-page";
+import { MapPageView, opensGrenadeLineup } from "@/features/maps/map-page-view";
 
 export const Route = createFileRoute("/_app/maps/$mapId")({
-  validateSearch: Schema.toStandardSchemaV1(MapSearch),
+  validateSearch: Schema.toStandardSchemaV1(MapPageView),
+  staticData: { breadcrumb: { title: <RouteBreadcrumb /> } },
   component: MapRoute,
 });
 
@@ -35,9 +23,15 @@ function MapRoute() {
       onViewChange={(change: MapPageView) =>
         void navigate({
           search: (search) => ({ ...search, ...change }),
-          replace: !isHistoryStep(change),
+          replace: !opensGrenadeLineup(change),
         })
       }
     />
   );
+}
+
+function RouteBreadcrumb() {
+  const { mapId } = Route.useParams();
+
+  return <MapBreadcrumb mapId={mapId} />;
 }

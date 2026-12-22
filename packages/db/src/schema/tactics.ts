@@ -1,5 +1,5 @@
 import type { Drawings } from "@cs-grenade/contracts/drawing";
-import type { Side } from "@cs-grenade/contracts/grenade-lineups";
+import type { Side } from "@cs-grenade/contracts/sides";
 
 import { index, jsonb, pgTable, primaryKey, text } from "drizzle-orm/pg-core";
 

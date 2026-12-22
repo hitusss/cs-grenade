@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { useZero, ZeroProvider } from "@rocicorp/zero/react";
+import { Clock, Effect } from "effect";
 import { useEffect, useMemo } from "react";
 
 import { mutators, schema, type SyncContext } from "@cs-grenade/sync";
@@ -13,7 +14,8 @@ function ConnectionTelemetry() {
   useEffect(() => {
     const { state } = zero.connection;
     const observe = connectionReporter(recordBrowserEvent);
-    const report = ({ name }: typeof state.current) => observe(name, performance.now());
+    const report = ({ name }: typeof state.current) =>
+      observe(name, Effect.runSync(Clock.currentTimeMillis));
     report(state.current);
     return state.subscribe(report);
   }, [zero]);

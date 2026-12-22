@@ -1,18 +1,16 @@
 import type { Drawings } from "@cs-grenade/contracts/drawing";
 import type { LandingSpotWithGrenadeLineups } from "@/features/grenade-lineups/grenade-lineup-overlays";
-import type { ViewedRadar } from "@/features/maps/map-view";
+import type { ViewedRadar } from "@/features/maps/viewed-radar";
 
 import { lazyRouteComponent } from "@tanstack/react-router";
+import { Array, Option, pipe } from "effect";
 
 import { DrawingToolbar } from "@/features/drawing/drawing-toolbar";
 import { useDrawing } from "@/features/drawing/use-drawing";
-import {
-  countOf,
-  groupByThrowPosition,
-  ThrowPositionMarkers,
-} from "@/features/grenade-lineups/grenade-lineup-overlays";
+import { ThrowPositionMarkers } from "@/features/grenade-lineups/grenade-lineup-overlays";
+import { grenadeLineupCount } from "@/features/grenade-lineups/labels";
 import { LandingSpotMarker } from "@/features/grenade-lineups/markers";
-import { throwPositionOf } from "@/features/grenade-lineups/throw-position";
+import { groupByThrowPosition, throwPositionOf } from "@/features/grenade-lineups/throw-position";
 import { MapLine } from "@/features/maps/map-marker";
 import { MapView } from "@/features/maps/map-view";
 
@@ -20,6 +18,16 @@ const DrawingOverlay = lazyRouteComponent(
   () => import("@/features/drawing/drawing-overlay"),
   "DrawingOverlay",
 );
+
+function sharedGrenade(landingSpot: LandingSpotWithGrenadeLineups) {
+  return pipe(
+    Array.head(landingSpot.grenadeLineups),
+    Option.map((first) => first.grenade),
+    Option.filter((grenade) =>
+      Array.every(landingSpot.grenadeLineups, (item) => item.grenade === grenade),
+    ),
+  );
+}
 
 export function TacticBoard({
   radars,
@@ -43,49 +51,51 @@ export function TacticBoard({
       <MapView
         className="w-full"
         radars={radars}
-        overlays={(radarId) => (
-          <>
-            <DrawingOverlay
-              key={`${radarId}:${drawing.overlay.tool}`}
-              radarId={radarId}
-              {...drawing.overlay}
-            />
-            {landingSpots.map((spot) => {
-              const first = spot.grenadeLineups[0];
-              if (!first || spot.radarId !== radarId) return null;
-              return (
+        overlays={(radarId) => {
+          const spotsHere = Array.filter(
+            landingSpots,
+            (spot) =>
+              spot.radarId === radarId && Array.isReadonlyArrayNonEmpty(spot.grenadeLineups),
+          );
+
+          return (
+            <>
+              <DrawingOverlay
+                key={`${radarId}:${drawing.overlay.tool}`}
+                radarId={radarId}
+                {...drawing.overlay}
+              />
+              {Array.map(spotsHere, (spot) => (
                 <LandingSpotMarker
                   key={spot.id}
                   point={spot}
-                  label={`${spot.name}, ${countOf(spot.grenadeLineups.length)}`}
-                  grenade={
-                    spot.grenadeLineups.every((item) => item.grenade === first.grenade)
-                      ? first.grenade
-                      : undefined
-                  }
+                  label={`${spot.name}, ${grenadeLineupCount(spot.grenadeLineups.length)}`}
+                  grenade={Option.getOrUndefined(sharedGrenade(spot))}
                   grenadeLineups={spot.grenadeLineups}
                   disabled={!drawing.panning}
                   onOpenGrenadeLineup={onOpen}
                 />
-              );
-            })}
-            {landingSpots.flatMap((spot) =>
-              spot.radarId === radarId
-                ? spot.grenadeLineups
-                    .filter((item) => item.throwRadarId === radarId)
-                    .map((item) => <MapLine key={item.id} from={throwPositionOf(item)} to={spot} />)
-                : [],
-            )}
-            <ThrowPositionMarkers
-              groups={groupByThrowPosition(
-                landingSpots.flatMap((spot) =>
-                  spot.grenadeLineups.filter((item) => item.throwRadarId === radarId),
+              ))}
+              {Array.flatMap(spotsHere, (spot) =>
+                pipe(
+                  spot.grenadeLineups,
+                  Array.filter((item) => item.throwRadarId === radarId),
+                  Array.map((item) => (
+                    <MapLine key={item.id} from={throwPositionOf(item)} to={spot} />
+                  )),
                 ),
               )}
-              onOpenGrenadeLineup={drawing.panning ? onOpen : undefined}
-            />
-          </>
-        )}
+              <ThrowPositionMarkers
+                groups={groupByThrowPosition(
+                  Array.flatMap(landingSpots, (spot) =>
+                    Array.filter(spot.grenadeLineups, (item) => item.throwRadarId === radarId),
+                  ),
+                )}
+                onOpenGrenadeLineup={drawing.panning ? onOpen : undefined}
+              />
+            </>
+          );
+        }}
       />
     </section>
   );

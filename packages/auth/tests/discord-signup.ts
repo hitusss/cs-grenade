@@ -1,7 +1,7 @@
 import type { Admission } from "@cs-grenade/contracts/auth";
 import type { createAuth } from "../src/index.ts";
 
-import { Context, Schema } from "effect";
+import { Array, Context, pipe, Schema } from "effect";
 import { vi } from "vite-plus/test";
 
 export const authOptions = {
@@ -12,9 +12,10 @@ export const authOptions = {
   effectContext: Context.empty(),
 };
 
-const discordIds = new Map<string, string>();
+const discordIds = new globalThis.Map<string, string>();
 export const discordIdOf = (name: string) => {
-  const id = discordIds.get(name) ?? String(1_000_000_000_000_000n + BigInt(discordIds.size));
+  const id =
+    discordIds.get(name) ?? globalThis.String(1_000_000_000_000_000n + BigInt(discordIds.size));
   discordIds.set(name, id);
   return id;
 };
@@ -46,7 +47,10 @@ export const mockDiscord = () => {
 
 export const discordSignup =
   ({ handler }: Pick<ReturnType<typeof createAuth>, "handler">) =>
-  async (name: string, admission: Admission): Promise<URL> => {
+  async (
+    name: string,
+    admission: Admission | { readonly kind: "setup"; readonly token?: never },
+  ): Promise<URL> => {
     const { baseURL } = authOptions;
     const signIn = await handler(
       new Request(`${baseURL}/api/auth/sign-in/social`, {
@@ -65,10 +69,11 @@ export const discordSignup =
       await signIn.json(),
     );
     const state = new URL(url).searchParams.get("state") ?? "";
-    const cookie = signIn.headers
-      .getSetCookie()
-      .map((header) => header.split(";")[0])
-      .join("; ");
+    const cookie = pipe(
+      signIn.headers.getSetCookie(),
+      Array.map((header) => header.split(";", 1)[0] ?? ""),
+      Array.join("; "),
+    );
     const callback = await handler(
       new Request(
         `${baseURL}/api/auth/callback/discord?code=${encodeURIComponent(name)}&state=${state}`,

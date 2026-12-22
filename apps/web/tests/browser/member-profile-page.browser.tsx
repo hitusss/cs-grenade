@@ -1,5 +1,6 @@
 import type { Permission } from "@cs-grenade/contracts/access";
 
+import { Array, Option } from "effect";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
@@ -11,14 +12,19 @@ import { InRouter } from "./in-router";
 
 import "@/styles.css";
 
-const mediaId = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const mediaId = (n: number) => `00000000-0000-4000-8000-${globalThis.String(n).padStart(12, "0")}`;
 
-const grenadeLineupOn = (
-  id: string,
-  name: string,
-  map: { id: string; name: string },
+const grenadeLineupOn = ({
+  id,
+  name,
+  map,
   side = "ct",
-) => ({
+}: {
+  readonly id: string;
+  readonly name: string;
+  readonly map: { id: string; name: string };
+  readonly side?: string;
+}) => ({
   id,
   name,
   grenade: "flash",
@@ -36,15 +42,15 @@ const inferno = { id: "inferno", name: "Inferno", logoMediaId: mediaId(2) };
 
 const shown = vi.hoisted(() => ({
   member: undefined as unknown,
-  grenadeLineups: [] as Array<unknown>,
-  permissions: [] as Array<string>,
+  grenadeLineups: [] as unknown[],
+  permissions: [] as string[],
   contributions: "populated" as "populated" | "unknown" | "complete",
 }));
 
 vi.mock("@rocicorp/zero/react", () => ({
   useZero: () => ({ mutate: vi.fn() }),
   useQuery: (request: { query: { queryName: string } }) => {
-    const results: Record<string, unknown> = {
+    const results: globalThis.Record<string, unknown> = {
       "members.byId": shown.member,
       "tactics.list": [
         { id: "early", name: "Early round", map: mirage, side: "ct" },
@@ -52,7 +58,7 @@ vi.mock("@rocicorp/zero/react", () => ({
       ],
       "grenadeLineups.byCreator": shown.grenadeLineups,
       "grenadeLineups.byId": {
-        ...grenadeLineupOn("mid", "Mid Flash", mirage),
+        ...grenadeLineupOn({ id: "mid", name: "Mid Flash", map: mirage }),
         createdById: "author",
         images: [],
         videoMediaId: mediaId(3),
@@ -66,20 +72,21 @@ vi.mock("@rocicorp/zero/react", () => ({
     };
     if (
       shown.contributions !== "populated" &&
-      ["tactics.list", "grenadeLineups.byCreator"].includes(request.query.queryName)
+      Array.contains(["tactics.list", "grenadeLineups.byCreator"], request.query.queryName)
     ) {
       return [[], { type: shown.contributions }];
+    } else {
+      return [results[request.query.queryName], { type: "complete" }];
     }
-    return [results[request.query.queryName], { type: "complete" }];
   },
 }));
 vi.mock("@/features/access/access-provider", () => ({
-  useOwnerID: () => "author",
+  useOwnerID: () => Option.some("author"),
   useAccess: () =>
     resolveAccess({
       userID: "viewer",
-      ownerID: "owner",
-      roles: [{ id: "role", rank: 1, permissions: shown.permissions as Array<Permission> }],
+      ownerID: Option.some("owner"),
+      roles: [{ id: "role", rank: 1, permissions: shown.permissions as Permission[] }],
     }),
 }));
 
@@ -91,7 +98,7 @@ afterEach(() => {
   root = createRoot(container);
 });
 
-const open = (permissions: Array<Permission>) => {
+const open = (permissions: Permission[]) => {
   shown.member = {
     id: "author",
     name: "Author",
@@ -100,9 +107,9 @@ const open = (permissions: Array<Permission>) => {
     memberRoles: [{ role: { id: "awpers", name: "AWPers", color: null, rank: 2 } }],
   };
   shown.grenadeLineups = [
-    grenadeLineupOn("mid", "Mid Flash", mirage),
-    grenadeLineupOn("banana", "Banana Flash", inferno),
-    grenadeLineupOn("window", "Window Flash", mirage, "any"),
+    grenadeLineupOn({ id: "mid", name: "Mid Flash", map: mirage }),
+    grenadeLineupOn({ id: "banana", name: "Banana Flash", map: inferno }),
+    grenadeLineupOn({ id: "window", name: "Window Flash", map: mirage, side: "any" }),
   ];
   shown.permissions = permissions;
   root.render(
@@ -117,18 +124,20 @@ test("shows the Member and the Grenade Lineups they added, by Map", async () => 
   await expect.element(page.getByRole("heading", { name: "Author", level: 1 })).toBeVisible();
   await expect.element(page.getByText("Owner")).toBeVisible();
   await expect.element(page.getByText("AWPers")).toBeVisible();
+
   const table = page.getByRole("table", { name: "Grenade Lineups" });
   await expect.element(table).toBeVisible();
-  expect(
-    table
-      .getByRole("row")
-      .elements()
-      .slice(1)
-      .map((row) => row.children[1]?.textContent),
-  ).toEqual(["Inferno", "Mirage", "Mirage"]);
+  const rows = Array.drop(table.getByRole("row").elements(), 1);
+  expect(Array.map(rows, (row) => row.children[1]?.textContent)).toEqual([
+    "Inferno",
+    "Mirage",
+    "Mirage",
+  ]);
+
   const mid = page.getByRole("link", { name: /Mid Flash/ });
   await expect.element(mid).toBeVisible();
   expect(mid.element().textContent).toContain("Mid Flash Spot");
+
   const href = new URL(mid.element().getAttribute("href") ?? "", location.origin);
   expect(href.pathname).toBe("/maps/mirage");
   expect(Object.fromEntries(href.searchParams)).toEqual({
@@ -145,6 +154,7 @@ test.each(["unknown", "complete"] as const)(
   async (state) => {
     shown.contributions = state;
     open(["member.read", "tactic.read"]);
+
     for (const name of ["Grenade Lineups", "Tactics"]) {
       await page.getByRole("tab", { name }).click();
       const section = page.getByRole("region", { name });
@@ -166,6 +176,7 @@ test.each(["unknown", "complete"] as const)(
 test("filters a Member’s Tactics independently and links to the Tactic page", async () => {
   open(["member.read", "tactic.read"]);
   await page.getByRole("tab", { name: "Tactics" }).click();
+
   const section = page.getByRole("region", { name: "Tactics" });
   await section.getByRole("searchbox").fill("early");
   await expect.element(section.getByRole("status")).toHaveTextContent("1 of 2");
@@ -173,8 +184,8 @@ test("filters a Member’s Tactics independently and links to the Tactic page", 
     .element(section.getByRole("link", { name: "Early round" }))
     .toHaveAttribute("href", "/tactics/early");
   await section.getByRole("button", { name: "T", exact: true }).click();
-  await expect.element(section.getByText("No matching Tactics")).toBeVisible();
-  await section.getByRole("button", { name: "Reset Tactic filters" }).click();
+  await expect.element(section.getByText("No Tactics match these filters.")).toBeVisible();
+  await section.getByRole("button", { name: "Reset filters" }).click();
   await expect.element(section.getByRole("status")).toHaveTextContent("2 of 2");
   await page.getByRole("tab", { name: "Grenade Lineups" }).click();
   await expect.element(page.getByRole("table", { name: "Grenade Lineups" })).toBeVisible();
@@ -183,11 +194,14 @@ test("filters a Member’s Tactics independently and links to the Tactic page", 
 test("closing a guide leaves the filtered Profile in place", async () => {
   open(["member.read", "grenadeLineup.read"]);
   await page.getByRole("searchbox").fill("mid");
+
   const mid = page.getByRole("link", { name: /Mid Flash/ });
   const href = mid.element().getAttribute("href");
   await mid.click();
+
   const dialog = page.getByRole("dialog");
   await expect.element(dialog).toBeVisible();
+
   const mapLink = dialog.getByRole("link", { name: "View on Map" });
   await expect.element(mapLink).toBeVisible();
   expect(mapLink.element().getAttribute("href")).toBe(href);
@@ -199,26 +213,34 @@ test("closing a guide leaves the filtered Profile in place", async () => {
 
 test("sorts Grenade Lineups by name in both directions", async () => {
   open(["member.read", "grenadeLineup.read"]);
+
   const name = page.getByRole("button", { name: "Name", exact: true });
   const first = () => page.getByRole("link").elements()[0]?.textContent;
+
   await name.click();
   await expect.poll(first).toContain("Banana Flash");
+
   await name.click();
   await expect.poll(first).toContain("Window Flash");
 });
 
 test("combines table filters and resets them together", async () => {
   open(["member.read", "grenadeLineup.read"]);
+
   await page.getByRole("combobox", { name: "Map" }).click();
   await page.getByRole("option", { name: "Mirage" }).click();
   await expect.element(page.getByRole("status")).toHaveTextContent("2 of 3");
+
   await page.getByRole("button", { name: "T", exact: true }).click();
   await expect.element(page.getByRole("status")).toHaveTextContent("1 of 3");
   await expect.element(page.getByRole("link", { name: /Window Flash/ })).toBeVisible();
+
   await page.getByRole("searchbox").fill("window flash spot");
   await expect.element(page.getByRole("status")).toHaveTextContent("1 of 3");
+
   await page.getByRole("button", { name: "Smoke" }).click();
   await expect.element(page.getByText("No Grenade Lineups match these filters.")).toBeVisible();
+
   await page.getByRole("button", { name: "Reset filters" }).click();
   await expect.element(page.getByRole("status")).toHaveTextContent("3 of 3");
 });
@@ -234,6 +256,7 @@ test("leaves out the Grenade Lineups without the Permission to view them", async
 test("says so when the Member can't be shown", async () => {
   open([]);
   shown.member = undefined;
+
   root.render(
     <InRouter>
       <MemberProfilePage memberId="gone" />

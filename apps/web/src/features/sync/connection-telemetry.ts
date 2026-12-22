@@ -1,28 +1,39 @@
-import type { BrowserEvent } from "@cs-grenade/contracts/observability";
 import type { SyncStatus } from "./use-sync-status";
+
+import { BrowserEvent } from "@cs-grenade/contracts/observability";
 
 export function connectionReporter(record: (event: BrowserEvent) => void) {
   let previous: SyncStatus | undefined;
-  let phase: "initial" | "reconnect" = "initial";
+  let hasConnected = false;
   let started: number | undefined;
 
-  return (state: SyncStatus, now: number) => {
-    if (previous === state) return;
+  return (state: SyncStatus, nowMillis: number) => {
+    if (previous === state) {
+      return;
+    }
+
     previous = state;
-    record({ type: "connection", state });
+    record(BrowserEvent.cases.connection.make({ state }));
+
     if (state === "closed") {
       started = undefined;
       return;
     }
+
     if (state !== "connected") {
-      started ??= now;
+      started ??= nowMillis;
       return;
     }
+
     if (started !== undefined) {
-      const durationMs = now - started;
-      if (durationMs <= 3_600_000) record({ type: "sync", phase, durationMs });
+      const durationMs = nowMillis - started;
+      if (durationMs >= 0 && durationMs <= 3_600_000) {
+        const phase = hasConnected ? "reconnect" : "initial";
+        record(BrowserEvent.cases.sync.make({ phase, durationMs }));
+      }
     }
-    phase = "reconnect";
+
+    hasConnected = true;
     started = undefined;
   };
 }

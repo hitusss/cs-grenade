@@ -13,8 +13,9 @@ import { SyncProvider } from "@/features/sync/sync-provider";
 import { PreloadTactics } from "@/features/tactics/preload-tactics";
 
 const AppSearch = Schema.Struct({
-  signIn: Schema.optional(
-    Schema.Literal("failed").pipe(Schema.catchDecoding(() => Effect.succeedNone)),
+  signIn: Schema.Literal("failed").pipe(
+    Schema.catchDecoding(() => Effect.succeedNone),
+    Schema.optional,
   ),
 });
 

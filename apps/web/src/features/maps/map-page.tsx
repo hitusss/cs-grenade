@@ -1,14 +1,15 @@
-import type { Grenade, Side } from "@cs-grenade/contracts/grenade-lineups";
+import type { MapPageView } from "./map-page-view";
 
 import { useQuery } from "@rocicorp/zero/react";
 import { useNavigate } from "@tanstack/react-router";
+import { Array, Option, pipe } from "effect";
 import { ArrowLeftIcon, MapIcon, PencilIcon, PlusIcon, TrashIcon } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { useMemo } from "react";
 
-import { mediaUrl } from "@cs-grenade/contracts/media";
 import { can, mutators, queries } from "@cs-grenade/sync";
 
 import { ContentState, LoadingState } from "@/components/content-state";
+import { SubmitFailure } from "@/components/submit-failure";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,30 +25,21 @@ import { Button } from "@/components/ui/button";
 import { useAccess } from "@/features/access/access-provider";
 import {
   defaultFilter,
-  GrenadeLineupFilterBar,
-} from "@/features/grenade-lineups/grenade-lineup-filter";
-import { GrenadeLineupGuide } from "@/features/grenade-lineups/grenade-lineup-guide";
-import {
   filterLandingSpots,
-  GrenadeLineupOverlays,
-} from "@/features/grenade-lineups/grenade-lineup-overlays";
+} from "@/features/grenade-lineups/grenade-lineup-filter";
+import { GrenadeLineupFilterBar } from "@/features/grenade-lineups/grenade-lineup-filter-bar";
+import { GrenadeLineupGuide } from "@/features/grenade-lineups/grenade-lineup-guide";
+import { GrenadeLineupOverlays } from "@/features/grenade-lineups/grenade-lineup-overlays";
 import { useGrenadeLineupEditor } from "@/features/grenade-lineups/use-grenade-lineup-editor";
 import { usePreloadGrenadeLineupMedia } from "@/features/grenade-lineups/use-preload-grenade-lineup-media";
 import { RestrictedPage } from "@/features/shell/restricted-page";
 import { useMutate } from "@/features/sync/use-mutate";
+import { Deletion, usePendingDelete } from "@/features/sync/use-pending-delete";
+import { useWidth } from "@/hooks/use-width";
 import { mapFieldsOf } from "./map-form";
 import { MapFormDialog } from "./map-form-dialog";
 import { MapView } from "./map-view";
-import { uppermostRadarOf } from "./radar-order";
-import { usePendingDelete } from "./use-pending-delete";
-
-export interface MapPageView {
-  readonly radar?: string | undefined;
-  readonly side?: Side | undefined;
-  readonly grenade?: Grenade | undefined;
-  readonly landingSpot?: string | undefined;
-  readonly grenadeLineup?: string | undefined;
-}
+import { radarForView, viewedRadarOf } from "./viewed-radar";
 
 export function MapPage({
   mapId,
@@ -62,7 +54,7 @@ export function MapPage({
   const [map, details] = useQuery(queries.maps.byId({ id: mapId }));
   const [landingSpots] = useQuery(queries.grenadeLineups.landingSpotsOfMap({ mapId }));
   const { mutateConfirmed: updateMap } = useMutate();
-  const { mutateConfirmed: deleteMap, error } = useMutate();
+  const { mutateConfirmed: deleteMap, status } = useMutate();
   const filter = useMemo(
     () => ({
       grenade: view.grenade ?? defaultFilter.grenade,
@@ -70,35 +62,39 @@ export function MapPage({
     }),
     [view.grenade, view.side],
   );
-  const radars = (map?.radars ?? []).map((radar) => ({
-    id: radar.id,
-    name: radar.name,
-    imageUrl: mediaUrl(radar.imageMediaId),
-  }));
+  const radars = Array.map(map?.radars ?? [], viewedRadarOf);
   const grenadeLineupEditor = useGrenadeLineupEditor({
     radars,
     landingSpots,
     filter,
-    onSaved: onViewChange,
+    onSaved: ({ radar, ...selection }) =>
+      onViewChange({ ...selection, radar: Option.getOrUndefined(radar) }),
   });
   const navigate = useNavigate();
-  const { deleting, confirmDelete } = usePendingDelete(mapId);
+  const { deletion, confirmDelete } = usePendingDelete(mapId);
   const [mapWidth, measureMap] = useWidth();
 
-  const showsGrenadeLineups = can(access, "grenadeLineup.read");
+  const canReadGrenadeLineups = can(access, "grenadeLineup.read");
   const shownLandingSpots = useMemo(
-    () => (showsGrenadeLineups ? filterLandingSpots(landingSpots, filter) : []),
-    [showsGrenadeLineups, landingSpots, filter],
+    () => (canReadGrenadeLineups ? filterLandingSpots(landingSpots, filter) : []),
+    [canReadGrenadeLineups, landingSpots, filter],
   );
-  const selectedLandingSpot = shownLandingSpots.find(
-    (landingSpot) => landingSpot.id === view.landingSpot,
+  const selectedLandingSpot = Array.findFirst(
+    shownLandingSpots,
+    (spot) => spot.id === view.landingSpot,
   );
-  usePreloadGrenadeLineupMedia(selectedLandingSpot?.grenadeLineups);
+  const selectedGrenadeLineups = Option.map(
+    selectedLandingSpot,
+    (landingSpot) => landingSpot.grenadeLineups,
+  );
+  usePreloadGrenadeLineupMedia(Option.getOrUndefined(selectedGrenadeLineups));
 
-  if (!can(access, "map.read")) return <RestrictedPage title="Maps" />;
+  if (!can(access, "map.read")) {
+    return <RestrictedPage title="Maps" />;
+  }
 
-  if (map === undefined && deleting !== undefined) {
-    return <LoadingState label={`Deleting ${deleting}…`} />;
+  if (map === undefined && Deletion.guards.Deleting(deletion)) {
+    return <LoadingState label={`Deleting ${deletion.name}…`} />;
   }
 
   if (map === undefined) {
@@ -107,21 +103,21 @@ export function MapPage({
         icon={MapIcon}
         heading="h1"
         title="Map not found"
-        hint="It may have been deleted."
+        hint="It may have been deleted. Return to Maps and choose another Map."
       />
     ) : (
       <LoadingState label="Loading Map…" />
     );
   }
 
-  const radarId =
-    radars.find((radar) => radar.id === view.radar)?.id ?? uppermostRadarOf(radars)?.id;
-  const otherThrowRadars = radars.filter(
+  const selectedRadar = radarForView(radars, view.radar);
+  const otherThrowRadars = Array.filter(
+    radars,
     (radar) =>
-      radar.id !== radarId &&
-      selectedLandingSpot?.grenadeLineups.some(
-        (grenadeLineup) => grenadeLineup.throwRadarId === radar.id,
-      ) === true,
+      (Option.isNone(selectedRadar) || radar.id !== selectedRadar.value.id) &&
+      Option.exists(selectedGrenadeLineups, (grenadeLineups) =>
+        Array.some(grenadeLineups, (grenadeLineup) => grenadeLineup.throwRadarId === radar.id),
+      ),
   );
 
   return (
@@ -131,15 +127,8 @@ export function MapPage({
         className="mx-auto flex w-full flex-col gap-4 empty:hidden"
         style={{ maxWidth: mapWidth }}
       >
-        {error !== undefined && (
-          <p
-            role="alert"
-            className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive"
-          >
-            {error}
-          </p>
-        )}
-        {showsGrenadeLineups && (
+        <SubmitFailure status={status} />
+        {canReadGrenadeLineups && (
           <div className="flex flex-wrap items-end justify-between gap-4">
             <GrenadeLineupFilterBar
               filter={filter}
@@ -160,10 +149,14 @@ export function MapPage({
           <MapView
             className="w-full"
             radars={radars}
-            radarId={radarId}
+            radarId={pipe(
+              selectedRadar,
+              Option.map((radar) => radar.id),
+              Option.getOrUndefined,
+            )}
             onRadarChange={(radar) => onViewChange({ radar })}
-            onPick={
-              selectedLandingSpot === undefined
+            onPointSelect={
+              Option.isNone(selectedLandingSpot)
                 ? undefined
                 : () => onViewChange({ landingSpot: undefined })
             }
@@ -173,14 +166,18 @@ export function MapPage({
                 radars={radars}
                 landingSpots={shownLandingSpots}
                 filter={filter}
-                selectedLandingSpotId={selectedLandingSpot?.id}
+                selectedLandingSpotId={pipe(
+                  selectedLandingSpot,
+                  Option.map((landingSpot) => landingSpot.id),
+                  Option.getOrUndefined,
+                )}
                 onSelectLandingSpot={(landingSpot) => onViewChange({ landingSpot })}
                 onShowRadar={(radar) => onViewChange({ radar })}
                 onOpenGrenadeLineup={(grenadeLineup) => onViewChange({ grenadeLineup })}
               />
             )}
           />
-          {selectedLandingSpot !== undefined && (
+          {Option.isSome(selectedLandingSpot) && (
             <div className="absolute bottom-3 left-3 z-1000 flex items-center gap-2">
               <Button
                 variant="secondary"
@@ -191,9 +188,9 @@ export function MapPage({
                 <ArrowLeftIcon /> All Landing Spots
               </Button>
               <span className="rounded-md bg-black/70 px-2 py-1 text-xs text-white">
-                {selectedLandingSpot.name}: pick a Throw Position
-                {otherThrowRadars.length > 0 &&
-                  `, also on ${otherThrowRadars.map((radar) => radar.name).join(", ")}`}
+                {selectedLandingSpot.value.name}: pick a Throw Position
+                {Array.isReadonlyArrayNonEmpty(otherThrowRadars) &&
+                  `, also on ${Array.map(otherThrowRadars, (radar) => radar.name).join(", ")}`}
               </span>
             </div>
           )}
@@ -233,13 +230,13 @@ export function MapPage({
                   <AlertDialogAction
                     variant="destructive"
                     onClick={() =>
-                      void confirmDelete(
-                        map.name,
-                        deleteMap(mutators.maps.delete({ id: map.id })),
-                        () => {
+                      void confirmDelete({
+                        name: map.name,
+                        mutation: deleteMap(mutators.maps.delete({ id: map.id })),
+                        onDeleted: () => {
                           void navigate({ to: "/maps" });
                         },
-                      )
+                      })
                     }
                   >
                     Delete Map
@@ -250,7 +247,7 @@ export function MapPage({
           )}
         </div>
       )}
-      {view.grenadeLineup !== undefined && showsGrenadeLineups && (
+      {view.grenadeLineup !== undefined && canReadGrenadeLineups && (
         <GrenadeLineupGuide
           grenadeLineupId={view.grenadeLineup}
           onClose={() => onViewChange({ grenadeLineup: undefined })}
@@ -263,18 +260,4 @@ export function MapPage({
       {grenadeLineupEditor.dialog}
     </div>
   );
-}
-
-function useWidth(): [number | undefined, (element: HTMLElement | null) => () => void] {
-  const [width, setWidth] = useState<number>();
-  const measure = useCallback((element: HTMLElement | null) => {
-    if (element === null) return () => {};
-    setWidth(element.getBoundingClientRect().width);
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry !== undefined) setWidth(entry.borderBoxSize[0]?.inlineSize);
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-  return [width, measure];
 }

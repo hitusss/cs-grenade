@@ -1,8 +1,10 @@
-import { defineRelations } from "drizzle-orm";
+import { defineRelations, type RelationsBuilder, type ExtractTablesFromSchema } from "drizzle-orm";
 
 import * as schema from "./schema/index.ts";
 
-export const relations = defineRelations(schema, (r) => ({
+type Builder = RelationsBuilder<ExtractTablesFromSchema<typeof schema>>;
+
+const authRelations = (r: Builder) => ({
   user: {
     sessions: r.many.session({ from: r.user.id, to: r.session.userId }),
     accounts: r.many.account({ from: r.user.id, to: r.account.userId }),
@@ -14,6 +16,9 @@ export const relations = defineRelations(schema, (r) => ({
   account: {
     user: r.one.user({ from: r.account.userId, to: r.user.id, optional: false }),
   },
+});
+
+const accessRelations = (r: Builder) => ({
   instance: {
     owner: r.one.user({ from: r.instance.ownerId, to: r.user.id, optional: false }),
   },
@@ -37,10 +42,16 @@ export const relations = defineRelations(schema, (r) => ({
     invite: r.one.invite({ from: r.inviteRole.inviteId, to: r.invite.id, optional: false }),
     role: r.one.role({ from: r.inviteRole.roleId, to: r.role.id, optional: false }),
   },
+});
+
+const tacticRelations = (r: Builder) => ({
   tactic: {
     map: r.one.map({ from: r.tactic.mapId, to: r.map.id, optional: false }),
     links: r.many.tacticGrenadeLineup({ from: r.tactic.id, to: r.tacticGrenadeLineup.tacticId }),
   },
+});
+
+const mapRelations = (r: Builder) => ({
   map: {
     radars: r.many.radar({ from: r.map.id, to: r.radar.mapId }),
   },
@@ -52,6 +63,9 @@ export const relations = defineRelations(schema, (r) => ({
       to: r.grenadeLineup.throwRadarId,
     }),
   },
+});
+
+const grenadeLineupRelations = (r: Builder) => ({
   landingSpot: {
     radar: r.one.radar({ from: r.landingSpot.radarId, to: r.radar.id, optional: false }),
     grenadeLineups: r.many.grenadeLineup({
@@ -83,4 +97,12 @@ export const relations = defineRelations(schema, (r) => ({
       optional: false,
     }),
   },
+});
+
+export const relations = defineRelations(schema, (r) => ({
+  ...authRelations(r),
+  ...accessRelations(r),
+  ...tacticRelations(r),
+  ...mapRelations(r),
+  ...grenadeLineupRelations(r),
 }));

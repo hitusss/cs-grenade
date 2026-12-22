@@ -1,10 +1,22 @@
-import type { Drawing, Drawings } from "@cs-grenade/contracts/drawing";
+import type { Drawings } from "@cs-grenade/contracts/drawing";
 
+import { Array, Option } from "effect";
 import { useState } from "react";
 
 import { drawingLimits } from "@cs-grenade/contracts/drawing";
 
-export type Tool = Drawing["_tag"] | "Pan" | "Select" | "Erase";
+export const tools = ["Pan", "Select", "Pen", "Arrow", "Text", "Erase"] as const;
+export type Tool = (typeof tools)[number];
+
+export interface DrawingControls {
+  tool: Tool;
+  setTool: (tool: Tool) => void;
+  color: string;
+  setColor: (color: string) => void;
+  undo: (() => void) | undefined;
+  redo: (() => void) | undefined;
+  atLimit: boolean;
+}
 
 export function useDrawing(drawings: Drawings, onChange?: (next: Drawings) => void) {
   const [tool, setTool] = useState<Tool>("Pan");
@@ -14,26 +26,35 @@ export function useDrawing(drawings: Drawings, onChange?: (next: Drawings) => vo
   const activeTool = onChange ? tool : "Pan";
 
   function change(next: Drawings) {
-    if (!onChange) return;
-    setPast([...past.slice(-49), drawings]);
+    if (!onChange) {
+      return;
+    }
+
+    setPast([...Array.takeRight(past, 49), drawings]);
     setFuture([]);
     onChange(next);
   }
 
   function undo() {
-    const last = past.at(-1);
-    if (!last || !onChange) return;
+    const last = Array.last(past);
+    if (Option.isNone(last) || !onChange) {
+      return;
+    }
+
     setFuture([...future, drawings]);
-    setPast(past.slice(0, -1));
-    onChange(last);
+    setPast(Array.dropRight(past, 1));
+    onChange(last.value);
   }
 
   function redo() {
-    const last = future.at(-1);
-    if (!last || !onChange) return;
+    const last = Array.last(future);
+    if (Option.isNone(last) || !onChange) {
+      return;
+    }
+
     setPast([...past, drawings]);
-    setFuture(future.slice(0, -1));
-    onChange(last);
+    setFuture(Array.dropRight(future, 1));
+    onChange(last.value);
   }
 
   return {
@@ -44,8 +65,8 @@ export function useDrawing(drawings: Drawings, onChange?: (next: Drawings) => vo
       setTool,
       color,
       setColor,
-      undo: past.length ? undo : undefined,
-      redo: future.length ? redo : undefined,
+      undo: Array.isArrayNonEmpty(past) ? undo : undefined,
+      redo: Array.isArrayNonEmpty(future) ? redo : undefined,
       atLimit: drawings.length >= drawingLimits.drawings,
     },
   };

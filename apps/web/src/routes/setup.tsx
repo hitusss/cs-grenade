@@ -1,12 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Schema } from "effect";
+import { Option, Schema } from "effect";
 
-import { JoinError } from "@/features/auth/join-error";
+import { joinErrorFromCode } from "@/features/auth/join-error";
 import { SetupPage } from "@/features/ownership/setup-page";
 
 const SetupSearch = Schema.Struct({
   token: Schema.optional(Schema.String),
-  error: Schema.optional(JoinError),
+  error: Schema.optional(Schema.String),
 });
 
 export const Route = createFileRoute("/setup")({
@@ -17,5 +17,10 @@ export const Route = createFileRoute("/setup")({
 
 function Setup() {
   const { token, error } = Route.useSearch();
-  return <SetupPage token={token} error={error} />;
+  return (
+    <SetupPage
+      token={Option.fromUndefinedOr(token)}
+      error={Option.map(Option.fromUndefinedOr(error), joinErrorFromCode)}
+    />
+  );
 }

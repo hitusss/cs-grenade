@@ -2,6 +2,7 @@ import type { ReactElement } from "react";
 import type { Mutation } from "@/features/sync/mutation";
 
 import { useForm } from "@tanstack/react-form";
+import { Array } from "effect";
 import { Schema } from "effect";
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, TrashIcon } from "lucide-react";
 import { useState } from "react";
@@ -9,12 +10,12 @@ import { useState } from "react";
 import { maxRadarsPerMap } from "@cs-grenade/contracts/maps";
 
 import { ResetOnOpen } from "@/components/reset-on-open";
+import { SaveDialogFooter } from "@/components/save-dialog-footer";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -30,9 +31,12 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ImagePicker } from "@/features/media/image-picker";
+import { withMediaSaveStatus } from "@/features/media/save-error-message";
 import { usePendingConversions } from "@/features/media/use-pending-conversions";
-import { useSaveForm } from "@/features/media/use-save-form";
-import { MapFields, newRadar, saveMap, type SavedMap } from "./map-form";
+import { useSaveForm } from "@/hooks/use-save-form";
+import { invalidOf } from "@/lib/form";
+import { MapFields, newRadar } from "./map-form";
+import { saveMap, type SavedMap } from "./save-map";
 
 const validator = Schema.toStandardSchemaV1(MapFields);
 
@@ -86,9 +90,13 @@ function MapForm({
   onClose: () => void;
   onSave: (map: SavedMap) => Mutation;
 }) {
-  const { save, saveError } = useSaveForm("Could not upload the images. Try again.");
+  const { save, saveStatus } = useSaveForm(
+    withMediaSaveStatus,
+    "Saving the Map stopped unexpectedly. Check whether it was saved before trying again.",
+  );
   const { pendingConversions, onConvertingChange } = usePendingConversions();
   const canSave = pendingConversions === 0;
+  const idleLabel = canSave ? submitLabel : "Converting images…";
   const form = useForm({
     defaultValues: initial,
     validators: { onChange: validator, onSubmit: validator },
@@ -107,7 +115,7 @@ function MapForm({
       <FieldGroup>
         <form.Field name="name">
           {(field) => {
-            const invalid = field.state.meta.isTouched && !field.state.meta.isValid;
+            const invalid = invalidOf(field.state.meta);
             return (
               <Field data-invalid={invalid}>
                 <FieldLabel htmlFor={field.name}>Name</FieldLabel>
@@ -128,7 +136,7 @@ function MapForm({
         </form.Field>
         <form.Field name="logo">
           {(field) => {
-            const invalid = field.state.meta.isTouched && !field.state.meta.isValid;
+            const invalid = invalidOf(field.state.meta);
             return (
               <Field data-invalid={invalid}>
                 <FieldLabel>Logo</FieldLabel>
@@ -158,7 +166,7 @@ function MapForm({
                 Nuke.
               </FieldDescription>
               <ol className="flex flex-col gap-3">
-                {radars.state.value.map((radar, index) => (
+                {Array.map(radars.state.value, (radar, index) => (
                   <li
                     key={radar.id}
                     aria-label={`Radar ${index + 1}`}
@@ -167,7 +175,7 @@ function MapForm({
                     <div className="flex items-start gap-2">
                       <form.Field name={`radars[${index}].name`}>
                         {(field) => {
-                          const invalid = field.state.meta.isTouched && !field.state.meta.isValid;
+                          const invalid = invalidOf(field.state.meta);
                           return (
                             <Field data-invalid={invalid} className="flex-1">
                               <FieldLabel htmlFor={`radar-${radar.id}-name`} className="sr-only">
@@ -220,7 +228,7 @@ function MapForm({
                     </div>
                     <form.Field name={`radars[${index}].image`}>
                       {(field) => {
-                        const invalid = field.state.meta.isTouched && !field.state.meta.isValid;
+                        const invalid = invalidOf(field.state.meta);
                         return (
                           <Field data-invalid={invalid}>
                             <ImagePicker
@@ -257,23 +265,12 @@ function MapForm({
           )}
         </form.Field>
       </FieldGroup>
-      {saveError !== undefined && (
-        <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {saveError}
-        </p>
-      )}
-      <DialogFooter>
-        <Button type="button" variant="outline" onClick={onClose}>
-          Cancel
-        </Button>
-        <form.Subscribe selector={(state) => state.isSubmitting}>
-          {(isSubmitting) => (
-            <Button type="submit" disabled={isSubmitting || !canSave}>
-              {isSubmitting ? "Saving…" : !canSave ? "Converting images…" : submitLabel}
-            </Button>
-          )}
-        </form.Subscribe>
-      </DialogFooter>
+      <SaveDialogFooter
+        saveStatus={saveStatus}
+        onClose={onClose}
+        canSave={canSave}
+        idleLabel={idleLabel}
+      />
     </form>
   );
 }

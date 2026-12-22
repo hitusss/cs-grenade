@@ -14,12 +14,23 @@
     "plugins": [
       {
         "name": "@effect/language-service",
-        "allowedUnstableApis": ["effect/http-api", "effect/http"],
+        "allowedUnstableApis": [
+          "effect/http-api",
+          "effect/http",
+          "effect/crypto/SecureRandom#uuidV4Unsafe",
+          "effect/crypto/SecureRandom#SecureRandom",
+          "effect/crypto/SecureRandom#layerWebCrypto"
+        ],
         "overrides": [
           {
             "include": ["tests/**/*.ts", "tests/**/*.tsx"],
             "options": {
-              "allowedUnstableApis": ["effect/http-api", "effect/http", "@effect/vitest"]
+              "allowedUnstableApis": [
+                "effect/http-api",
+                "effect/http",
+                "effect/crypto/SecureRandom#uuidV4Unsafe",
+                "@effect/vitest"
+              ]
             }
           }
         ]

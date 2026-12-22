@@ -4,7 +4,7 @@ import * as Docker from "@alchemy.run/docker";
 import * as Neon from "@alchemy.run/neon";
 import * as Alchemy from "alchemy";
 import * as Output from "alchemy/Output";
-import { Config, Effect, Layer, Redacted } from "effect";
+import { Config, Effect, Layer, Option, Redacted } from "effect";
 import { FetchHttpClient } from "effect/http";
 
 import { Database } from "./src/database.ts";
@@ -20,7 +20,7 @@ export default Alchemy.Stack(
   {
     providers: Layer.mergeAll(
       Axiom.providers(),
-      Cloudflare.providers().pipe(Layer.provide(FetchHttpClient.layer)),
+      Layer.provide(Cloudflare.providers(), FetchHttpClient.layer),
       Neon.providers(),
       Docker.providers(),
       Alchemy.RandomProvider(),
@@ -30,26 +30,27 @@ export default Alchemy.Stack(
   Effect.gen(function* () {
     const { stage } = yield* Alchemy.Stack;
     const local = yield* isLocalRun;
-    const devPort = yield* Config.Port("WEB_DEV_PORT").pipe(Config.withDefault(3000));
+    const developmentPort = yield* Config.withDefault(Config.Port("WEB_DEV_PORT"), 3000);
 
     const telemetry = yield* Observability;
     const { hyperdrive, replicationUrl } = yield* Database;
     const media = yield* MediaBucket;
 
+    const server = yield* Cloudflare.Worker.ref(serverId);
     const web = yield* WebSite({
       telemetry,
-      server: yield* Cloudflare.Worker.ref(serverId),
-      devPort,
-      name: local ? undefined : `cs-grenade-${stage}`,
+      server,
+      developmentPort,
+      workerName: local ? Option.none() : Option.some(`cs-grenade-${stage}`),
     });
-    const appOrigin = web.url.pipe(Output.map(originOf));
+    const appOrigin = Output.map(web.url, originOf);
 
-    const zero = yield* ZeroCacheBindings({ replicationUrl, appOrigin });
+    const zeroCacheBindings = yield* ZeroCacheBindings({ replicationUrl, appOrigin });
     const ownerSetupToken = yield* Alchemy.makeRandom("OwnerSetupToken");
     yield* ServerWorker({
       hyperdrive,
       media,
-      zero,
+      zeroCacheBindings,
       appOrigin,
       ownerSetupToken,
       telemetry,
@@ -57,10 +58,9 @@ export default Alchemy.Stack(
 
     return {
       url: web.url,
-      setupUrl: Output.all(appOrigin, ownerSetupToken).pipe(
-        Output.map(
-          ([app, token]) => `${app}/setup?token=${encodeURIComponent(Redacted.value(token))}`,
-        ),
+      setupUrl: Output.map(
+        Output.all(appOrigin, ownerSetupToken),
+        ([app, token]) => `${app}/setup?token=${encodeURIComponent(Redacted.value(token))}`,
       ),
     };
   }),

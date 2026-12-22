@@ -7,29 +7,33 @@ import { cn } from "@/lib/utils";
 type Tone = "ok" | "pending" | "down";
 
 const apiStates = {
-  checking: { tone: "pending", label: "checking…" },
-  ok: { tone: "ok", label: "ok" },
-  unavailable: { tone: "down", label: "unavailable" },
-} satisfies Record<ApiStatus, { tone: Tone; label: string }>;
+  Checking: { tone: "pending", label: "checking…" },
+  Available: { tone: "ok", label: "ok" },
+  Unreachable: { tone: "down", label: "health check failed. Check your connection." },
+  InvalidResponse: {
+    tone: "down",
+    label: "unexpected health check response. Check the API version.",
+  },
+} satisfies globalThis.Record<ApiStatus["_tag"], { tone: Tone; label: string }>;
 
 const syncStates = {
   initializing: { tone: "pending", label: "starting…" },
   connecting: { tone: "pending", label: "connecting…" },
   connected: { tone: "ok", label: "connected" },
-  disconnected: { tone: "down", label: "offline" },
-  "needs-auth": { tone: "down", label: "sign-in required" },
-  error: { tone: "down", label: "unavailable" },
-  closed: { tone: "down", label: "closed" },
-} satisfies Record<SyncStatus, { tone: Tone; label: string }>;
+  disconnected: { tone: "down", label: "offline. Check your connection." },
+  "needs-auth": { tone: "down", label: "authentication required. Sign in again." },
+  error: { tone: "down", label: "connection failed. Reload the page to reconnect." },
+  closed: { tone: "down", label: "connection closed. Reload the page to reconnect." },
+} satisfies globalThis.Record<SyncStatus, { tone: Tone; label: string }>;
 
 const dotColors = {
   ok: "bg-emerald-500",
   pending: "animate-pulse bg-amber-500",
   down: "bg-destructive",
-} satisfies Record<Tone, string>;
+} satisfies globalThis.Record<Tone, string>;
 
 export function ServiceStatus() {
-  const api = apiStates[useApiStatus()];
+  const api = apiStates[useApiStatus()._tag];
   const sync = syncStates[useSyncStatus()];
   return (
     <div className="flex items-center gap-2 px-2">

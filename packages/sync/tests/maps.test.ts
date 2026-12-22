@@ -1,319 +1,425 @@
 import type { Permission } from "@cs-grenade/contracts/access";
-import type { MediaKind } from "@cs-grenade/contracts/media";
-import type { ReadonlyJSONValue } from "@rocicorp/zero";
 
-import { fileURLToPath } from "node:url";
-import { PGlite } from "@electric-sql/pglite";
-import { zeroDrizzle } from "@rocicorp/zero/server/adapters/drizzle";
-import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
-import { Effect } from "effect";
-import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
+import { assert, it, afterAll, beforeAll, describe } from "@effect/vitest";
+import { deepStrictEqual } from "@effect/vitest/utils";
+import { Array, Effect } from "effect";
 
 import { UserId } from "@cs-grenade/contracts/auth";
-import { relations } from "@cs-grenade/db/relations";
 
 import { loadAccess } from "../src/access/load.ts";
 import { mutators } from "../src/mutators.ts";
 import { queries } from "../src/queries.ts";
-import { runMutationWithFreshAccess } from "../src/run-mutation.ts";
-import { zql as builder, schema } from "../src/schema.ts";
+import { Rejection } from "../src/rejection.ts";
+import { zql as builder } from "../src/schema.ts";
+import { makeZero } from "./zero.ts";
 
-const client = new PGlite();
-const database = drizzle({ client, relations });
-const zql = zeroDrizzle(schema, database);
-
-interface Request {
-  readonly mutator: { readonly mutatorName: string };
-  readonly args: ReadonlyJSONValue | undefined;
-}
-
-let toUpload: Array<{ readonly id: string; readonly kind: MediaKind }> = [];
-
-const upload = (kind: MediaKind) => {
-  const id = crypto.randomUUID();
-  toUpload.push({ id, kind });
-  return id;
-};
-
-const uploadAs = async (userID: string) => {
-  for (const { id, kind } of toUpload) {
-    await client.query(`insert into media (id, kind, uploaded_by_id) values ($1, $2, $3)`, [
-      id,
-      kind,
-      userID,
-    ]);
-  }
-  toUpload = [];
-};
-
-const mutateAs = async (userID: string, request: Request) => {
-  await uploadAs(userID);
-  return zql.transaction((tx) =>
-    Effect.runPromise(
-      runMutationWithFreshAccess(
-        tx,
-        UserId.make(userID),
-        request.mutator.mutatorName,
-        request.args,
-      ),
-    ),
-  );
-};
-
-const rejectionOf = (userID: string, request: Request) =>
-  mutateAs(userID, request).then(
-    () => undefined,
-    (error: unknown) => (error instanceof Error ? error.message : String(error)),
-  );
-
-const radar = (id: string, name: string, imageMediaId = upload("radar")) => ({
+const { client, zql, mutateAs, rejectionOf, upload, attached, uploadAs, nextMediaId } = makeZero();
+const radar = ({
+  id,
+  name,
+  imageMediaId = upload("radar"),
+}: {
+  readonly id: string;
+  readonly name: string;
+  readonly imageMediaId?: string;
+}) => ({
   id,
   name,
   imageMediaId,
 });
 
-const mapWith = (
-  id: string,
-  name: string,
-  radars = [radar(`${id}-main`, "Main")],
+const mapWith = ({
+  id,
+  name,
+  radars = [radar({ id: `${id}-main`, name: "Main" })],
   logoMediaId = upload("mapLogo"),
-) => mutators.maps.create({ id, name, logoMediaId, radars });
-
-const attached = async (mediaId: string) =>
-  (
-    await client.query<{ attached_at: Date | null }>(
-      `select attached_at from media where id = $1`,
-      [mediaId],
-    )
-  ).rows[0]?.attached_at != null;
+}: {
+  readonly id: string;
+  readonly name: string;
+  readonly radars?: ReadonlyArray<ReturnType<typeof radar>>;
+  readonly logoMediaId?: string;
+}) => mutators.maps.create({ id, name, logoMediaId, radars });
 
 const mapById = (id: string) =>
   zql.run(queries.maps.byId.fn({ args: { id }, ctx: { location: "client", userID: "owner" } }));
 
-const radarNames = async (id: string) =>
-  (await mapById(id))?.radars.map((radar) => `${radar.id}:${radar.name}`);
+const radarNames = async (id: string) => {
+  const map = await mapById(id);
+  assert.isDefined(map);
+  return Array.map(map.radars, (radar) => `${radar.id}:${radar.name}`);
+};
 
-beforeAll(async () => {
-  await migrate(database, {
-    migrationsFolder: fileURLToPath(new URL("../../db/migrations", import.meta.url)),
-  });
-  await client.exec(`
+beforeAll(() =>
+  Effect.gen(function* () {
+    yield* Effect.promise(() =>
+      client.exec(`
     insert into "user" (id, name, email) values
       ('owner', 'Owner', 'owner@test'), ('mapper', 'Mapper', 'mapper@test'),
       ('player', 'Player', 'player@test'), ('viewer', 'Viewer', 'viewer@test');
     insert into instance (owner_id) values ('owner');
     insert into role (id, name, rank) values ('everyone', '@everyone', 0);
-  `);
-  const permissions: Array<Permission> = ["map.create", "map.update"];
-  await mutateAs("owner", mutators.roles.create({ id: "mappers", name: "Mappers" }));
-  await mutateAs("owner", mutators.roles.update({ id: "mappers", permissions }));
-  await mutateAs("owner", mutators.members.addRole({ userId: "mapper", roleId: "mappers" }));
-  await mutateAs("owner", mutators.roles.create({ id: "viewers", name: "Viewers" }));
-  await mutateAs("owner", mutators.roles.update({ id: "viewers", permissions: ["map.read"] }));
-  await mutateAs("owner", mutators.members.addRole({ userId: "viewer", roleId: "viewers" }));
-});
+  `),
+    );
+    const permissions: globalThis.Array<Permission> = ["map.create", "map.update"];
+    yield* mutateAs("owner", mutators.roles.create({ id: "mappers", name: "Mappers" }));
+    yield* mutateAs("owner", mutators.roles.update({ id: "mappers", permissions }));
+    yield* mutateAs("owner", mutators.members.addRole({ userId: "mapper", roleId: "mappers" }));
+    yield* mutateAs("owner", mutators.roles.create({ id: "viewers", name: "Viewers" }));
+    yield* mutateAs("owner", mutators.roles.update({ id: "viewers", permissions: ["map.read"] }));
+    yield* mutateAs("owner", mutators.members.addRole({ userId: "viewer", roleId: "viewers" }));
+  }),
+);
 
 afterAll(() => client.close());
 
 describe("Maps", () => {
-  test("only Members with the Map Permissions create, edit and delete them", async () => {
-    expect(await rejectionOf("player", mapWith("mirage", "Mirage"))).toBe("You can't create Maps.");
-    expect(await rejectionOf("mapper", mapWith("mirage", "Mirage"))).toBeUndefined();
-    expect(await rejectionOf("player", mutators.maps.update({ id: "mirage", name: "X" }))).toBe(
-      "You can't edit Maps.",
-    );
-    expect(await rejectionOf("mapper", mutators.maps.delete({ id: "mirage" }))).toBe(
-      "You can't delete Maps.",
-    );
-    expect((await mapById("mirage"))?.name).toBe("Mirage");
-  });
+  it.effect("only Members with the Map Permissions create, edit and delete them", () =>
+    Effect.gen(function* () {
+      const playerDenied = yield* rejectionOf("player", mapWith({ id: "mirage", name: "Mirage" }));
+      deepStrictEqual(playerDenied, Rejection.cases.CannotCreateMap.make({ mapId: "mirage" }));
 
-  test("two Maps can't share a name, whatever its case", async () => {
-    expect(await rejectionOf("owner", mapWith("mirage-2", "MIRAGE"))).toBe(
-      "A Map named MIRAGE already exists.",
-    );
-    await mutateAs("owner", mapWith("inferno", "Inferno"));
-    expect(
-      await rejectionOf("owner", mutators.maps.update({ id: "inferno", name: "mirage" })),
-    ).toBe("A Map named mirage already exists.");
-    expect(
-      await rejectionOf("owner", mutators.maps.update({ id: "inferno", name: "INFERNO" })),
-    ).toBeUndefined();
-  });
+      const mapperResult = yield* rejectionOf("mapper", mapWith({ id: "mirage", name: "Mirage" }));
+      assert.isUndefined(mapperResult);
 
-  test("a Map needs at least one Radar, each with its own name", async () => {
-    expect(await rejectionOf("owner", mapWith("empty", "Empty", []))).toBeDefined();
-    expect(
-      await rejectionOf(
+      const editDenied = yield* rejectionOf(
+        "player",
+        mutators.maps.update({ id: "mirage", name: "X" }),
+      );
+      deepStrictEqual(editDenied, Rejection.cases.CannotEditMap.make({ mapId: "mirage" }));
+
+      const deleteDenied = yield* rejectionOf("mapper", mutators.maps.delete({ id: "mirage" }));
+      deepStrictEqual(deleteDenied, Rejection.cases.CannotDeleteMap.make({ mapId: "mirage" }));
+
+      const map = yield* Effect.promise(() => mapById("mirage"));
+      assert.strictEqual(map?.name, "Mirage");
+    }),
+  );
+
+  it.effect("two Maps can't share a name, whatever its case", () =>
+    Effect.gen(function* () {
+      const duplicateName = yield* rejectionOf(
         "owner",
-        mapWith("twins", "Twins", [radar("twins-a", "Upper"), radar("twins-b", "upper")]),
-      ),
-    ).toBe("Each Radar of a Map needs a different name.");
-    expect(await mapById("empty")).toBeUndefined();
-    expect(await mapById("twins")).toBeUndefined();
-  });
+        mapWith({ id: "mirage-2", name: "MIRAGE" }),
+      );
+      deepStrictEqual(
+        duplicateName,
+        Rejection.cases.MapNameTaken.make({ mapId: "mirage-2", name: "MIRAGE" }),
+      );
 
-  test("saving Radars keeps, renames, reorders, adds and deletes them as listed", async () => {
-    await mutateAs(
-      "owner",
-      mapWith("nuke", "Nuke", [radar("nuke-upper", "Upper"), radar("nuke-lower", "Lower")]),
-    );
-    expect(await radarNames("nuke")).toEqual(["nuke-upper:Upper", "nuke-lower:Lower"]);
-
-    await mutateAs(
-      "mapper",
-      mutators.maps.update({
-        id: "nuke",
-        radars: [radar("nuke-lower", "Lower floor"), radar("nuke-roof", "Roof")],
-      }),
-    );
-    expect(await radarNames("nuke")).toEqual(["nuke-lower:Lower floor", "nuke-roof:Roof"]);
-  });
-
-  test("a Radar of another Map can't be taken over", async () => {
-    expect(
-      await rejectionOf(
+      yield* mutateAs("owner", mapWith({ id: "inferno", name: "Inferno" }));
+      const conflictingUpdate = yield* rejectionOf(
         "owner",
-        mutators.maps.update({ id: "inferno", radars: [radar("nuke-roof", "Stolen")] }),
-      ),
-    ).toBe("A Radar with this id already belongs to another Map.");
-    expect(await radarNames("nuke")).toContain("nuke-roof:Roof");
-  });
+        mutators.maps.update({ id: "inferno", name: "mirage" }),
+      );
+      deepStrictEqual(
+        conflictingUpdate,
+        Rejection.cases.MapNameTaken.make({ mapId: "inferno", name: "mirage" }),
+      );
 
-  test("a Map's id can't be reused, which would mix in another Map's Radars", async () => {
-    expect(await rejectionOf("owner", mapWith("nuke", "Nuke 2"))).toBe(
-      "A Map with this id already exists.",
-    );
-  });
+      const caseChange = yield* rejectionOf(
+        "owner",
+        mutators.maps.update({ id: "inferno", name: "INFERNO" }),
+      );
+      assert.isUndefined(caseChange);
+    }),
+  );
 
-  test("deleting a Map deletes its Radars", async () => {
-    await mutateAs("owner", mutators.maps.delete({ id: "nuke" }));
-    expect(await mapById("nuke")).toBeUndefined();
-    expect(await zql.run(builder.radar.where("mapId", "nuke"))).toEqual([]);
-  });
+  it.effect("a Map needs at least one Radar, each with its own name", () =>
+    Effect.gen(function* () {
+      const noRadars = yield* rejectionOf(
+        "owner",
+        mapWith({ id: "empty", name: "Empty", radars: [] }),
+      );
+      assert.isDefined(noRadars);
 
-  test("refuses a Media id that isn't one the server gives out", async () => {
-    const bad = mutators.maps.create({
-      id: "bad",
-      name: "Bad",
-      logoMediaId: "../../etc/passwd",
-      radars: [radar("bad-main", "Main")],
-    });
-    expect(await rejectionOf("owner", bad)).toBeDefined();
-  });
+      const duplicateRadars = yield* rejectionOf(
+        "owner",
+        mapWith({
+          id: "twins",
+          name: "Twins",
+          radars: [
+            radar({ id: "twins-a", name: "Upper" }),
+            radar({ id: "twins-b", name: "upper" }),
+          ],
+        }),
+      );
+      deepStrictEqual(
+        duplicateRadars,
+        Rejection.cases.DuplicateRadarNames.make({ mapId: "twins" }),
+      );
+
+      const emptyMap = yield* Effect.promise(() => mapById("empty"));
+      assert.isUndefined(emptyMap);
+
+      const twinsMap = yield* Effect.promise(() => mapById("twins"));
+      assert.isUndefined(twinsMap);
+    }),
+  );
+
+  it.effect("saving Radars keeps, renames, reorders, adds and deletes them as listed", () =>
+    Effect.gen(function* () {
+      yield* mutateAs(
+        "owner",
+        mapWith({
+          id: "nuke",
+          name: "Nuke",
+          radars: [
+            radar({ id: "nuke-upper", name: "Upper" }),
+            radar({ id: "nuke-lower", name: "Lower" }),
+          ],
+        }),
+      );
+      const names = yield* Effect.promise(() => radarNames("nuke"));
+      assert.deepEqual(names, ["nuke-upper:Upper", "nuke-lower:Lower"]);
+
+      yield* mutateAs(
+        "mapper",
+        mutators.maps.update({
+          id: "nuke",
+          radars: [
+            radar({ id: "nuke-lower", name: "Lower floor" }),
+            radar({ id: "nuke-roof", name: "Roof" }),
+          ],
+        }),
+      );
+      const updatedNames = yield* Effect.promise(() => radarNames("nuke"));
+      assert.deepEqual(updatedNames, ["nuke-lower:Lower floor", "nuke-roof:Roof"]);
+    }),
+  );
+
+  it.effect("a Radar of another Map can't be taken over", () =>
+    Effect.gen(function* () {
+      const radarTaken = yield* rejectionOf(
+        "owner",
+        mutators.maps.update({
+          id: "inferno",
+          radars: [radar({ id: "nuke-roof", name: "Stolen" })],
+        }),
+      );
+      deepStrictEqual(radarTaken, Rejection.cases.RadarOnAnotherMap.make({ mapId: "inferno" }));
+
+      const retainedNames = yield* Effect.promise(() => radarNames("nuke"));
+      assert.isDefined(retainedNames);
+      assert.include(retainedNames, "nuke-roof:Roof");
+    }),
+  );
+
+  it.effect("a Map's id can't be reused, which would mix in another Map's Radars", () =>
+    Effect.gen(function* () {
+      const duplicateId = yield* rejectionOf("owner", mapWith({ id: "nuke", name: "Nuke 2" }));
+      deepStrictEqual(duplicateId, Rejection.cases.DuplicateMap.make({ mapId: "nuke" }));
+    }),
+  );
+
+  it.effect("deleting a Map deletes its Radars", () =>
+    Effect.gen(function* () {
+      yield* mutateAs("owner", mutators.maps.delete({ id: "nuke" }));
+      const deletedMap = yield* Effect.promise(() => mapById("nuke"));
+      assert.isUndefined(deletedMap);
+
+      const rows = yield* Effect.promise(() => zql.run(builder.radar.where("mapId", "nuke")));
+      assert.deepEqual(rows, []);
+    }),
+  );
+
+  it.effect("refuses a Media id that isn't one the server gives out", () =>
+    Effect.gen(function* () {
+      const bad = mutators.maps.create({
+        id: "bad",
+        name: "Bad",
+        logoMediaId: "../../etc/passwd",
+        radars: [radar({ id: "bad-main", name: "Main" })],
+      });
+      const invalidLogo = yield* rejectionOf("owner", bad);
+      assert.isDefined(invalidLogo);
+    }),
+  );
 });
 
 describe("viewing Maps", () => {
-  const serverQueryAs = async (id: string) => {
+  const serverQueryAs = Effect.fnUntraced(function* (id: string) {
     const userID = UserId.make(id);
-    const ctx = {
-      location: "server",
-      userID,
-      access: await Effect.runPromise(loadAccess(zql, userID)),
-    } as const;
-    return {
-      list: await zql.run(queries.maps.list.fn({ args: undefined, ctx })),
-      one: await zql.run(queries.maps.byId.fn({ args: { id: "mirage" }, ctx })),
-    };
-  };
+    const access = yield* loadAccess(zql, userID);
+    const ctx = { location: "server", userID, access } as const;
+    const list = yield* Effect.promise(() =>
+      zql.run(queries.maps.list.fn({ args: undefined, ctx })),
+    );
+    const one = yield* Effect.promise(() =>
+      zql.run(queries.maps.byId.fn({ args: { id: "mirage" }, ctx })),
+    );
 
-  test("needs View Maps, which creating, editing or deleting Maps implies", async () => {
-    const player = await serverQueryAs("player");
-    expect(player.list).toEqual([]);
-    expect(player.one).toBeUndefined();
-
-    for (const userID of ["viewer", "mapper", "owner"]) {
-      const member = await serverQueryAs(userID);
-      expect(member.list.map((map) => map.name)).toContain("Mirage");
-      expect(member.one?.radars.length).toBeGreaterThan(0);
-    }
+    return { list, one };
   });
+
+  it.effect("needs View Maps, which creating, editing or deleting Maps implies", () =>
+    Effect.gen(function* () {
+      const player = yield* serverQueryAs("player");
+      assert.deepEqual(player.list, []);
+      assert.isUndefined(player.one);
+
+      for (const userID of ["viewer", "mapper", "owner"]) {
+        const member = yield* serverQueryAs(userID);
+        assert.include(
+          Array.map(member.list, (map) => map.name),
+          "Mirage",
+        );
+        assert.isDefined(member.one);
+        assert.isTrue(Array.isReadonlyArrayNonEmpty(member.one.radars));
+      }
+    }),
+  );
 });
 
 describe("media of Maps", () => {
-  test("saving a Map keeps the logo and Radars it uses, and lets go of replaced ones", async () => {
-    const logo = upload("mapLogo");
-    const upper = radar("vertigo-upper", "Upper");
-    const lower = radar("vertigo-lower", "Lower");
-    await mutateAs("mapper", mapWith("vertigo", "Vertigo", [upper, lower], logo));
-    for (const id of [logo, upper.imageMediaId, lower.imageMediaId]) {
-      expect(await attached(id)).toBe(true);
-    }
+  it.effect("saving a Map keeps the logo and Radars it uses, and lets go of replaced ones", () =>
+    Effect.gen(function* () {
+      const logo = upload("mapLogo");
+      const upper = radar({ id: "vertigo-upper", name: "Upper" });
+      const lower = radar({ id: "vertigo-lower", name: "Lower" });
+      yield* mutateAs(
+        "mapper",
+        mapWith({ id: "vertigo", name: "Vertigo", radars: [upper, lower], logoMediaId: logo }),
+      );
+      for (const id of [logo, upper.imageMediaId, lower.imageMediaId]) {
+        const isAttached = yield* Effect.promise(() => attached(id));
+        assert.strictEqual(isAttached, true);
+      }
 
-    const newLogo = upload("mapLogo");
-    const newUpper = radar("vertigo-upper", "Upper");
-    await mutateAs(
-      "mapper",
-      mutators.maps.update({ id: "vertigo", logoMediaId: newLogo, radars: [newUpper] }),
-    );
-    expect(await attached(newLogo)).toBe(true);
-    expect(await attached(newUpper.imageMediaId)).toBe(true);
-    for (const id of [logo, upper.imageMediaId, lower.imageMediaId]) {
-      expect(await attached(id)).toBe(false);
-    }
+      const newLogo = upload("mapLogo");
+      const newUpper = radar({ id: "vertigo-upper", name: "Upper" });
+      yield* mutateAs(
+        "mapper",
+        mutators.maps.update({ id: "vertigo", logoMediaId: newLogo, radars: [newUpper] }),
+      );
+      const newLogoAttached = yield* Effect.promise(() => attached(newLogo));
+      assert.strictEqual(newLogoAttached, true);
 
-    await mutateAs("owner", mutators.maps.delete({ id: "vertigo" }));
-    expect(await attached(newLogo)).toBe(false);
-    expect(await attached(newUpper.imageMediaId)).toBe(false);
-  });
+      const newRadarAttached = yield* Effect.promise(() => attached(newUpper.imageMediaId));
+      assert.strictEqual(newRadarAttached, true);
+      for (const id of [logo, upper.imageMediaId, lower.imageMediaId]) {
+        const replacedAttachment = yield* Effect.promise(() => attached(id));
+        assert.strictEqual(replacedAttachment, false);
+      }
 
-  test("in the browser, which never receives media rows, saving a Map leaves its uploads to the server", async () => {
-    const logo = upload("mapLogo");
-    const main = radar("overpass-main", "Main");
-    await uploadAs("mapper");
-    await zql.transaction((tx) =>
-      mutators.maps.create.fn({
-        args: { id: "overpass", name: "Overpass", logoMediaId: logo, radars: [main] },
-        tx,
-        ctx: { location: "client", userID: "mapper" },
+      yield* mutateAs("owner", mutators.maps.delete({ id: "vertigo" }));
+      const logoAfterDeletion = yield* Effect.promise(() => attached(newLogo));
+      assert.strictEqual(logoAfterDeletion, false);
+
+      const radarAfterDeletion = yield* Effect.promise(() => attached(newUpper.imageMediaId));
+      assert.strictEqual(radarAfterDeletion, false);
+    }),
+  );
+
+  it.effect(
+    "in the browser, which never receives media rows, saving a Map leaves its uploads to the server",
+    () =>
+      Effect.gen(function* () {
+        const logo = upload("mapLogo");
+        const main = radar({ id: "overpass-main", name: "Main" });
+        yield* Effect.promise(() => uploadAs("mapper"));
+        yield* Effect.promise(() =>
+          zql.transaction((tx) =>
+            mutators.maps.create.fn({
+              args: { id: "overpass", name: "Overpass", logoMediaId: logo, radars: [main] },
+              tx,
+              ctx: { location: "client", userID: "mapper" },
+            }),
+          ),
+        );
+        const optimisticNames = yield* Effect.promise(() => radarNames("overpass"));
+        assert.deepEqual(optimisticNames, ["overpass-main:Main"]);
+
+        const optimisticLogo = yield* Effect.promise(() => attached(logo));
+        assert.strictEqual(optimisticLogo, false);
+
+        const optimisticRadar = yield* Effect.promise(() => attached(main.imageMediaId));
+        assert.strictEqual(optimisticRadar, false);
       }),
-    );
-    expect(await radarNames("overpass")).toEqual(["overpass-main:Main"]);
-    expect(await attached(logo)).toBe(false);
-    expect(await attached(main.imageMediaId)).toBe(false);
-  });
+  );
 
-  test("optimistic Map deletion removes the local rows without detaching media", async () => {
-    const logo = upload("mapLogo");
-    const main = radar("train-main", "Main");
-    await mutateAs("owner", mapWith("train", "Train", [main], logo));
-    await zql.transaction((tx) =>
-      mutators.maps.delete.fn({
-        args: { id: "train" },
-        tx,
-        ctx: { location: "client", userID: "owner" },
-      }),
-    );
-    expect(await mapById("train")).toBeUndefined();
-    expect(await zql.run(builder.radar.where("mapId", "train"))).toEqual([]);
-    expect(await attached(logo)).toBe(true);
-    expect(await attached(main.imageMediaId)).toBe(true);
-  });
+  it.effect("optimistic Map deletion removes the local rows without detaching media", () =>
+    Effect.gen(function* () {
+      const logo = upload("mapLogo");
+      const main = radar({ id: "train-main", name: "Main" });
+      yield* mutateAs(
+        "owner",
+        mapWith({ id: "train", name: "Train", radars: [main], logoMediaId: logo }),
+      );
+      yield* Effect.promise(() =>
+        zql.transaction((tx) =>
+          mutators.maps.delete.fn({
+            args: { id: "train" },
+            tx,
+            ctx: { location: "client", userID: "owner" },
+          }),
+        ),
+      );
+      const optimisticMap = yield* Effect.promise(() => mapById("train"));
+      assert.isUndefined(optimisticMap);
 
-  test("an upload is only used by its uploader, once, where its kind belongs", async () => {
-    const refused = "That upload can't be used here. Upload the file again.";
+      const remainingRadars = yield* Effect.promise(() =>
+        zql.run(builder.radar.where("mapId", "train")),
+      );
+      assert.deepEqual(remainingRadars, []);
 
-    const othersLogo = upload("mapLogo");
-    await uploadAs("owner");
-    expect(await rejectionOf("mapper", mapWith("anubis", "Anubis", undefined, othersLogo))).toBe(
-      refused,
-    );
+      const logoAfterDeletion = yield* Effect.promise(() => attached(logo));
+      assert.strictEqual(logoAfterDeletion, true);
 
-    const radarAsLogo = upload("radar");
-    expect(await rejectionOf("mapper", mapWith("anubis", "Anubis", undefined, radarAsLogo))).toBe(
-      refused,
-    );
+      const radarAfterDeletion = yield* Effect.promise(() => attached(main.imageMediaId));
+      assert.strictEqual(radarAfterDeletion, true);
+    }),
+  );
 
-    expect(
-      await rejectionOf("mapper", mapWith("anubis", "Anubis", undefined, crypto.randomUUID())),
-    ).toBe(refused);
+  it.effect("an upload is only used by its uploader, once, where its kind belongs", () =>
+    Effect.gen(function* () {
+      const othersLogo = upload("mapLogo");
+      yield* Effect.promise(() => uploadAs("owner"));
+      const otherUploader = yield* rejectionOf(
+        "mapper",
+        mapWith({ id: "anubis", name: "Anubis", logoMediaId: othersLogo }),
+      );
+      deepStrictEqual(
+        otherUploader,
+        Rejection.cases.UnavailableUpload.make({ mediaId: othersLogo, expected: "mapLogo" }),
+      );
 
-    const logo = upload("mapLogo");
-    await mutateAs("mapper", mapWith("anubis", "Anubis", undefined, logo));
-    expect(await rejectionOf("mapper", mapWith("ancient", "Ancient", undefined, logo))).toBe(
-      refused,
-    );
-    expect(await mapById("ancient")).toBeUndefined();
-  });
+      const radarAsLogo = upload("radar");
+      const wrongKind = yield* rejectionOf(
+        "mapper",
+        mapWith({ id: "anubis", name: "Anubis", logoMediaId: radarAsLogo }),
+      );
+      deepStrictEqual(
+        wrongKind,
+        Rejection.cases.WrongUploadKind.make({
+          mediaId: radarAsLogo,
+          expected: "mapLogo",
+          actual: "radar",
+        }),
+      );
+
+      const missingLogo = nextMediaId();
+      const missingUpload = yield* rejectionOf(
+        "mapper",
+        mapWith({ id: "anubis", name: "Anubis", logoMediaId: missingLogo }),
+      );
+      deepStrictEqual(
+        missingUpload,
+        Rejection.cases.UnavailableUpload.make({ mediaId: missingLogo, expected: "mapLogo" }),
+      );
+
+      const logo = upload("mapLogo");
+      yield* mutateAs("mapper", mapWith({ id: "anubis", name: "Anubis", logoMediaId: logo }));
+      const usedUpload = yield* rejectionOf(
+        "mapper",
+        mapWith({ id: "ancient", name: "Ancient", logoMediaId: logo }),
+      );
+      deepStrictEqual(
+        usedUpload,
+        Rejection.cases.UploadAlreadyAttached.make({ mediaId: logo, expected: "mapLogo" }),
+      );
+
+      const rejectedMap = yield* Effect.promise(() => mapById("ancient"));
+      assert.isUndefined(rejectedMap);
+    }),
+  );
 });

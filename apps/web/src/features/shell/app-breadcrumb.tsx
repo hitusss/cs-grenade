@@ -1,5 +1,6 @@
 import { Link, useMatches } from "@tanstack/react-router";
-import { Fragment } from "react";
+import { Array, Option, pipe } from "effect";
+import { Fragment, type ReactNode } from "react";
 
 import {
   Breadcrumb,
@@ -9,13 +10,10 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
-import { MapBreadcrumb } from "@/features/maps/map-breadcrumb";
-import { MemberBreadcrumb } from "@/features/members/member-breadcrumb";
-import { TacticBreadcrumb } from "@/features/tactics/tactic-breadcrumb";
 
 export interface RouteBreadcrumb {
   readonly group?: string;
-  readonly title: string;
+  readonly title: ReactNode;
 }
 
 declare module "@tanstack/react-router" {
@@ -25,56 +23,45 @@ declare module "@tanstack/react-router" {
 }
 
 export function AppBreadcrumb() {
-  const crumbs = useMatches().flatMap((match) => {
-    const breadcrumb =
-      match.routeId === "/_app/maps/$mapId"
-        ? { title: <MapBreadcrumb mapId={match.params.mapId} />, group: undefined }
-        : match.routeId === "/_app/members/$memberId"
-          ? { title: <MemberBreadcrumb memberId={match.params.memberId} />, group: "Members" }
-          : match.routeId === "/_app/tactics/$tacticId"
-            ? { title: <TacticBreadcrumb tacticId={match.params.tacticId} />, group: undefined }
-            : match.staticData.breadcrumb;
-    if (breadcrumb === undefined) return [];
-    return [
-      ...(breadcrumb.group === undefined
-        ? []
-        : [{ key: `${match.id}#group`, title: breadcrumb.group, pathname: undefined }]),
-      { key: match.id, title: breadcrumb.title, pathname: match.pathname },
-    ];
-  });
-
-  if (crumbs.length === 0) return null;
+  const crumbs = pipe(
+    useMatches(),
+    Array.map(({ id, pathname, staticData }) =>
+      pipe(
+        staticData.breadcrumb,
+        Option.fromUndefinedOr,
+        Option.map((breadcrumb) => ({ id, pathname, breadcrumb })),
+      ),
+    ),
+    Array.getSomes,
+  );
+  if (Array.isReadonlyArrayEmpty(crumbs)) {
+    return null;
+  }
 
   return (
     <Breadcrumb className="min-w-0">
       <BreadcrumbList className="flex-nowrap text-sm">
-        {crumbs.map((crumb, index) => {
+        {Array.map(crumbs, ({ id, pathname, breadcrumb }, index) => {
           const isPage = index === crumbs.length - 1;
           return (
-            <Fragment key={crumb.key}>
-              {index > 0 && (
-                <BreadcrumbSeparator
-                  className={crumbs[index - 1]?.pathname ? undefined : "hidden md:block"}
-                />
+            <Fragment key={id}>
+              {index > 0 && <BreadcrumbSeparator />}
+              {breadcrumb.group !== undefined && (
+                <>
+                  <BreadcrumbItem className="hidden shrink-0 md:inline-flex">
+                    <span>{breadcrumb.group}</span>
+                  </BreadcrumbItem>
+                  <BreadcrumbSeparator className="hidden md:block" />
+                </>
               )}
-              <BreadcrumbItem
-                className={
-                  isPage
-                    ? "min-w-0"
-                    : crumb.pathname
-                      ? "shrink-0"
-                      : "hidden shrink-0 md:inline-flex"
-                }
-              >
+              <BreadcrumbItem className={isPage ? "min-w-0" : "shrink-0"}>
                 {isPage ? (
                   <BreadcrumbPage className="flex min-w-0 items-center gap-2">
-                    {crumb.title}
+                    {breadcrumb.title}
                   </BreadcrumbPage>
-                ) : crumb.pathname === undefined ? (
-                  <span>{crumb.title}</span>
                 ) : (
-                  <BreadcrumbLink render={<Link to={crumb.pathname} />}>
-                    {crumb.title}
+                  <BreadcrumbLink render={<Link to={pathname} />}>
+                    {breadcrumb.title}
                   </BreadcrumbLink>
                 )}
               </BreadcrumbItem>

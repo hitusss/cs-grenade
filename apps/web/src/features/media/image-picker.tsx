@@ -1,21 +1,30 @@
 import type { ImageKind } from "./convert-to-webp";
 
-import { Cause, Effect, Exit, Option } from "effect";
+import { Option } from "effect";
 import { ImageIcon, LoaderCircleIcon } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef } from "react";
 
 import { mediaKindRules } from "@cs-grenade/contracts/media";
+import { formatBytes } from "@cs-grenade/utils";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { acceptedImages, conversionErrorMessage, convertToWebp } from "./convert-to-webp";
-import { formatBytes } from "./format-bytes";
-import { picked, usePreviewUrl, type MediaChoice } from "./media-choice";
+import {
+  acceptedImages,
+  imageConversionMessage,
+  ImageConversionError,
+  convertToWebp,
+} from "./convert-to-webp";
+import { MediaChoice } from "./media-choice";
+import { mediaConversion, useMediaConversion } from "./use-media-conversion";
+import { usePreviewUrl } from "./use-preview-url";
+
+const phases = mediaConversion(ImageConversionError);
 
 export function ImagePicker({
   kind,
   label,
-  value,
+  value: imageChoice,
   invalid,
   onChange,
   onBlur,
@@ -24,49 +33,29 @@ export function ImagePicker({
 }: {
   kind: ImageKind;
   label: string;
-  value: MediaChoice | null;
+  value: Option.Option<MediaChoice>;
   invalid: boolean;
-  onChange: (image: MediaChoice) => void;
+  onChange: (imageChoice: Option.Option<MediaChoice>) => void;
   onBlur: () => void;
   onConvertingChange: (converting: boolean) => void;
   className?: string;
 }) {
   const inputId = useId();
   const input = useRef<HTMLInputElement>(null);
-  const conversion = useRef<AbortController | null>(null);
-  const [converting, setConverting] = useState(false);
-  const [error, setError] = useState<string>();
+  const { conversion, pick } = useMediaConversion({
+    phases,
+    convert: (file) => convertToWebp(file, kind),
+    onChange,
+    onConvertingChange,
+  });
 
-  useEffect(() => () => conversion.current?.abort(), []);
-
-  useEffect(() => {
-    if (!converting) return;
-    onConvertingChange(true);
-    return () => onConvertingChange(false);
-  }, [converting, onConvertingChange]);
-
-  const pick = async (file: File) => {
-    const controller = new AbortController();
-    conversion.current = controller;
-    setConverting(true);
-    setError(undefined);
-    const exit = await Effect.runPromiseExit(convertToWebp(file, kind), {
-      signal: controller.signal,
-    });
-    if (controller.signal.aborted) return;
-    conversion.current = null;
-    setConverting(false);
-    if (Exit.isFailure(exit)) {
-      const failure = Cause.findErrorOption(exit.cause);
-      setError(
-        Option.isSome(failure)
-          ? conversionErrorMessage(failure.value)
-          : "Could not read this image. Try another file.",
-      );
-      return;
-    }
-    onChange(picked(exit.value));
-  };
+  const converting = conversion._tag === "Converting";
+  const preview = Option.match(imageChoice, {
+    onNone: () => <ImageIcon className="size-5 text-neutral-500" />,
+    onSome: (image) => <ImagePreview image={image} />,
+  });
+  const action = Option.isNone(imageChoice) ? "Choose image" : "Replace image";
+  const pickedImage = Option.filter(imageChoice, MediaChoice.guards.Picked);
 
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
@@ -80,10 +69,8 @@ export function ImagePicker({
         >
           {converting ? (
             <LoaderCircleIcon className="size-4 animate-spin text-neutral-400" />
-          ) : value === null ? (
-            <ImageIcon className="size-5 text-neutral-500" />
           ) : (
-            <ImagePreview image={value} />
+            preview
           )}
         </div>
         <div className="flex min-w-0 flex-col items-start gap-1">
@@ -109,18 +96,20 @@ export function ImagePicker({
             aria-invalid={invalid}
             onClick={() => input.current?.click()}
           >
-            {converting ? "Converting…" : value === null ? "Choose image" : "Replace image"}
+            {converting ? "Converting…" : action}
           </Button>
           <span className="text-[0.625rem] text-muted-foreground">
-            {value?._tag === "Picked"
-              ? `WebP, ${formatBytes(value.bytes.byteLength)}`
+            {Option.isSome(pickedImage)
+              ? `WebP, ${formatBytes(pickedImage.value.bytes.byteLength)}`
               : `JPEG, PNG or WebP. Up to ${formatBytes(mediaKindRules[kind].maxBytes)} as WebP.`}
           </span>
         </div>
       </div>
-      {error !== undefined && (
+      {(conversion._tag === "Failed" || conversion._tag === "Interrupted") && (
         <p role="alert" className="text-xs text-destructive">
-          {error}
+          {conversion._tag === "Failed"
+            ? imageConversionMessage(conversion.error)
+            : "Image conversion stopped unexpectedly. Try another file."}
         </p>
       )}
     </div>

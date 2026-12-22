@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { toggleVariants } from "@/components/ui/toggle";
 
 import { cva, type VariantProps } from "class-variance-authority";
+import { Array, Option } from "effect";
 
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
@@ -36,7 +37,7 @@ const toggleLooks = {
   icons: { variant: "default", size: "default" },
   labels: { variant: "default", size: "default" },
   outline: { variant: "outline", size: "sm" },
-} as const satisfies Record<Appearance, VariantProps<typeof toggleVariants>>;
+} as const satisfies globalThis.Record<Appearance, VariantProps<typeof toggleVariants>>;
 
 export function SegmentedControl<A extends string>({
   id,
@@ -56,14 +57,17 @@ export function SegmentedControl<A extends string>({
   disabledOptions?: ReadonlyArray<A>;
   value: A;
   onChange: (value: A) => void;
-  names: Record<A, string>;
+  names: globalThis.Record<A, string>;
   render?: (option: A) => ReactNode;
   appearance: Appearance;
   className?: string;
 }) {
   const look = toggleLooks[appearance];
   const pickedOption = (pressed: ReadonlyArray<string>) =>
-    options.find((option) => pressed.includes(option) && !disabledOptions.includes(option));
+    Array.findFirst(
+      options,
+      (option) => pressed.includes(option) && !disabledOptions.includes(option),
+    );
   return (
     <ToggleGroup
       id={id}
@@ -74,11 +78,11 @@ export function SegmentedControl<A extends string>({
       value={[value]}
       onValueChange={(pressed: ReadonlyArray<string>) => {
         const next = pickedOption(pressed);
-        if (next !== undefined) onChange(next);
+        if (Option.isSome(next)) onChange(next.value);
       }}
       className={cn(segmentedControlVariants({ appearance }), className)}
     >
-      {options.map((option) => (
+      {Array.map(options, (option) => (
         <ToggleGroupItem
           key={option}
           value={option}

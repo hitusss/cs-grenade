@@ -2,7 +2,7 @@ import type { AnyRelations } from "drizzle-orm";
 import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 
 import { and, eq, gt, inArray, isNull, lt } from "drizzle-orm";
-import { Context, Effect, Layer, Option, Schema } from "effect";
+import { Array, Context, Effect, Layer, Option, Schema } from "effect";
 
 import { UserId } from "@cs-grenade/contracts/auth";
 import { MediaId, MediaKind } from "@cs-grenade/contracts/media";
@@ -10,17 +10,21 @@ import { Database } from "@cs-grenade/db";
 import { media, mediaDeletion } from "@cs-grenade/db/schema/media";
 
 import { observeOperation } from "@/operation-telemetry";
-import { operations } from "@/telemetry-names";
+import { operations } from "./telemetry-names.ts";
 
 export class MediaRecordsError extends Schema.TaggedError<
   MediaRecordsError,
   { readonly brand: unique symbol }
 >()("MediaRecordsError", { operation: Schema.String, cause: Schema.Defect() }) {}
 
+export const mediaRecordsErrors = {
+  [MediaRecordsError.identifier]: "database",
+} as const;
+
 export const MediaRecord = Schema.Struct({
   id: MediaId,
   kind: MediaKind,
-  uploadedById: Schema.NullOr(UserId),
+  uploadedById: Schema.OptionFromNullOr(UserId),
   attached: Schema.Boolean,
 });
 export interface MediaRecord extends Schema.Schema.Type<typeof MediaRecord> {}
@@ -42,7 +46,7 @@ export interface MediaRecordsService {
   }) => Effect.Effect<void, MediaRecordsError>;
   readonly find: (id: MediaId) => Effect.Effect<Option.Option<MediaRecord>, MediaRecordsError>;
   readonly pendingDeletions: (
-    after: MediaId | undefined,
+    after: Option.Option<MediaId>,
     limit: number,
   ) => Effect.Effect<ReadonlyArray<MediaId>, MediaRecordsError>;
   readonly forgetUnused: (
@@ -60,7 +64,9 @@ export class MediaRecords extends Context.Service<MediaRecords, MediaRecordsServ
   static readonly layer = Layer.effect(
     MediaRecords,
     Effect.gen(function* () {
-      return mediaRecordsFromDatabase(yield* Database);
+      const database = yield* Database;
+
+      return mediaRecordsFromDatabase(database);
     }),
   );
 }
@@ -69,39 +75,53 @@ export const mediaRecordsFromDatabase = <
   Result extends PgQueryResultHKT,
   Relations extends AnyRelations,
 >(
-  db: PgAsyncDatabase<Result, Relations>,
+  database: PgAsyncDatabase<Result, Relations>,
 ) =>
   MediaRecords.of({
     record: Effect.fn(operations.record)(function* (upload) {
-      yield* query(operations.record, () => db.insert(media).values(upload));
-    }, observeOperation(operations.record)),
+      yield* query(operations.record, () => database.insert(media).values(upload));
+    }, observeOperation.record),
     find: Effect.fn(operations.find)(function* (id) {
-      const [row] = yield* query(operations.find, () =>
-        db.select().from(media).where(eq(media.id, id)),
+      const rows = yield* query(operations.find, () =>
+        database.select().from(media).where(eq(media.id, id)),
       );
-      if (!row) return Option.none();
-      const record = yield* decodeRecord({ ...row, attached: row.attachedAt !== null }).pipe(
-        Effect.mapError(recordsError(operations.find)),
+      const firstRow = Array.head(rows);
+      if (Option.isNone(firstRow)) {
+        return Option.none();
+      }
+
+      const row = firstRow.value;
+      const record = yield* Effect.mapError(
+        decodeRecord({
+          ...row,
+          uploadedById: row.uploadedById,
+          attached: row.attachedAt !== null,
+        }),
+        recordsError(operations.find),
       );
+
       return Option.some(record);
-    }, observeOperation(operations.find)),
+    }, observeOperation.find),
     pendingDeletions: Effect.fn(operations.pendingDeletions)(function* (after, limit) {
       const rows = yield* query(operations.pendingDeletions, () =>
-        db
+        database
           .select()
           .from(mediaDeletion)
-          .where(after === undefined ? undefined : gt(mediaDeletion.id, after))
+          .where(Option.isSome(after) ? gt(mediaDeletion.id, after.value) : undefined)
           .orderBy(mediaDeletion.id)
           .limit(limit),
       );
-      const deletions = yield* decodeDeletions(rows).pipe(
-        Effect.mapError(recordsError(operations.pendingDeletions)),
+
+      const deletions = yield* Effect.mapError(
+        decodeDeletions(rows),
+        recordsError(operations.pendingDeletions),
       );
-      return deletions.map(({ id }) => id);
-    }, observeOperation(operations.pendingDeletions)),
+
+      return Array.map(deletions, ({ id }) => id);
+    }, observeOperation.pendingDeletions),
     forgetUnused: Effect.fn(operations.forgetUnused)(function* (before, limit) {
       return yield* query(operations.forgetUnused, () =>
-        db.transaction(async (tx) => {
+        database.transaction(async (tx) => {
           const unused = and(isNull(media.attachedAt), lt(media.createdAt, before));
           const candidates = tx
             .select({ id: media.id })
@@ -110,24 +130,31 @@ export const mediaRecordsFromDatabase = <
             .orderBy(media.createdAt)
             .limit(limit)
             .for("update", { skipLocked: true });
+
           const removed = await tx
             .delete(media)
             .where(and(unused, inArray(media.id, candidates)))
             .returning({ id: media.id });
-          if (removed.length === 0) return [];
+          if (Array.isReadonlyArrayEmpty(removed)) {
+            return [];
+          }
+
           const deletions = await decodeDeletionsInTransaction(removed);
+
           await tx.insert(mediaDeletion).values([...deletions]);
-          return deletions.map(({ id }) => id);
+
+          return Array.map(deletions, ({ id }) => id);
         }),
       );
-    }, observeOperation(operations.forgetUnused)),
+    }, observeOperation.forgetUnused),
     acknowledgeDeletion: Effect.fn(operations.acknowledgeDeletion)(function* (ids) {
       const acknowledged = yield* query(operations.acknowledgeDeletion, () =>
-        db
+        database
           .delete(mediaDeletion)
           .where(inArray(mediaDeletion.id, ids))
           .returning({ id: mediaDeletion.id }),
       );
+
       return acknowledged.length;
-    }, observeOperation(operations.acknowledgeDeletion)),
+    }, observeOperation.acknowledgeDeletion),
   });

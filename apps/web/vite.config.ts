@@ -35,6 +35,7 @@ export default defineConfig({
   },
   plugins: lazyPlugins(() => [devtools(), tailwindcss(), tanstackStart(), viteReact()]) ?? [],
   test: {
+    maxWorkers: 2,
     projects: [
       {
         extends: true,
@@ -46,6 +47,11 @@ export default defineConfig({
       },
       {
         extends: true,
+        optimizeDeps: {
+          include: ["effect/crypto"],
+          // Prebundling the Effect test adapter can give it a separate Vitest runner.
+          exclude: ["@effect/vitest"],
+        },
         test: {
           name: "browser",
           include: ["tests/browser/**/*.browser.{ts,tsx}"],

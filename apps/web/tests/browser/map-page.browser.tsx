@@ -1,3 +1,6 @@
+import type { Side } from "@cs-grenade/contracts/sides";
+
+import { Option } from "effect";
 import { useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -10,7 +13,9 @@ import { MapPage } from "@/features/maps/map-page";
 
 import "@/styles.css";
 
-type Result = { type: "success" } | { type: "error"; error: { type: "app"; message: string } };
+type Result =
+  | { type: "success" }
+  | { type: "error"; error: { type: "app"; message: string; details: unknown } };
 
 const nuke = {
   id: "nuke",
@@ -22,6 +27,7 @@ const nuke = {
 const zero = vi.hoisted(() => {
   let map: unknown;
   const listeners = new Set<() => void>();
+
   return {
     get map() {
       return map;
@@ -32,10 +38,11 @@ const zero = vi.hoisted(() => {
     },
     subscribe: (listener: () => void) => {
       listeners.add(listener);
+
       return () => void listeners.delete(listener);
     },
     answer: undefined as undefined | ((result: Result) => void),
-    landingSpots: [] as Array<unknown>,
+    landingSpots: [] as unknown[],
     owner: true,
     complete: true,
   };
@@ -45,20 +52,25 @@ const navigate = vi.hoisted(() => vi.fn());
 vi.mock("@rocicorp/zero/react", () => ({
   useQuery: (request: { query: { queryName: string } }) => {
     const map = useSyncExternalStore(zero.subscribe, () => zero.map);
-    const results: Record<string, unknown> = {
+    const results: globalThis.Record<string, unknown> = {
       "maps.byId": map,
       "grenadeLineups.landingSpotsOfMap": zero.landingSpots,
     };
+
     return [results[request.query.queryName], { type: zero.complete ? "complete" : "unknown" }];
   },
   useZero: () => ({
     mutate: () => {
       zero.map = undefined;
+
       return {
         client: Promise.resolve({ type: "success" }),
         server: new Promise<Result>((resolve) => {
           zero.answer = (result) => {
-            if (result.type === "error") zero.map = nuke;
+            if (result.type === "error") {
+              zero.map = nuke;
+            }
+
             resolve(result);
           };
         }),
@@ -72,7 +84,11 @@ vi.mock(import("@tanstack/react-router"), async (importOriginal) => ({
 }));
 vi.mock("@/features/access/access-provider", () => ({
   useAccess: () =>
-    resolveAccess({ userID: zero.owner ? "owner" : "member", ownerID: "owner", roles: [] }),
+    resolveAccess({
+      userID: zero.owner ? "owner" : "member",
+      ownerID: Option.some("owner"),
+      roles: [],
+    }),
 }));
 vi.mock("@/features/maps/map-view", () => ({
   MapView: () => <div className="aspect-square">Radar</div>,
@@ -99,11 +115,18 @@ test("Maps distinguish loading, missing data and denied access", async () => {
   await expect.element(status.getByRole("heading", { name: "Map not found" })).toBeVisible();
   zero.owner = false;
   render();
-  await expect.element(status.getByText("You don’t have permission to view Maps.")).toBeVisible();
+  await expect
+    .element(
+      status.getByText(
+        "You don’t have permission to view Maps. Ask the Owner to grant access, then try again.",
+      ),
+    )
+    .toBeVisible();
 });
 
 test("controls align with the Radar on the first frame after switching Maps", () => {
   container.style.cssText = "display:flex;width:1100px;height:720px";
+
   try {
     for (const id of ["nuke", "mirage"]) {
       zero.map = { ...nuke, id };
@@ -132,9 +155,16 @@ const deleteNuke = async () => {
 
 test("a refused deletion stays on the Map and says why", async () => {
   await deleteNuke();
-  zero.answer!({ type: "error", error: { type: "app", message: "You can't delete Maps." } });
+  zero.answer!({
+    type: "error",
+    error: { type: "app", message: "", details: { _tag: "CannotDeleteMap", mapId: "nuke" } },
+  });
 
-  await expect.element(page.getByRole("alert")).toHaveTextContent("You can't delete Maps.");
+  await expect
+    .element(page.getByRole("alert"))
+    .toHaveTextContent(
+      "Your Roles do not grant Permission to delete Maps. Check your Roles with the Owner before trying again.",
+    );
   await expect.element(page.getByRole("heading", { name: "Nuke" })).toBeVisible();
   expect(navigate).not.toHaveBeenCalled();
 });
@@ -160,13 +190,13 @@ test("leaving a Map during deletion prevents late navigation", async () => {
 test("unrelated Map renders do not rescan the active Map's Grenade Lineups", () => {
   zero.map = nuke;
   let reads = 0;
-  zero.landingSpots = Array.from({ length: 100 }, (_, spot) => ({
+  zero.landingSpots = globalThis.Array.from({ length: 100 }, (_, spot) => ({
     id: `spot-${spot}`,
     radarId: "upper",
     name: `Spot ${spot}`,
     x: 0.5,
     y: 0.5,
-    grenadeLineups: Array.from({ length: 10 }, (_, index) => ({
+    grenadeLineups: globalThis.Array.from({ length: 10 }, (_, index) => ({
       id: `${spot}-${index}`,
       get grenade() {
         reads++;
@@ -178,8 +208,9 @@ test("unrelated Map renders do not rescan the active Map's Grenade Lineups", () 
       videoMediaId: null,
     })),
   }));
-  const render = (side: "t" | "ct") =>
+  const render = (side: Side) =>
     flushSync(() => root.render(<MapPage mapId="nuke" view={{ side }} onViewChange={() => {}} />));
+
   try {
     render("t");
     expect(reads).toBeGreaterThanOrEqual(1000);
@@ -215,6 +246,7 @@ test("what floats over the Map stays under dialogs", async () => {
       ],
     },
   ];
+
   try {
     root.render(<MapPage mapId="nuke" view={{ landingSpot: "outside" }} onViewChange={() => {}} />);
     const back = page.getByRole("button", { name: "All Landing Spots" });

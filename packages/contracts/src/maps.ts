@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Array, Schema } from "effect";
 
 import { MediaId } from "./media.ts";
 
@@ -24,7 +24,10 @@ export const RadarFraction = Schema.Finite.check(Schema.isBetween({ minimum: 0, 
 export const RadarPoint = Schema.Struct({ x: RadarFraction, y: RadarFraction });
 export interface RadarPoint extends Schema.Schema.Type<typeof RadarPoint> {}
 
-export const RadarId = Schema.String.check(Schema.isNonEmpty()).pipe(Schema.brand("RadarId"));
+export const RadarId = Schema.String.pipe(
+  Schema.check(Schema.isNonEmpty()),
+  Schema.brand("RadarId"),
+);
 export type RadarId = typeof RadarId.Type;
 
 export const RadarDraft = Schema.Struct({
@@ -33,6 +36,9 @@ export const RadarDraft = Schema.Struct({
   imageMediaId: MediaId,
 });
 export interface RadarDraft extends Schema.Schema.Type<typeof RadarDraft> {}
+
+export const hasDistinctRadarNames = (radars: ReadonlyArray<{ readonly name: string }>) =>
+  new Set(Array.map(radars, (radar) => radar.name.toLocaleLowerCase())).size === radars.length;
 
 export const Radars = Schema.Array(RadarDraft).check(
   Schema.isMinLength(1),

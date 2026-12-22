@@ -1,8 +1,8 @@
 import type { Schema } from "@rocicorp/zero";
 
-import { Option } from "effect";
+import { Array, Option, Order, pipe } from "effect";
 
-export const zeroPublication = "cs_grenade_zero";
+import { zeroPublication } from "../src/publication.ts";
 
 export const publicationMigrationName = "zero_publication_tables";
 
@@ -10,17 +10,23 @@ const quoteIdentifier = (name: string): string => `"${name.replaceAll('"', '""')
 
 // Postgres `SET TABLE` replaces the whole list, and a publication can't be set to no tables.
 export const publicationMigration = (schema: Schema): Option.Option<string> => {
-  const tables = Object.values(schema.tables)
-    .map((table) => {
-      const name = (table.serverName ?? table.name).split(".").map(quoteIdentifier).join(".");
-      const columns = Object.entries(table.columns)
-        .map(([key, column]) => quoteIdentifier(column.serverName ?? key))
-        .join(", ");
+  const tables = pipe(
+    Object.values(schema.tables),
+    Array.map((table) => {
+      const name = Array.map((table.serverName ?? table.name).split("."), quoteIdentifier).join(
+        ".",
+      );
+      const columns = Array.map(Object.entries(table.columns), ([key, column]) =>
+        quoteIdentifier(column.serverName ?? key),
+      ).join(", ");
       return `  ${name} (${columns})`;
-    })
-    .sort();
+    }),
+    Array.sort(Order.String),
+  );
 
-  if (tables.length === 0) return Option.none();
+  if (Array.isArrayEmpty(tables)) {
+    return Option.none();
+  }
 
   return Option.some(
     [

@@ -1,7 +1,5 @@
 import { Link, useMatchRoute } from "@tanstack/react-router";
-import { MailPlusIcon, ShieldIcon, UsersIcon } from "lucide-react";
-
-import { can } from "@cs-grenade/sync";
+import { Array, Record, pipe } from "effect";
 
 import {
   SidebarGroup,
@@ -11,41 +9,33 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { useAccess } from "@/features/access/access-provider";
+import { settingsNavigation } from "./settings-navigation";
 
 export function NavSettings() {
   const access = useAccess();
   const matchRoute = useMatchRoute();
-  const settings = [
-    {
-      to: "/settings/members",
-      label: "Members",
-      icon: UsersIcon,
-      visible: can(access, "member.read"),
-    },
-    { to: "/settings/roles", label: "Roles", icon: ShieldIcon, visible: can(access, "role.read") },
-    {
-      to: "/settings/invites",
-      label: "Invites",
-      icon: MailPlusIcon,
-      visible: can(access, "invite.read") || can(access, "invite.create"),
-    },
-  ] as const;
-  const visible = settings.filter((item) => item.visible);
+  const visible = pipe(
+    settingsNavigation,
+    Record.values,
+    Array.filter((item) => item.canAccess(access)),
+  );
 
-  if (visible.length === 0) return null;
+  if (!Array.isReadonlyArrayNonEmpty(visible)) {
+    return null;
+  }
 
   return (
     <SidebarGroup>
-      <SidebarGroupLabel>Settings</SidebarGroupLabel>
+      <SidebarGroupLabel>{visible[0].breadcrumb.group}</SidebarGroupLabel>
       <SidebarMenu>
-        {visible.map((item) => (
+        {Array.map(visible, (item) => (
           <SidebarMenuItem key={item.to}>
             <SidebarMenuButton
-              isActive={Boolean(matchRoute({ to: item.to, fuzzy: true }))}
+              isActive={globalThis.Boolean(matchRoute({ to: item.to, fuzzy: true }))}
               render={<Link to={item.to} />}
             >
               <item.icon />
-              <span>{item.label}</span>
+              <span>{item.breadcrumb.title}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         ))}

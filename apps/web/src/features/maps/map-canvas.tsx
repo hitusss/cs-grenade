@@ -1,6 +1,7 @@
-import type { MapViewProps, ViewedRadar } from "./map-view";
-import type { RadarsUpperFloorFirst } from "./radar-order";
+import type { MapViewProps } from "./map-view";
+import type { RadarsUpperFloorFirst, ViewedRadar } from "./viewed-radar";
 
+import { Array, Option, pipe } from "effect";
 import L from "leaflet";
 import { ChevronDownIcon, ChevronUpIcon, MinusIcon, PlusIcon, ScanIcon } from "lucide-react";
 import { Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
@@ -16,14 +17,9 @@ import {
 } from "@/components/ui/select";
 import { cachedImageSize, loadImageSize } from "@/features/media/preload-media";
 import { cn } from "@/lib/utils";
-import { uppermostRadarOf } from "./radar-order";
-import {
-  boundsOf,
-  radarPointOf,
-  radarSpaceOf,
-  RadarSpaceContext,
-  type RadarSpace,
-} from "./radar-space";
+import { boundsOf, radarPointOf, radarSpaceOf, type RadarSpace } from "./radar-space";
+import { RadarSpaceContext } from "./radar-space-context";
+import { radarForView } from "./viewed-radar";
 
 import "leaflet/dist/leaflet.css";
 
@@ -44,15 +40,13 @@ export default function MapCanvas({
   radarId: shownRadarId,
   onRadarChange,
   overlays,
-  onPick,
-  picking = false,
+  onPointSelect,
+  placingMarker = false,
 }: Omit<MapViewProps, "className">) {
   const [map, setMap] = useState<L.Map | null>(null);
   const [ownRadarId, setOwnRadarId] = useState<string>();
-  const radar =
-    radars.find((candidate) => candidate.id === (shownRadarId ?? ownRadarId)) ??
-    uppermostRadarOf(radars);
-  const space = useRadarSpace(radar);
+  const selectedRadar = radarForView(radars, shownRadarId ?? ownRadarId);
+  const space = useRadarSpace(selectedRadar);
 
   const showRadar = (radarId: string) => {
     setOwnRadarId(radarId);
@@ -60,9 +54,9 @@ export default function MapCanvas({
   };
 
   const fit = useFitRadar(map, space);
-  usePick(map, radar?.id, space, onPick);
+  usePick(map, { radar: selectedRadar, space, onPointSelect });
 
-  if (radar === undefined) {
+  if (Option.isNone(selectedRadar)) {
     return (
       <p className="absolute inset-0 grid place-items-center text-sm text-neutral-400">
         This Map has no Radar yet.
@@ -70,6 +64,7 @@ export default function MapCanvas({
     );
   }
 
+  const radar = selectedRadar.value;
   return (
     <div className="absolute inset-0">
       <MapContainer
@@ -85,110 +80,159 @@ export default function MapCanvas({
         maxBoundsViscosity={1}
         className={cn(
           "size-full bg-transparent! outline-none border-4 rounded-lg",
-          picking && "[&.leaflet-grab]:cursor-crosshair",
+          placingMarker && "[&.leaflet-grab]:cursor-crosshair",
         )}
       >
-        {space !== undefined && (
+        {Option.isSome(space) && (
           // Keyed, since react-leaflet only updates the image's URL, not its name.
           <ImageOverlay
             key={radar.id}
             url={radar.imageUrl}
-            bounds={boundsOf(space)}
+            bounds={boundsOf(space.value)}
             alt={radar.name}
           />
         )}
-        {space !== undefined && overlays !== undefined && (
-          <RadarSpaceContext value={space}>
+        {Option.isSome(space) && overlays !== undefined && (
+          <RadarSpaceContext value={space.value}>
             <Suspense fallback={null}>{overlays(radar.id)}</Suspense>
           </RadarSpaceContext>
         )}
       </MapContainer>
       {radars.length > 1 && <RadarSwitch radars={radars} radar={radar} onChange={showRadar} />}
-      <ZoomControls map={map} ready={space !== undefined} onFit={fit} />
+      <ZoomControls map={map} ready={Option.isSome(space)} onFit={fit} />
     </div>
   );
 }
 
 function usePick(
   map: L.Map | null,
-  radarId: string | undefined,
-  space: RadarSpace | undefined,
-  onPick: MapViewProps["onPick"],
+  {
+    radar,
+    space,
+    onPointSelect,
+  }: {
+    readonly radar: Option.Option<ViewedRadar>;
+    readonly space: Option.Option<RadarSpace>;
+    readonly onPointSelect: MapViewProps["onPointSelect"];
+  },
 ) {
   const onClick = useEffectEvent((event: L.LeafletMouseEvent) => {
-    if (radarId === undefined || space === undefined || onPick === undefined) return;
-    const point = radarPointOf(space, event.latlng);
-    if (point !== undefined) onPick(radarId, point);
+    if (Option.isNone(radar) || Option.isNone(space) || onPointSelect === undefined) {
+      return;
+    }
+
+    const point = radarPointOf(space.value, event.latlng);
+    if (Option.isSome(point)) {
+      onPointSelect(radar.value.id, point.value);
+    }
   });
+
   useEffect(() => {
-    if (map === null) return;
+    if (map === null) {
+      return;
+    }
+
     const pick = (event: L.LeafletMouseEvent) => onClick(event);
     map.on("click", pick);
+
     return () => {
       map.off("click", pick);
     };
   }, [map]);
 }
 
-function useRadarSpace(radar: ViewedRadar | undefined): RadarSpace | undefined {
-  const url = radar?.imageUrl;
+function useRadarSpace(radar: Option.Option<ViewedRadar>): Option.Option<RadarSpace> {
+  const url = Option.isSome(radar) ? radar.value.imageUrl : undefined;
   const [loaded, setLoaded] = useState<{ url: string; space: RadarSpace }>();
-  const cached = useMemo(() => {
-    const size = url === undefined ? undefined : cachedImageSize(url);
-    return size === undefined ? undefined : radarSpaceOf(size);
-  }, [url]);
+  const cachedSpace = useMemo(
+    () =>
+      pipe(Option.fromNullishOr(url), Option.flatMap(cachedImageSize), Option.map(radarSpaceOf)),
+    [url],
+  );
+
   useEffect(() => {
-    if (url === undefined || cached !== undefined) return;
+    if (url === undefined || Option.isSome(cachedSpace)) {
+      return;
+    }
+
     let active = true;
-    void loadImageSize(url).then((size) => {
-      if (active && size !== undefined) setLoaded({ url, space: radarSpaceOf(size) });
+    void loadImageSize(url).then((imageSize) => {
+      if (active && Option.isSome(imageSize))
+        setLoaded({ url, space: radarSpaceOf(imageSize.value) });
     });
+
     return () => {
       active = false;
     };
-  }, [url, cached]);
-  return cached ?? (loaded?.url === url ? loaded?.space : undefined);
+  }, [url, cachedSpace]);
+  return useMemo(
+    () =>
+      Option.orElse(cachedSpace, () =>
+        loaded && loaded.url === url ? Option.some(loaded.space) : Option.none(),
+      ),
+    [cachedSpace, loaded, url],
+  );
 }
 
-function useFitRadar(map: L.Map | null, space: RadarSpace | undefined): () => void {
+function useFitRadar(map: L.Map | null, radarSpace: Option.Option<RadarSpace>): () => void {
   const fittedShape = useRef<RadarSpace>(undefined);
   const fittedView = useRef<{ zoom: number; center: L.LatLng }>(undefined);
 
   const fit = useCallback(() => {
-    if (map === null || space === undefined) return;
+    if (map === null || Option.isNone(radarSpace)) {
+      return;
+    }
+
+    const space = radarSpace.value;
     const size = map.getSize();
-    if (size.x === 0 || size.y === 0) return;
+    if (size.x === 0 || size.y === 0) {
+      return;
+    }
+
     map.setView(L.latLngBounds(boundsOf(space)).getCenter(), fitZoomOf(size, space), {
       animate: false,
     });
     fittedShape.current = space;
     fittedView.current = { zoom: map.getZoom(), center: map.getCenter() };
-  }, [map, space]);
+  }, [map, radarSpace]);
 
   useEffect(() => {
-    if (map === null || space === undefined) return;
+    if (map === null || Option.isNone(radarSpace)) {
+      return;
+    }
+
+    const space = radarSpace.value;
     const bounds = L.latLngBounds(boundsOf(space));
+
     const stillFitted = () => {
       const view = fittedView.current;
+
       return (
         view === undefined ||
         (map.getZoom() === view.zoom && map.getCenter().equals(view.center, 1e-6))
       );
     };
+
     const layout = () => {
       const refit = stillFitted();
+
       // Leaflet answers `moveend` by panning back inside the max bounds, animated. Firing
       // it straight away would start that pan from the old view and carry on after the
       // refit below, pulling the Radar off-center; debounced, it sees the refitted view.
       map.invalidateSize({ pan: false, debounceMoveend: true });
       const size = map.getSize();
-      if (size.x === 0 || size.y === 0) return;
+      if (size.x === 0 || size.y === 0) {
+        return;
+      }
+
       const fitZoom = fitZoomOf(size, space);
       map.setMinZoom(fitZoom - 1);
       map.setMaxZoom(fitZoom + zoomInLevels);
       if (refit) fit();
     };
+
     map.setMaxBounds(bounds.pad(0.5));
+
     const previous = fittedShape.current;
     if (
       previous !== undefined &&
@@ -196,11 +240,13 @@ function useFitRadar(map: L.Map | null, space: RadarSpace | undefined): () => vo
     ) {
       fittedView.current = undefined;
     }
+
     layout();
     const observer = new ResizeObserver(layout);
     observer.observe(map.getContainer());
+
     return () => observer.disconnect();
-  }, [map, space, fit]);
+  }, [map, radarSpace, fit]);
 
   return fit;
 }
@@ -216,10 +262,11 @@ function RadarSwitch({
   radar: ViewedRadar;
   onChange: (radarId: string) => void;
 }) {
-  const index = radars.indexOf(radar);
-  const above = radars[index - 1];
-  const below = radars[index + 1];
-  const items = radars.map((item) => ({ value: item.id, label: item.name }));
+  const radarIndex = Array.findFirstIndex(radars, (item) => item === radar);
+  const radarAbove = Option.flatMap(radarIndex, (index) => Array.get(radars, index - 1));
+  const radarBelow = Option.flatMap(radarIndex, (index) => Array.get(radars, index + 1));
+  const items = Array.map(radars, (item) => ({ value: item.id, label: item.name }));
+
   return (
     <div className="absolute top-3 left-3 z-1000 flex max-w-[calc(100%-4rem)] items-center gap-1.5">
       <Button
@@ -227,8 +274,8 @@ function RadarSwitch({
         size="icon-lg"
         className={controlClass}
         aria-label="Show the Radar above"
-        disabled={above === undefined}
-        onClick={() => above !== undefined && onChange(above.id)}
+        disabled={Option.isNone(radarAbove)}
+        onClick={() => Option.isSome(radarAbove) && onChange(radarAbove.value.id)}
       >
         <ChevronUpIcon />
       </Button>
@@ -249,7 +296,7 @@ function RadarSwitch({
           <SelectValue className="min-w-0 truncate" title={radar.name} />
         </SelectTrigger>
         <SelectContent>
-          {items.map((item) => (
+          {Array.map(items, (item) => (
             <SelectItem key={item.value} value={item.value} className="*:min-w-0 *:shrink!">
               <span className="whitespace-normal wrap-anywhere">{item.label}</span>
             </SelectItem>
@@ -261,8 +308,8 @@ function RadarSwitch({
         size="icon-lg"
         className={controlClass}
         aria-label="Show the Radar below"
-        disabled={below === undefined}
-        onClick={() => below !== undefined && onChange(below.id)}
+        disabled={Option.isNone(radarBelow)}
+        onClick={() => Option.isSome(radarBelow) && onChange(radarBelow.value.id)}
       >
         <ChevronDownIcon />
       </Button>
@@ -280,8 +327,12 @@ function ZoomControls({
   onFit: () => void;
 }) {
   const [zoom, setZoom] = useState<{ now: number; min: number; max: number }>();
+
   useEffect(() => {
-    if (map === null) return;
+    if (map === null) {
+      return;
+    }
+
     const update = () =>
       setZoom({
         now: map.getZoom(),
@@ -290,10 +341,12 @@ function ZoomControls({
       });
     update();
     map.on("zoomend zoomlevelschange", update);
+
     return () => {
       map.off("zoomend zoomlevelschange", update);
     };
   }, [map, ready]);
+
   return (
     <div className="absolute top-3 right-3 z-1000 flex flex-col gap-1.5">
       <Button

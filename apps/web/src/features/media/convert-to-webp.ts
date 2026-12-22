@@ -1,11 +1,11 @@
 import type { EncodeOptions } from "@jsquash/webp/meta";
 
-import { Effect, Option, Schema } from "effect";
+import { Effect, Match, Option, Schema } from "effect";
 
 import { imageTypeOf, mediaKindRules, type MediaKind } from "@cs-grenade/contracts/media";
+import { formatBytes } from "@cs-grenade/utils";
 
-import { observeConversion } from "@/features/observability/conversion";
-import { formatBytes } from "./format-bytes";
+import { observeConversion } from "./conversion-telemetry";
 
 export class UnsupportedImage extends Schema.TaggedError<
   UnsupportedImage,
@@ -22,40 +22,68 @@ export class ImageConversionFailed extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("ImageConversionFailed", { cause: Schema.Defect() }) {}
 
+export class CanvasUnavailable extends Schema.TaggedError<
+  CanvasUnavailable,
+  { readonly brand: unique symbol }
+>()("CanvasUnavailable", {}) {}
+
 export type ImageKind = Exclude<MediaKind, "grenadeLineupVideo">;
 
-const encodings: Record<
+const encodings: globalThis.Record<
   ImageKind,
-  { readonly maxSide: number | undefined; readonly options: Partial<EncodeOptions> }
+  { readonly maxSide: Option.Option<number>; readonly options: Partial<EncodeOptions> }
 > = {
-  mapLogo: { maxSide: 512, options: { quality: 80 } },
-  radar: { maxSide: undefined, options: { lossless: 1 } },
-  grenadeLineupImage: { maxSide: undefined, options: { quality: 80 } },
+  mapLogo: { maxSide: Option.some(512), options: { quality: 80 } },
+  radar: { maxSide: Option.none(), options: { lossless: 1 } },
+  grenadeLineupImage: { maxSide: Option.none(), options: { quality: 80 } },
 };
 
 export const acceptedImages = "image/png,image/jpeg,image/webp";
 
-const tryConversion = <A>(run: () => Promise<A>) =>
-  Effect.tryPromise({ try: run, catch: (cause) => new ImageConversionFailed({ cause }) });
+class ImageReadFailed extends Schema.TaggedError<
+  ImageReadFailed,
+  { readonly brand: unique symbol }
+>()("ImageReadFailed", { cause: Schema.Defect() }) {}
 
-const drawPixels = Effect.fnUntraced(function* (bitmap: ImageBitmap, maxSide: number | undefined) {
-  const scale =
-    maxSide === undefined ? 1 : Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+class ImageDecodeFailed extends Schema.TaggedError<
+  ImageDecodeFailed,
+  { readonly brand: unique symbol }
+>()("ImageDecodeFailed", { cause: Schema.Defect() }) {}
+
+class WebpEncoderUnavailable extends Schema.TaggedError<
+  WebpEncoderUnavailable,
+  { readonly brand: unique symbol }
+>()("WebpEncoderUnavailable", { cause: Schema.Defect() }) {}
+
+const drawPixels = Effect.fnUntraced(function* (
+  bitmap: ImageBitmap,
+  maxSide: Option.Option<number>,
+) {
+  const scale = Option.match(maxSide, {
+    onNone: () => 1,
+    onSome: (limit) => Math.min(1, limit / Math.max(bitmap.width, bitmap.height)),
+  });
   const width = Math.max(1, Math.round(bitmap.width * scale));
   const height = Math.max(1, Math.round(bitmap.height * scale));
+
   const canvas = new OffscreenCanvas(width, height);
   const context = canvas.getContext("2d");
   if (context === null) {
-    return yield* new ImageConversionFailed({ cause: new Error("No 2D canvas available") });
+    return yield* new CanvasUnavailable();
   }
+
   context.imageSmoothingQuality = "high";
   context.drawImage(bitmap, 0, 0, width, height);
+
   return context.getImageData(0, 0, width, height);
 });
 
-const pixelsOf = (file: Blob, maxSide: number | undefined) =>
+const pixelsOf = (file: Blob, maxSide: Option.Option<number>) =>
   Effect.acquireUseRelease(
-    tryConversion(() => createImageBitmap(file)),
+    Effect.tryPromise({
+      try: () => createImageBitmap(file),
+      catch: (cause) => new ImageDecodeFailed({ cause }),
+    }),
     (bitmap) => drawPixels(bitmap, maxSide),
     (bitmap) => Effect.sync(() => bitmap.close()),
   );
@@ -64,27 +92,53 @@ export const convertToWebp = Effect.fn("Media.convertToWebp")(function* (
   file: Blob,
   kind: ImageKind,
 ) {
-  const head = new Uint8Array(yield* tryConversion(() => file.slice(0, 16).arrayBuffer()));
-  if (Option.isNone(imageTypeOf(head))) return yield* new UnsupportedImage();
+  const header = yield* Effect.tryPromise({
+    try: () => file.slice(0, 16).arrayBuffer(),
+    catch: (cause) => new ImageReadFailed({ cause }),
+  });
+  if (Option.isNone(imageTypeOf(new Uint8Array(header)))) {
+    return yield* new UnsupportedImage();
+  }
+
   const encoding = encodings[kind];
   const pixels = yield* pixelsOf(file, encoding.maxSide);
-  const { default: encode } = yield* tryConversion(() => import("@jsquash/webp/encode"));
-  const webp = new Uint8Array(yield* tryConversion(() => encode(pixels, encoding.options)));
+  const { default: encode } = yield* Effect.tryPromise({
+    try: () => import("@jsquash/webp/encode"),
+    catch: (cause) => new WebpEncoderUnavailable({ cause }),
+  });
+  const encoded = yield* Effect.tryPromise({
+    try: () => encode(pixels, encoding.options),
+    catch: (cause) => new ImageConversionFailed({ cause }),
+  });
+
+  const webp = new Uint8Array(encoded);
   if (webp.byteLength > mediaKindRules[kind].maxBytes) {
     return yield* new ImageTooLarge({ maxBytes: mediaKindRules[kind].maxBytes });
   }
+
   return webp;
 }, observeConversion("webp"));
 
-export const conversionErrorMessage = (
-  error: UnsupportedImage | ImageTooLarge | ImageConversionFailed,
-): string => {
-  switch (error._tag) {
-    case "UnsupportedImage":
-      return "Choose a JPEG, PNG or WebP image.";
-    case "ImageTooLarge":
-      return `This image is larger than ${formatBytes(error.maxBytes)} after conversion to WebP.`;
-    case "ImageConversionFailed":
-      return "Could not read this image. Try another file.";
-  }
-};
+export const ImageConversionError = Schema.Union([
+  UnsupportedImage,
+  ImageTooLarge,
+  ImageConversionFailed,
+  CanvasUnavailable,
+  ImageReadFailed,
+  ImageDecodeFailed,
+  WebpEncoderUnavailable,
+]);
+export type ImageConversionError = typeof ImageConversionError.Type;
+
+export const imageConversionMessage = (error: ImageConversionError) =>
+  Match.valueTags(error, {
+    UnsupportedImage: () => "This image format isn't supported. Choose a JPEG, PNG or WebP image.",
+    ImageTooLarge: ({ maxBytes }: ImageTooLarge) =>
+      `This image is larger than ${formatBytes(maxBytes)} after conversion to WebP. Choose a smaller image.`,
+    CanvasUnavailable: () => "Image conversion requires a 2D canvas. Try another browser.",
+    ImageReadFailed: () => "Could not read the image file. Select the file again.",
+    ImageDecodeFailed: () => "The browser could not decode this image. Choose a different image.",
+    WebpEncoderUnavailable: () =>
+      "Could not load the WebP converter. Check your connection and try again.",
+    ImageConversionFailed: () => "Could not convert this image to WebP. Try another file.",
+  });

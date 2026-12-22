@@ -4,9 +4,10 @@ import { queries } from "@cs-grenade/sync";
 
 export function TacticBreadcrumb({ tacticId }: { tacticId: string }) {
   const [tactic, details] = useQuery(queries.tactics.byId({ id: tacticId }));
-  return (
-    <span className="truncate">
-      {tactic?.name ?? (details.type === "complete" ? "Tactic not found" : "Loading…")}
-    </span>
-  );
+  const fallback =
+    details.type === "complete"
+      ? "Tactic not found. Return to Tactics and choose another Tactic."
+      : "Loading…";
+
+  return <span className="truncate">{tactic?.name ?? fallback}</span>;
 }

@@ -1,27 +1,40 @@
-import { createHash, timingSafeEqual } from "node:crypto";
-import { Clock, Effect, Option, Schema } from "effect";
+import { Clock, Data, Effect, Option, Predicate, Schema } from "effect";
 
-import { AdmissionError, AdmissionState, UserId } from "@cs-grenade/contracts/auth";
+import { Admission, AdmissionState, UserId } from "@cs-grenade/contracts/auth";
 import { InviteId } from "@cs-grenade/contracts/invites";
 
 import { AdmissionReader, AdmissionWriter } from "./admission-repository.ts";
+import { secretsMatch } from "./secrets.ts";
 import { authOperation } from "./telemetry-names.ts";
 
-export class AdmissionRefused extends Schema.TaggedError<
-  AdmissionRefused,
-  { readonly brand: unique symbol }
->()("AdmissionRefused", {
-  code: AdmissionError,
-}) {}
+export class InviteRequired extends Data.TaggedError("InviteRequired") {}
 
-const sha256 = (value: string) => createHash("sha256").update(value).digest();
+export class MalformedAdmission extends Data.TaggedError("MalformedAdmission") {}
 
-export const secretsMatch = (given: string, expected: string): boolean =>
-  timingSafeEqual(sha256(given), sha256(expected));
+export class InvalidInviteId extends Data.TaggedError("InvalidInviteId")<{
+  readonly inviteId: string;
+}> {}
+
+export class InviteUnavailable extends Data.TaggedError("InviteUnavailable")<{
+  readonly inviteId: InviteId;
+}> {}
+
+export class InviteAlreadyConsumed extends Data.TaggedError("InviteAlreadyConsumed")<{
+  readonly inviteId: InviteId;
+  readonly userId: UserId;
+}> {}
+
+export class SetupClaimed extends Data.TaggedError("SetupClaimed") {}
+
+export class OwnershipClaimConflict extends Data.TaggedError("OwnershipClaimConflict")<{
+  readonly userId: UserId;
+}> {}
+
+export class InvalidSetupToken extends Data.TaggedError("InvalidSetupToken") {}
 
 const account = Schema.Struct({ userId: UserId });
 
-class InvalidSignupAccount extends Schema.TaggedError<
+export class InvalidSignupAccount extends Schema.TaggedError<
   InvalidSignupAccount,
   { readonly brand: unique symbol }
 >()("InvalidSignupAccount", {}) {}
@@ -29,61 +42,90 @@ class InvalidSignupAccount extends Schema.TaggedError<
 export const decodeAdmission = Effect.fn(authOperation("Admission.decode"))(function* (
   state: unknown,
 ) {
-  const { admission } = yield* Schema.decodeUnknownEffect(AdmissionState)(state).pipe(
-    Effect.mapError(() => new AdmissionRefused({ code: "INVITE_REQUIRED" })),
+  if (!Predicate.hasProperty(state, "admission")) {
+    return yield* new InviteRequired();
+  }
+
+  const { admission } = yield* Effect.catchTag(
+    Schema.decodeUnknownEffect(AdmissionState)(state),
+    "SchemaError",
+    () => Effect.fail(new MalformedAdmission()),
   );
-  if (admission.kind === "setup") return admission;
-  const inviteId = yield* InviteId.makeEffect(admission.inviteId).pipe(
-    Effect.mapError(() => new AdmissionRefused({ code: "INVITE_INVALID" })),
-  );
-  return { kind: admission.kind, inviteId };
+
+  if (Admission.guards.setup(admission)) {
+    return admission;
+  } else {
+    const inviteId = yield* Effect.catchTag(
+      Schema.decodeEffect(InviteId)(admission.inviteId),
+      "SchemaError",
+      () => Effect.fail(new InvalidInviteId({ inviteId: admission.inviteId })),
+    );
+
+    return { kind: admission.kind, inviteId };
+  }
 });
 
-type Admission = Effect.Success<ReturnType<typeof decodeAdmission>>;
+type ValidatedAdmission = Effect.Success<ReturnType<typeof decodeAdmission>>;
 
 const requireInvite = Effect.fn(authOperation("Admission.requireInvite"))(function* (
   inviteId: InviteId,
 ) {
   const reader = yield* AdmissionReader;
-  const usable = yield* reader.findInvite(inviteId, yield* Clock.currentTimeMillis);
-  if (Option.isNone(usable)) return yield* new AdmissionRefused({ code: "INVITE_INVALID" });
-  return usable.value;
+  const now = yield* Clock.currentTimeMillis;
+  const invite = yield* reader.findInvite(inviteId, now);
+  if (Option.isNone(invite)) {
+    return yield* new InviteUnavailable({ inviteId });
+  }
+
+  return invite.value;
 });
 
 export const admissionPolicy = (ownerSetupToken: string) => {
   const requireSetupToken = (token: string) =>
     Schema.is(Schema.NonEmptyString)(token) && secretsMatch(token, ownerSetupToken)
       ? Effect.void
-      : Effect.fail(new AdmissionRefused({ code: "SETUP_TOKEN_INVALID" }));
+      : Effect.fail(new InvalidSetupToken());
 
-  const check = Effect.fn(authOperation("Admission.check"))(function* (admission: Admission) {
-    if (admission.kind === "setup") {
+  const check = Effect.fn(authOperation("Admission.check"))(function* (
+    admission: ValidatedAdmission,
+  ) {
+    if (Admission.guards.setup(admission)) {
       yield* requireSetupToken(admission.token);
+
       const reader = yield* AdmissionReader;
-      if (yield* reader.hasOwner) return yield* new AdmissionRefused({ code: "SETUP_CLAIMED" });
-      return;
+      const hasOwner = yield* reader.hasOwner;
+      if (hasOwner) {
+        return yield* new SetupClaimed();
+      }
+    } else {
+      yield* requireInvite(admission.inviteId);
     }
-    yield* requireInvite(admission.inviteId);
   });
 
   const claim = Effect.fn(authOperation("Admission.claim"))(function* (
-    admission: Admission,
+    admission: ValidatedAdmission,
     input: unknown,
   ) {
-    const { userId } = yield* Schema.decodeUnknownEffect(account)(input).pipe(
-      Effect.mapError(() => new InvalidSignupAccount()),
+    const { userId } = yield* Effect.catchTag(
+      Schema.decodeUnknownEffect(account)(input),
+      "SchemaError",
+      () => Effect.fail(new InvalidSignupAccount()),
     );
+
     const writer = yield* AdmissionWriter;
-    if (admission.kind === "setup") {
+    if (Admission.guards.setup(admission)) {
       yield* requireSetupToken(admission.token);
-      if (!(yield* writer.claimOwnership(userId))) {
-        return yield* new AdmissionRefused({ code: "SETUP_CLAIMED" });
+
+      const claimed = yield* writer.claimOwnership(userId);
+      if (!claimed) {
+        return yield* new OwnershipClaimConflict({ userId });
       }
-      return;
-    }
-    const usable = yield* requireInvite(admission.inviteId);
-    if (!(yield* writer.consumeInvite(userId, usable))) {
-      return yield* new AdmissionRefused({ code: "INVITE_INVALID" });
+    } else {
+      const usable = yield* requireInvite(admission.inviteId);
+      const consumed = yield* writer.consumeInvite(userId, usable);
+      if (!consumed) {
+        return yield* new InviteAlreadyConsumed({ inviteId: admission.inviteId, userId });
+      }
     }
   });
 

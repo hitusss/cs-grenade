@@ -1,7 +1,7 @@
 import type { User } from "better-auth";
 
 import { Link } from "@tanstack/react-router";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { ChevronsUpDownIcon, LogOutIcon, UserIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -23,18 +23,39 @@ import {
 import { MemberAvatar } from "@/features/members/member-avatar";
 import { signOut as endSession } from "./actions";
 
+const SignOut = Schema.TaggedUnion({
+  Idle: {},
+  SigningOut: {},
+  Failed: { message: Schema.String },
+});
+
 export function NavUser({ user }: { user: User }) {
   const { isMobile } = useSidebar();
-  const [isSigningOut, setIsSigningOut] = useState(false);
-  const [signOutFailed, setSignOutFailed] = useState(false);
+  const [state, setState] = useState<typeof SignOut.Type>(() => SignOut.cases.Idle.make({}));
+  const isSigningOut = SignOut.guards.SigningOut(state);
 
   async function signOut() {
-    setIsSigningOut(true);
-    setSignOutFailed(false);
-    if (await Effect.runPromise(Effect.isSuccess(endSession()))) return;
-    setIsSigningOut(false);
-    setSignOutFailed(true);
+    setState(SignOut.cases.SigningOut.make({}));
+
+    const failed = (message: string) =>
+      Effect.sync(() => setState(SignOut.cases.Failed.make({ message })));
+
+    await endSession().pipe(
+      Effect.catchTags({
+        AuthRequestFailed: () =>
+          failed(
+            "Could not log out because the request failed. Check your connection and try again.",
+          ),
+        AuthRequestRejected: () =>
+          failed(
+            "Could not log out because the server rejected the request. Reload the page to check your session.",
+          ),
+      }),
+      Effect.satisfiesErrorType<never>(),
+      Effect.runPromise,
+    );
   }
+
   return (
     <SidebarMenu>
       <SidebarMenuItem>
@@ -78,9 +99,9 @@ export function NavUser({ user }: { user: User }) {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        {signOutFailed && (
+        {SignOut.guards.Failed(state) && (
           <p role="alert" className="px-2 text-xs text-destructive">
-            Could not log out. Please try again.
+            {state.message}
           </p>
         )}
       </SidebarMenuItem>

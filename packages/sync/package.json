@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./publication": "./src/publication.ts"
   },
   "scripts": {
     "generate": "drizzle-zero generate --output src/zero-schema.gen.ts --skip-declare && vpx scripts/generate-publication.ts",

@@ -5,8 +5,9 @@ import { Pool } from "pg";
 import { relations } from "./relations.ts";
 
 export const databaseMessages = {
-  idleConnectionLost: "Idle PostgreSQL connection lost",
-  shutdownFailed: "PostgreSQL pool shutdown failed",
+  idleConnectionLost:
+    "An idle PostgreSQL connection was lost. Check PostgreSQL availability and network connectivity.",
+  shutdownFailed: "PostgreSQL pool shutdown failed. Check PostgreSQL for connections left open.",
 };
 
 export class Database extends Context.Service<Database, NodePgDatabase<typeof relations>>()(
@@ -17,7 +18,9 @@ export class Database extends Context.Service<Database, NodePgDatabase<typeof re
     Database,
     Effect.gen(function* () {
       const url = yield* Config.Redacted(Database.urlKey);
-      const runFork = Effect.runForkWith(yield* Effect.context<never>());
+      const context = yield* Effect.context<never>();
+      const runFork = Effect.runForkWith(context);
+
       const pool = yield* Effect.acquireRelease(
         Effect.sync(() => {
           const pool = new Pool({
@@ -32,10 +35,12 @@ export class Database extends Context.Service<Database, NodePgDatabase<typeof re
           return pool;
         }),
         (pool) =>
-          Effect.tryPromise(() => pool.end()).pipe(
-            Effect.catch(() => Effect.logWarning(databaseMessages.shutdownFailed)),
+          Effect.catch(
+            Effect.tryPromise(() => pool.end()),
+            () => Effect.logWarning(databaseMessages.shutdownFailed),
           ),
       );
+
       return drizzle({ client: pool, relations });
     }),
   );

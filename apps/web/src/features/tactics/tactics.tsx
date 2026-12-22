@@ -1,22 +1,16 @@
 import type { Drawings } from "@cs-grenade/contracts/drawing";
-import type { Side } from "@cs-grenade/contracts/grenade-lineups";
-import type { Mention } from "@/components/markdown/mentions";
 
 import { useQuery } from "@rocicorp/zero/react";
 import { useNavigate } from "@tanstack/react-router";
-import { Effect, Exit } from "effect";
-import {
-  CrosshairIcon,
-  MapIcon,
-  PencilIcon,
-  PlusIcon,
-  TrashIcon,
-  WaypointsIcon,
-  XIcon,
-} from "lucide-react";
+import { Array, Effect, Exit, Option, Schema, pipe } from "effect";
+import { CrosshairIcon, MapIcon, PencilIcon, TrashIcon, WaypointsIcon, XIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 
-import { mediaUrl } from "@cs-grenade/contracts/media";
+import {
+  maxTacticDescriptionLength,
+  maxTacticGrenadeLineups,
+  maxTacticNameLength,
+} from "@cs-grenade/contracts/tactics";
 import { can, mutators, queries } from "@cs-grenade/sync";
 
 import { ContentState, LoadingState } from "@/components/content-state";
@@ -34,34 +28,35 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useAccess } from "@/features/access/access-provider";
-import { sideNames } from "@/features/grenade-lineups/grenade-lineup-filter";
 import { defaultFilter } from "@/features/grenade-lineups/grenade-lineup-filter";
 import { GrenadeLineupGuide } from "@/features/grenade-lineups/grenade-lineup-guide";
-import { grenadeLabels, sideLabels } from "@/features/grenade-lineups/labels";
-import { SidePicker } from "@/features/grenade-lineups/side-picker";
+import { GrenadeLineupPicker } from "@/features/grenade-lineups/grenade-lineup-picker";
+import { grenadeLineupLinks } from "@/features/grenade-lineups/mention";
 import { useGrenadeLineupEditor } from "@/features/grenade-lineups/use-grenade-lineup-editor";
 import { usePreloadGrenadeLineupMedia } from "@/features/grenade-lineups/use-preload-grenade-lineup-media";
+import { grenadeLabels } from "@/features/grenades/labels";
+import { mapChoices } from "@/features/maps/map-choices";
 import { MapPicker } from "@/features/maps/map-picker";
-import { usePendingDelete } from "@/features/maps/use-pending-delete";
+import { viewedRadarOf } from "@/features/maps/viewed-radar";
 import { RestrictedPage } from "@/features/shell/restricted-page";
+import { sideLabels, sideNames } from "@/features/sides/labels";
+import { SidePicker } from "@/features/sides/side-picker";
+import { mutationFailureHandlers } from "@/features/sync/mutation-message";
 import { useMutate } from "@/features/sync/use-mutate";
+import { Deletion, usePendingDelete } from "@/features/sync/use-pending-delete";
+import { SubmitStatus, submitFailed, submitIdle, submitting } from "@/lib/submit-status";
+import { saveTactic } from "./save-tactic";
 import { TacticBoard } from "./tactic-board";
-
-interface Draft {
-  name: string;
-  mapId: string;
-  side: Side;
-  description: string;
-  drawings: Drawings;
-  grenadeLineupIds: readonly string[];
-}
+import { type SavedTactic, TacticDraft } from "./tactic-draft";
 
 export function NewTactic() {
   const access = useAccess();
-  if (!can(access, "tactic.create"))
+
+  if (!can(access, "tactic.create")) {
     return <RestrictedPage title="Add Tactic" action="add Tactics" />;
+  }
+
   return <TacticPage />;
 }
 
@@ -69,71 +64,106 @@ export function TacticDetails({ tacticId }: { tacticId: string }) {
   const access = useAccess();
   const navigate = useNavigate();
   const [entry, details] = useQuery(queries.tactics.byId({ id: tacticId }));
-  const { mutateConfirmed, error } = useMutate();
-  const { deleting, confirmDelete } = usePendingDelete(tacticId);
-  if (!can(access, "tactic.read")) return <RestrictedPage title="Tactics" />;
-  if (deleting) return <LoadingState label={`Deleting ${deleting}…`} />;
-  if (!entry)
+  const { mutateConfirmed, status } = useMutate();
+  const { deletion, confirmDelete } = usePendingDelete(tacticId);
+
+  if (!can(access, "tactic.read")) {
+    return <RestrictedPage title="Tactics" />;
+  }
+
+  if (Deletion.guards.Deleting(deletion)) {
+    return <LoadingState label={`Deleting ${deletion.name}…`} />;
+  }
+
+  if (!entry) {
     return details.type === "complete" ? (
       <ContentState
         icon={WaypointsIcon}
         heading="h1"
         title="Tactic not found"
-        hint="It may have been deleted."
+        hint="It may have been deleted. Return to Tactics and choose another Tactic."
       />
     ) : (
       <LoadingState label="Loading Tactic…" />
     );
+  }
+
   return (
     <>
-      {error && <p role="alert">{error}</p>}
+      {SubmitStatus.guards.Failed(status) && <p role="alert">{status.message}</p>}
       <TacticPage
         current={{
           ...entry,
           side: entry.side ?? "any",
-          grenadeLineupIds: entry.links.map((link) => link.grenadeLineupId),
+          grenadeLineupIds: Array.map(entry.links, (link) => link.grenadeLineupId),
         }}
         onDelete={() =>
-          void confirmDelete(
-            entry.name,
-            mutateConfirmed(mutators.tactics.delete({ id: tacticId })),
-            () => void navigate({ to: "/tactics", replace: true }),
-          )
+          void confirmDelete({
+            name: entry.name,
+            mutation: mutateConfirmed(mutators.tactics.delete({ id: tacticId })),
+            onDeleted: () => void navigate({ to: "/tactics", replace: true }),
+          })
         }
       />
     </>
   );
 }
 
-function TacticPage({
-  current,
-  onDelete,
-}: {
-  current?: Draft & { id: string };
-  onDelete?: () => void;
-}) {
+const TacticEditing = Schema.TaggedUnion({
+  Viewing: {},
+  Editing: { draft: TacticDraft, saveStatus: SubmitStatus },
+});
+type TacticEditing = typeof TacticEditing.Type;
+
+const viewing = TacticEditing.cases.Viewing.make({});
+const editing = (draft: TacticDraft) =>
+  TacticEditing.cases.Editing.make({ draft, saveStatus: submitIdle });
+
+function TacticPage({ current, onDelete }: { current?: SavedTactic; onDelete?: () => void }) {
   const access = useAccess();
   const navigate = useNavigate();
   const back = () => void navigate({ to: "/tactics" });
-  const [draft, setDraft] = useState<Draft | undefined>(() =>
+  const [editState, setEditState] = useState<TacticEditing>(() =>
     current
-      ? undefined
-      : { name: "", mapId: "", side: "any", description: "", drawings: [], grenadeLineupIds: [] },
+      ? viewing
+      : editing({
+          name: "",
+          mapId: "",
+          side: "any",
+          description: "",
+          drawings: [],
+          grenadeLineupIds: [],
+        }),
   );
+  const draft = TacticEditing.guards.Editing(editState) ? editState.draft : undefined;
+  const saveStatus = TacticEditing.guards.Editing(editState) ? editState.saveStatus : submitIdle;
+  const updateEditing = (
+    update: (state: typeof TacticEditing.cases.Editing.Type) => TacticEditing,
+  ) =>
+    setEditState((previous) =>
+      TacticEditing.guards.Editing(previous) ? update(previous) : previous,
+    );
+  const updateDraft = (update: (draft: TacticDraft) => TacticDraft) =>
+    updateEditing((state) => ({ ...state, draft: update(state.draft) }));
+  const setSaveStatus = (next: SubmitStatus) =>
+    updateEditing((state) => ({ ...state, saveStatus: next }));
   const [ids, setIds] = useState<string[]>([]);
   const [guide, setGuide] = useState<string>();
-  const [pending, setPending] = useState(false);
-  const { mutateConfirmed, error } = useMutate();
+  const saving = SubmitStatus.guards.Submitting(saveStatus);
+  const { mutateConfirmed } = useMutate();
   const [maps, mapDetails] = useQuery(queries.maps.list());
+
   const tactic = draft ?? current;
-  const map = maps.find((item) => item.id === tactic?.mapId);
+  const tacticMap = Array.findFirst(maps, (item) => item.id === tactic?.mapId);
   const [landingSpots, spotDetails] = useQuery(
-    map !== undefined && queries.grenadeLineups.landingSpotsOfMap({ mapId: map.id }),
+    Option.isSome(tacticMap) &&
+      queries.grenadeLineups.landingSpotsOfMap({ mapId: tacticMap.value.id }),
   );
+
   const options = useMemo(
     () =>
-      (landingSpots ?? []).flatMap((spot) =>
-        spot.grenadeLineups.map((item) => ({
+      Array.flatMap(landingSpots ?? [], (spot) =>
+        Array.map(spot.grenadeLineups, (item) => ({
           id: item.id,
           name: item.name,
           detail: `${spot.name} · ${grenadeLabels[item.grenade]} · ${sideLabels[item.side]}`,
@@ -141,11 +171,8 @@ function TacticPage({
       ),
     [landingSpots],
   );
-  const radars = (map?.radars ?? []).map((radar) => ({
-    id: radar.id,
-    name: radar.name,
-    imageUrl: mediaUrl(radar.imageMediaId),
-  }));
+  const radars = Array.map(Option.isSome(tacticMap) ? tacticMap.value.radars : [], viewedRadarOf);
+
   const closeGuide = () => setGuide(undefined);
   const editor = useGrenadeLineupEditor({
     radars,
@@ -153,54 +180,125 @@ function TacticPage({
     filter: defaultFilter,
     onSaved: closeGuide,
   });
+
   const { linked, shown, shownLineups } = useMemo(() => {
     const linked = new Set([...ids, ...(tactic?.grenadeLineupIds ?? [])]);
-    const shown = (landingSpots ?? [])
-      .map((spot) => ({
+    const shown = pipe(
+      landingSpots ?? [],
+      Array.map((spot) => ({
         ...spot,
-        grenadeLineups: spot.grenadeLineups.filter((item) => linked.has(item.id)),
-      }))
-      .filter((spot) => spot.grenadeLineups.length);
-    return { linked, shown, shownLineups: shown.flatMap((spot) => spot.grenadeLineups) };
+        grenadeLineups: Array.filter(spot.grenadeLineups, (item) => linked.has(item.id)),
+      })),
+      Array.filter((spot) => Array.isReadonlyArrayNonEmpty(spot.grenadeLineups)),
+    );
+
+    return { linked, shown, shownLineups: Array.flatMap(shown, (spot) => spot.grenadeLineups) };
   }, [landingSpots, ids, tactic?.grenadeLineupIds]);
   usePreloadGrenadeLineupMedia(draft ? undefined : shownLineups);
-  if (!tactic) return null;
-  const mentions = { options, onChange: setIds, onOpen: setGuide };
+
+  if (!tactic) {
+    return null;
+  }
+
+  const mentions = { links: grenadeLineupLinks, options, onChange: setIds, onOpen: setGuide };
+
   async function save() {
-    if (!draft || !map || pending) return;
-    const id = current?.id ?? crypto.randomUUID();
-    const values = {
-      id,
-      mapId: map.id,
-      name: draft.name.trim(),
-      side: draft.side,
-      description: draft.description,
-      drawings: draft.drawings,
-      grenadeLineupIds: draft.grenadeLineupIds,
-    };
-    setPending(true);
-    const result = await Effect.runPromiseExit(
-      mutateConfirmed(current ? mutators.tactics.update(values) : mutators.tactics.create(values)),
+    if (!draft || Option.isNone(tacticMap) || saving) {
+      return;
+    }
+
+    setSaveStatus(submitting);
+    const result: Exit.Exit<string | SubmitStatus> = await Effect.runPromiseExit(
+      saveTactic(
+        {
+          existingId: Option.fromUndefinedOr(current?.id),
+          mapId: tacticMap.value.id,
+          draft,
+        },
+        (tactic) =>
+          mutateConfirmed(
+            current ? mutators.tactics.update(tactic) : mutators.tactics.create(tactic),
+          ),
+      ).pipe(Effect.catchTags(mutationFailureHandlers)),
     );
-    setPending(false);
-    if (Exit.isSuccess(result)) {
-      if (current) setDraft(undefined);
-      else void navigate({ to: "/tactics/$tacticId", params: { tacticId: id }, replace: true });
+
+    if (Exit.isFailure(result)) {
+      setSaveStatus(
+        submitFailed(
+          "Saving the Tactic stopped unexpectedly. Check Tactics for the saved changes before trying again.",
+        ),
+      );
+    } else if (typeof result.value === "string") {
+      if (current) setEditState(viewing);
+      else
+        void navigate({
+          to: "/tactics/$tacticId",
+          params: { tacticId: result.value },
+          replace: true,
+        });
+    } else {
+      setSaveStatus(result.value);
     }
   }
+
+  function startEditing() {
+    if (!tactic) {
+      return;
+    }
+
+    const nextDrawings = Array.filter(tactic.drawings, (drawing) =>
+      Array.some(radars, (radar) => radar.id === drawing.radarId),
+    );
+    const nextGrenadeLineupIds = Array.filter(tactic.grenadeLineupIds, (id) =>
+      Array.some(options, (item) => item.id === id),
+    );
+
+    setEditState(
+      editing({ ...tactic, drawings: nextDrawings, grenadeLineupIds: nextGrenadeLineupIds }),
+    );
+  }
+
+  const linkedOptions = Array.filter(options, (item) => linked.has(item.id));
+  const hasMapContent = Array.isReadonlyArrayNonEmpty(draft?.drawings ?? []) || linked.size > 0;
+  const noMaps = Array.isReadonlyArrayEmpty(maps);
+  const mapPrompt = noMaps
+    ? "Add a Map before creating a Tactic."
+    : "Choose a Map to see its Radar.";
+  const noMapTitle = tactic.mapId
+    ? "Map not found. Return to Tactics and choose another Tactic."
+    : mapPrompt;
+  const missingMap =
+    mapDetails.type !== "complete" && (noMaps || tactic.mapId) ? (
+      <LoadingState label="Loading Map…" />
+    ) : (
+      <ContentState icon={MapIcon} title={noMapTitle} />
+    );
+  const boardMode = draft ? "edit" : "view";
+  const updateDrawings = draft
+    ? (drawings: Drawings) => updateDraft((previous) => ({ ...previous, drawings }))
+    : undefined;
+  const cancel = () => {
+    if (current) {
+      setEditState(viewing);
+    } else {
+      back();
+    }
+  };
+
   const actions = (
     <footer className="flex flex-wrap justify-end gap-2 empty:hidden">
       {draft ? (
         <>
-          <Button
-            variant="outline"
-            disabled={pending}
-            onClick={() => (current ? setDraft(undefined) : back())}
-          >
+          <Button variant="outline" disabled={saving} onClick={cancel}>
             Cancel
           </Button>
           <Button
-            disabled={pending || !map || !draft.name.trim() || draft.description.length > 20000}
+            disabled={
+              saving ||
+              Option.isNone(tacticMap) ||
+              !draft.name.trim() ||
+              draft.description.length > maxTacticDescriptionLength
+            }
             onClick={() => void save()}
           >
             Save Tactic
@@ -211,16 +309,8 @@ function TacticPage({
           {can(access, "tactic.update") && (
             <Button
               variant="outline"
-              disabled={!map || spotDetails.type !== "complete"}
-              onClick={() =>
-                setDraft({
-                  ...tactic,
-                  drawings: tactic.drawings.filter((d) => radars.some((r) => r.id === d.radarId)),
-                  grenadeLineupIds: tactic.grenadeLineupIds.filter((id) =>
-                    options.some((item) => item.id === id),
-                  ),
-                })
-              }
+              disabled={Option.isNone(tacticMap) || spotDetails.type !== "complete"}
+              onClick={startEditing}
             >
               <PencilIcon />
               Edit Tactic
@@ -253,12 +343,10 @@ function TacticPage({
       )}
     </footer>
   );
+
   return (
     <section className="flex min-w-0 flex-col gap-4">
-      <div
-        inert={pending}
-        className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
-      >
+      <div inert={saving} className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="flex min-w-0 flex-col gap-4 wrap-anywhere">
           {draft ? (
             <>
@@ -268,20 +356,25 @@ function TacticPage({
                   placeholder="Tactic name"
                   className="h-10 font-normal"
                   value={draft.name}
-                  maxLength={100}
-                  onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+                  maxLength={maxTacticNameLength}
+                  onChange={(event) =>
+                    updateDraft((previous) => ({ ...previous, name: event.target.value }))
+                  }
                 />
               </label>
               <div className="flex flex-wrap items-end gap-3">
                 <MapPicker
-                  maps={new Map(maps.map((item) => [item.id, item]))}
+                  maps={mapChoices(maps)}
                   value={draft.mapId}
-                  disabled={!!current || draft.drawings.length > 0 || linked.size > 0}
-                  onChange={(mapId) => setDraft({ ...draft, mapId })}
+                  disabled={!!current || hasMapContent}
+                  onChange={(mapId) => updateDraft((previous) => ({ ...previous, mapId }))}
                 />
-                <SidePicker value={draft.side} onChange={(side) => setDraft({ ...draft, side })} />
+                <SidePicker
+                  value={draft.side}
+                  onChange={(side) => updateDraft((previous) => ({ ...previous, side }))}
+                />
               </div>
-              {!current && (draft.drawings.length > 0 || linked.size > 0) && (
+              {!current && hasMapContent && (
                 <p className="text-xs text-muted-foreground">
                   Remove drawings and linked Grenade Lineups to change the Map.
                 </p>
@@ -293,102 +386,96 @@ function TacticPage({
                 placeholder="Describe the round…"
                 mentions={mentions}
                 onChange={(description) =>
-                  setDraft((previous) => previous && { ...previous, description })
+                  updateDraft((previous) => ({ ...previous, description }))
                 }
               />
               <p className="text-sm text-muted-foreground">
                 Type @ to mention a Grenade Lineup by name and show it on the Radar.
               </p>
-              {draft.description.length > 20000 && (
-                <p role="alert">Use at most 20,000 characters.</p>
+              {draft.description.length > maxTacticDescriptionLength && (
+                <p role="alert">
+                  Shorten the description to at most{" "}
+                  {maxTacticDescriptionLength.toLocaleString("en")} characters.
+                </p>
               )}
             </>
           ) : (
             <>
               <h1 className="text-xl font-bold wrap-anywhere">{tactic.name}</h1>
               <p className="text-sm font-semibold">
-                {map?.name} · {sideNames[tactic.side]}
+                {Option.isSome(tacticMap) && tacticMap.value.name} · {sideNames[tactic.side]}
               </p>
               <MarkdownView markdown={tactic.description} mentions={mentions} />
             </>
           )}
-          {map && (
+          {Option.isSome(tacticMap) && (
             <div className="flex flex-col gap-2 border-t pt-3">
               <h2 className="text-sm font-semibold">Grenade Lineups</h2>
               {draft && (
                 <GrenadeLineupPicker
-                  options={options.filter((item) => !linked.has(item.id))}
+                  options={Array.filter(options, (item) => !linked.has(item.id))}
                   onAdd={(id) =>
-                    setDraft({ ...draft, grenadeLineupIds: [...draft.grenadeLineupIds, id] })
+                    updateDraft((previous) => ({
+                      ...previous,
+                      grenadeLineupIds: [...previous.grenadeLineupIds, id],
+                    }))
                   }
-                  disabled={draft.grenadeLineupIds.length >= 256}
+                  disabled={draft.grenadeLineupIds.length >= maxTacticGrenadeLineups}
                 />
               )}
-              {options
-                .filter((item) => linked.has(item.id))
-                .map((item) => (
-                  <div key={item.id} className="flex items-center justify-between gap-2">
-                    <Button
-                      variant="link"
-                      className="h-auto min-w-0 flex-wrap justify-start px-0 whitespace-normal"
-                      onClick={() => setGuide(item.id)}
-                    >
-                      {item.name}
-                      <span className="text-xs text-muted-foreground">{item.detail}</span>
-                    </Button>
-                    {draft &&
-                      (draft.grenadeLineupIds.includes(item.id) ? (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`Remove ${item.name}`}
-                          onClick={() =>
-                            setDraft({
-                              ...draft,
-                              grenadeLineupIds: draft.grenadeLineupIds.filter(
-                                (id) => id !== item.id,
-                              ),
-                            })
-                          }
-                        >
-                          <XIcon />
-                        </Button>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">Mentioned</span>
-                      ))}
-                  </div>
-                ))}
+              {Array.map(linkedOptions, (item) => (
+                <div key={item.id} className="flex items-center justify-between gap-2">
+                  <Button
+                    variant="link"
+                    className="h-auto min-w-0 flex-wrap justify-start px-0 whitespace-normal"
+                    onClick={() => setGuide(item.id)}
+                  >
+                    {item.name}
+                    <span className="text-xs text-muted-foreground">{item.detail}</span>
+                  </Button>
+                  {draft &&
+                    (Array.contains(draft.grenadeLineupIds, item.id) ? (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Remove ${item.name}`}
+                        onClick={() =>
+                          updateDraft((previous) => ({
+                            ...previous,
+                            grenadeLineupIds: Array.filter(
+                              previous.grenadeLineupIds,
+                              (id) => id !== item.id,
+                            ),
+                          }))
+                        }
+                      >
+                        <XIcon />
+                      </Button>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">Mentioned</span>
+                    ))}
+                </div>
+              ))}
               {!draft && !linked.size && (
                 <ContentState icon={CrosshairIcon} title="No Grenade Lineups linked." />
               )}
             </div>
           )}
         </div>
-        {map ? (
+        {Option.isSome(tacticMap) ? (
           <TacticBoard
-            key={`${map.id}:${draft ? "edit" : "view"}`}
+            key={`${tacticMap.value.id}:${boardMode}`}
             radars={radars}
             landingSpots={shown}
             drawings={tactic.drawings}
             onOpen={setGuide}
-            onChange={draft ? (drawings) => setDraft({ ...draft, drawings }) : undefined}
+            onChange={updateDrawings}
           />
-        ) : mapDetails.type !== "complete" && (!maps.length || tactic.mapId) ? (
-          <LoadingState label="Loading Map…" />
         ) : (
-          <ContentState
-            icon={MapIcon}
-            title={
-              tactic.mapId
-                ? "Map not found"
-                : !maps.length
-                  ? "Add a Map before creating a Tactic."
-                  : "Choose a Map to see its Radar."
-            }
-          />
+          missingMap
         )}
       </div>
-      {error && <p role="alert">{error}</p>}
+      {SubmitStatus.guards.Failed(saveStatus) && <p role="alert">{saveStatus.message}</p>}
       {actions}
       {guide &&
         (editor.isOpen ? (
@@ -399,77 +486,13 @@ function TacticPage({
             onClose={closeGuide}
             onEdit={editor.edit}
             onDeleted={() => {
-              setDraft(
-                (previous) =>
-                  previous && {
-                    ...previous,
-                    grenadeLineupIds: previous.grenadeLineupIds.filter((id) => id !== guide),
-                  },
-              );
+              updateDraft((previous) => ({
+                ...previous,
+                grenadeLineupIds: Array.filter(previous.grenadeLineupIds, (id) => id !== guide),
+              }));
             }}
           />
         ))}
     </section>
-  );
-}
-
-function GrenadeLineupPicker({
-  options,
-  onAdd,
-  disabled,
-}: {
-  options: readonly Mention[];
-  onAdd: (id: string) => void;
-  disabled: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState("");
-  const matches = options.filter((item) =>
-    `${item.name} ${item.detail}`.toLowerCase().includes(search.trim().toLowerCase()),
-  );
-  return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        setSearch("");
-      }}
-    >
-      <PopoverTrigger render={<Button variant="outline" disabled={disabled} />}>
-        <PlusIcon />
-        Add Grenade Lineup
-      </PopoverTrigger>
-      <PopoverContent className="w-80 max-w-[90vw]">
-        <Input
-          type="search"
-          aria-label="Search Grenade Lineups"
-          placeholder="Search by name or Landing Spot"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
-        <div className="max-h-60 overflow-y-auto">
-          {matches.map((item) => (
-            <Button
-              variant="ghost"
-              key={item.id}
-              className="h-auto w-full flex-col items-start whitespace-normal"
-              onClick={() => {
-                onAdd(item.id);
-                setOpen(false);
-                setSearch("");
-              }}
-            >
-              {item.name}
-              <span className="text-xs text-muted-foreground">{item.detail}</span>
-            </Button>
-          ))}
-          {!matches.length && (
-            <p className="text-sm text-muted-foreground">
-              No more matching Grenade Lineups on this Map.
-            </p>
-          )}
-        </div>
-      </PopoverContent>
-    </Popover>
   );
 }

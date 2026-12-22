@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { LoaderCircleIcon, LockKeyholeIcon, type LucideIcon } from "lucide-react";
+import { LoaderCircleIcon, type LucideIcon } from "lucide-react";
 
 function StatePanel({ children }: { children: ReactNode }) {
   return (
@@ -39,15 +39,5 @@ export function ContentState({
       <Heading className="text-sm font-medium">{title}</Heading>
       {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
     </StatePanel>
-  );
-}
-
-export function PermissionState({ action }: { action: string }) {
-  return (
-    <ContentState
-      icon={LockKeyholeIcon}
-      title="Access restricted"
-      hint={`You don’t have permission to ${action}.`}
-    />
   );
 }

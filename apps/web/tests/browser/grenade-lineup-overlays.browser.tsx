@@ -9,13 +9,11 @@ import { page } from "vite-plus/test/browser";
 
 import {
   defaultFilter,
-  GrenadeLineupFilterBar,
+  filterLandingSpots,
   type GrenadeLineupFilter,
 } from "@/features/grenade-lineups/grenade-lineup-filter";
-import {
-  filterLandingSpots,
-  GrenadeLineupOverlays,
-} from "@/features/grenade-lineups/grenade-lineup-overlays";
+import { GrenadeLineupFilterBar } from "@/features/grenade-lineups/grenade-lineup-filter-bar";
+import { GrenadeLineupOverlays } from "@/features/grenade-lineups/grenade-lineup-overlays";
 import { MapView, preloadMapCanvas } from "@/features/maps/map-view";
 
 import "@/styles.css";
@@ -26,6 +24,7 @@ const radarImage = () => {
   const context = canvas.getContext("2d")!;
   context.fillStyle = "#23314a";
   context.fillRect(0, 0, 256, 256);
+
   return canvas.toDataURL("image/png");
 };
 
@@ -36,10 +35,17 @@ const radars = [
 
 const grenadeLineup = (
   id: string,
-  grenade: GrenadeLineup["grenade"],
-  side: GrenadeLineup["side"],
-  throwX = 0.1,
-  throwRadarId = "upper",
+  {
+    grenade,
+    side,
+    throwX = 0.1,
+    throwRadarId = "upper",
+  }: {
+    readonly grenade: GrenadeLineup["grenade"];
+    readonly side: GrenadeLineup["side"];
+    readonly throwX?: number;
+    readonly throwRadarId?: string;
+  },
 ): GrenadeLineup => ({
   id,
   landingSpotId: "",
@@ -63,8 +69,10 @@ const grenadeLineup = (
 
 const landingSpotWith = (
   id: string,
-  radarId: string,
-  grenadeLineups: ReadonlyArray<GrenadeLineup>,
+  {
+    radarId,
+    grenadeLineups,
+  }: { readonly radarId: string; readonly grenadeLineups: ReadonlyArray<GrenadeLineup> },
 ): LandingSpotWithGrenadeLineups => ({
   id,
   radarId,
@@ -77,19 +85,36 @@ const landingSpotWith = (
 });
 
 const landingSpots = [
-  landingSpotWith("Window", "upper", [
-    grenadeLineup("t-smoke", "smoke", "t", 0.1),
-    grenadeLineup("any-smoke", "smoke", "any", 0.2),
-    grenadeLineup("ct-smoke", "smoke", "ct", 0.3),
-    grenadeLineup("from-below", "smoke", "t", 0.4, "lower"),
-  ]),
-  landingSpotWith("Jungle", "upper", [grenadeLineup("ct-flash", "flash", "ct")]),
-  landingSpotWith("Ramp", "lower", [grenadeLineup("lower-smoke", "smoke", "t")]),
-  landingSpotWith("Stairs", "upper", [
-    grenadeLineup("stairs-a", "molotov", "t", 0.6),
-    grenadeLineup("stairs-b", "molotov", "ct", 0.6),
-    grenadeLineup("stairs-c", "molotov", "t", 0.2),
-  ]),
+  landingSpotWith("Window", {
+    radarId: "upper",
+    grenadeLineups: [
+      grenadeLineup("t-smoke", { grenade: "smoke", side: "t", throwX: 0.1 }),
+      grenadeLineup("any-smoke", { grenade: "smoke", side: "any", throwX: 0.2 }),
+      grenadeLineup("ct-smoke", { grenade: "smoke", side: "ct", throwX: 0.3 }),
+      grenadeLineup("from-below", {
+        grenade: "smoke",
+        side: "t",
+        throwX: 0.4,
+        throwRadarId: "lower",
+      }),
+    ],
+  }),
+  landingSpotWith("Jungle", {
+    radarId: "upper",
+    grenadeLineups: [grenadeLineup("ct-flash", { grenade: "flash", side: "ct" })],
+  }),
+  landingSpotWith("Ramp", {
+    radarId: "lower",
+    grenadeLineups: [grenadeLineup("lower-smoke", { grenade: "smoke", side: "t" })],
+  }),
+  landingSpotWith("Stairs", {
+    radarId: "upper",
+    grenadeLineups: [
+      grenadeLineup("stairs-a", { grenade: "molotov", side: "t", throwX: 0.6 }),
+      grenadeLineup("stairs-b", { grenade: "molotov", side: "ct", throwX: 0.6 }),
+      grenadeLineup("stairs-c", { grenade: "molotov", side: "t", throwX: 0.2 }),
+    ],
+  }),
 ];
 
 const container = document.body.appendChild(document.createElement("div"));
@@ -113,7 +138,7 @@ function Harness({ onOpenGrenadeLineup }: { onOpenGrenadeLineup: (id: string) =>
         radars={radars}
         radarId={radarId}
         onRadarChange={setRadarId}
-        onPick={selected === undefined ? undefined : () => setSelected(undefined)}
+        onPointSelect={selected === undefined ? undefined : () => setSelected(undefined)}
         overlays={(radarId) => (
           <GrenadeLineupOverlays
             radarId={radarId}

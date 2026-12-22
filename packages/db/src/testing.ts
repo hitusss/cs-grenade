@@ -1,15 +1,60 @@
 import { execFile } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { createServer } from "node:net";
 import { resolve } from "node:path";
 import { promisify } from "node:util";
+import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
-import { Effect, Schedule } from "effect";
+import { Data, Effect, Schedule } from "effect";
+import { SecureRandom } from "effect/crypto";
 import { beforeAll } from "vite-plus/test";
 
+import { pgliteTemplateVariable } from "./pglite-template.ts";
 import { relations } from "./relations.ts";
 
+class PGliteTemplateMissing extends Data.TaggedError("PGliteTemplateMissing") {
+  override get message() {
+    return `Test database setup failed because ${pgliteTemplateVariable} is not set. Add "@cs-grenade/db/pglite-template" to this package's Vitest globalSetup.`;
+  }
+}
+
+export const migratedPGlite = () => {
+  const template = process.env[pgliteTemplateVariable];
+  if (template === undefined) throw new PGliteTemplateMissing();
+  return new PGlite({ loadDataDir: new Blob([readFileSync(template)]) });
+};
+
+class PostgresStartupTimedOut extends Data.TaggedError("PostgresStartupTimedOut")<{
+  readonly port: number;
+}> {
+  override get message() {
+    return `Test Postgres on port ${this.port} did not answer the readiness query within 15 seconds. Check Docker and the Postgres container logs.`;
+  }
+}
+
+class TestPostgresPortUnassigned extends Data.TaggedError("TestPostgresPortUnassigned") {
+  override get message() {
+    return "The OS did not assign a TCP port for test Postgres. Check local port availability and rerun the suite.";
+  }
+}
+
 const exec = promisify(execFile);
+
+const freePort = () =>
+  new Promise<number>((resolve, reject) => {
+    const server = createServer();
+    server.on("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      server.close(() =>
+        typeof address === "object" && address !== null
+          ? resolve(address.port)
+          : reject(new TestPostgresPortUnassigned()),
+      );
+    });
+  });
+
 const connect = (port: number, password: string) =>
   drizzle({
     connection: { host: "127.0.0.1", port, user: "postgres", database: "postgres", password },
@@ -18,21 +63,31 @@ const connect = (port: number, password: string) =>
 
 export function postgresForSuite() {
   let database: ReturnType<typeof connect>;
+
   beforeAll(async () => {
-    const container = `cs-grenade-test-${randomUUID()}`;
-    const password = randomUUID();
+    const container = `cs-grenade-test-${SecureRandom.uuidV4Unsafe()}`;
+    const password = SecureRandom.uuidV4Unsafe();
+    const port = await freePort();
+
+    // A bridged container adds a network interface, and Chromium cancels in-flight requests when interfaces
+    // change, which breaks browser tests running at the same time. Host networking adds no interface.
     await exec("docker", [
       "run",
       "--rm",
       "-d",
       "--name",
       container,
-      "-p",
-      "127.0.0.1::5432",
+      "--network",
+      "host",
       "-e",
       `POSTGRES_PASSWORD=${password}`,
       "postgres:17-alpine",
+      "-c",
+      `port=${port}`,
+      "-c",
+      "listen_addresses=127.0.0.1",
     ]);
+
     const release = async () => {
       try {
         await database?.$client.end();
@@ -40,21 +95,28 @@ export function postgresForSuite() {
         await exec("docker", ["rm", "-f", container]);
       }
     };
+
     try {
-      const { stdout } = await exec("docker", ["port", container, "5432/tcp"]);
-      database = connect(Number(stdout.trim().split(":").at(-1)), password);
+      database = connect(port, password);
+
       await Effect.runPromise(
         Effect.tryPromise(() => database.$client.query("select 1")).pipe(
           Effect.retry(Schedule.spaced("100 millis")),
-          Effect.timeout("15 seconds"),
+          Effect.timeoutOrElse({
+            duration: "15 seconds",
+            orElse: () => new PostgresStartupTimedOut({ port }),
+          }),
         ),
       );
+
       await migrate(database, { migrationsFolder: resolve(import.meta.dirname, "../migrations") });
+
       return release;
     } catch (error) {
       await release();
       throw error;
     }
   }, 120000);
+
   return () => database;
 }

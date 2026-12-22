@@ -5,6 +5,7 @@ import {
   MenuOption,
   type TriggerFn,
 } from "@lexical/react/LexicalTypeaheadMenuPlugin";
+import { Array, Option, pipe } from "effect";
 import { $createTextNode, $nodesOfType, type EditorState } from "lexical";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
@@ -16,49 +17,63 @@ export interface Mention {
 }
 
 export interface Mentions {
+  links: { prefix: string; urlOf: (id: string) => string };
   options: readonly Mention[];
   onChange: (ids: string[]) => void;
   onOpen: (id: string) => void;
 }
 
-const prefix = "#grenade-lineup-";
-const urlOf = (id: string) =>
-  prefix + encodeURIComponent(id).replaceAll("(", "%28").replaceAll(")", "%29");
-
 export function MentionLinks({ mentions }: { mentions: Mentions }) {
   const [editor] = useLexicalComposerContext();
-  const { onChange, onOpen, options } = mentions;
+  const {
+    onChange,
+    onOpen,
+    options,
+    links: { prefix, urlOf },
+  } = mentions;
   useEffect(() => {
-    const ids = new Map(options.map((option) => [urlOf(option.id), option.id]));
+    const ids = new Map(Array.map(options, (option) => [urlOf(option.id), option.id] as const));
     const report = (state: EditorState) =>
       state.read(() => {
-        const found = new Set<string>();
-        for (const link of $nodesOfType(LinkNode)) {
-          const id = ids.get(link.getURL());
-          if (id !== undefined) found.add(id);
-        }
-        onChange([...found]);
+        const found = pipe(
+          $nodesOfType(LinkNode),
+          Array.map((link) => Option.fromUndefinedOr(ids.get(link.getURL()))),
+          Array.getSomes,
+          Array.dedupe,
+        );
+
+        onChange(found);
       });
+
     report(editor.getEditorState());
+
     return editor.registerUpdateListener(({ editorState, dirtyElements }) => {
       if (dirtyElements.size) report(editorState);
     });
-  }, [editor, options, onChange]);
+  }, [editor, options, onChange, urlOf]);
   useEffect(() => {
     const open = (event: MouseEvent) => {
-      if (!(event.target instanceof Element)) return;
+      if (!(event.target instanceof Element)) {
+        return;
+      }
+
       const href = event.target.closest("a")?.getAttribute("href");
-      if (!href?.startsWith(prefix)) return;
+      if (!href?.startsWith(prefix)) {
+        return;
+      }
+
       event.preventDefault();
       event.stopPropagation();
-      const option = options.find((item) => urlOf(item.id) === href);
-      if (option) onOpen(option.id);
+
+      const mention = Array.findFirst(options, (item) => urlOf(item.id) === href);
+      if (Option.isSome(mention)) onOpen(mention.value.id);
     };
+
     return editor.registerRootListener((root, previous) => {
       previous?.removeEventListener("click", open, true);
       root?.addEventListener("click", open, true);
     });
-  }, [editor, onOpen, options]);
+  }, [editor, onOpen, options, prefix, urlOf]);
   return null;
 }
 
@@ -81,17 +96,23 @@ class Choice extends MenuOption {
   }
 }
 
-export function MentionPicker({ options }: { options: readonly Mention[] }) {
+export function MentionPicker({ mentions }: { mentions: Mentions }) {
+  const {
+    options,
+    links: { urlOf },
+  } = mentions;
   const [query, setQuery] = useState<string | null>(null);
   const choices = useMemo(
     () =>
       query === null
         ? []
-        : options
-            .filter((item) =>
+        : pipe(
+            options,
+            Array.filter((item) =>
               `${item.name} ${item.detail}`.toLowerCase().includes(query.toLowerCase()),
-            )
-            .map((item) => new Choice(item)),
+            ),
+            Array.map((item) => new Choice(item)),
+          ),
     [options, query],
   );
   return (
@@ -113,10 +134,10 @@ export function MentionPicker({ options }: { options: readonly Mention[] }) {
         close();
       }}
       menuRenderFn={(anchor, { selectedIndex, setHighlightedIndex, selectOptionAndCleanUp }) =>
-        anchor.current && choices.length
+        anchor.current && Array.isArrayNonEmpty(choices)
           ? createPortal(
               <div className="max-h-60 w-64 overflow-auto rounded-md border bg-popover p-1 text-sm text-popover-foreground shadow-lg">
-                {choices.map((choice, index) => (
+                {Array.map(choices, (choice, index) => (
                   <button
                     key={choice.key}
                     type="button"

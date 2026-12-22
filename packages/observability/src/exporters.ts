@@ -1,7 +1,17 @@
 import type { Axiom } from "./config.ts";
 import type { WorkerTelemetry } from "./policy.ts";
 
-import { ConfigProvider, Duration, Layer, Logger, Metric, Redacted, References } from "effect";
+import {
+  ConfigProvider,
+  Duration,
+  Layer,
+  Logger,
+  Match,
+  Metric,
+  Option,
+  Redacted,
+  References,
+} from "effect";
 import { FetchHttpClient, type HttpClient } from "effect/http";
 import { OtlpLogger, OtlpMetrics, OtlpTracer } from "effect/observability";
 
@@ -9,15 +19,38 @@ import { safeSerialization } from "./serialization.ts";
 
 type Signal = "logs" | "metrics" | "traces" | "unknown";
 
+const issueMessages = {
+  initialization:
+    "Axiom export could not start. Check the Worker’s Axiom dataset URLs and trace ratio.",
+  queue_full:
+    "Axiom dropped telemetry because the queue is full. Check the Worker’s telemetry volume.",
+  export_failed: "Axiom export failed. Check the dataset URL and the ingest token’s permissions.",
+  missing_token: "Axiom export requires an ingest token. Set AXIOM_INGEST_TOKEN on the Worker.",
+};
+
+const signalFor = Match.type<unknown>().pipe(
+  Match.withReturnType<Signal>(),
+  Match.when("OtlpMetrics", () => "metrics"),
+  Match.when("OtlpLogger", () => "logs"),
+  Match.when("OtlpTracer", () => "traces"),
+  Match.orElse(() => "unknown"),
+);
+
 export const reportExportIssue = (
-  stage: string | undefined,
   telemetry: WorkerTelemetry,
-  signal: Signal,
-  issue: "initialization" | "queue_full" | "export_failed" | "missing_token",
+  {
+    stage,
+    signal,
+    issue,
+  }: {
+    readonly stage: Option.Option<string>;
+    readonly signal: Signal;
+    readonly issue: keyof typeof issueMessages;
+  },
 ) => {
   console.warn({
-    message: "Axiom export issue",
-    stage,
+    message: issueMessages[issue],
+    stage: Option.getOrUndefined(stage),
     service: telemetry.service,
     signal,
     issue,
@@ -26,20 +59,30 @@ export const reportExportIssue = (
 
 export const exporters = (
   telemetry: WorkerTelemetry,
-  config: Axiom,
-  token: Redacted.Redacted<string>,
-  version: string | undefined,
-  transport: Layer.Layer<HttpClient.HttpClient>,
+  {
+    config,
+    token,
+    version,
+    transport,
+  }: {
+    readonly config: Axiom;
+    readonly token: Redacted.Redacted<string>;
+    readonly version: Option.Option<string>;
+    readonly transport: Layer.Layer<HttpClient.HttpClient>;
+  },
 ) => {
+  const stage = Option.some(config.stage);
   const reportedDrops = new Set<Signal>();
+
   const options = (signal: "logs" | "traces" | "metrics") => {
     const { url, name } = config[signal];
     const header = signal === "metrics" ? "X-Axiom-Metrics-Dataset" : "X-Axiom-Dataset";
+
     return {
       url: url.href,
       resource: {
         serviceName: telemetry.service,
-        serviceVersion: version,
+        serviceVersion: Option.getOrUndefined(version),
         attributes: { "deployment.environment.name": config.stage, "cloud.provider": "cloudflare" },
       },
       headers: { authorization: `Bearer ${Redacted.value(token)}`, [header]: name },
@@ -48,11 +91,13 @@ export const exporters = (
       maxQueueSize: 128,
       onDrop: () => {
         if (reportedDrops.has(signal)) return;
+
         reportedDrops.add(signal);
-        reportExportIssue(config.stage, telemetry, signal, "queue_full");
+        reportExportIssue(telemetry, { stage, signal, issue: "queue_full" });
       },
     };
   };
+
   return Layer.mergeAll(
     OtlpTracer.layer({ ...options("traces"), sampler: { ratio: config.traceRatio } }),
     OtlpLogger.layer({ ...options("logs"), mergeWithExisting: false }),
@@ -64,22 +109,16 @@ export const exporters = (
     Layer.provideMerge(Layer.sync(Metric.MetricRegistry, () => new Map())),
     Layer.provide([
       safeSerialization(telemetry),
-      transport.pipe(
-        Layer.provide(Layer.succeed(FetchHttpClient.RequestInit, { redirect: "manual" })),
-      ),
+      Layer.provide(transport, Layer.succeed(FetchHttpClient.RequestInit, { redirect: "manual" })),
       ConfigProvider.layer(ConfigProvider.fromUnknown({})),
       Logger.layer([
         Logger.make(({ fiber }) => {
           const source = fiber.getRef(References.CurrentLogAnnotations).module;
-          const signal =
-            source === "OtlpMetrics"
-              ? "metrics"
-              : source === "OtlpLogger"
-                ? "logs"
-                : source === "OtlpTracer"
-                  ? "traces"
-                  : "unknown";
-          reportExportIssue(config.stage, telemetry, signal, "export_failed");
+          reportExportIssue(telemetry, {
+            stage,
+            signal: signalFor(source),
+            issue: "export_failed",
+          });
         }),
       ]),
     ]),

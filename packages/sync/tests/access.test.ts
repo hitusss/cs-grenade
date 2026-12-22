@@ -1,6 +1,7 @@
+import { Option } from "effect";
 import { describe, expect, test } from "vite-plus/test";
 
-import { everyoneRoleId, permissions, RoleId } from "@cs-grenade/contracts/access";
+import { permissions } from "@cs-grenade/contracts/access";
 
 import {
   canGiveRole,
@@ -11,37 +12,22 @@ import {
   canEditRole,
   canRemoveMember,
   permissionsOf,
-  reorderRoles,
   resolveAccess,
   type RoleGrant,
 } from "../src/access/access.ts";
-
-const order = (...ids: string[]) => ids.map((id) => RoleId.make(id));
-const everyone: RoleGrant = { id: everyoneRoleId, rank: 0, permissions: [] };
-const admin: RoleGrant = { id: "admin", rank: 3, permissions: ["administrator"] };
-const moderator: RoleGrant = {
-  id: "moderator",
-  rank: 2,
-  permissions: ["member.update", "role.update"],
-};
-const player: RoleGrant = { id: "player", rank: 1, permissions: [] };
-const roles = [admin, moderator, player];
-
-const member = (userID: string, ...memberRoles: ReadonlyArray<RoleGrant>) =>
-  resolveAccess({ userID, ownerID: "owner", roles: [everyone, ...memberRoles] });
+import { admin, everyone, member, moderator, owner, player } from "./access-fixtures.ts";
 
 const rankOfMember = (userID: string, ...memberRoles: ReadonlyArray<RoleGrant>) => {
   const access = member(userID, ...memberRoles);
   return { userID, isOwner: access.isOwner, rank: access.rank };
 };
 
-const owner = resolveAccess({ userID: "owner", ownerID: "owner", roles: [everyone] });
 const ownerRank = { userID: "owner", isOwner: true, rank: owner.rank };
 
 describe("resolving Access", () => {
   test("the Owner holds every Permission and outranks every Role", () => {
     expect([...owner.permissions].sort()).toEqual([...permissions].sort());
-    expect(owner.rank).toBe(Number.POSITIVE_INFINITY);
+    expect(owner.rank).toBe(globalThis.Number.POSITIVE_INFINITY);
   });
 
   test("Administrator grants every Permission but keeps the Member's rank", () => {
@@ -54,7 +40,7 @@ describe("resolving Access", () => {
   test("Members combine their Roles' Permissions with @everyone's and what those imply", () => {
     const access = resolveAccess({
       userID: "mo",
-      ownerID: "owner",
+      ownerID: Option.some("owner"),
       roles: [{ ...everyone, permissions: ["invite.create"] }, moderator],
     });
     expect([...access.permissions].sort()).toEqual(
@@ -101,39 +87,50 @@ describe("Role hierarchy", () => {
 
   test("Members change only Permissions they hold", () => {
     const access = member("mo", moderator);
-    expect(canChangePermissions(access, [], ["member.update"])).toBe(true);
-    expect(canChangePermissions(access, [], ["administrator"])).toBe(false);
-    expect(canChangePermissions(access, ["role.delete"], ["role.delete", "role.update"])).toBe(
-      true,
-    );
-    expect(canChangePermissions(access, ["role.delete"], [])).toBe(false);
+    expect(canChangePermissions(access, { before: [], after: ["member.update"] })).toBe(true);
+    expect(canChangePermissions(access, { before: [], after: ["administrator"] })).toBe(false);
+    expect(
+      canChangePermissions(access, {
+        before: ["role.delete"],
+        after: ["role.delete", "role.update"],
+      }),
+    ).toBe(true);
+    expect(canChangePermissions(access, { before: ["role.delete"], after: [] })).toBe(false);
   });
 });
 
 describe("managing Members", () => {
   test("Roles below the actor's highest go to Members below them, or to themselves", () => {
     const access = member("mo", moderator);
-    expect(canTakeRole(access, rankOfMember("pat", player), player)).toBe(true);
-    expect(canTakeRole(access, rankOfMember("mo", moderator), player)).toBe(true);
-    expect(canTakeRole(access, rankOfMember("mia", moderator), player)).toBe(false);
-    expect(canTakeRole(access, rankOfMember("pat", player), moderator)).toBe(false);
-    expect(canTakeRole(access, rankOfMember("pat", player), everyone)).toBe(false);
-    expect(canTakeRole(access, ownerRank, player)).toBe(false);
+    expect(canTakeRole(access, { member: rankOfMember("pat", player), role: player })).toBe(true);
+    expect(canTakeRole(access, { member: rankOfMember("mo", moderator), role: player })).toBe(true);
+    expect(canTakeRole(access, { member: rankOfMember("mia", moderator), role: player })).toBe(
+      false,
+    );
+    expect(canTakeRole(access, { member: rankOfMember("pat", player), role: moderator })).toBe(
+      false,
+    );
+    expect(canTakeRole(access, { member: rankOfMember("pat", player), role: everyone })).toBe(
+      false,
+    );
+    expect(canTakeRole(access, { member: ownerRank, role: player })).toBe(false);
   });
 
   test("Members give only Roles whose Permissions they hold, so they can't promote themselves", () => {
     const access = member("mo", moderator);
     const strong: RoleGrant = { id: "strong", rank: 1, permissions: ["administrator"] };
     const weak: RoleGrant = { id: "weak", rank: 1, permissions: ["member.read"] };
-    expect(canGiveRole(access, rankOfMember("mo", moderator), strong)).toBe(false);
-    expect(canGiveRole(access, rankOfMember("pat", player), strong)).toBe(false);
-    expect(canGiveRole(access, rankOfMember("pat", player), weak)).toBe(true);
+    expect(canGiveRole(access, { member: rankOfMember("mo", moderator), role: strong })).toBe(
+      false,
+    );
+    expect(canGiveRole(access, { member: rankOfMember("pat", player), role: strong })).toBe(false);
+    expect(canGiveRole(access, { member: rankOfMember("pat", player), role: weak })).toBe(true);
   });
 
   test("taking a Role away depends on rank alone, since it only lowers access", () => {
     const access = member("mo", moderator);
     const strong: RoleGrant = { id: "strong", rank: 1, permissions: ["administrator"] };
-    expect(canTakeRole(access, rankOfMember("pat", player), strong)).toBe(true);
+    expect(canTakeRole(access, { member: rankOfMember("pat", player), role: strong })).toBe(true);
   });
 
   test("Invites carry only Roles the creator could give", () => {
@@ -156,54 +153,7 @@ describe("managing Members", () => {
 
   test("without the Permission nothing is allowed", () => {
     const access = member("pat", { id: "top", rank: 9, permissions: [] });
-    expect(canTakeRole(access, rankOfMember("x"), player)).toBe(false);
+    expect(canTakeRole(access, { member: rankOfMember("x"), role: player })).toBe(false);
     expect(canRemoveMember(access, rankOfMember("x"))).toBe(false);
-  });
-});
-
-describe("reordering Roles", () => {
-  test("Members move Roles only below their highest Role", () => {
-    const access = member("mo", { ...moderator, id: "mod2", rank: 3 });
-    const current = [
-      { id: "mod2", rank: 3 },
-      { id: "a", rank: 2 },
-      { id: "b", rank: 1 },
-    ];
-    expect(reorderRoles(access, current, order("mod2", "b", "a"))).toEqual({
-      _tag: "Reordered",
-      ranks: [
-        { id: "mod2", rank: 3 },
-        { id: "b", rank: 2 },
-        { id: "a", rank: 1 },
-      ],
-    });
-    expect(reorderRoles(access, current, order("b", "mod2", "a"))).toEqual({
-      _tag: "MovesHigherRole",
-    });
-  });
-
-  test("Members without Edit Roles reorder nothing", () => {
-    const current = roles.map(({ id, rank }) => ({ id, rank }));
-    expect(
-      reorderRoles(member("pat", player), current, order("admin", "moderator", "player")),
-    ).toEqual({
-      _tag: "NotAllowed",
-    });
-  });
-
-  test("the order must list exactly the current Roles", () => {
-    const current = roles.map(({ id, rank }) => ({ id, rank }));
-    const outOfDate = { _tag: "OutOfDate" };
-    expect(reorderRoles(owner, current, order("admin", "moderator"))).toEqual(outOfDate);
-    expect(reorderRoles(owner, current, order("admin", "moderator", "x"))).toEqual(outOfDate);
-    expect(reorderRoles(owner, current, order("admin", "admin", "player"))).toEqual(outOfDate);
-    expect(reorderRoles(owner, current, order("player", "admin", "moderator"))).toEqual({
-      _tag: "Reordered",
-      ranks: [
-        { id: "player", rank: 3 },
-        { id: "admin", rank: 2 },
-        { id: "moderator", rank: 1 },
-      ],
-    });
   });
 });

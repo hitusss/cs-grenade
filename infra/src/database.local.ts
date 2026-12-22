@@ -8,7 +8,7 @@ import {
 } from "@alchemy.run/sql/Migrations";
 import * as Alchemy from "alchemy";
 import * as Output from "alchemy/Output";
-import { Effect, Redacted } from "effect";
+import { Data, Effect, Redacted } from "effect";
 
 import { migrationsDir } from "./migrations.ts";
 import { postgresUrl } from "./postgres-url.ts";
@@ -16,9 +16,21 @@ import { postgresUrl } from "./postgres-url.ts";
 const database = "cs_grenade";
 const user = "cs_grenade";
 
+class PostgresPortNotPublished extends Data.TaggedError("PostgresPortNotPublished")<{
+  port: number;
+}> {
+  override get message() {
+    return `Docker did not publish the Postgres port. Inspect the container's TCP mapping for port ${this.port}.`;
+  }
+}
+
 const MigrateLocalPostgres = Alchemy.Action(
   "MigrateLocalPostgres",
-  (input: { origin: PostgresOrigin; containerId: string; migrations: Record<string, string> }) =>
+  (input: {
+    origin: PostgresOrigin;
+    containerId: string;
+    migrations: globalThis.Record<string, string>;
+  }) =>
     runMigrations({
       input: normalizeMigrationsInput(migrationsDir),
       stamped: {},
@@ -39,7 +51,7 @@ const MigrateLocalPostgres = Alchemy.Action(
 );
 
 export const LocalDatabase = Effect.fn("LocalDatabase")(function* (
-  migrations: Record<string, string>,
+  migrationHashes: globalThis.Record<string, string>,
 ) {
   const data = yield* Docker.Volume("PostgresData");
   const password = yield* Alchemy.makeRandom("PostgresPassword");
@@ -59,22 +71,30 @@ export const LocalDatabase = Effect.fn("LocalDatabase")(function* (
     start: true,
   });
 
-  const origin = Output.all(postgres.ports, password).pipe(
-    Output.map(([ports, password]): PostgresOrigin => {
+  const origin = Output.map(
+    Output.all(postgres.ports, password),
+    ([ports, password]): PostgresOrigin => {
       const port = ports["5432/tcp"];
-      if (port === undefined) throw new Error("Docker did not publish the Postgres port");
+      if (port === undefined) {
+        throw new PostgresPortNotPublished({ port: 5432 });
+      }
+
       return { scheme: "postgres", host: "127.0.0.1", port, database, user, password };
-    }),
+    },
   );
 
   const migrated = yield* MigrateLocalPostgres({
     origin,
     containerId: postgres.id,
-    migrations,
+    migrations: migrationHashes,
   });
+
   return {
     origin: migrated,
-    devOrigin: migrated.pipe(Output.map((origin) => ({ ...origin, sslmode: "disable" as const }))),
-    replicationUrl: migrated.pipe(Output.map((origin) => postgresUrl(origin))),
+    developmentOrigin: Output.map(migrated, (origin) => ({
+      ...origin,
+      sslmode: "disable" as const,
+    })),
+    replicationUrl: Output.map(migrated, (origin) => postgresUrl(origin)),
   };
 });

@@ -1,13 +1,12 @@
 import type { User } from "better-auth";
-
-import { Effect } from "effect";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import { LoadingState } from "@/components/content-state";
 import { Button } from "@/components/ui/button";
-import { authClient } from "@/lib/auth-client";
-import { signInWithDiscord } from "./actions";
 import { AuthHeading, AuthLayout } from "./auth-layout";
+import { DiscordSignInButton } from "./discord-sign-in-button";
+import { SessionCheck, useSessionCheck } from "./session-check";
+import { useDiscordSignIn } from "./use-discord-sign-in";
 
 export function SessionGate({
   children,
@@ -16,39 +15,36 @@ export function SessionGate({
   children: (user: User) => ReactNode;
   signInFailed: boolean;
 }) {
-  const { data, error, isPending, refetch } = authClient.useSession();
+  const { sessionCheck, refetch } = useSessionCheck();
 
-  if (!error && data?.user) return children(data.user);
-
-  return (
-    <AuthLayout>
-      {isPending ? (
+  return SessionCheck.match(sessionCheck, {
+    SignedIn: ({ user }) => children(user),
+    Checking: () => (
+      <AuthLayout>
         <LoadingState label="Checking your session…" />
-      ) : error && error.status !== 401 ? (
-        <>
-          <p role="alert" className="text-sm text-destructive">
-            Could not check your session. Please try again.
-          </p>
-          <Button onClick={() => void refetch()}>Retry</Button>
-        </>
-      ) : (
+      </AuthLayout>
+    ),
+    Unavailable: () => (
+      <AuthLayout>
+        <p role="alert" className="text-sm text-destructive">
+          Could not check your session. Please try again.
+        </p>
+        <Button onClick={() => void refetch()}>Retry</Button>
+      </AuthLayout>
+    ),
+    SignedOut: () => (
+      <AuthLayout>
         <SignIn signInFailed={signInFailed} />
-      )}
-    </AuthLayout>
-  );
+      </AuthLayout>
+    ),
+  });
 }
 
 function SignIn({ signInFailed }: { signInFailed: boolean }) {
-  const [isSigningIn, setIsSigningIn] = useState(false);
-  const [hasError, setHasError] = useState(signInFailed);
-
-  async function signIn() {
-    setIsSigningIn(true);
-    setHasError(false);
-    if (await Effect.runPromise(Effect.isSuccess(signInWithDiscord("/?signIn=failed")))) return;
-    setHasError(true);
-    setIsSigningIn(false);
-  }
+  const { signIn, state } = useDiscordSignIn({
+    failureUrl: "/?signIn=failed",
+    callbackFailed: signInFailed,
+  });
 
   return (
     <>
@@ -56,15 +52,9 @@ function SignIn({ signInFailed }: { signInFailed: boolean }) {
         title="Sign in to CS-Grenade"
         description="Use the Discord account you joined with. New here? Ask a Member for an Invite."
       />
-      <Button size="lg" onClick={signIn} disabled={isSigningIn}>
-        {isSigningIn ? "Connecting to Discord…" : "Continue with Discord"}
-      </Button>
-      {hasError && (
-        <p role="alert" className="text-sm text-destructive">
-          Could not sign in with Discord. Only Members can sign in, so you need to join with an
-          Invite first.
-        </p>
-      )}
+      <DiscordSignInButton state={state} onSignIn={() => void signIn()}>
+        Continue with Discord
+      </DiscordSignInButton>
     </>
   );
 }

@@ -17,6 +17,7 @@
     "@cs-grenade/contracts": "workspace:*",
     "@cs-grenade/observability": "workspace:*",
     "@cs-grenade/sync": "workspace:*",
+    "@cs-grenade/utils": "workspace:*",
     "@fontsource-variable/ibm-plex-sans": "^5.3.0",
     "@jsquash/webp": "catalog:",
     "@lexical/link": "catalog:",

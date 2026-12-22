@@ -26,4 +26,4 @@ Group product code by feature, using the same feature name in every app and pack
 - `vp <name>` runs a Vite+ built-in and `vp run <name>` runs a `package.json` script, so `vp dev` and `vp run dev` differ. Run TypeScript files with `vpx <file>`. Vite+ docs are in `node_modules/vite-plus/docs`.
 - `vp run dev` starts the Alchemy dev stack. It needs Docker and a `.env` copied from `.env.example`. `vp run dev:destroy` deletes that stack and its data.
 - After changing `packages/db/src/schema/`, run `vp run db:generate`. It writes the Drizzle migration, then regenerates the Zero schema and adds the publication migration. Generated files (`*.gen.ts`, `packages/db/migrations/`) change only through their generators.
-- Before finishing, run `vp run ready`.
+- Before finishing, run `vp run ready`. It skips the Docker stack deploy test, so after changing `infra/src` also run `vp run test:infra`.

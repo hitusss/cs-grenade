@@ -1,7 +1,7 @@
-import type { Admission } from "@cs-grenade/contracts/auth";
-
+import { Array, pipe } from "effect";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 
+import { Admission } from "@cs-grenade/contracts/auth";
 import { postgresForSuite } from "@cs-grenade/db/testing";
 
 import { createAuth } from "../src/index.ts";
@@ -20,7 +20,8 @@ afterEach(() => {
 const race = async (admission: Admission) => {
   const pool = database().$client;
   const joinAs = discordSignup(createAuth({ ...authOptions, database: database() }));
-  const table = admission.kind === "setup" ? "instance" : "invite";
+  const setup = Admission.guards.setup(admission);
+  const table = setup ? "instance" : "invite";
   const names = ["alex", "sam"];
   const waitingWriters = async () => {
     const { rowCount } = await pool.query(
@@ -42,21 +43,25 @@ const race = async (admission: Admission) => {
     await gate.query("begin");
     await gate.query(`lock table ${table} in share mode`);
     const [attempts, barrier] = await Promise.allSettled([
-      Promise.all(names.map(async (name) => ({ name, redirect: await joinAs(name, admission) }))),
+      Promise.all(
+        Array.map(names, async (name) => ({ name, redirect: await joinAs(name, admission) })),
+      ),
       releaseWhenBothBlocked(),
     ]);
     if (attempts.status === "rejected") throw attempts.reason;
     if (barrier.status === "rejected") throw barrier.reason;
     const results = attempts.value;
-    const winners = results.filter(({ redirect }) => redirect.pathname === "/");
+    const winners = Array.filter(results, ({ redirect }) => redirect.pathname === "/");
     expect(winners).toHaveLength(1);
     const winner = winners[0]?.name;
     if (!winner) throw new Error("Missing winner");
     expect(
-      results
-        .filter(({ name }) => name !== winner)
-        .map(({ redirect }) => redirect.searchParams.get("error")),
-    ).toEqual([admission.kind === "setup" ? "SETUP_CLAIMED" : "INVITE_INVALID"]);
+      pipe(
+        results,
+        Array.filter(({ name }) => name !== winner),
+        Array.map(({ redirect }) => redirect.searchParams.get("error")),
+      ),
+    ).toEqual([setup ? "SETUP_CLAIMED" : "INVITE_INVALID"]);
     expect(
       (
         await pool.query(
@@ -73,7 +78,7 @@ const race = async (admission: Admission) => {
 };
 
 test("simultaneous Setup claims admit only the new Owner", async () => {
-  const winner = await race({ kind: "setup", token: authOptions.ownerSetupToken });
+  const winner = await race(Admission.cases.setup.make({ token: authOptions.ownerSetupToken }));
   const pool = database().$client;
   expect(
     (await pool.query(`select u.name from instance i join "user" u on u.id = i.owner_id`)).rows,
@@ -88,7 +93,9 @@ test("simultaneous redemptions admit one Member and grant the Invite's Roles onc
     insert into role (id, name, rank) values ('players', 'Players', 1);
     insert into invite (id, created_by_id) values ('single-use-concurrent-invite', 'owner');
     insert into invite_role (invite_id, role_id) values ('single-use-concurrent-invite', 'players')`);
-  const winner = await race({ kind: "invite", inviteId: "single-use-concurrent-invite" });
+  const winner = await race(
+    Admission.cases.invite.make({ inviteId: "single-use-concurrent-invite" }),
+  );
   expect((await pool.query("select id from invite")).rows).toEqual([]);
   expect((await pool.query("select * from invite_role")).rows).toEqual([]);
   expect(

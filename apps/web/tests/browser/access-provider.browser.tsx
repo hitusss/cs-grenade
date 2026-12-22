@@ -1,3 +1,4 @@
+import type { Permission } from "@cs-grenade/contracts/access";
 import type { Access } from "@cs-grenade/sync";
 import type { Zero } from "@rocicorp/zero";
 
@@ -15,7 +16,13 @@ afterEach(() => {
   root = createRoot(container);
 });
 
-const member = (rank: number, ...permissions: Array<"map.read" | "map.update">): Access => ({
+const member = ({
+  rank,
+  permissions,
+}: {
+  readonly rank: number;
+  readonly permissions: readonly Permission[];
+}): Access => ({
   userID: "member",
   isOwner: false,
   rank,
@@ -39,16 +46,16 @@ test("a change of Permissions or rank sends Zero new auth, so the server runs th
       ),
     );
 
-  render(member(1, "map.read"));
+  render(member({ rank: 1, permissions: ["map.read"] }));
   expect(connect).not.toHaveBeenCalled();
 
-  render(member(1, "map.read", "map.update"));
+  render(member({ rank: 1, permissions: ["map.read", "map.update"] }));
   expect(connect).toHaveBeenCalledTimes(1);
 
-  render(member(2, "map.update", "map.read"));
+  render(member({ rank: 2, permissions: ["map.update", "map.read"] }));
   expect(connect).toHaveBeenCalledTimes(2);
 
-  render(member(2, "map.read", "map.update"));
+  render(member({ rank: 2, permissions: ["map.read", "map.update"] }));
   const tokens = connect.mock.calls.map(([opts]) => opts?.auth);
   expect(tokens).toHaveLength(2);
   expect(new Set(tokens).size).toBe(2);

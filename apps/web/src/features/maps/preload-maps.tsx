@@ -6,7 +6,8 @@ import { useEffect } from "react";
 import { can, queries } from "@cs-grenade/sync";
 
 import { useAccess } from "@/features/access/access-provider";
-import { preloadImage, savesData } from "@/features/media/preload-media";
+import { preloadImage } from "@/features/media/preload-media";
+import { savesData } from "@/features/media/save-data";
 import { preloadMapCanvas } from "./map-view";
 
 export function PreloadMaps() {

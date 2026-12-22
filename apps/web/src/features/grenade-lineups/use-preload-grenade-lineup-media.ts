@@ -3,7 +3,8 @@ import type { MediaId } from "@cs-grenade/contracts/media";
 import { useEffect } from "react";
 
 import { preloadMarkdownView } from "@/components/markdown/markdown";
-import { preloadImage, preloadVideo, savesData } from "@/features/media/preload-media";
+import { preloadImage, preloadVideo } from "@/features/media/preload-media";
+import { savesData } from "@/features/media/save-data";
 
 export function usePreloadGrenadeLineupMedia(
   grenadeLineups:

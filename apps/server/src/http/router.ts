@@ -13,22 +13,27 @@ import { SyncRoutes } from "@/features/sync/routes";
 import { SystemHandlers } from "@/features/system/handlers";
 import { telemetry } from "@/observability";
 
+const apiHandlers = Layer.mergeAll(
+  SystemHandlers,
+  OwnershipHandlers,
+  InviteHandlers,
+  MediaHandlers,
+);
+const externalRoutes = Layer.merge(AuthRoutes, SyncRoutes);
+
 const routeTelemetry = HttpRouter.middleware((handler) =>
   Effect.gen(function* () {
     const { route } = yield* HttpRouter.RouteContext;
     yield* Effect.annotateCurrentSpan(requestFields.route, route.path);
-    return yield* handler.pipe(
-      Effect.tapCause((cause) =>
-        Effect.annotateCurrentSpan(requestFields.errorType, telemetry.errorType(cause)),
-      ),
+    return yield* Effect.tapCause(handler, (cause) =>
+      Effect.annotateCurrentSpan(requestFields.errorType, telemetry.errorType(cause)),
     );
   }),
 ).layer;
 
 export const ServerRoutes = HttpApiBuilder.layer(ServerApi).pipe(
-  Layer.provide([SystemHandlers, OwnershipHandlers, InviteHandlers, MediaHandlers]),
-  Layer.merge(AuthRoutes),
-  Layer.merge(SyncRoutes),
+  Layer.provide(apiHandlers),
+  Layer.merge(externalRoutes),
   Layer.provide(routeTelemetry),
   Layer.provide([HttpPlatform.layer, Path.layer, Etag.layerWeak]),
   Layer.provide(FileSystem.layerNoop({})),

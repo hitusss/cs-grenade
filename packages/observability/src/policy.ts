@@ -1,11 +1,27 @@
-import { Cause, Predicate } from "effect";
+import { Array, Cause, Option, Predicate, Record } from "effect";
 
 import { durationMsField, operationField, slowDependency } from "./dependency.ts";
 import { outcomeField } from "./outcome.ts";
 
 export const requestDuration = "http.server.request.duration";
-export const requestFailed = "Worker request failed";
-export const slowRequest = "Slow Worker request";
+export const requestFailures = {
+  configuration:
+    "Worker request failed because configuration could not be loaded. Check the Worker bindings.",
+  auth: "Worker request failed because authentication could not be completed. Inspect the authentication operation in the request trace.",
+  database:
+    "Worker request failed because a database operation failed. Inspect the database operation in the request trace.",
+  storage:
+    "Worker request failed because a storage operation failed. Inspect the storage operation in the request trace.",
+  sync: "Worker request failed because sync could not complete. Inspect the sync operation in the request trace.",
+  rendering:
+    "Worker request failed because the page could not be rendered. Inspect the rendering operation in the request trace.",
+  upstream:
+    "Worker request failed because an upstream request failed. Inspect the upstream request trace.",
+  internal:
+    "Worker request failed unexpectedly. Check the request trace for the failing operation.",
+} satisfies globalThis.Record<ErrorCategory | "internal", string>;
+export const slowRequest =
+  "Worker request took at least two seconds. Check the request trace for slow operations.";
 
 export const requestFields = {
   method: "http.request.method",
@@ -27,20 +43,23 @@ export type ErrorCategory =
   | "rendering"
   | "upstream";
 
-interface Policy {
+interface TelemetryPolicy {
   operations?: readonly string[];
   fields?: readonly string[];
   messages?: readonly string[];
   metrics?: readonly string[];
-  expected?: ReadonlySet<string>;
-  errors?: Readonly<Record<string, ErrorCategory>>;
+  expectedErrors?: ReadonlySet<string>;
+  failureMessages?: Readonly<globalThis.Record<string, string>>;
+  errors?: Readonly<globalThis.Record<string, ErrorCategory>>;
 }
 
 export const workerTelemetry = (
   service: "web" | "server" | "zero-cache" | "browser",
-  policy: Policy = {},
+  policy: TelemetryPolicy = {},
 ) => {
-  const categories = new Map(Object.entries(policy.errors ?? {}));
+  const failureMessages = { ...policy.failureMessages };
+  const categories = { ...policy.errors };
+  const tags = Record.keys(categories);
   const requestSpan = `${service}.fetch`;
   const fields = new Set([
     ...Object.values(requestFields),
@@ -49,26 +68,37 @@ export const workerTelemetry = (
     ...(policy.fields ?? []),
   ]);
   const messages = new Set([
-    requestFailed,
+    ...Object.values(requestFailures),
+    ...Object.values(failureMessages),
     slowRequest,
     slowDependency,
     ...(policy.messages ?? []),
   ]);
+
   return {
     service,
     requestSpan,
     fields,
     operations: new Set([requestSpan, ...(policy.operations ?? [])]),
     metrics: new Set([requestDuration, ...(policy.metrics ?? [])]),
-    expected: policy.expected ?? new Set<string>(),
-    message: (value: unknown) =>
+    expectedErrors: policy.expectedErrors ?? new Set<string>(),
+    safeMessage: (value: unknown) =>
       Predicate.isString(value) && messages.has(value) ? value : "Application event",
-    errorCategory: (type: unknown) =>
-      Predicate.isString(type) ? (categories.get(type) ?? "internal") : "internal",
+    failureMessage: (type: unknown, category: ErrorCategory | "internal") => {
+      const message = Predicate.isString(type) ? Record.get(failureMessages, type) : Option.none();
+
+      return Option.getOrElse(message, () => requestFailures[category]);
+    },
+    errorCategory: (type: unknown): ErrorCategory | "internal" => {
+      const category = Predicate.isString(type) ? Record.get(categories, type) : Option.none();
+
+      return Option.getOrElse(category, () => "internal");
+    },
     errorType: (cause: Cause.Cause<unknown>) => {
       const error = Cause.squash(cause);
-      for (const tag of categories.keys()) if (Predicate.isTagged(error, tag)) return tag;
-      return "internal";
+      const matchingTag = Array.findFirst(tags, (tag) => Predicate.isTagged(error, tag));
+
+      return Option.getOrElse(matchingTag, () => "internal");
     },
   };
 };

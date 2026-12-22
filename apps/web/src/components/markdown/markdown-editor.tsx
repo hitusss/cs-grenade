@@ -19,6 +19,7 @@ import { MarkdownShortcutPlugin } from "@lexical/react/LexicalMarkdownShortcutPl
 import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin";
 import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
 import { $getNearestNodeOfType } from "@lexical/utils";
+import { Array, pipe } from "effect";
 import { $getSelection, $isRangeSelection, FORMAT_TEXT_COMMAND } from "lexical";
 import {
   BoldIcon,
@@ -56,7 +57,10 @@ export function MarkdownEditor({
   onBlur?: () => void;
   className?: string;
 }) {
-  const [initialConfig] = useState(() => markdownConfig("MarkdownEditor", defaultValue, true));
+  const [initialConfig] = useState(() =>
+    markdownConfig({ namespace: "MarkdownEditor", markdown: defaultValue, editable: true }),
+  );
+
   return (
     <LexicalComposer initialConfig={initialConfig}>
       <div
@@ -91,7 +95,7 @@ export function MarkdownEditor({
       {mentions && (
         <>
           <MentionLinks mentions={mentions} />
-          <MentionPicker options={mentions.options} />
+          <MentionPicker mentions={mentions} />
         </>
       )}
       <HistoryPlugin />
@@ -121,17 +125,26 @@ function useSelectionFormat() {
   const [state, setState] = useState<{ formats: ReadonlySet<TextFormatType>; list?: ListType }>({
     formats: new Set(),
   });
+
   useEffect(
     () =>
       editor.registerUpdateListener(({ editorState }) =>
         editorState.read(() => {
           const selection = $getSelection();
-          if (!$isRangeSelection(selection)) return;
+          if (!$isRangeSelection(selection)) {
+            return;
+          }
+
           const formats = new Set(
-            textFormats.map(({ format }) => format).filter((format) => selection.hasFormat(format)),
+            pipe(
+              textFormats,
+              Array.map(({ format }) => format),
+              Array.filter((format) => selection.hasFormat(format)),
+            ),
           );
           const list = $getNearestNodeOfType(selection.anchor.getNode(), ListNode);
           const listType = $isListNode(list) ? list.getListType() : undefined;
+
           setState({
             formats,
             ...(listType === "bullet" || listType === "number" ? { list: listType } : {}),
@@ -140,28 +153,26 @@ function useSelectionFormat() {
       ),
     [editor],
   );
+
   return state;
 }
 
 function Toolbar() {
   const [editor] = useLexicalComposerContext();
   const { formats, list } = useSelectionFormat();
-  const toggleList = (type: ListType) =>
-    editor.dispatchCommand(
-      list === type
-        ? REMOVE_LIST_COMMAND
-        : type === "bullet"
-          ? INSERT_UNORDERED_LIST_COMMAND
-          : INSERT_ORDERED_LIST_COMMAND,
-      undefined,
-    );
+
+  const toggleList = (type: ListType) => {
+    const insert = type === "bullet" ? INSERT_UNORDERED_LIST_COMMAND : INSERT_ORDERED_LIST_COMMAND;
+    return editor.dispatchCommand(list === type ? REMOVE_LIST_COMMAND : insert, undefined);
+  };
+
   return (
     <div
       role="toolbar"
       aria-label="Formatting"
       className="flex gap-0.5 border-b border-input bg-muted/40 p-1"
     >
-      {textFormats.map(({ format, label, icon: Icon }) => (
+      {Array.map(textFormats, ({ format, label, icon: Icon }) => (
         <Toggle
           key={format}
           size="sm"

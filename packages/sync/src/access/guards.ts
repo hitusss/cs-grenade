@@ -4,8 +4,8 @@ import type { SyncContext } from "../context.ts";
 import { zql } from "../schema.ts";
 import { can } from "./access.ts";
 
-export const readable = (ctx: SyncContext, ...anyOf: ReadonlyArray<Permission>): boolean =>
-  ctx.location === "client" || anyOf.some((permission) => can(ctx.access, permission));
+export const readable = (ctx: SyncContext, permission: Permission): boolean =>
+  ctx.location === "client" || can(ctx.access, permission);
 
 /** Zero compiles an empty `or()` to invalid SQL. */
 export const nothing = {

@@ -1,3 +1,4 @@
+import { Array, Option } from "effect";
 import { TrashIcon, TriangleAlertIcon } from "lucide-react";
 import { useId, useState } from "react";
 
@@ -29,8 +30,8 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { permissionGroups } from "./permission-catalog";
-import { editRole, type RoleChanges } from "./role-actions";
 import { defaultRoleColor } from "./role-badge";
+import { editRole, type RoleChanges, type RoleEdits } from "./role-edits";
 
 const swatches = [
   "#1abc9c",
@@ -57,17 +58,19 @@ export function RoleEditor({
   onDelete: () => void;
 }) {
   const nameId = useId();
-  const [edits, setEdits] = useState<RoleChanges>({});
+  const [edits, setEdits] = useState<RoleEdits>({});
   const { draft, changes, dirty, valid } = editRole(role, edits);
   const isEveryone = role.id === everyoneRoleId;
   const editable = canEditRole(access, role);
 
   const toggle = (permission: Permission, on: boolean) =>
     setEdits((current) => {
-      const permissions = (current.permissions ?? draft.permissions).filter(
+      const nextPermissions = Array.filter(
+        current.permissions ?? draft.permissions,
         (held) => held !== permission,
       );
-      return { ...current, permissions: on ? [...permissions, permission] : permissions };
+
+      return { ...current, permissions: on ? [...nextPermissions, permission] : nextPermissions };
     });
 
   return (
@@ -123,15 +126,15 @@ export function RoleEditor({
             <div className="flex flex-wrap items-center gap-2">
               <Swatch
                 color={null}
-                selected={draft.color === null}
-                onSelect={() => setEdits({ ...edits, color: null })}
+                selected={Option.isNone(draft.color)}
+                onSelect={() => setEdits({ ...edits, color: Option.none() })}
               />
-              {swatches.map((color) => (
+              {Array.map(swatches, (color) => (
                 <Swatch
                   key={color}
                   color={color}
-                  selected={draft.color === color}
-                  onSelect={() => setEdits({ ...edits, color })}
+                  selected={Option.contains(draft.color, color)}
+                  onSelect={() => setEdits({ ...edits, color: Option.some(color) })}
                 />
               ))}
               <label className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -139,9 +142,9 @@ export function RoleEditor({
                   type="color"
                   aria-label="Custom color"
                   className="size-7 cursor-pointer rounded-md border border-border bg-transparent disabled:cursor-not-allowed"
-                  value={draft.color ?? defaultRoleColor}
+                  value={Option.getOrElse(draft.color, () => defaultRoleColor)}
                   onChange={(event) =>
-                    setEdits({ ...edits, color: event.target.value.toLowerCase() })
+                    setEdits({ ...edits, color: Option.some(event.target.value.toLowerCase()) })
                   }
                 />
                 Custom
@@ -157,15 +160,17 @@ export function RoleEditor({
             Every Member has @everyone. Its Permissions apply to all of them.
           </p>
         )}
-        {permissionGroups.map((group) => (
+        {Array.map(permissionGroups, (group) => (
           <div key={group.title} className="flex flex-col gap-1">
             <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
               {group.title} permissions
             </h3>
             <ul className="flex flex-col divide-y divide-border">
-              {group.permissions.map((info) => {
-                const on = draft.permissions.includes(info.permission);
-                const changeable = editable && canChangePermissions(access, [], [info.permission]);
+              {Array.map(group.permissions, (info) => {
+                const on = Array.contains(draft.permissions, info.permission);
+                const changeable =
+                  editable &&
+                  canChangePermissions(access, { before: [], after: [info.permission] });
                 return (
                   <li key={info.permission} className="flex items-start gap-4 py-3">
                     <div className="flex flex-1 flex-col gap-0.5">

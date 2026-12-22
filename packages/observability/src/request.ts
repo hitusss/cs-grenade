@@ -1,14 +1,8 @@
-import { Cause, Effect, Exit, Metric, Option, type Tracer } from "effect";
+import { Cause, Effect, Exit, Metric, Option, Predicate, type Tracer } from "effect";
 import { Headers, HttpTraceContext } from "effect/http";
 
 import { observeExit } from "./outcome.ts";
-import {
-  requestDuration,
-  requestFailed,
-  requestFields,
-  slowRequest,
-  type WorkerTelemetry,
-} from "./policy.ts";
+import { requestDuration, requestFields, slowRequest, type WorkerTelemetry } from "./policy.ts";
 
 const methods = new Set([
   "GET",
@@ -38,53 +32,72 @@ export type Route = "ssr" | "/api/*" | "/api/sync/:version/connect" | "unmatched
 export const traceparent = (span: Tracer.Span) =>
   HttpTraceContext.toHeaders(span).traceparent ?? "";
 
+interface RequestDetails {
+  readonly request: HttpRequest;
+  readonly route: Route;
+}
+
+export interface RequestHandler<A, E> extends RequestDetails {
+  readonly handle: (span: Tracer.Span) => Effect.Effect<A, E>;
+}
+
+interface RequestResult extends RequestDetails {
+  readonly span: Tracer.Span;
+  readonly exit: Exit.Exit<{ status: number }, unknown>;
+  readonly elapsed: number;
+}
+
 const recordRequest = Effect.fnUntraced(function* (
   telemetry: WorkerTelemetry,
-  span: Tracer.Span,
-  request: HttpRequest,
-  route: Route,
-  exit: Exit.Exit<{ status: number }, unknown>,
-  elapsed: number,
+  { span, request, route, exit, elapsed }: RequestResult,
 ) {
-  const status = Exit.isSuccess(exit)
-    ? exit.value.status
-    : Cause.hasInterruptsOnly(exit.cause)
-      ? 499
-      : 500;
-  const template = span.attributes.get(requestFields.route);
+  const status = Exit.match(exit, {
+    onSuccess: (response) => response.status,
+    onFailure: (cause) => (Cause.hasInterruptsOnly(cause) ? 499 : 500),
+  });
+  const template = Option.liftPredicate(
+    span.attributes.get(requestFields.route),
+    Predicate.isString,
+  );
   const attributes = {
     [requestFields.method]: methods.has(request.method) ? request.method : "_OTHER",
     [requestFields.scheme]: request.url.startsWith("https:") ? "https" : "http",
-    [requestFields.route]: typeof template === "string" ? template : route,
-    [requestFields.status]: String(status),
+    [requestFields.route]: Option.getOrElse(template, () => route),
+    [requestFields.status]: globalThis.String(status),
   };
   yield* Metric.update(Metric.withAttributes(duration, attributes), elapsed / 1000);
-  const failure =
-    span.attributes.get(requestFields.errorType) ??
-    (Exit.isFailure(exit) ? telemetry.errorType(exit.cause) : String(status));
+
+  const recordedFailure = Option.fromNullishOr(span.attributes.get(requestFields.errorType));
+  const failure = Option.getOrElse(recordedFailure, () =>
+    Exit.isFailure(exit) ? telemetry.errorType(exit.cause) : globalThis.String(status),
+  );
+  const category = telemetry.errorCategory(failure);
   const details = {
     ...attributes,
     [requestFields.status]: status,
     ...(status >= 500
       ? {
           [requestFields.errorType]: failure,
-          [requestFields.errorCategory]: telemetry.errorCategory(failure),
+          [requestFields.errorCategory]: category,
         }
       : {}),
   };
   yield* Effect.annotateCurrentSpan(details);
+
   if (route === "/api/*" && Exit.isSuccess(exit)) return;
+
   if (status >= 500 || elapsed >= 2000) {
-    const log = status >= 500 ? Effect.logError(requestFailed) : Effect.logWarning(slowRequest);
-    yield* log.pipe(Effect.annotateLogs({ ...details, [requestFields.durationMs]: elapsed }));
+    const log =
+      status >= 500
+        ? Effect.logError(telemetry.failureMessage(failure, category))
+        : Effect.logWarning(slowRequest);
+    yield* Effect.annotateLogs(log, { ...details, [requestFields.durationMs]: elapsed });
   }
 });
 
 export const observeRequest = <A extends { status: number }, E>(
   telemetry: WorkerTelemetry,
-  request: HttpRequest,
-  route: Route,
-  handle: (span: Tracer.Span) => Effect.Effect<A, E>,
+  { request, route, handle }: RequestHandler<A, E>,
 ) => {
   const parent =
     telemetry.service === "web"
@@ -94,10 +107,11 @@ export const observeRequest = <A extends { status: number }, E>(
             Headers.fromInput({ traceparent: request.headers.get("traceparent") ?? "" }),
           ),
         );
+
   return Effect.useSpan(telemetry.requestSpan, { kind: "server", parent }, (span) =>
     observeExit(
       Effect.suspend(() => handle(span)),
-      (exit, elapsed) => recordRequest(telemetry, span, request, route, exit, elapsed),
+      (exit, elapsed) => recordRequest(telemetry, { span, request, route, exit, elapsed }),
     ).pipe(Effect.withParentSpan(span, { captureStackTrace: false })),
   );
 };

@@ -77,30 +77,50 @@ test.describe("Invite page", () => {
     );
 
     await page.goto(`/invite/${inviteId}`);
-    await expect(page.getByRole("heading", { name: "This Invite doesn’t work" })).toBeVisible();
-    await expect(page.getByText(/expired, was revoked or was already used/)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Could not verify this Invite" })).toBeVisible();
+    await expect(page.getByText(/expired, been revoked or already been used/)).toBeVisible();
     await expect(page.getByRole("button", { name: /Accept Invite/ })).toHaveCount(0);
+  });
+
+  test("a service outage does not imply the Invite is invalid", async ({ page }) => {
+    await signedOut(page);
+    await page.route(`**/api/invites/${inviteId}`, (route) => route.fulfill({ status: 503 }));
+    await page.goto(`/invite/${inviteId}`);
+    await expect(
+      page.getByText("The Invite service is unavailable. Reload the page later."),
+    ).toBeVisible();
   });
 
   test("a refused signup explains why", async ({ page }) => {
     await signedOut(page);
     await page.route(`**/api/invites/${inviteId}`, (route) =>
-      route.fulfill({ json: { expiresAt: Date.now() + 60 * 60_000 } }),
+      route.fulfill({ json: { expiresAt: Date.UTC(2099, 0, 8) } }),
     );
 
     await page.goto(`/invite/${inviteId}?error=INVITE_INVALID`);
     await expect(page.getByRole("alert")).toHaveText(
-      "This Invite has expired, was revoked or was already used.",
+      "This Invite is invalid. It may have expired, been revoked or already been used. Try again with a new Invite link from a Member.",
     );
   });
 
-  test("an unexpected sign-in error still explains itself", async ({ page }) => {
+  test("a denied Discord authorization explains how to retry", async ({ page }) => {
     await signedOut(page);
     await page.route(`**/api/invites/${inviteId}`, (route) =>
       route.fulfill({ json: { expiresAt: null } }),
     );
 
     await page.goto(`/invite/${inviteId}?error=access_denied`);
+    await expect(page.getByRole("alert")).toHaveText(
+      "Could not join because Discord access was not granted. Try again and authorize CS-Grenade in Discord.",
+    );
+  });
+
+  test("an unknown callback code is not shown to the visitor", async ({ page }) => {
+    await signedOut(page);
+    await page.route(`**/api/invites/${inviteId}`, (route) =>
+      route.fulfill({ json: { expiresAt: null } }),
+    );
+    await page.goto(`/invite/${inviteId}?error=unknown_provider_error`);
     await expect(page.getByRole("alert")).toHaveText(
       "Could not join with Discord. Please try again.",
     );
@@ -132,6 +152,15 @@ test.describe("Setup page", () => {
       requestSignUp: true,
       additionalData: { admission: { kind: "setup", token: "setup-secret" } },
     });
+  });
+
+  test("a rejected Setup link points to the original deployment link", async ({ page }) => {
+    await signedOut(page);
+    await page.route("**/api/setup", (route) => route.fulfill({ json: { claimed: false } }));
+    await page.goto("/setup?token=wrong&error=SETUP_TOKEN_INVALID");
+    await expect(page.getByRole("alert")).toHaveText(
+      "Setup could not continue because the Setup link is invalid. Try again with the link printed when CS-Grenade was deployed.",
+    );
   });
 
   test("once claimed, setup only points to sign-in", async ({ page }) => {

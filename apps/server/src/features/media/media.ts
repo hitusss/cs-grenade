@@ -1,61 +1,101 @@
 import type { UserId } from "@cs-grenade/contracts/auth";
 
-import { Effect, Option } from "effect";
+import { Array, Data, Effect, Option } from "effect";
+import { SecureRandom } from "effect/crypto";
 
 import {
   MediaId,
   mediaKindRules,
-  MediaNotFound,
   MediaTooLarge,
   storedTypeOf,
-  UnsupportedMediaType,
   UploadNotAllowed,
   type MediaKind,
+  type StoredType,
 } from "@cs-grenade/contracts/media";
 import { can } from "@cs-grenade/sync";
 
 import { MemberAccess } from "@/features/access/member-access";
-import { fields, operations } from "@/telemetry-names";
 import { MediaRecords } from "./media-records.ts";
 import { MediaStore, mediaKey } from "./media-store.ts";
+import { fields, operations } from "./telemetry-names.ts";
+
+class UnrecognizedMediaType extends Data.TaggedError("UnrecognizedMediaType")<{
+  readonly kind: MediaKind;
+}> {}
+
+class MediaTypeNotAllowed extends Data.TaggedError("MediaTypeNotAllowed")<{
+  readonly kind: MediaKind;
+  readonly contentType: StoredType;
+}> {}
 
 export const uploadMedia = Effect.fn(operations.upload)(function* (
   userID: UserId,
-  kind: MediaKind,
-  bytes: Uint8Array,
+  { kind, bytes }: { readonly kind: MediaKind; readonly bytes: Uint8Array },
 ) {
   yield* Effect.annotateCurrentSpan({
     [fields.mediaKind]: kind,
     [fields.mediaBytes]: bytes.byteLength,
   });
+
   const rules = mediaKindRules[kind];
-  const access = yield* (yield* MemberAccess).load(userID);
-  if (!rules.upload.some((permission) => can(access, permission))) {
+  const members = yield* MemberAccess;
+  const access = yield* members.load(userID);
+
+  if (!Array.some(rules.upload, (permission) => can(access, permission))) {
     return yield* new UploadNotAllowed();
   }
   if (bytes.byteLength > rules.maxBytes) {
     return yield* new MediaTooLarge({ maxBytes: rules.maxBytes });
   }
-  const type = storedTypeOf(bytes);
-  if (Option.isNone(type) || !rules.types.includes(type.value)) {
-    return yield* new UnsupportedMediaType();
+
+  const contentType = storedTypeOf(bytes);
+  if (Option.isNone(contentType)) {
+    return yield* new UnrecognizedMediaType({ kind });
   }
-  const id = MediaId.make(crypto.randomUUID());
-  yield* (yield* MediaRecords).record({ id, kind, uploadedById: userID });
-  yield* (yield* MediaStore).put(mediaKey(id), bytes, type.value);
+  if (!Array.contains(rules.types, contentType.value)) {
+    return yield* new MediaTypeNotAllowed({ kind, contentType: contentType.value });
+  }
+
+  const random = yield* SecureRandom.SecureRandom;
+  const uuid = yield* random.uuidV4();
+  const id = MediaId.make(uuid);
+  const records = yield* MediaRecords;
+  yield* records.record({ id, kind, uploadedById: userID });
+  const store = yield* MediaStore;
+  yield* store.put(mediaKey(id), { bytes, contentType: contentType.value });
+
   return { id };
 });
+
+class MediaRecordMissing extends Data.TaggedError("MediaRecordMissing")<{ readonly id: MediaId }> {}
+
+class MediaReadDenied extends Data.TaggedError("MediaReadDenied")<{ readonly id: MediaId }> {}
+
+class UnusedMediaNotOwned extends Data.TaggedError("UnusedMediaNotOwned")<{
+  readonly id: MediaId;
+}> {}
 
 export const visibleMedia = Effect.fn(operations.visibleMedia)(function* (
   userID: UserId,
   id: MediaId,
 ) {
-  const record = yield* (yield* MediaRecords).find(id);
-  if (Option.isNone(record)) return yield* new MediaNotFound();
-  const rules = mediaKindRules[record.value.kind];
-  const visible = record.value.attached
-    ? can(yield* (yield* MemberAccess).load(userID), rules.read)
-    : record.value.uploadedById === userID;
-  if (!visible) return yield* new MediaNotFound();
-  return { key: mediaKey(id), fallbackType: rules.types[0] };
+  const records = yield* MediaRecords;
+  const storedRecord = yield* records.find(id);
+  if (Option.isNone(storedRecord)) {
+    return yield* new MediaRecordMissing({ id });
+  }
+
+  const record = storedRecord.value;
+  const rules = mediaKindRules[record.kind];
+  if (record.attached) {
+    const members = yield* MemberAccess;
+    const access = yield* members.load(userID);
+    if (!can(access, rules.read)) {
+      return yield* new MediaReadDenied({ id });
+    }
+  } else if (!Option.contains(record.uploadedById, userID)) {
+    return yield* new UnusedMediaNotOwned({ id });
+  }
+
+  return { key: mediaKey(id), defaultContentType: Array.head(rules.types) };
 });

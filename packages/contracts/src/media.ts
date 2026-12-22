@@ -1,9 +1,11 @@
 import type { Permission } from "./access.ts";
 
-import { Option, Schema } from "effect";
+import { Array, Option, pipe, Schema } from "effect";
 import { HttpApiEndpoint, HttpApiError, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 
-export const MediaId = Schema.String.check(Schema.isUUID(4)).pipe(Schema.brand("MediaId"));
+import { SignInRequired } from "./auth.ts";
+
+export const MediaId = Schema.String.pipe(Schema.check(Schema.isUUID(4)), Schema.brand("MediaId"));
 export type MediaId = typeof MediaId.Type;
 
 export const mediaUrl = (id: MediaId): string => `/api/media/${id}`;
@@ -11,7 +13,8 @@ export const mediaUrl = (id: MediaId): string => `/api/media/${id}`;
 const mebibyte = 1024 * 1024;
 
 export const storedTypes = ["image/webp", "video/mp4"] as const;
-export type StoredType = (typeof storedTypes)[number];
+const StoredType = Schema.Literals(storedTypes);
+export type StoredType = typeof StoredType.Type;
 
 export interface MediaKindRules {
   readonly types: ReadonlyArray<StoredType>;
@@ -24,7 +27,7 @@ export const mediaKinds = ["mapLogo", "radar", "grenadeLineupImage", "grenadeLin
 export const MediaKind = Schema.Literals(mediaKinds);
 export type MediaKind = typeof MediaKind.Type;
 
-export const mediaKindRules: Record<MediaKind, MediaKindRules> = {
+export const mediaKindRules: globalThis.Record<MediaKind, MediaKindRules> = {
   mapLogo: {
     types: ["image/webp"],
     maxBytes: 1 * mebibyte,
@@ -74,35 +77,34 @@ const signatures: ReadonlyArray<{
   { type: "video/mp4", bytes: [{ at: 4, is: [0x66, 0x74, 0x79, 0x70] }] },
 ];
 
+const isImageType = Schema.is(Schema.Literals(imageTypes));
+
+const isVideoType = Schema.is(Schema.Literals(videoTypes));
+
+const isStoredType = Schema.is(StoredType);
+
 const typeOf = (bytes: Uint8Array): Option.Option<ImageType | VideoType> =>
-  Option.fromNullishOr(
-    signatures.find((signature) =>
-      signature.bytes.every(({ at, is }) => is.every((byte, index) => bytes[at + index] === byte)),
-    )?.type,
+  pipe(
+    signatures,
+    Array.findFirst((signature) =>
+      Array.every(signature.bytes, ({ at, is }) =>
+        Array.every(is, (byte, index) => bytes[at + index] === byte),
+      ),
+    ),
+    Option.map((signature) => signature.type),
   );
 
 export const imageTypeOf = (bytes: Uint8Array): Option.Option<ImageType> =>
-  Option.filter(typeOf(bytes), (type): type is ImageType =>
-    (imageTypes as ReadonlyArray<string>).includes(type),
-  );
+  pipe(bytes, typeOf, Option.filter(isImageType));
 
 export const videoTypeOf = (bytes: Uint8Array): Option.Option<VideoType> =>
-  Option.filter(typeOf(bytes), (type): type is VideoType =>
-    (videoTypes as ReadonlyArray<string>).includes(type),
-  );
+  pipe(bytes, typeOf, Option.filter(isVideoType));
 
 export const storedTypeOf = (bytes: Uint8Array): Option.Option<StoredType> =>
-  Option.filter(typeOf(bytes), (type): type is StoredType =>
-    (storedTypes as ReadonlyArray<string>).includes(type),
-  );
+  pipe(bytes, typeOf, Option.filter(isStoredType));
 
 export const UploadedMedia = Schema.Struct({ id: MediaId });
 export interface UploadedMedia extends Schema.Schema.Type<typeof UploadedMedia> {}
-
-export class SignInRequired extends Schema.TaggedError<
-  SignInRequired,
-  { readonly brand: unique symbol }
->()("SignInRequired", {}, { httpApiStatus: 401 }) {}
 
 export class UploadNotAllowed extends Schema.TaggedError<
   UploadNotAllowed,
@@ -114,10 +116,19 @@ export class MediaTooLarge extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("MediaTooLarge", { maxBytes: Schema.Finite }, { httpApiStatus: 413 }) {}
 
+export const UnsupportedMediaReason = Schema.TaggedUnion({
+  UnrecognizedMediaType: { kind: MediaKind },
+  MediaTypeNotAllowed: { kind: MediaKind, contentType: StoredType },
+});
+
 export class UnsupportedMediaType extends Schema.TaggedError<
   UnsupportedMediaType,
   { readonly brand: unique symbol }
->()("UnsupportedMediaType", {}, { httpApiStatus: 415 }) {}
+>()(
+  "UnsupportedMediaType",
+  { reason: Schema.optionalKey(UnsupportedMediaReason) },
+  { httpApiStatus: 415 },
+) {}
 
 export class MediaNotFound extends Schema.TaggedError<
   MediaNotFound,

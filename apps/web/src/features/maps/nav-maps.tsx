@@ -1,5 +1,6 @@
 import { useQuery } from "@rocicorp/zero/react";
 import { Link, useMatchRoute } from "@tanstack/react-router";
+import { Array } from "effect";
 import { ChevronRightIcon, MapIcon } from "lucide-react";
 
 import { can, queries } from "@cs-grenade/sync";
@@ -23,7 +24,9 @@ export function NavMaps() {
   const matchRoute = useMatchRoute();
   const [maps] = useQuery(queries.maps.list());
 
-  if (!can(access, "map.read")) return null;
+  if (!can(access, "map.read")) {
+    return null;
+  }
 
   return (
     <SidebarGroup>
@@ -31,13 +34,13 @@ export function NavMaps() {
         <Collapsible defaultOpen render={<SidebarMenuItem />}>
           <SidebarMenuButton
             tooltip="Maps"
-            isActive={Boolean(matchRoute({ to: "/maps" }))}
+            isActive={globalThis.Boolean(matchRoute({ to: "/maps" }))}
             render={<Link to="/maps" />}
           >
             <MapIcon />
             <span>Maps</span>
           </SidebarMenuButton>
-          {maps.length > 0 && (
+          {Array.isReadonlyArrayNonEmpty(maps) && (
             <>
               <CollapsibleTrigger
                 render={<SidebarMenuAction className="data-panel-open:rotate-90" />}
@@ -47,10 +50,10 @@ export function NavMaps() {
               </CollapsibleTrigger>
               <CollapsibleContent>
                 <SidebarMenuSub>
-                  {maps.map((map) => (
+                  {Array.map(maps, (map) => (
                     <SidebarMenuSubItem key={map.id}>
                       <SidebarMenuSubButton
-                        isActive={Boolean(
+                        isActive={globalThis.Boolean(
                           matchRoute({ to: "/maps/$mapId", params: { mapId: map.id } }),
                         )}
                         render={<Link to="/maps/$mapId" params={{ mapId: map.id }} />}

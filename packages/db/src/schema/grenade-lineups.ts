@@ -1,5 +1,7 @@
-import type { Grenade, MouseButton, Movement, Side } from "@cs-grenade/contracts/grenade-lineups";
+import type { MouseButton, Movement } from "@cs-grenade/contracts/grenade-lineups";
+import type { Grenade } from "@cs-grenade/contracts/grenades";
 import type { MediaId } from "@cs-grenade/contracts/media";
+import type { Side } from "@cs-grenade/contracts/sides";
 
 import { sql } from "drizzle-orm";
 import {

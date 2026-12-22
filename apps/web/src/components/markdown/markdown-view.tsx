@@ -18,7 +18,10 @@ export function MarkdownView({
   mentions?: Mentions;
 }) {
   return (
-    <LexicalComposer key={markdown} initialConfig={markdownConfig("MarkdownView", markdown, false)}>
+    <LexicalComposer
+      key={markdown}
+      initialConfig={markdownConfig({ namespace: "MarkdownView", markdown, editable: false })}
+    >
       <div>
         <RichTextPlugin
           contentEditable={<ContentEditable className={cn("outline-none", className)} />}

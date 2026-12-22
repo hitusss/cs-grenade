@@ -1,5 +1,14 @@
+import { Array, pipe } from "effect";
+
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { initials } from "@/lib/initials";
+
+const initials = (name: string): string =>
+  pipe(
+    name.trim().split(/\s+/),
+    Array.take(2),
+    Array.map((part) => part.charAt(0)),
+    Array.join(""),
+  ).toUpperCase();
 
 export function MemberAvatar({
   member,

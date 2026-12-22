@@ -1,12 +1,10 @@
 import type { GrenadeLineup, GrenadeLineupImage, LandingSpot } from "@cs-grenade/sync";
 import type { GrenadeLineupFilter } from "./grenade-lineup-filter";
-import type { Mutation } from "@/features/sync/mutation";
 
-import { Effect, Schema } from "effect";
+import { Array, Option, Schema } from "effect";
 
 import {
   AirTime,
-  Grenade,
   GrenadeLineupDescription,
   GrenadeLineupName,
   LandingSpotName,
@@ -20,23 +18,23 @@ import {
   Movement,
   OtherMovement,
   showsHowToThrow,
-  Side,
   ThrowPosition,
-  GrenadeLineupDraft,
-  describesOtherMovement,
 } from "@cs-grenade/contracts/grenade-lineups";
+import { Grenade } from "@cs-grenade/contracts/grenades";
+import { Side } from "@cs-grenade/contracts/sides";
 
-import { keyOf, MediaChoice, mediaIdOf } from "@/features/media/media-choice";
+import { keyOf, MediaChoice } from "@/features/media/media-choice";
 import { throwPositionOf } from "./throw-position";
 
-export const LandingSpotField = Schema.Struct({
-  _tag: Schema.Literals(["Existing", "New"]),
+const placement = {
   id: Schema.String,
   radarId: Schema.String,
   name: Schema.String,
   x: Schema.Finite,
   y: Schema.Finite,
-});
+};
+
+export const LandingSpotField = Schema.TaggedUnion({ Existing: placement, New: placement });
 export type LandingSpotField = typeof LandingSpotField.Type;
 
 const savesAs = (
@@ -46,28 +44,30 @@ const savesAs = (
   const isSaved = Schema.is(schema);
   return (typed: string): true | string => {
     const trimmed = typed.trim();
-    if (trimmed === "") return messages.empty ?? true;
+    if (trimmed === "") {
+      return messages.empty ?? true;
+    }
     return isSaved(trimmed) || messages.invalid;
   };
 };
 
 const checkLandingSpotName = savesAs(LandingSpotName, {
-  empty: "Name the Landing Spot.",
-  invalid: `Name the Landing Spot in at most ${maxLandingSpotNameLength} characters.`,
+  empty: "The Landing Spot name is missing. Enter a name.",
+  invalid: `The Landing Spot name is too long. Shorten it to ${maxLandingSpotNameLength} characters or fewer.`,
 });
 
 const checkName = savesAs(GrenadeLineupName, {
-  empty: "Enter a name.",
-  invalid: `Use at most ${maxGrenadeLineupNameLength} characters.`,
+  empty: "The Grenade Lineup name is missing. Enter a name.",
+  invalid: `The Grenade Lineup name is too long. Shorten it to ${maxGrenadeLineupNameLength} characters or fewer.`,
 });
 
 const checkDescription = savesAs(GrenadeLineupDescription, {
-  invalid: `Keep the description under ${maxGrenadeLineupDescriptionLength} characters.`,
+  invalid: `The description is too long. Shorten it to ${maxGrenadeLineupDescriptionLength} characters or fewer.`,
 });
 
 const checkOtherMovement = savesAs(OtherMovement, {
-  empty: "Describe the movement.",
-  invalid: `Use at most ${maxOtherMovementLength} characters.`,
+  empty: "The movement description is missing. Describe the movement.",
+  invalid: `The movement description is too long. Shorten it to ${maxOtherMovementLength} characters or fewer.`,
 });
 
 export const describeOtherMovement = (typed: string): string | undefined => {
@@ -77,72 +77,91 @@ export const describeOtherMovement = (typed: string): string | undefined => {
 
 const isAirTime = Schema.is(AirTime);
 
-export const airTimeOf = (typed: string): number | null | undefined => {
+export const airTimeOf = (typed: string): Option.Option<number> => {
   const trimmed = typed.trim().replace(",", ".");
-  if (trimmed === "") return null;
-  const seconds = Number(trimmed);
-  return isAirTime(seconds) ? seconds : undefined;
+  return trimmed === "" ? Option.none() : Option.some(globalThis.Number(trimmed));
+};
+
+const validAirTime = (typed: string) => {
+  const airTime = airTimeOf(typed);
+  return Option.isNone(airTime) || isAirTime(airTime.value);
 };
 
 export const GrenadeLineupFields = Schema.Struct({
-  landingSpot: Schema.NullOr(LandingSpotField).check(
-    Schema.makeFilter(
-      (landingSpot: LandingSpotField | null) =>
-        landingSpot !== null || "Place the Landing Spot on the Radar.",
-    ),
-    Schema.makeFilter(
-      (landingSpot: LandingSpotField | null) =>
-        landingSpot === null || checkLandingSpotName(landingSpot.name),
-    ),
-  ),
-  throwPosition: Schema.NullOr(ThrowPosition).check(
-    Schema.makeFilter(
-      (throwPosition: ThrowPosition | null) =>
-        throwPosition !== null || "Place the Throw Position on the Radar.",
-    ),
-  ),
-  name: Schema.String.check(Schema.makeFilter(checkName)),
+  landingSpot: Schema.Option(LandingSpotField),
+  throwPosition: Schema.Option(ThrowPosition),
+  name: Schema.String,
   grenade: Grenade,
   side: Side,
   mouseButton: MouseButton,
   jumpThrow: Schema.Boolean,
   movement: Movement,
   otherMovement: Schema.String,
-  airTime: Schema.String.check(
+  airTime: Schema.String,
+  description: Schema.String,
+  media: Schema.Struct({
+    images: Schema.mutable(Schema.Array(MediaChoice)),
+    video: Schema.Option(MediaChoice),
+  }),
+});
+export type GrenadeLineupFields = typeof GrenadeLineupFields.Type;
+
+const fields = GrenadeLineupFields.fields;
+
+export const ValidGrenadeLineupFields = Schema.Struct({
+  ...fields,
+  landingSpot: fields.landingSpot.check(
     Schema.makeFilter(
-      (typed: string) =>
-        airTimeOf(typed) !== undefined ||
-        `Enter the seconds until it lands, such as 1.5, up to ${maxAirTime}.`,
+      (landingSpot: Option.Option<LandingSpotField>) =>
+        Option.isSome(landingSpot) || "The Landing Spot is missing. Place it on the Radar.",
+    ),
+    Schema.makeFilter(
+      (landingSpot: Option.Option<LandingSpotField>) =>
+        Option.isNone(landingSpot) || checkLandingSpotName(landingSpot.value.name),
     ),
   ),
-  description: Schema.String.check(Schema.makeFilter(checkDescription)),
+  throwPosition: fields.throwPosition.check(
+    Schema.makeFilter(
+      (throwPosition: Option.Option<ThrowPosition>) =>
+        Option.isSome(throwPosition) || "The Throw Position is missing. Place it on the Radar.",
+    ),
+  ),
+  name: fields.name.check(Schema.makeFilter(checkName)),
+  airTime: fields.airTime.check(
+    Schema.makeFilter(
+      (typed: string) =>
+        validAirTime(typed) ||
+        `Air Time must be greater than 0 and no more than ${maxAirTime} seconds. Enter a value such as 1.5.`,
+    ),
+  ),
+  description: fields.description.check(Schema.makeFilter(checkDescription)),
   media: Schema.Struct({
-    images: Schema.mutable(Schema.Array(MediaChoice)).check(
+    ...fields.media.fields,
+    images: fields.media.fields.images.check(
       Schema.makeFilter(
         (images: ReadonlyArray<MediaChoice>) =>
           images.length <= maxGrenadeLineupImages ||
-          `A Grenade Lineup has at most ${maxGrenadeLineupImages} images.`,
+          `The Grenade Lineup exceeds the limit of ${maxGrenadeLineupImages} images. Remove the extra images.`,
       ),
       Schema.makeFilter(
         (images: ReadonlyArray<MediaChoice>) =>
-          new Set(images.map(keyOf)).size === images.length || "Each image can be added once.",
+          new Set(Array.map(images, keyOf)).size === images.length ||
+          "The Grenade Lineup contains duplicate images. Remove the duplicates and try again.",
       ),
     ),
-    video: Schema.NullOr(MediaChoice),
   }).check(
     Schema.makeFilter(
       (media: {
         readonly images: ReadonlyArray<MediaChoice>;
-        readonly video: MediaChoice | null;
-      }) => showsHowToThrow(media.images.length, media.video !== null),
+        readonly video: Option.Option<MediaChoice>;
+      }) => showsHowToThrow(media.images.length, Option.isSome(media.video)),
     ),
   ),
 });
-export type GrenadeLineupFields = typeof GrenadeLineupFields.Type;
 
 export const emptyGrenadeLineupFields = (filter: GrenadeLineupFilter): GrenadeLineupFields => ({
-  landingSpot: null,
-  throwPosition: null,
+  landingSpot: Option.none(),
+  throwPosition: Option.none(),
   name: "",
   grenade: filter.grenade,
   side: filter.side,
@@ -152,7 +171,7 @@ export const emptyGrenadeLineupFields = (filter: GrenadeLineupFilter): GrenadeLi
   otherMovement: "",
   airTime: "",
   description: "",
-  media: { images: [], video: null },
+  media: { images: [], video: Option.none() },
 });
 
 export const grenadeLineupFieldsOf = (
@@ -163,18 +182,10 @@ export const grenadeLineupFieldsOf = (
 ): GrenadeLineupFields => {
   const { landingSpot, videoMediaId } = grenadeLineup;
   return {
-    landingSpot:
-      landingSpot === undefined
-        ? null
-        : {
-            _tag: "Existing",
-            id: landingSpot.id,
-            radarId: landingSpot.radarId,
-            name: landingSpot.name,
-            x: landingSpot.x,
-            y: landingSpot.y,
-          },
-    throwPosition: throwPositionOf(grenadeLineup),
+    landingSpot: Option.map(Option.fromNullishOr(landingSpot), ({ id, radarId, name, x, y }) =>
+      LandingSpotField.cases.Existing.make({ id, radarId, name, x, y }),
+    ),
+    throwPosition: Option.some(throwPositionOf(grenadeLineup)),
     name: grenadeLineup.name,
     grenade: grenadeLineup.grenade,
     side: grenadeLineup.side,
@@ -182,48 +193,15 @@ export const grenadeLineupFieldsOf = (
     jumpThrow: grenadeLineup.jumpThrow,
     movement: grenadeLineup.movement,
     otherMovement: grenadeLineup.otherMovement ?? "",
-    airTime: grenadeLineup.airTime === null ? "" : String(grenadeLineup.airTime),
+    airTime: grenadeLineup.airTime === null ? "" : globalThis.String(grenadeLineup.airTime),
     description: grenadeLineup.description ?? "",
     media: {
-      images: grenadeLineup.images.map((image) => ({ _tag: "Stored", mediaId: image.mediaId })),
-      video: videoMediaId === null ? null : { _tag: "Stored", mediaId: videoMediaId },
+      images: Array.map(grenadeLineup.images, (image) =>
+        MediaChoice.cases.Stored.make({ mediaId: image.mediaId }),
+      ),
+      video: Option.map(Option.fromNullishOr(videoMediaId), (mediaId) =>
+        MediaChoice.cases.Stored.make({ mediaId }),
+      ),
     },
   };
 };
-
-const PendingGrenadeLineup = Schema.Struct({
-  ...GrenadeLineupDraft.fields,
-  media: GrenadeLineupFields.fields.media,
-}).check(describesOtherMovement);
-
-export const saveGrenadeLineup = Effect.fn("GrenadeLineups.save")(function* (
-  fields: GrenadeLineupFields,
-  submit: (draft: GrenadeLineupDraft) => Mutation,
-) {
-  const { landingSpot } = fields;
-  const draft = yield* Schema.decodeUnknownEffect(Schema.toType(PendingGrenadeLineup))({
-    ...fields,
-    landingSpot:
-      landingSpot?._tag === "New" ? { ...landingSpot, name: landingSpot.name.trim() } : landingSpot,
-    name: fields.name.trim(),
-    airTime: airTimeOf(fields.airTime),
-    otherMovement: fields.movement === "other" ? fields.otherMovement.trim() : null,
-    description: fields.description.trim() || null,
-  });
-  const [imageMediaIds, videoMediaId] = yield* Effect.all(
-    [
-      Effect.forEach(draft.media.images, (image) => mediaIdOf(image, "grenadeLineupImage"), {
-        concurrency: 2,
-      }),
-      draft.media.video === null
-        ? Effect.succeed(null)
-        : mediaIdOf(draft.media.video, "grenadeLineupVideo"),
-    ],
-    { concurrency: 2 },
-  );
-  const saved = yield* Schema.decodeEffect(GrenadeLineupDraft)({
-    ...draft,
-    media: { imageMediaIds, videoMediaId },
-  });
-  yield* submit(saved);
-});

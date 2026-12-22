@@ -1,6 +1,9 @@
 import { Schema } from "effect";
 
-export const UserId = Schema.NonEmptyString.check(Schema.isTrimmed()).pipe(Schema.brand("UserId"));
+export const UserId = Schema.NonEmptyString.pipe(
+  Schema.check(Schema.isTrimmed()),
+  Schema.brand("UserId"),
+);
 export type UserId = typeof UserId.Type;
 
 export const Admission = Schema.Union([
@@ -12,16 +15,16 @@ export type Admission = typeof Admission.Type;
 export const AdmissionState = Schema.Struct({ admission: Admission });
 export interface AdmissionState extends Schema.Schema.Type<typeof AdmissionState> {}
 
-export const admissionErrors = {
-  inviteRequired: "INVITE_REQUIRED",
-  inviteInvalid: "INVITE_INVALID",
-  setupClaimed: "SETUP_CLAIMED",
-  setupTokenInvalid: "SETUP_TOKEN_INVALID",
-} as const;
-export const AdmissionError = Schema.Literals([
-  admissionErrors.inviteRequired,
-  admissionErrors.inviteInvalid,
-  admissionErrors.setupClaimed,
-  admissionErrors.setupTokenInvalid,
-]);
+export const AdmissionError = Schema.TaggedUnion({
+  INVITE_REQUIRED: {},
+  ADMISSION_INVALID: {},
+  INVITE_INVALID: {},
+  SETUP_CLAIMED: {},
+  SETUP_TOKEN_INVALID: {},
+});
 export type AdmissionError = typeof AdmissionError.Type;
+
+export class SignInRequired extends Schema.TaggedError<
+  SignInRequired,
+  { readonly brand: unique symbol }
+>()("SignInRequired", {}, { httpApiStatus: 401 }) {}

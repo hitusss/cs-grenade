@@ -13,11 +13,7 @@ import { isLocalRun, isPersistentStage } from "./stage.ts";
 /** Fixed when the project is created; changing it means a new project. */
 const neonRegion = "aws-eu-central-1";
 
-const Postgres = Effect.gen(function* () {
-  if (yield* isLocalRun) {
-    return yield* LocalDatabase(yield* migrationHashes);
-  }
-
+const HostedDatabase = Effect.gen(function* () {
   const { stage } = yield* Alchemy.Stack;
   const project = yield* Neon.Project("Database", {
     region: neonRegion,
@@ -25,22 +21,35 @@ const Postgres = Effect.gen(function* () {
     enableLogicalReplication: true,
     migrations: migrationsDir,
   }).pipe(RemovalPolicy.protect(isPersistentStage(stage)));
+
   return {
     origin: project.origin,
-    devOrigin: project.pooledOrigin,
+    developmentOrigin: project.pooledOrigin,
     // Direct endpoint: Neon's pooler can't carry logical replication.
-    replicationUrl: project.origin.pipe(
-      Output.map((origin) => postgresUrl(origin, { sslmode: "require" })),
+    replicationUrl: Output.map(project.origin, (origin) =>
+      postgresUrl(origin, { sslmode: "require" }),
     ),
   };
 });
 
+const Postgres = Effect.gen(function* () {
+  const local = yield* isLocalRun;
+
+  if (local) {
+    const hashes = yield* migrationHashes;
+
+    return yield* LocalDatabase(hashes);
+  } else {
+    return yield* HostedDatabase;
+  }
+});
+
 export const Database = Effect.gen(function* () {
-  const { origin, devOrigin, replicationUrl } = yield* Postgres;
+  const { origin, developmentOrigin, replicationUrl } = yield* Postgres;
 
   const hyperdrive = yield* Cloudflare.Hyperdrive.Connection("Hyperdrive", {
     origin,
-    dev: devOrigin,
+    dev: developmentOrigin,
     caching: { disabled: true },
   });
 

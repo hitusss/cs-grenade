@@ -1,67 +1,25 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
-import { Effect, FileSystem, Path, Schema } from "effect";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { Effect, Schema } from "effect";
 
 import { schema } from "../src/zero-schema.gen.ts";
-import { publicationMigration, publicationMigrationName } from "./publication-sql.ts";
+import { publicationMigration } from "./publication-sql.ts";
+import { writePublicationMigration } from "./write-publication-migration.ts";
 
-class GeneratePublicationError extends Schema.TaggedError<
-  GeneratePublicationError,
+class NoPublicationTables extends Schema.TaggedError<
+  NoPublicationTables,
   { readonly brand: unique symbol }
->()("GeneratePublicationError", { message: Schema.String }) {}
+>()("NoPublicationTables", {}) {
+  override get message() {
+    return "The Zero schema has no tables to publish. Select tables in drizzle-zero.config.ts and regenerate the schema.";
+  }
+}
 
 const program = Effect.gen(function* () {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-
-  const dbDir = path.resolve(
-    path.dirname(yield* path.fromFileUrl(new URL(import.meta.url))),
-    "../../db",
+  const sql = yield* Effect.mapError(
+    Effect.fromOption(publicationMigration(schema)),
+    () => new NoPublicationTables(),
   );
-  const migrationsDir = path.join(dbDir, "migrations");
-  const migrationFile = (dir: string) => path.join(migrationsDir, dir, "migration.sql");
-  const publicationMigrations = fs
-    .readDirectory(migrationsDir)
-    .pipe(
-      Effect.map((dirs) =>
-        dirs.filter((dir) => dir.endsWith(`_${publicationMigrationName}`)).sort(),
-      ),
-    );
-
-  const sql = yield* Effect.fromOption(publicationMigration(schema)).pipe(
-    Effect.mapError(
-      () => new GeneratePublicationError({ message: "The Zero schema has no tables to publish" }),
-    ),
-  );
-  const existing = yield* publicationMigrations;
-  const latest = existing.at(-1);
-  if (latest !== undefined && (yield* fs.readFileString(migrationFile(latest))) === sql) {
-    return yield* Effect.log(`Zero publication is up to date (${latest})`);
-  }
-
-  const exitCode = yield* spawner.exitCode(
-    ChildProcess.make(
-      path.join(dbDir, "node_modules/.bin/drizzle-kit"),
-      ["generate", "--custom", `--name=${publicationMigrationName}`],
-      { cwd: dbDir, stdout: "inherit", stderr: "inherit" },
-    ),
-  );
-  if (exitCode !== ChildProcessSpawner.ExitCode(0)) {
-    return yield* new GeneratePublicationError({
-      message: `drizzle-kit generate exited with code ${exitCode}`,
-    });
-  }
-
-  const created = (yield* publicationMigrations).filter((dir) => !existing.includes(dir));
-  const [migration] = created;
-  if (migration === undefined || created.length > 1) {
-    return yield* new GeneratePublicationError({
-      message: `Expected drizzle-kit to create one migration, found: ${created.join(", ") || "none"}`,
-    });
-  }
-  yield* fs.writeFileString(migrationFile(migration), sql);
-  yield* Effect.log(`Wrote Zero publication migration ${migration}`);
+  yield* writePublicationMigration(sql);
 });
 
-NodeRuntime.runMain(program.pipe(Effect.provide(NodeServices.layer)));
+NodeRuntime.runMain(Effect.provide(program, NodeServices.layer));

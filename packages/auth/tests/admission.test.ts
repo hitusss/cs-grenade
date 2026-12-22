@@ -1,10 +1,7 @@
-import type { Admission } from "@cs-grenade/contracts/auth";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
-import { fileURLToPath } from "node:url";
-import { PGlite } from "@electric-sql/pglite";
+import { assert, it } from "@effect/vitest";
 import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
 import { Context, Effect, Tracer } from "effect";
 import {
   afterAll,
@@ -17,12 +14,14 @@ import {
   vi,
 } from "vite-plus/test";
 
+import { Admission } from "@cs-grenade/contracts/auth";
 import { relations } from "@cs-grenade/db/relations";
+import { migratedPGlite } from "@cs-grenade/db/testing";
 
 import { createAuth } from "../src/index.ts";
 import { authOptions, discordIdOf, discordSignup, mockDiscord } from "./discord-signup.ts";
 
-const client = new PGlite();
+const client = migratedPGlite();
 const database = drizzle({ client, relations });
 const auth = createAuth({
   database: database as unknown as NodePgDatabase<typeof relations>,
@@ -42,12 +41,6 @@ const failAccountInsertFor = (name: string) =>
       for each row when (new.account_id = '${discordIdOf(name)}') execute function fail_account();
   `);
 
-beforeAll(async () => {
-  await migrate(database, {
-    migrationsFolder: fileURLToPath(new URL("../../db/migrations", import.meta.url)),
-  });
-});
-
 afterEach(async () => {
   vi.restoreAllMocks();
   await client.exec(`drop trigger if exists fail_account on account`);
@@ -55,13 +48,23 @@ afterEach(async () => {
 
 afterAll(() => client.close());
 
-const setup: Admission = { kind: "setup", token: authOptions.ownerSetupToken };
-const inviteOf = (inviteId: string): Admission => ({ kind: "invite", inviteId });
+const setup = Admission.cases.setup.make({ token: authOptions.ownerSetupToken });
+const invalidSetup = Admission.cases.setup.make({ token: "wrong" });
+
+const inviteOf = (inviteId: string) => Admission.cases.invite.make({ inviteId });
 
 describe("claiming Ownership", () => {
+  test("an incomplete Setup request is not reported as a missing Invite", async () => {
+    const redirect = await joinAs("incomplete", { kind: "setup" });
+    expect(redirect.searchParams.get("error")).toBe("ADMISSION_INVALID");
+    expect(redirect.searchParams.has("error_description")).toBe(false);
+    expect(await rows('select * from "user"')).toEqual([]);
+  });
+
   test("an invalid setup token refuses signup before writing anything", async () => {
-    const redirect = await joinAs("refused", { kind: "setup", token: "wrong" });
+    const redirect = await joinAs("refused", invalidSetup);
     expect(redirect.searchParams.get("error")).toBe("SETUP_TOKEN_INVALID");
+    expect(redirect.searchParams.has("error_description")).toBe(false);
     expect(await rows(`select * from instance`)).toEqual([]);
     expect(await rows(`select * from "user"`)).toEqual([]);
   });
@@ -98,7 +101,10 @@ describe("redeeming Invites", () => {
     `);
   });
 
-  const createInvite = async (id: string, createdById: string, roleIds: Array<string>) => {
+  const createInvite = async (
+    id: string,
+    { createdById, roleIds }: { readonly createdById: string; readonly roleIds: readonly string[] },
+  ) => {
     await client.query(`insert into invite (id, created_by_id) values ($1, $2)`, [id, createdById]);
     for (const roleId of roleIds) {
       await client.query(`insert into invite_role (invite_id, role_id) values ($1, $2)`, [
@@ -115,7 +121,10 @@ describe("redeeming Invites", () => {
   });
 
   test("a failed account insert leaves the Invite usable", async () => {
-    await createInvite("survives-failed-insert", await ownerId(), ["players"]);
+    await createInvite("survives-failed-insert", {
+      createdById: await ownerId(),
+      roleIds: ["players"],
+    });
     await failAccountInsertFor("unlucky");
     const redirect = await joinAs("unlucky", inviteOf("survives-failed-insert"));
     expect(redirect.searchParams.get("error")).toBe("unable_to_create_user");
@@ -127,7 +136,7 @@ describe("redeeming Invites", () => {
   });
 
   test("an Invite admits once and grants its Roles", async () => {
-    await createInvite("single-use-invite-from-mod", "mod", ["players"]);
+    await createInvite("single-use-invite-from-mod", { createdById: "mod", roleIds: ["players"] });
     expect((await joinAs("pat", inviteOf("single-use-invite-from-mod"))).pathname).toBe("/");
     expect(
       await rows(`select mr.role_id from member_role mr join "user" u on u.id = mr.user_id
@@ -140,14 +149,14 @@ describe("redeeming Invites", () => {
   test("removing a Member deletes their Invites", async () => {
     await client.exec(`insert into "user" (id, name, email) values ('gone', 'Gone', 'gone@test');
       insert into member_role (user_id, role_id) values ('gone', 'mods')`);
-    await createInvite("invite-from-removed-member", "gone", []);
+    await createInvite("invite-from-removed-member", { createdById: "gone", roleIds: [] });
     await client.exec(`delete from "user" where id = 'gone'`);
     const redirect = await joinAs("late", inviteOf("invite-from-removed-member"));
     expect(redirect.searchParams.get("error")).toBe("INVITE_INVALID");
   });
 
   test("an Invite stops working once its creator could no longer create it", async () => {
-    await createInvite("invite-before-demotion", "mod", ["players"]);
+    await createInvite("invite-before-demotion", { createdById: "mod", roleIds: ["players"] });
     await client.exec(
       `delete from role_permission where role_id = 'mods' and permission = 'member.update'`,
     );
@@ -158,23 +167,27 @@ describe("redeeming Invites", () => {
   });
 });
 
-test("admission spans are traced by the caller's Effect context", async () => {
-  const native = Effect.runSync(Effect.tracer);
-  const spans: Array<string> = [];
-  const traced = createAuth({
-    database: database as unknown as NodePgDatabase<typeof relations>,
-    ...authOptions,
-    effectContext: Context.make(
-      Tracer.Tracer,
-      Tracer.make({
-        span: (options) => {
-          spans.push(options.name);
-          return native.span(options);
-        },
-      }),
-    ),
-  });
-  const redirect = await discordSignup(traced)("traced", { kind: "setup", token: "wrong" });
-  expect(redirect.searchParams.get("error")).toBe("SETUP_TOKEN_INVALID");
-  expect(spans).toContain("Admission.beforeUser");
-});
+it.effect("admission spans are traced by the caller's Effect context", () =>
+  Effect.gen(function* () {
+    const native = yield* Effect.tracer;
+    const spans: string[] = [];
+    const traced = createAuth({
+      database: database as unknown as NodePgDatabase<typeof relations>,
+      ...authOptions,
+      effectContext: Context.make(
+        Tracer.Tracer,
+        Tracer.make({
+          span: (options) => {
+            spans.push(options.name);
+            return native.span(options);
+          },
+        }),
+      ),
+    });
+
+    const redirect = yield* Effect.promise(() => discordSignup(traced)("traced", invalidSetup));
+
+    assert.strictEqual(redirect.searchParams.get("error"), "SETUP_TOKEN_INVALID");
+    assert.include(spans, "Admission.beforeUser");
+  }),
+);

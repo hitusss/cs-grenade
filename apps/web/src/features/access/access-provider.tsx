@@ -1,4 +1,5 @@
 import { useQuery, useZero } from "@rocicorp/zero/react";
+import { Array, Option, Order } from "effect";
 import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from "react";
 
 import { permissionsOf, queries, resolveAccess, type Access } from "@cs-grenade/sync";
@@ -12,8 +13,8 @@ export function AccessProvider({ userID, children }: { userID: string; children:
     () =>
       resolveAccess({
         userID,
-        ownerID: instance?.ownerId,
-        roles: roles.map((role) => ({ ...role, permissions: permissionsOf(role) })),
+        ownerID: Option.fromNullishOr(instance?.ownerId),
+        roles: Array.map(roles, (role) => ({ ...role, permissions: permissionsOf(role) })),
       }),
     [userID, instance?.ownerId, roles],
   );
@@ -22,7 +23,11 @@ export function AccessProvider({ userID, children }: { userID: string; children:
 }
 
 const accessToken = (access: Access) =>
-  [access.isOwner ? "owner" : "member", access.rank, ...[...access.permissions].sort()].join(" ");
+  [
+    access.isOwner ? "owner" : "member",
+    access.rank,
+    ...Array.sort(access.permissions, Order.String),
+  ].join(" ");
 
 export function useResyncOnPermissionChange(access: Access) {
   const zero = useZero();
@@ -37,11 +42,16 @@ export function useResyncOnPermissionChange(access: Access) {
 
 export function useAccess(): Access {
   const access = useContext(AccessContext);
-  if (access === undefined) throw new Error("useAccess must be used within an AccessProvider");
+  if (access === undefined) {
+    throw new Error(
+      "useAccess found no AccessProvider. Wrap the component that calls useAccess in AccessProvider.",
+    );
+  }
+
   return access;
 }
 
-export function useOwnerID(): string | undefined {
+export function useOwnerID(): Option.Option<string> {
   const [instance] = useQuery(queries.access.instance());
-  return instance?.ownerId;
+  return Option.fromNullishOr(instance?.ownerId);
 }

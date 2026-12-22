@@ -7,6 +7,8 @@ import {
   Deferred,
   Effect,
   Metric,
+  Option,
+  Record,
   Redacted,
   Schedule,
   Schema,
@@ -14,25 +16,37 @@ import {
 } from "effect";
 
 import {
+  requestFields,
   runRequest,
   runWorker,
   workerTelemetry,
   type TelemetryBindings,
 } from "@cs-grenade/observability";
+import { zeroPublication } from "@cs-grenade/sync/publication";
 
-import { zeroCache } from "@/telemetry-names";
 import { Readiness, type RunShared } from "./readiness.ts";
+import { zeroCache } from "./telemetry-names.ts";
 
 const zeroPort = 4848;
 const idleTimeoutMs = 15 * 60_000;
 const authRecheckSeconds = 30;
 
+const ZeroCacheFailure = Schema.TaggedUnion({
+  ContainerMissing: {},
+  InspectionFailed: { cause: Schema.Defect() },
+  PortUnavailable: { cause: Schema.Defect() },
+  StartupTimedOut: {},
+  ForwardFailed: { cause: Schema.Defect() },
+  StartFailed: { cause: Schema.Defect() },
+  IdleTimeoutFailed: { cause: Schema.Defect() },
+  ProbeFailed: { cause: Schema.Defect() },
+});
+
 export class ZeroCacheError extends Schema.TaggedError<
   ZeroCacheError,
   { readonly brand: unique symbol }
 >()("ZeroCacheError", {
-  message: Schema.String,
-  cause: Schema.optionalKey(Schema.Defect()),
+  reason: ZeroCacheFailure,
 }) {}
 
 const containerSettings = Schema.Struct({
@@ -45,35 +59,68 @@ const containerSettings = Schema.Struct({
 const containerKeys = Struct.keys(containerSettings.fields);
 const containerConfig = Config.schema(containerSettings);
 export interface ZeroCacheBindings
-  extends TelemetryBindings, Record<(typeof containerKeys)[number], string> {}
+  extends TelemetryBindings, globalThis.Record<(typeof containerKeys)[number], string> {}
 
 const starts = Metric.counter(zeroCache.metrics.starts, { incremental: true });
 const { operations, messages } = zeroCache;
+const failureMessages = {
+  ContainerMissing:
+    "Sync connection failed because zero-cache has no container. Check the container binding.",
+  InspectionFailed:
+    "Sync connection failed because the container status could not be read. Inspect the zero-cache container logs.",
+  PortUnavailable:
+    "Sync connection failed because the zero-cache port is unavailable. Check port 4848 on the container.",
+  StartupTimedOut:
+    "Sync connection failed because zero-cache did not become ready within a minute. Inspect the container startup logs.",
+  ForwardFailed:
+    "Sync connection failed because the request could not reach the zero-cache container. Inspect the container logs.",
+  StartFailed:
+    "Sync connection failed because the zero-cache container could not start. Inspect the container startup logs.",
+  IdleTimeoutFailed:
+    "Sync connection failed because the container idle timeout could not be set. Inspect the container logs.",
+  ProbeFailed:
+    "Sync connection failed because the zero-cache readiness probe failed. Check whether the container is listening on port 4848.",
+} satisfies globalThis.Record<ZeroCacheError["reason"]["_tag"], string>;
 const telemetry = workerTelemetry("zero-cache", {
   operations: Object.values(operations),
   messages: Object.values(messages),
   fields: Object.values(zeroCache.fields),
   metrics: Object.values(zeroCache.metrics),
-  errors: { [ZeroCacheError.identifier]: "sync", ConfigError: "configuration" },
+  failureMessages,
+  errors: {
+    ...Record.map(failureMessages, () => "sync" as const),
+    [ZeroCacheError.identifier]: "sync",
+    ConfigError: "configuration",
+  },
 });
 
 export class ZeroCache extends DurableObject<ZeroCacheBindings> {
   private readonly connections = new ZeroCacheProxy((work) => {
     const provider = ConfigProvider.fromUnknown(Struct.pick(this.env, containerKeys));
     this.ctx.waitUntil(
-      runWorker(
-        telemetry,
-        this.env,
-        this.ctx,
-        work.pipe(Effect.provideService(ConfigProvider.ConfigProvider, provider)),
-      ),
+      runWorker(telemetry, {
+        env: this.env,
+        lifetime: this.ctx,
+        program: Effect.provideService(work, ConfigProvider.ConfigProvider, provider),
+      }),
     );
   });
 
   override fetch(request: Request): Promise<Response> {
-    return runRequest(telemetry, this.env, this.ctx, request, "/api/sync/:version/connect", () =>
-      this.connections.connect(request, this.ctx.container),
-    );
+    return runRequest(telemetry, {
+      env: this.env,
+      lifetime: this.ctx,
+      request,
+      route: "/api/sync/:version/connect",
+      handle: () =>
+        this.connections
+          .connect(request, this.ctx.container)
+          .pipe(
+            Effect.tapErrorTag("ZeroCacheError", ({ reason }) =>
+              Effect.annotateCurrentSpan(requestFields.errorType, reason._tag),
+            ),
+          ),
+    });
   }
 }
 
@@ -86,23 +133,26 @@ type StartupError = ZeroCacheError | Config.ConfigError;
 const isRunning = (container: CacheContainer) =>
   Effect.try({
     try: () => container.running,
-    catch: (cause) => new ZeroCacheError({ message: "Could not inspect zero-cache", cause }),
+    catch: (cause) =>
+      new ZeroCacheError({ reason: ZeroCacheFailure.cases.InspectionFailed.make({ cause }) }),
   });
 
 const getPort = (container: CacheContainer) =>
   Effect.try({
     try: () => container.getTcpPort(zeroPort),
-    catch: (cause) => new ZeroCacheError({ message: "Could not open the zero-cache port", cause }),
+    catch: (cause) =>
+      new ZeroCacheError({ reason: ZeroCacheFailure.cases.PortUnavailable.make({ cause }) }),
   });
 
 const deadline = Effect.timeoutOrElse({
   duration: "1 minute",
-  orElse: () => Effect.fail(new ZeroCacheError({ message: "Timed out waiting for zero-cache" })),
+  orElse: () =>
+    Effect.fail(new ZeroCacheError({ reason: ZeroCacheFailure.cases.StartupTimedOut.make({}) })),
 });
 
 export class ZeroCacheProxy {
   private readonly readiness: Readiness<StartupError>;
-  private startup: Deferred.Deferred<void, StartupError> | undefined;
+  private startup = Option.none<Deferred.Deferred<void, StartupError>>();
 
   private readonly runShared: RunShared;
 
@@ -116,20 +166,20 @@ export class ZeroCacheProxy {
     function* (request: Request, container: CacheContainer | undefined) {
       if (container === undefined) {
         return yield* new ZeroCacheError({
-          message: "ZeroCache has no container attached",
+          reason: ZeroCacheFailure.cases.ContainerMissing.make({}),
         });
       }
       yield* this.ensureRunning(container);
       yield* this.readiness.wait(
-        Effect.suspend(() => (this.startup ? Deferred.await(this.startup) : Effect.void)).pipe(
-          Effect.andThen(waitUntilListening(container)),
-          deadline,
-        ),
+        Effect.suspend(() =>
+          Option.match(this.startup, { onSome: Deferred.await, onNone: () => Effect.void }),
+        ).pipe(Effect.andThen(waitUntilListening(container)), deadline),
       );
       const port = yield* getPort(container);
       return yield* Effect.tryPromise({
         try: () => port.fetch(request.url.replace(/^https:/, "http:"), request),
-        catch: (cause) => new ZeroCacheError({ message: "Could not reach zero-cache", cause }),
+        catch: (cause) =>
+          new ZeroCacheError({ reason: ZeroCacheFailure.cases.ForwardFailed.make({ cause }) }),
       });
     },
   );
@@ -139,10 +189,15 @@ export class ZeroCacheProxy {
     function* (container: CacheContainer) {
       const running = yield* isRunning(container);
       yield* Effect.annotateCurrentSpan(zeroCache.fields.coldStart, !running);
-      if (this.startup) return yield* Deferred.await(this.startup);
-      if (running) return;
+      if (Option.isSome(this.startup)) {
+        return yield* Deferred.await(this.startup.value);
+      }
+      if (running) {
+        return;
+      }
+
       const pending = Deferred.makeUnsafe<void, StartupError>();
-      this.startup = pending;
+      this.startup = Option.some(pending);
       this.readiness.reset();
       this.runShared(
         this.startContainer(container).pipe(
@@ -151,13 +206,13 @@ export class ZeroCacheProxy {
             times: 3,
             while: (error) =>
               error._tag === "ZeroCacheError"
-                ? isRunning(container).pipe(Effect.map((live) => !live))
+                ? Effect.map(isRunning(container), (live) => !live)
                 : Effect.succeed(false),
           }),
           deadline,
           Effect.ensuring(
             Effect.sync(() => {
-              this.startup = undefined;
+              this.startup = Option.none();
             }),
           ),
           Deferred.into(pending),
@@ -171,7 +226,10 @@ export class ZeroCacheProxy {
   private readonly startContainer = Effect.fn(operations.startContainer)(
     { self: this },
     function* (container: CacheContainer) {
-      if (yield* isRunning(container)) return;
+      const running = yield* isRunning(container);
+      if (running) {
+        return;
+      }
       const config = yield* containerConfig;
       yield* Effect.logInfo(messages.starting);
       yield* Effect.try({
@@ -188,34 +246,35 @@ export class ZeroCacheProxy {
               ZERO_QUERY_FORWARD_COOKIES: "true",
               ZERO_MUTATE_FORWARD_COOKIES: "true",
               ZERO_AUTH_REQUIRE_SERVER_USER_ID: "true",
-              ZERO_AUTH_RETRANSFORM_INTERVAL_SECONDS: String(authRecheckSeconds),
-              ZERO_AUTH_REVALIDATE_INTERVAL_SECONDS: String(authRecheckSeconds),
+              ZERO_AUTH_RETRANSFORM_INTERVAL_SECONDS: globalThis.String(authRecheckSeconds),
+              ZERO_AUTH_REVALIDATE_INTERVAL_SECONDS: globalThis.String(authRecheckSeconds),
               ZERO_ALLOW_LEGACY_QUERIES: "false",
               ZERO_ENABLE_CRUD_MUTATIONS: "false",
               ZERO_APP_ID: "zero",
-              ZERO_APP_PUBLICATIONS: "cs_grenade_zero",
+              ZERO_APP_PUBLICATIONS: zeroPublication,
               // The container disk is ephemeral; the replica is rebuilt on start.
               ZERO_REPLICA_FILE: "/tmp/zero.db",
               ZERO_NUM_SYNC_WORKERS: "1",
             },
           }),
-        catch: (cause) => new ZeroCacheError({ message: "Could not start zero-cache", cause }),
+        catch: (cause) =>
+          new ZeroCacheError({ reason: ZeroCacheFailure.cases.StartFailed.make({ cause }) }),
       });
       yield* Metric.update(starts, 1);
       yield* Effect.tryPromise({
         try: () => container.setInactivityTimeout(idleTimeoutMs),
         catch: (cause) =>
           new ZeroCacheError({
-            message: "Could not set the container's idle timeout",
-            cause,
+            reason: ZeroCacheFailure.cases.IdleTimeoutFailed.make({ cause }),
           }),
       }).pipe(
         Effect.tapError(() =>
-          isRunning(container).pipe(
-            Effect.flatMap((live) =>
-              live ? Effect.void : Effect.logWarning(messages.allocationFailed),
-            ),
-          ),
+          Effect.gen(function* () {
+            const live = yield* isRunning(container);
+            if (!live) {
+              yield* Effect.logWarning(messages.allocationFailed);
+            }
+          }),
         ),
       );
     },
@@ -230,6 +289,7 @@ const waitUntilListening = Effect.fn(operations.probe)(function* (container: Cac
       const response = await port.fetch("http://zero-cache/", { signal });
       await response.body?.cancel();
     },
-    catch: (cause) => new ZeroCacheError({ message: "zero-cache is not listening", cause }),
+    catch: (cause) =>
+      new ZeroCacheError({ reason: ZeroCacheFailure.cases.ProbeFailed.make({ cause }) }),
   }).pipe(Effect.retry({ schedule: Schedule.spaced("500 millis"), times: 119 }));
 });

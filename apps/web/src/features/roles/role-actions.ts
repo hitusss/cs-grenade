@@ -1,47 +1,22 @@
+import type { RoleChanges } from "./role-edits";
 import type { MutationWorkflow, SubmitMutation } from "@/features/sync/mutation";
 
-import { Effect, Schema } from "effect";
+import { Effect } from "effect";
+import { SecureRandom } from "effect/crypto";
 
-import { RoleId, type Permission, type RoleIdsHighestFirst } from "@cs-grenade/contracts/access";
-import { mutators, RoleName, type Role, type RolePermission } from "@cs-grenade/sync";
-
-interface Draft {
-  readonly name: string;
-  readonly color: string | null;
-  readonly permissions: ReadonlyArray<Permission>;
-}
-export type RoleChanges = Partial<Draft>;
-
-export function editRole(
-  role: Role & { readonly rolePermissions: ReadonlyArray<RolePermission> },
-  edits: RoleChanges,
-) {
-  const saved = role.rolePermissions.map(({ permission }) => permission);
-  const draft: Draft = { name: role.name, color: role.color, permissions: saved, ...edits };
-  const name = draft.name.trim();
-  const samePermissions =
-    draft.permissions.length === saved.length &&
-    draft.permissions.every((permission) => saved.includes(permission));
-  const changes: RoleChanges = {
-    ...(name !== role.name ? { name } : {}),
-    ...(draft.color !== role.color ? { color: draft.color } : {}),
-    ...(samePermissions ? {} : { permissions: draft.permissions }),
-  };
-  return {
-    draft,
-    changes,
-    dirty: Object.keys(changes).length > 0,
-    valid: Schema.is(RoleName)(name),
-  };
-}
+import { RoleId, type RoleIdsHighestFirst } from "@cs-grenade/contracts/access";
+import { mutators } from "@cs-grenade/sync";
 
 export const createRole = (select: (id: RoleId) => void): MutationWorkflow =>
   Effect.fn("Roles.create")(function* (submit: SubmitMutation) {
-    const id = RoleId.make(crypto.randomUUID());
+    const random = yield* SecureRandom.SecureRandom;
+    const uuid = yield* random.uuidV4();
+
+    const id = RoleId.make(uuid);
     const mutation = submit(mutators.roles.create({ id, name: "new role" }));
     select(id);
     yield* mutation;
-  });
+  }, Effect.provide(SecureRandom.layerWebCrypto));
 
 export const reorderRoles =
   (order: RoleIdsHighestFirst): MutationWorkflow =>

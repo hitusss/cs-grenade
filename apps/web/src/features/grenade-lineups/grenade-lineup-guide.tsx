@@ -1,11 +1,13 @@
 import { useQuery } from "@rocicorp/zero/react";
 import { Link } from "@tanstack/react-router";
+import { Array } from "effect";
 import { PencilIcon, TrashIcon } from "lucide-react";
 import { useState } from "react";
 
 import { canChangeGrenadeLineup, mutators, queries } from "@cs-grenade/sync";
 
 import { MarkdownView } from "@/components/markdown/markdown";
+import { SubmitFailure } from "@/components/submit-failure";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,13 +30,15 @@ import {
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useAccess } from "@/features/access/access-provider";
-import { usePendingDelete } from "@/features/maps/use-pending-delete";
-import { MemberAvatar } from "@/features/members/member-avatar";
+import { grenadeLabels } from "@/features/grenades/labels";
+import { ImageGallery, VideoPlayer } from "@/features/media/media-gallery";
+import { MediaTab, MediaTabsList, type MediaTabValue } from "@/features/media/media-tabs";
+import { AddedBy } from "@/features/members/added-by";
+import { sideNames } from "@/features/sides/labels";
 import { useMutate } from "@/features/sync/use-mutate";
+import { Deletion, usePendingDelete } from "@/features/sync/use-pending-delete";
 import { grenadeLineupFieldsOf, type GrenadeLineupFields } from "./grenade-lineup-form";
-import { formatAirTime, grenadeLabels, mouseButtonLabels, movementOf, sideLabels } from "./labels";
-import { ImageGallery, VideoPlayer } from "./media-gallery";
-import { MediaTab, MediaTabsList, type MediaTabValue } from "./media-tabs";
+import { formatAirTime, mouseButtonLabels, movementOf } from "./labels";
 
 interface GuideProps {
   grenadeLineupId: string;
@@ -56,25 +60,28 @@ export function GrenadeLineupGuide(props: GuideProps) {
 
 const shownTabOf = (
   pickedTab: MediaTabValue | undefined,
-  has: Record<MediaTabValue, boolean>,
-): MediaTabValue =>
-  pickedTab !== undefined && has[pickedTab] ? pickedTab : has.images ? "images" : "video";
+  has: globalThis.Record<MediaTabValue, boolean>,
+): MediaTabValue => {
+  const defaultTab = has.images ? "images" : "video";
+  return pickedTab !== undefined && has[pickedTab] ? pickedTab : defaultTab;
+};
 
 function GuideContent({ grenadeLineupId, onClose, onEdit, onDeleted, showMapLink }: GuideProps) {
   const access = useAccess();
   const [grenadeLineup, details] = useQuery(queries.grenadeLineups.byId({ id: grenadeLineupId }));
-  const { mutateConfirmed, error } = useMutate();
-  const { deleting, confirmDelete } = usePendingDelete(grenadeLineupId);
+  const { mutateConfirmed, status } = useMutate();
+  const { deletion, confirmDelete } = usePendingDelete(grenadeLineupId);
+  const notFound = details.type === "complete" && Deletion.guards.Idle(deletion);
   const [pickedTab, setPickedTab] = useState<MediaTabValue>();
 
   if (grenadeLineup === undefined) {
     return (
       <DialogHeader>
-        <DialogTitle>
-          {details.type === "complete" && !deleting ? "Grenade Lineup not found" : "Loading…"}
-        </DialogTitle>
+        <DialogTitle>{notFound ? "Grenade Lineup not found" : "Loading…"}</DialogTitle>
         <DialogDescription>
-          {details.type === "complete" && !deleting ? "It may have been deleted." : ""}
+          {notFound
+            ? "It may have been deleted. Close this guide and choose another Grenade Lineup."
+            : ""}
         </DialogDescription>
       </DialogHeader>
     );
@@ -82,17 +89,21 @@ function GuideContent({ grenadeLineupId, onClose, onEdit, onDeleted, showMapLink
 
   const landingSpot = grenadeLineup.landingSpot;
   const map = landingSpot?.radar?.map;
-  const subtitle = [
-    map?.name,
-    landingSpot?.name,
-    grenadeLineup.side === "any" ? "Any Side" : sideLabels[grenadeLineup.side],
-    grenadeLabels[grenadeLineup.grenade],
-  ]
-    .filter((part) => part !== undefined)
-    .join(" · ");
-  const imageIds = grenadeLineup.images.map((image) => image.mediaId);
+  const subtitle = Array.filter(
+    [
+      map?.name,
+      landingSpot?.name,
+      sideNames[grenadeLineup.side],
+      grenadeLabels[grenadeLineup.grenade],
+    ],
+    (part) => part !== undefined,
+  ).join(" · ");
+  const imageIds = Array.map(grenadeLineup.images, (image) => image.mediaId);
   const video = grenadeLineup.videoMediaId;
-  const shownTab = shownTabOf(pickedTab, { images: imageIds.length > 0, video: video !== null });
+  const shownTab = shownTabOf(pickedTab, {
+    images: Array.isReadonlyArrayNonEmpty(imageIds),
+    video: video !== null,
+  });
   const throwDetails: ReadonlyArray<readonly [string, string]> = [
     ["Mouse button", mouseButtonLabels[grenadeLineup.mouseButton]],
     ["Jump throw", grenadeLineup.jumpThrow ? "Yes" : "No"],
@@ -115,17 +126,13 @@ function GuideContent({ grenadeLineupId, onClose, onEdit, onDeleted, showMapLink
         </DialogDescription>
         {grenadeLineup.createdById !== null && <AddedBy memberId={grenadeLineup.createdById} />}
       </DialogHeader>
-      {error !== undefined && (
-        <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {error}
-        </p>
-      )}
+      <SubmitFailure status={status} />
       <Tabs
         value={shownTab}
         onValueChange={(next: MediaTabValue) => setPickedTab(next)}
         className="gap-4"
       >
-        {imageIds.length > 0 && video !== null && (
+        {Array.isReadonlyArrayNonEmpty(imageIds) && video !== null && (
           <MediaTabsList aria-label="Show">
             <MediaTab value="images">Images</MediaTab>
             <MediaTab value="video">Video</MediaTab>
@@ -133,7 +140,7 @@ function GuideContent({ grenadeLineupId, onClose, onEdit, onDeleted, showMapLink
         )}
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
           <div className="min-w-0">
-            {imageIds.length > 0 && (
+            {Array.isReadonlyArrayNonEmpty(imageIds) && (
               <TabsContent value="images">
                 <ImageGallery mediaIds={imageIds} title={grenadeLineup.name} />
               </TabsContent>
@@ -146,7 +153,7 @@ function GuideContent({ grenadeLineupId, onClose, onEdit, onDeleted, showMapLink
           </div>
           <div className="flex flex-col gap-6 text-sm">
             <dl aria-label="How to throw" className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
-              {throwDetails.map(([term, value]) => (
+              {Array.map(throwDetails, ([term, value]) => (
                 <div key={term} className="contents">
                   <dt className="text-muted-foreground">{term}</dt>
                   <dd className="font-medium">{value}</dd>
@@ -202,14 +209,16 @@ function GuideContent({ grenadeLineupId, onClose, onEdit, onDeleted, showMapLink
                   <AlertDialogAction
                     variant="destructive"
                     onClick={() =>
-                      void confirmDelete(
-                        grenadeLineup.name,
-                        mutateConfirmed(mutators.grenadeLineups.delete({ id: grenadeLineup.id })),
-                        () => {
+                      void confirmDelete({
+                        name: grenadeLineup.name,
+                        mutation: mutateConfirmed(
+                          mutators.grenadeLineups.delete({ id: grenadeLineup.id }),
+                        ),
+                        onDeleted: () => {
                           onDeleted?.();
                           onClose();
                         },
-                      )
+                      })
                     }
                   >
                     Delete Grenade Lineup
@@ -221,23 +230,5 @@ function GuideContent({ grenadeLineupId, onClose, onEdit, onDeleted, showMapLink
         </DialogFooter>
       )}
     </div>
-  );
-}
-
-function AddedBy({ memberId }: { memberId: string }) {
-  const [member] = useQuery(queries.members.byId({ id: memberId }));
-  if (member === undefined) return null;
-  return (
-    <p className="flex items-center gap-2 text-sm text-muted-foreground">
-      Added by
-      <Link
-        to="/members/$memberId"
-        params={{ memberId: member.id }}
-        className="inline-flex min-w-0 items-center gap-1.5 font-medium text-foreground hover:underline"
-      >
-        <MemberAvatar member={member} className="size-5" />
-        <span className="truncate">{member.name}</span>
-      </Link>
-    </p>
   );
 }

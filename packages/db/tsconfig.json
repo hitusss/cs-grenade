@@ -2,7 +2,20 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ES2022"],
-    "types": []
+    "types": [],
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "barrelImportPackages": ["effect", "@effect/platform-node"],
+        "diagnosticSeverity": { "preferBarrelImport": "error" },
+        "overrides": [
+          {
+            "include": ["src/testing.ts"],
+            "options": { "allowedUnstableApis": ["effect/crypto/SecureRandom#uuidV4Unsafe"] }
+          }
+        ]
+      }
+    ]
   },
   "include": ["src", "drizzle.config.ts", "vite.config.ts"]
 }

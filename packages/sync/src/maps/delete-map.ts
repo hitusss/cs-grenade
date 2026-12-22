@@ -3,11 +3,12 @@ import type { Transaction } from "@rocicorp/zero";
 import type { Access } from "../access/access.ts";
 import type { SyncSchema } from "../schema.ts";
 
-import { Effect, Schema } from "effect";
+import { Array, Option, Effect, Schema } from "effect";
 
 import { can } from "../access/access.ts";
-import { query, reject } from "../errors.ts";
-import { canChangeGrenadeLineup } from "../grenade-lineups/mutators.ts";
+import { query } from "../database.ts";
+import { canChangeGrenadeLineup } from "../grenade-lineups/can-change.ts";
+import { Rejection } from "../rejection.ts";
 import { syncOperation } from "../telemetry-names.ts";
 
 // PostgreSQL runs the cascades after this statement. Explicitly delete the Grenade Lineups
@@ -21,11 +22,11 @@ const deleteMapSql = `
     join landing_spot s on s.id = g.landing_spot_id
     join radars r on r.id = s.radar_id
   ), blocked as (
-    select name || ' has Grenade Lineups you can''t delete.' as message from map where id = $1 and not $2 and exists (
+    select name, 'grenadeLineups' as reason from map where id = $1 and not $2 and exists (
       select 1 from lineups where not $3 or created_by_id is distinct from $4
     )
     union all
-    select name || ' has Tactics you can''t delete.' from map where id = $1 and not $5
+    select name, 'tactics' from map where id = $1 and not $5
       and exists (select from tactic where map_id = $1)
   ), deleted_map as (
     delete from map where id = $1 and not exists (select from blocked)
@@ -43,25 +44,32 @@ const deleteMapSql = `
         join deleted_lineups d on d.id = i.grenade_lineup_id
     )
   )
-  select message from blocked`;
+  select name,reason from blocked`;
 
 export const deleteMapOnServer = Effect.fn(syncOperation("Maps.deleteOnServer"))(function* (
   tx: Transaction<SyncSchema>,
-  access: Access,
-  id: MapId,
+  { access, id }: { readonly access: Access; readonly id: MapId },
 ) {
-  if (!can(access, "map.delete")) return yield* reject("You can't delete Maps.");
-  if (tx.location !== "server") return yield* reject("Expected a server transaction.");
+  if (!can(access, "map.delete")) {
+    return yield* Effect.fail(Rejection.cases.CannotDeleteMap.make({ mapId: id }));
+  }
+  if (tx.location !== "server") {
+    return yield* Effect.fail(Rejection.cases.ServerTransactionRequired.make({ mapId: id }));
+  }
   const canDeleteOwn = canChangeGrenadeLineup(
     access,
     { createdById: access.userID },
     "grenadeLineup.delete",
   );
-  const [blocked] = yield* query(
-    "Maps.deleteBulk",
-    Schema.Array(Schema.Struct({ message: Schema.String })),
-    async () =>
-      Array.from(
+  const blocked = yield* query("Maps.deleteBulk", {
+    schema: Schema.Array(
+      Schema.Struct({
+        name: Schema.String,
+        reason: Schema.Literals(["grenadeLineups", "tactics"]),
+      }),
+    ),
+    run: async () =>
+      Array.fromIterable(
         await tx.dbTransaction.query(deleteMapSql, [
           id,
           can(access, "grenadeLineup.delete"),
@@ -70,6 +78,15 @@ export const deleteMapOnServer = Effect.fn(syncOperation("Maps.deleteOnServer"))
           can(access, "tactic.delete"),
         ]),
       ),
-  );
-  if (blocked !== undefined) return yield* reject(blocked.message);
+  });
+  const block = Array.head(blocked);
+  if (Option.isSome(block)) {
+    const { name, reason } = block.value;
+    const conflict = { mapId: id, name };
+    return yield* Effect.fail(
+      reason === "tactics"
+        ? Rejection.cases.MapHasProtectedTactics.make(conflict)
+        : Rejection.cases.MapHasProtectedLineups.make(conflict),
+    );
+  }
 });

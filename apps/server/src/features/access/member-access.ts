@@ -2,9 +2,9 @@ import type { AnyRelations } from "drizzle-orm";
 import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 
 import { eq, inArray, or, sql } from "drizzle-orm";
-import { Context, Effect, Layer, Schema } from "effect";
+import { Array, Context, Effect, Layer, Option, pipe, Schema } from "effect";
 
-import { everyoneRoleId, Permission, RoleId } from "@cs-grenade/contracts/access";
+import { Permission, everyoneRoleId, RoleId } from "@cs-grenade/contracts/access";
 import { UserId } from "@cs-grenade/contracts/auth";
 import { Database } from "@cs-grenade/db";
 import { instance, memberRole, role, rolePermission } from "@cs-grenade/db/schema/access";
@@ -12,12 +12,16 @@ import { user } from "@cs-grenade/db/schema/auth";
 import { resolveAccess, type Access } from "@cs-grenade/sync";
 
 import { observeOperation } from "@/operation-telemetry";
-import { operations } from "@/telemetry-names";
+import { operations } from "./telemetry-names.ts";
 
 export class MemberAccessError extends Schema.TaggedError<
   MemberAccessError,
   { readonly brand: unique symbol }
 >()("MemberAccessError", { operation: Schema.String, cause: Schema.Defect() }) {}
+
+export const accessErrors = {
+  [MemberAccessError.identifier]: "database",
+} as const;
 
 const accessError = (operation: string) => (cause: unknown) =>
   new MemberAccessError({ operation, cause });
@@ -29,7 +33,9 @@ export class MemberAccess extends Context.Service<
   static readonly layer = Layer.effect(
     MemberAccess,
     Effect.gen(function* () {
-      return memberAccessFromDatabase(yield* Database);
+      const database = yield* Database;
+
+      return memberAccessFromDatabase(database);
     }),
   );
 }
@@ -38,8 +44,8 @@ const decodeAccess = Schema.decodeUnknownEffect(
   Schema.Array(
     Schema.Struct({
       userID: UserId,
-      ownerID: Schema.NullOr(UserId),
-      role: Schema.NullOr(
+      ownerID: Schema.OptionFromNullOr(UserId),
+      assignedRole: Schema.OptionFromNullOr(
         Schema.Struct({
           id: RoleId,
           rank: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
@@ -72,7 +78,7 @@ export const memberAccessFromDatabase = <
             .select({
               userID: user.id,
               ownerID: instance.ownerId,
-              role: { id: role.id, rank: role.rank },
+              assignedRole: { id: role.id, rank: role.rank },
               permissions: sql`array(${grants})`,
             })
             .from(user)
@@ -81,13 +87,20 @@ export const memberAccessFromDatabase = <
             .where(eq(user.id, userID)),
         catch: accessError(operations.access),
       });
-      const rows = yield* decodeAccess(found).pipe(Effect.mapError(accessError(operations.access)));
-      return resolveAccess({
-        userID,
-        ownerID: rows[0]?.ownerID ?? undefined,
-        roles: rows.flatMap(({ role, permissions }) =>
-          role === null ? [] : [{ ...role, permissions }],
+      const rows = yield* Effect.mapError(decodeAccess(found), accessError(operations.access));
+      const owner = pipe(
+        rows,
+        Array.head,
+        Option.flatMap(({ ownerID }) => ownerID),
+      );
+      const roles = pipe(
+        rows,
+        Array.map(({ assignedRole, permissions }) =>
+          Option.map(assignedRole, (role) => ({ ...role, permissions })),
         ),
-      });
-    }, observeOperation(operations.access)),
+        Array.getSomes,
+      );
+
+      return resolveAccess({ userID, ownerID: owner, roles });
+    }, observeOperation.access),
   });

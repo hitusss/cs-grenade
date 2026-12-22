@@ -13,7 +13,7 @@ const appOrigin = "APP_ORIGIN";
 const keys = [...Struct.keys(auth.fields), apiKey, appOrigin] as const;
 
 export const authConfig = Config.schema(auth);
-export type ConfigBindings = Record<(typeof keys)[number], string>;
+export type ConfigBindings = globalThis.Record<(typeof keys)[number], string>;
 
 export const requestConfig = (env: ConfigBindings, databaseUrl: string) =>
   ConfigProvider.fromUnknown({ ...Struct.pick(env, keys), [Database.urlKey]: databaseUrl });

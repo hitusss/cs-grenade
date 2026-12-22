@@ -7,7 +7,7 @@ import { outcomeField, outcomeOf } from "@cs-grenade/observability/outcome";
 
 import { AppOrigin, authConfig } from "@/config";
 import { observeOperation } from "@/operation-telemetry";
-import { fields, messages, metrics, operations } from "@/telemetry-names";
+import { fields, messages, metrics, operations } from "./telemetry-names.ts";
 
 const sessions = Metric.counter(metrics.authSessions, { incremental: true });
 
@@ -19,11 +19,23 @@ export class AuthError extends Schema.TaggedError<AuthError, { readonly brand: u
   },
 ) {}
 
+export class InvalidSessionUserId extends Schema.TaggedError<
+  InvalidSessionUserId,
+  { readonly brand: unique symbol }
+>()("InvalidSessionUserId", { cause: Schema.Defect() }) {}
+
+export const authErrors = {
+  [AuthError.identifier]: "auth",
+  [InvalidSessionUserId.identifier]: "auth",
+} as const;
+
 export class Auth extends Context.Service<
   Auth,
   {
     readonly handler: (request: Request) => Promise<Response>;
-    readonly userID: (headers: Headers) => Effect.Effect<Option.Option<UserId>, AuthError>;
+    readonly userID: (
+      headers: Headers,
+    ) => Effect.Effect<Option.Option<UserId>, AuthError | InvalidSessionUserId>;
   }
 >()("@cs-grenade/server/features/auth/Auth") {
   static readonly layer = Layer.effect(
@@ -32,11 +44,13 @@ export class Auth extends Context.Service<
       const config = yield* authConfig;
       const effectContext = yield* Effect.context<never>();
       const runFork = Effect.runForkWith(effectContext);
+      const database = yield* Database;
+      const app = yield* AppOrigin;
       const auth = createAuth({
         effectContext,
         onError: () => runFork(Effect.logError(messages.authError)),
-        database: yield* Database,
-        baseURL: (yield* AppOrigin).origin,
+        database,
+        baseURL: app.origin,
         secret: Redacted.value(config.BETTER_AUTH_SECRET),
         ownerSetupToken: Redacted.value(config.OWNER_SETUP_TOKEN),
         discord: {
@@ -50,25 +64,35 @@ export class Auth extends Context.Service<
           const session = yield* Effect.tryPromise({
             try: () => auth.api.getSession({ headers }),
             catch: (cause) => new AuthError({ operation: operations.session, cause }),
-          }).pipe(observeOperation(operations.session));
-          if (session === null) return Option.none();
-          const id = yield* UserId.makeEffect(session.user.id).pipe(
-            Effect.mapError((cause) => new AuthError({ operation: "Auth.decodeUserId", cause })),
+          }).pipe(observeOperation.session);
+          if (session === null) {
+            return Option.none();
+          }
+
+          const id = yield* Effect.mapError(
+            UserId.makeEffect(session.user.id),
+            (cause) => new InvalidSessionUserId({ cause }),
           );
+
           return Option.some(id);
         },
         Effect.onExit((exit) => {
           const attributes = Exit.isSuccess(exit)
             ? {
                 [outcomeField]: outcomeOf(exit),
-                [fields.authSession]: Option.isSome(exit.value) ? "signed_in" : "signed_out",
+                [fields.authSession]: Option.match(exit.value, {
+                  onSome: () => "signed_in",
+                  onNone: () => "signed_out",
+                }),
               }
             : { [outcomeField]: outcomeOf(exit) };
-          return Metric.update(Metric.withAttributes(sessions, attributes), 1);
+          const sessionCount = Metric.withAttributes(sessions, attributes);
+
+          return Metric.update(sessionCount, 1);
         }),
       );
 
       return Auth.of({ handler: auth.handler, userID });
     }),
-  );
+  ).pipe(Layer.provide(AppOrigin.layer));
 }

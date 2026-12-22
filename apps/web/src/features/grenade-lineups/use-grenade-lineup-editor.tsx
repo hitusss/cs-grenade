@@ -1,30 +1,31 @@
-import type { Grenade, GrenadeLineupDraft, Side } from "@cs-grenade/contracts/grenade-lineups";
+import type { GrenadeLineupDraft } from "@cs-grenade/contracts/grenade-lineups";
+import type { Grenade } from "@cs-grenade/contracts/grenades";
+import type { Side } from "@cs-grenade/contracts/sides";
 import type { LandingSpot } from "@cs-grenade/sync";
 import type { GrenadeLineupFilter } from "./grenade-lineup-filter";
-import type { GrenadeLineupFields } from "./grenade-lineup-form";
-import type { RadarsUpperFloorFirst } from "@/features/maps/radar-order";
+import type { RadarsUpperFloorFirst } from "@/features/maps/viewed-radar";
 
-import { Effect, Struct } from "effect";
+import { Array, Effect, Option, pipe, Schema, Struct } from "effect";
+import { SecureRandom } from "effect/crypto";
 import { useState } from "react";
 
-import { GrenadeLineupId } from "@cs-grenade/contracts/grenade-lineups";
+import { GrenadeLineupId, LandingSpotChoice } from "@cs-grenade/contracts/grenade-lineups";
 import { mutators } from "@cs-grenade/sync";
 
 import { useMutate } from "@/features/sync/use-mutate";
 import { matchesFilter } from "./grenade-lineup-filter";
-import { emptyGrenadeLineupFields } from "./grenade-lineup-form";
+import { emptyGrenadeLineupFields, GrenadeLineupFields } from "./grenade-lineup-form";
 import { GrenadeLineupFormDialog } from "./grenade-lineup-form-dialog";
 
-type Editing =
-  | { readonly mode: "add"; readonly fields: GrenadeLineupFields }
-  | {
-      readonly mode: "edit";
-      readonly grenadeLineupId: string;
-      readonly fields: GrenadeLineupFields;
-    };
+const Editing = Schema.TaggedUnion({
+  Closed: {},
+  Add: { fields: Schema.toType(GrenadeLineupFields) },
+  Edit: { grenadeLineupId: Schema.String, fields: Schema.toType(GrenadeLineupFields) },
+});
+type Editing = typeof Editing.Type;
 
 export interface SavedGrenadeLineupView {
-  readonly radar: string | undefined;
+  readonly radar: Option.Option<string>;
   readonly grenade: Grenade;
   readonly side: Side;
   readonly landingSpot: string;
@@ -42,42 +43,63 @@ export function useGrenadeLineupEditor({
   filter: GrenadeLineupFilter;
   onSaved: (view: SavedGrenadeLineupView) => void;
 }) {
-  const [editing, setEditing] = useState<Editing>();
+  const [editing, setEditing] = useState<Editing>(() => Editing.cases.Closed.make({}));
+  const isOpen = !Editing.guards.Closed(editing);
+  const isEditing = Editing.guards.Edit(editing);
   const { mutateConfirmed } = useMutate();
 
   const save = Effect.fn("GrenadeLineups.submit")(function* (draft: GrenadeLineupDraft) {
-    if (editing === undefined) return yield* Effect.interrupt;
-    const id =
-      editing.mode === "edit" ? editing.grenadeLineupId : GrenadeLineupId.make(crypto.randomUUID());
+    if (Editing.guards.Closed(editing)) {
+      return yield* Effect.interrupt;
+    }
+
+    const random = yield* SecureRandom.SecureRandom;
+    const id = Editing.guards.Edit(editing)
+      ? editing.grenadeLineupId
+      : GrenadeLineupId.make(yield* random.uuidV4());
     const changes = Struct.assign(draft, { id });
     yield* mutateConfirmed(
-      editing.mode === "edit"
+      Editing.guards.Edit(editing)
         ? mutators.grenadeLineups.update(changes)
         : mutators.grenadeLineups.create(changes),
     );
+
     const chosen = draft.landingSpot;
+    const nextSide = matchesFilter(draft, { ...filter, grenade: draft.grenade })
+      ? filter.side
+      : "any";
+    const nextRadar = LandingSpotChoice.match(chosen, {
+      New: (spot) => Option.some(spot.radarId),
+      Existing: (spot) =>
+        pipe(
+          landingSpots,
+          Array.findFirst((item) => item.id === spot.id),
+          Option.map((item) => item.radarId),
+        ),
+    });
     onSaved({
-      radar:
-        chosen._tag === "New"
-          ? chosen.radarId
-          : landingSpots.find((landingSpot) => landingSpot.id === chosen.id)?.radarId,
+      radar: nextRadar,
       grenade: draft.grenade,
-      side: matchesFilter(draft, { ...filter, grenade: draft.grenade }) ? filter.side : "any",
+      side: nextSide,
       landingSpot: chosen.id,
       grenadeLineup: id,
     });
-  });
+  }, Effect.provide(SecureRandom.layerWebCrypto));
 
   const dialog = (
     <GrenadeLineupFormDialog
-      open={editing !== undefined}
+      open={isOpen}
       onOpenChange={(open) => {
-        if (!open) setEditing(undefined);
+        if (!open) setEditing(Editing.cases.Closed.make({}));
       }}
-      title={editing?.mode === "edit" ? "Edit Grenade Lineup" : "Add Grenade Lineup"}
+      title={isEditing ? "Edit Grenade Lineup" : "Add Grenade Lineup"}
       description="Place it on the Map, say how to throw it, and show it with images or a video."
-      submitLabel={editing?.mode === "edit" ? "Save changes" : "Add Grenade Lineup"}
-      initial={editing?.fields ?? emptyGrenadeLineupFields(filter)}
+      submitLabel={isEditing ? "Save changes" : "Add Grenade Lineup"}
+      initial={Editing.match(editing, {
+        Closed: () => emptyGrenadeLineupFields(filter),
+        Add: ({ fields }) => fields,
+        Edit: ({ fields }) => fields,
+      })}
       radars={radars}
       landingSpots={landingSpots}
       onSave={save}
@@ -85,10 +107,10 @@ export function useGrenadeLineupEditor({
   );
 
   return {
-    add: () => setEditing({ mode: "add", fields: emptyGrenadeLineupFields(filter) }),
+    add: () => setEditing(Editing.cases.Add.make({ fields: emptyGrenadeLineupFields(filter) })),
     edit: (grenadeLineupId: string, fields: GrenadeLineupFields) =>
-      setEditing({ mode: "edit", grenadeLineupId, fields }),
-    isOpen: editing !== undefined,
+      setEditing(Editing.cases.Edit.make({ grenadeLineupId, fields })),
+    isOpen,
     dialog,
   };
 }

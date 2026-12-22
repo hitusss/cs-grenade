@@ -2,14 +2,34 @@ import type { Admission, AdmissionState } from "@cs-grenade/contracts";
 
 import { Effect, Schema } from "effect";
 
-import { authClient } from "@/lib/auth-client";
+import { authClient } from "@/features/auth/auth-client";
 
-class AuthActionFailed extends Schema.TaggedError<
-  AuthActionFailed,
+const requestFailure = {
+  operation: Schema.Literals(["signInWithDiscord", "signOut"]),
+  cause: Schema.Defect(),
+};
+
+class AuthRequestFailed extends Schema.TaggedError<
+  AuthRequestFailed,
   { readonly brand: unique symbol }
->()("AuthActionFailed", { cause: Schema.Defect() }) {}
+>()("AuthRequestFailed", requestFailure) {}
 
-const failed = (cause: unknown) => new AuthActionFailed({ cause });
+class AuthRequestRejected extends Schema.TaggedError<
+  AuthRequestRejected,
+  { readonly brand: unique symbol }
+>()("AuthRequestRejected", requestFailure) {}
+
+class MissingDiscordRedirect extends Schema.TaggedError<
+  MissingDiscordRedirect,
+  { readonly brand: unique symbol }
+>()("MissingDiscordRedirect", {}) {}
+
+export const SignInError = Schema.Union([
+  AuthRequestFailed,
+  AuthRequestRejected,
+  MissingDiscordRedirect,
+]);
+export type SignInError = typeof SignInError.Type;
 
 export const signInWithDiscord = Effect.fn("Auth.signInWithDiscord")(function* (
   errorCallbackURL: string,
@@ -28,13 +48,25 @@ export const signInWithDiscord = Effect.fn("Auth.signInWithDiscord")(function* (
               additionalData: { admission } satisfies AdmissionState,
             }),
       }),
-    catch: failed,
+    catch: (cause) => new AuthRequestFailed({ operation: "signInWithDiscord", cause }),
   });
-  if (error) return yield* failed(error);
-  if (!data?.redirect || !data.url) return yield* failed(new Error("Missing Discord redirect"));
+
+  if (error) {
+    return yield* new AuthRequestRejected({ operation: "signInWithDiscord", cause: error });
+  }
+
+  if (!data?.redirect || !data.url) {
+    return yield* new MissingDiscordRedirect();
+  }
 });
 
 export const signOut = Effect.fn("Auth.signOut")(function* () {
-  const { error } = yield* Effect.tryPromise({ try: () => authClient.signOut(), catch: failed });
-  if (error) return yield* failed(error);
+  const { error } = yield* Effect.tryPromise({
+    try: () => authClient.signOut(),
+    catch: (cause) => new AuthRequestFailed({ operation: "signOut", cause }),
+  });
+
+  if (error) {
+    return yield* new AuthRequestRejected({ operation: "signOut", cause: error });
+  }
 });

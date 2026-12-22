@@ -7,9 +7,9 @@ export interface MapMarkerProps {
   readonly point: RadarPoint;
   readonly label: string;
   readonly onSelect?: (() => void) | undefined;
-  readonly popover?: ((close: () => void) => ReactNode) | undefined;
-  readonly pressed?: boolean | undefined;
-  readonly zIndexOffset?: number | undefined;
+  readonly renderChoices?: ((close: () => void) => ReactNode) | undefined;
+  readonly selected?: boolean | undefined;
+  readonly stackingPriority?: number | undefined;
   readonly className?: string | undefined;
   readonly children: ReactNode;
 }

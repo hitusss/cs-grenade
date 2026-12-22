@@ -1,4 +1,4 @@
-import { PermissionState } from "@/components/content-state";
+import { PermissionState } from "@/features/access/permission-state";
 
 export function RestrictedPage({ title, action }: { title: string; action?: string }) {
   return (

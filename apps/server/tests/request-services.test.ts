@@ -1,5 +1,6 @@
-import { it } from "@effect/vitest";
-import { Config, ConfigProvider, Context, Effect, Layer, Tracer } from "effect";
+import { assert, it } from "@effect/vitest";
+import { deepStrictEqual } from "@effect/vitest/utils";
+import { Config, ConfigProvider, Context, Effect, Layer, Schema, Tracer } from "effect";
 import { HttpRouter } from "effect/http";
 import { afterAll, describe, expect, test, vi } from "vite-plus/test";
 
@@ -8,30 +9,34 @@ import { Database } from "@cs-grenade/db";
 
 import { requestConfig } from "@/config";
 import { MediaRecords } from "@/features/media/media-records";
-import { MediaStore } from "@/features/media/media-store";
 import { ServerRoutes } from "@/http/router";
+import { unusedMediaStore } from "./unused-media-store.ts";
 
 const pools = vi.hoisted(() => ({ created: 0, ended: 0 }));
 const query = vi.hoisted(() => vi.fn());
 
 vi.mock("pg", async (importOriginal) => {
   const pg = await importOriginal<typeof import("pg")>();
+
   class Pool extends pg.Pool {
     constructor(config?: import("pg").PoolConfig) {
       super(config);
       pools.created++;
       this.query = query;
     }
+
     override end() {
       pools.ended++;
+
       return super.end();
     }
   }
+
   return { ...pg, default: { ...pg, Pool }, Pool };
 });
 
 const app = HttpRouter.toWebHandler(
-  ServerRoutes.pipe(HttpRouter.provideRequest(Layer.mock(MediaStore, {}))),
+  ServerRoutes.pipe(HttpRouter.provideRequest(unusedMediaStore)),
   { disableLogger: true },
 );
 
@@ -52,8 +57,8 @@ const env = Context.make(ConfigProvider.ConfigProvider, config);
 describe("Request services", () => {
   it.effect("the Axiom token is not available to request services", () =>
     Effect.gen(function* () {
-      const token = Config.String("AXIOM_INGEST_TOKEN").pipe(Config.withDefault("absent"));
-      expect(yield* token).toBe("absent");
+      const token = yield* Config.withDefault(Config.String("AXIOM_INGEST_TOKEN"), "absent");
+      assert.strictEqual(token, "absent");
     }).pipe(Effect.provide(ConfigProvider.layer(config))),
   );
 
@@ -61,7 +66,7 @@ describe("Request services", () => {
     const { created, ended } = pools;
     for (let i = 0; i < 2; i++) {
       const response = await app.handler(
-        new Request("http://server.test/api/sync/query", { method: "POST", body: "[]" }),
+        new globalThis.Request("http://server.test/api/sync/query", { method: "POST", body: "[]" }),
         env,
       );
       expect(response.status).toBe(401);
@@ -72,15 +77,16 @@ describe("Request services", () => {
 
   it.effect("rejects an unknown persisted media kind as a database failure", () =>
     Effect.gen(function* () {
-      const id = MediaId.make(crypto.randomUUID());
+      const id = MediaId.make("00000000-0000-4000-8000-000000000001");
       query.mockResolvedValueOnce({ rows: [[id, "unknown", null, "2026-01-01 00:00:00", null]] });
+
       const records = yield* MediaRecords;
       const failure = yield* Effect.flip(records.find(id));
-      expect(failure._tag).toBe("MediaRecordsError");
-      expect(failure.cause).toMatchObject({ _tag: "SchemaError" });
-      expect(String(failure.cause)).toContain("kind");
+      deepStrictEqual(failure._tag, "MediaRecordsError");
+      assert.isTrue(Schema.isSchemaError(failure.cause));
+      assert.include(globalThis.String(failure.cause), "kind");
     }).pipe(
-      Effect.provide(MediaRecords.layer.pipe(Layer.provide(Database.layer))),
+      Effect.provide(Layer.provide(MediaRecords.layer, Database.layer)),
       Effect.provideContext(env),
     ),
   );
@@ -92,15 +98,18 @@ describe("Request services", () => {
     Effect.gen(function* () {
       query.mockRejectedValueOnce(new Error("private-canary"));
       const span = yield* Effect.makeSpanScoped("server.fetch", { sampled: false });
+
       const response = yield* Effect.tryPromise(() =>
         app.handler(
-          new Request(`http://server.test${path}`),
+          new globalThis.Request(`http://server.test${path}`),
           Context.add(env, Tracer.ParentSpan, span),
         ),
       );
-      expect(response.status).toBe(503);
-      expect(span.attributes.get("error.type")).toBe(tag);
-      expect(yield* Effect.tryPromise(() => response.text())).toBe("");
+      const body = yield* Effect.tryPromise(() => response.text());
+
+      assert.strictEqual(response.status, 503);
+      assert.strictEqual(span.attributes.get("error.type"), tag);
+      assert.strictEqual(body, "");
     }),
   );
 });

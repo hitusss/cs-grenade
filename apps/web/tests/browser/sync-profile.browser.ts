@@ -1,4 +1,5 @@
 import { Zero } from "@rocicorp/zero";
+import { SecureRandom } from "effect/crypto";
 import { expect, test } from "vite-plus/test";
 
 import { MapId, RadarId } from "@cs-grenade/contracts/maps";
@@ -32,18 +33,18 @@ const createMap = (index: number) =>
   mutators.maps.create({
     id: MapId.make(`map-${index}`),
     name: `Map ${index}`,
-    logoMediaId: MediaId.make(crypto.randomUUID()),
+    logoMediaId: MediaId.make(SecureRandom.uuidV4Unsafe()),
     radars: [
       {
         id: RadarId.make(`radar-${index}`),
         name: "Upper",
-        imageMediaId: MediaId.make(crypto.randomUUID()),
+        imageMediaId: MediaId.make(SecureRandom.uuidV4Unsafe()),
       },
     ],
   });
 
 test("Zero materializes Maps with Radars, updates the live view and recovers offline from IndexedDB", async () => {
-  const key = crypto.randomUUID();
+  const key = SecureRandom.uuidV4Unsafe();
   const zero = openClient(key);
   const count = 32;
   const id = MapId.make("map-0");

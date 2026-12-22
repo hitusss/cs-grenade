@@ -1,3 +1,5 @@
+import { Option } from "effect";
+import { SecureRandom } from "effect/crypto";
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -8,7 +10,7 @@ import { MediaId, mediaUrl } from "@cs-grenade/contracts/media";
 import { usePreloadGrenadeLineupMedia } from "@/features/grenade-lineups/use-preload-grenade-lineup-media";
 import { cachedImageSize, loadImageSize, preloadImage } from "@/features/media/preload-media";
 
-const newId = () => MediaId.make(crypto.randomUUID());
+const newId = () => MediaId.make(SecureRandom.uuidV4Unsafe());
 
 function trackImages() {
   const images: HTMLImageElement[] = [];
@@ -40,10 +42,10 @@ test("a visible Radar shares a preload, retries a failure and reuses dimensions"
   expect(images).toHaveLength(1);
   expect(images[0]?.fetchPriority).toBe("low");
   expect(images[0]?.src).toBe(url);
-  expect(cachedImageSize(url)).toBeUndefined();
+  expect(cachedImageSize(url)).toEqual(Option.none());
   images[0]!.dispatchEvent(new Event("error"));
-  expect(await first).toBeUndefined();
-  expect(cachedImageSize(url)).toBeUndefined();
+  expect(await first).toEqual(Option.none());
+  expect(cachedImageSize(url)).toEqual(Option.none());
 
   const retry = loadImageSize(url);
   expect(images).toHaveLength(2);
@@ -53,8 +55,8 @@ test("a visible Radar shares a preload, retries a failure and reuses dimensions"
     naturalHeight: { value: 400 },
   });
   images[1]!.dispatchEvent(new Event("load"));
-  expect(await retry).toEqual({ width: 800, height: 400 });
-  expect(cachedImageSize(url)).toEqual({ width: 800, height: 400 });
+  expect(await retry).toEqual(Option.some({ width: 800, height: 400 }));
+  expect(cachedImageSize(url)).toEqual(Option.some({ width: 800, height: 400 }));
   preloadImage(radar);
   expect(images).toHaveLength(2);
 });

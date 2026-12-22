@@ -1,15 +1,19 @@
 import type { MediaId } from "@cs-grenade/contracts/media";
-import type { RangeRequest } from "./byte-range.ts";
 
-import { Context, Effect, Option, Schema } from "effect";
+import { Array, Context, Effect, Option, Schema } from "effect";
 
+import { RangeRequest } from "@/http/byte-range";
 import { observeOperation } from "@/operation-telemetry";
-import { operations } from "@/telemetry-names";
+import { operations } from "./telemetry-names.ts";
 
 export class MediaStoreError extends Schema.TaggedError<
   MediaStoreError,
   { readonly brand: unique symbol }
 >()("MediaStoreError", { operation: Schema.String, cause: Schema.Defect() }) {}
+
+export const mediaStoreErrors = {
+  [MediaStoreError.identifier]: "storage",
+} as const;
 
 const storeError = (operation: string) => (cause: unknown) =>
   new MediaStoreError({ operation, cause });
@@ -43,8 +47,7 @@ export interface StoredMedia extends StoredMediaInfo {
 export interface MediaStoreService {
   readonly put: (
     key: string,
-    bytes: Uint8Array,
-    contentType: string,
+    upload: { readonly bytes: Uint8Array; readonly contentType: string },
   ) => Effect.Effect<void, MediaStoreError>;
   readonly head: (key: string) => Effect.Effect<Option.Option<StoredMediaInfo>, MediaStoreError>;
   readonly get: (
@@ -79,7 +82,7 @@ export interface MediaBucket {
       range?: { offset: number; length?: number } | { suffix: number };
     },
   ): Promise<(MediaBucketObject & { readonly body: ReadableStream<Uint8Array> }) | null>;
-  delete(keys: Array<string>): Promise<void>;
+  delete(keys: string[]): Promise<void>;
 }
 
 export const mediaKey = (id: MediaId) => `media/${id}`;
@@ -97,34 +100,30 @@ const r2UnsatisfiableRangeCode = "(10039)";
 const isUnsatisfiableRange = (cause: unknown) =>
   cause instanceof Error && cause.message.endsWith(r2UnsatisfiableRangeCode);
 
-const bucketRangeOf = (range: RangeRequest) => {
-  switch (range._tag) {
-    case "Whole":
-      return undefined;
-    case "From":
-      return range.length === undefined
-        ? { offset: range.offset }
-        : { offset: range.offset, length: range.length };
-    case "Last":
-      return { suffix: range.suffix };
-  }
-};
+const bucketRangeOf = (range: RangeRequest) =>
+  RangeRequest.$match(range, {
+    Whole: () => undefined,
+    From: ({ offset, length }) => (length === undefined ? { offset } : { offset, length }),
+    Last: ({ suffix }) => ({ suffix }),
+  });
 
 export const mediaStoreFromBucket = (bucket: MediaBucket) =>
   MediaStore.of({
-    put: Effect.fn(operations.put)(function* (key, bytes, contentType) {
+    put: Effect.fn(operations.put)(function* (key, { bytes, contentType }) {
       yield* Effect.tryPromise({
         try: () => bucket.put(key, bytes, { httpMetadata: { contentType } }),
         catch: storeError(operations.put),
       });
-    }, observeOperation(operations.put)),
+    }, observeOperation.put),
     head: Effect.fn(operations.head)(function* (key) {
       const object = yield* Effect.tryPromise({
         try: () => bucket.head(key),
         catch: storeError(operations.head),
       });
-      return Option.map(Option.fromNullishOr(object), infoOf);
-    }, observeOperation(operations.head)),
+      const storedObject = Option.fromNullishOr(object);
+
+      return Option.map(storedObject, infoOf);
+    }, observeOperation.head),
     get: Effect.fn(operations.get)(function* (key, range) {
       const bucketRange = bucketRangeOf(range);
       const object = yield* Effect.tryPromise({
@@ -134,17 +133,19 @@ export const mediaStoreFromBucket = (bucket: MediaBucket) =>
             ? new RangeNotSatisfiable()
             : storeError(operations.get)(cause),
       });
-      return Option.map(Option.fromNullishOr(object), (found) => ({
+      const storedObject = Option.fromNullishOr(object);
+
+      return Option.map(storedObject, (found) => ({
         ...infoOf(found),
         body: found.body,
       }));
-    }, observeOperation(operations.get)),
+    }, observeOperation.get),
     delete: Effect.fn(operations.delete)(function* (keys) {
-      for (let start = 0; start < keys.length; start += r2MaxDeleteKeys) {
+      for (const batch of Array.chunksOf(keys, r2MaxDeleteKeys)) {
         yield* Effect.tryPromise({
-          try: () => bucket.delete(keys.slice(start, start + r2MaxDeleteKeys)),
+          try: () => bucket.delete(batch),
           catch: storeError(operations.delete),
         });
       }
-    }, observeOperation(operations.delete)),
+    }, observeOperation.delete),
   });

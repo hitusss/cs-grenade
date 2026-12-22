@@ -1,25 +1,12 @@
-import type { Grenade, MouseButton, Movement, Side } from "@cs-grenade/contracts/grenade-lineups";
+import type { MouseButton, Movement } from "@cs-grenade/contracts/grenade-lineups";
 
-export const grenadeLabels: Record<Grenade, string> = {
-  smoke: "Smoke",
-  flash: "Flash",
-  molotov: "Molotov",
-  he: "HE",
-};
-
-export const sideLabels: Record<Side, string> = {
-  any: "Any",
-  ct: "CT",
-  t: "T",
-};
-
-export const mouseButtonLabels: Record<MouseButton, string> = {
+export const mouseButtonLabels: globalThis.Record<MouseButton, string> = {
   left: "Left",
   right: "Right",
   both: "Left + Right",
 };
 
-export const movementLabels: Record<Movement, string> = {
+export const movementLabels: globalThis.Record<Movement, string> = {
   standing: "Standing",
   crouching: "Crouching",
   walking: "Walking",
@@ -35,5 +22,8 @@ export const movementOf = (grenadeLineup: {
     ? grenadeLineup.otherMovement
     : movementLabels[grenadeLineup.movement];
 
+export const grenadeLineupCount = (count: number) =>
+  count === 1 ? "1 Grenade Lineup" : `${count} Grenade Lineups`;
+
 export const formatAirTime = (seconds: number): string =>
-  `${Number(seconds.toFixed(1)).toLocaleString("en")} s`;
+  `${globalThis.Number(seconds.toFixed(1)).toLocaleString("en")} s`;

@@ -1,30 +1,24 @@
-import { Clock, Effect, Schema } from "effect";
+import { Array, Option, Clock, Effect, Schema } from "effect";
 
 import {
+  Permission,
   everyoneRoleId,
   everyoneRoleRank,
-  Permission,
+  RoleColor,
   RoleId,
   RoleIdsHighestFirst,
+  RoleName,
   ranksOf,
 } from "@cs-grenade/contracts/access";
 
-import {
-  can,
-  canChangePermissions,
-  canDeleteRole,
-  canEditRole,
-  reorderRoles,
-  Reorder,
-} from "../access/access.ts";
-import { GrantedRole, roleGrant, StoredRole } from "../access/load.ts";
+import { can, canChangePermissions, canDeleteRole, canEditRole } from "../access/access.ts";
+import { GrantedRole, roleGrant, StoredRole } from "../access/stored-role.ts";
+import { operation, query } from "../database.ts";
 import { defineWorkflow } from "../define.ts";
-import { operation, query, reject } from "../errors.ts";
 import { rejectExistingId } from "../reject-existing-id.ts";
+import { Rejection } from "../rejection.ts";
 import { zql } from "../schema.ts";
-
-export const RoleName = Schema.String.check(Schema.isTrimmed(), Schema.isBetweenLength(1, 100));
-export const RoleColor = Schema.NullOr(Schema.String.check(Schema.isPattern(/^#[0-9a-f]{6}$/)));
+import { reorderRoles, Reorder } from "./reorder-roles.ts";
 
 const CreateRole = Schema.Struct({ id: RoleId, name: RoleName });
 
@@ -42,127 +36,155 @@ const ReorderRoles = Schema.Struct({ order: RoleIdsHighestFirst });
 const rolesAboveEveryone = zql.role.where("id", "!=", everyoneRoleId);
 
 export const roleMutators = {
-  create: defineWorkflow("Roles.create", CreateRole, function* ({ tx, ctx, args }) {
-    if (ctx.location === "server" && !can(ctx.access, "role.create")) {
-      return yield* reject("You can't create Roles.");
-    }
-    yield* rejectExistingId(
-      tx,
-      zql.role.where("id", args.id).one(),
-      "A Role with this id already exists.",
-    );
-    const now = yield* Clock.currentTimeMillis;
-    const roles = yield* query("Roles.aboveEveryone", Schema.Array(StoredRole), () =>
-      tx.run(rolesAboveEveryone),
-    );
-    for (const role of roles) {
-      yield* operation("Roles.raiseRank", () =>
-        tx.mutate.role.update({ id: role.id, rank: role.rank + 1, updatedAt: now }),
-      );
-    }
-    yield* operation("Roles.insert", () =>
-      tx.mutate.role.insert({
-        id: args.id,
-        name: args.name,
-        color: null,
-        rank: everyoneRoleRank + 1,
-      }),
-    );
-  }),
-
-  update: defineWorkflow("Roles.update", UpdateRole, function* ({ tx, ctx, args }) {
-    if (ctx.location === "server" && !can(ctx.access, "role.update")) {
-      return yield* reject("You can't edit Roles.");
-    }
-    const role = yield* query("Roles.grants", Schema.UndefinedOr(GrantedRole), () =>
-      tx.run(zql.role.where("id", args.id).related("rolePermissions").one()),
-    );
-    if (role === undefined) return yield* reject("That Role no longer exists.");
-    const before = roleGrant(role).permissions;
-    if (ctx.location === "server") {
-      if (!canEditRole(ctx.access, role)) {
-        return yield* reject("You can only edit Roles below your highest Role.");
+  create: defineWorkflow("Roles.create", {
+    schema: CreateRole,
+    body: function* ({ tx, ctx, args }) {
+      if (ctx.location === "server" && !can(ctx.access, "role.create")) {
+        return yield* Effect.fail(Rejection.cases.CannotCreateRole.make({ roleId: args.id }));
       }
-      if (
-        args.permissions !== undefined &&
-        !canChangePermissions(ctx.access, before, args.permissions)
-      ) {
-        return yield* reject("You can only change Permissions you have yourself.");
-      }
-    }
-    if (role.id === everyoneRoleId && (args.name !== undefined || args.color !== undefined)) {
-      return yield* reject("@everyone can't be renamed or recolored.");
-    }
-    if (args.name !== undefined || args.color !== undefined) {
-      const updatedAt = yield* Clock.currentTimeMillis;
-      yield* operation("Roles.updateDetails", () =>
-        tx.mutate.role.update({
-          id: role.id,
-          updatedAt,
-          ...(args.name === undefined ? {} : { name: args.name }),
-          ...(args.color === undefined ? {} : { color: args.color }),
-        }),
-      );
-    }
-    if (args.permissions !== undefined) {
-      const after = new Set(args.permissions);
-      for (const { permission } of role.rolePermissions) {
-        if (!after.has(permission)) {
-          yield* operation("Roles.deletePermission", () =>
-            tx.mutate.rolePermission.delete({ roleId: role.id, permission }),
-          );
-        }
-      }
-      for (const permission of after) {
-        if (!before.includes(permission)) {
-          yield* operation("Roles.insertPermission", () =>
-            tx.mutate.rolePermission.insert({ roleId: role.id, permission }),
-          );
-        }
-      }
-    }
-  }),
-
-  delete: defineWorkflow("Roles.delete", DeleteRole, function* ({ tx, ctx, args }) {
-    if (ctx.location === "server" && !can(ctx.access, "role.delete")) {
-      return yield* reject("You can't delete Roles.");
-    }
-    if (args.id === everyoneRoleId) return yield* reject("@everyone can't be deleted.");
-    const role = yield* query("Roles.lookup", Schema.UndefinedOr(StoredRole), () =>
-      tx.run(zql.role.where("id", args.id).one()),
-    );
-    if (role === undefined) return;
-    if (ctx.location === "server" && !canDeleteRole(ctx.access, role)) {
-      return yield* reject("You can only delete Roles below your highest Role.");
-    }
-    yield* operation("Roles.deleteRow", () => tx.mutate.role.delete({ id: role.id }));
-  }),
-
-  reorder: defineWorkflow("Roles.reorder", ReorderRoles, function* ({ tx, ctx, args }) {
-    if (ctx.location === "server" && !can(ctx.access, "role.update")) {
-      return yield* reject("You can't edit Roles.");
-    }
-    const current = yield* query("Roles.aboveEveryone", Schema.Array(StoredRole), () =>
-      tx.run(rolesAboveEveryone),
-    );
-    const reorder: Reorder =
-      ctx.location === "server"
-        ? reorderRoles(ctx.access, current, args.order)
-        : Reorder.Reordered({ ranks: ranksOf(args.order) });
-    const ordered = yield* Reorder.$match(reorder, {
-      Reordered: ({ ranks }) => Effect.succeed(ranks),
-      NotAllowed: () => reject("You can't edit Roles."),
-      OutOfDate: () => reject("The Roles changed meanwhile. Try again."),
-      MovesHigherRole: () => reject("You can only move Roles below your highest Role."),
-    });
-    const ranks = new Map<RoleId, number>(current.map((role) => [role.id, role.rank]));
-    const now = yield* Clock.currentTimeMillis;
-    for (const role of ordered) {
-      if (ranks.has(role.id) && ranks.get(role.id) !== role.rank) {
-        yield* operation("Roles.updateRank", () =>
-          tx.mutate.role.update({ ...role, updatedAt: now }),
+      yield* rejectExistingId(tx, {
+        lookup: zql.role.where("id", args.id).one(),
+        onConflict: Rejection.cases.DuplicateRole.make({ roleId: args.id }),
+      });
+      const now = yield* Clock.currentTimeMillis;
+      const roles = yield* query("Roles.aboveEveryone", {
+        schema: Schema.Array(StoredRole),
+        run: () => tx.run(rolesAboveEveryone),
+      });
+      for (const role of roles) {
+        yield* operation("Roles.raiseRank", () =>
+          tx.mutate.role.update({ id: role.id, rank: role.rank + 1, updatedAt: now }),
         );
       }
-    }
+      yield* operation("Roles.insert", () =>
+        tx.mutate.role.insert({
+          id: args.id,
+          name: args.name,
+          color: null,
+          rank: everyoneRoleRank + 1,
+        }),
+      );
+    },
+  }),
+
+  update: defineWorkflow("Roles.update", {
+    schema: UpdateRole,
+    body: function* ({ tx, ctx, args }) {
+      if (ctx.location === "server" && !can(ctx.access, "role.update")) {
+        return yield* Effect.fail(Rejection.cases.CannotEditRole.make({ roleId: args.id }));
+      }
+      const storedRole = yield* query("Roles.grants", {
+        schema: Schema.OptionFromUndefinedOr(GrantedRole),
+        run: () => tx.run(zql.role.where("id", args.id).related("rolePermissions").one()),
+      });
+      if (Option.isNone(storedRole)) {
+        return yield* Effect.fail(Rejection.cases.MissingRole.make({ roleId: args.id }));
+      }
+      const role = storedRole.value;
+      const before = roleGrant(role).permissions;
+      if (ctx.location === "server") {
+        if (!canEditRole(ctx.access, role)) {
+          return yield* Effect.fail(Rejection.cases.RoleTooHighToEdit.make({ roleId: args.id }));
+        }
+        if (
+          args.permissions !== undefined &&
+          !canChangePermissions(ctx.access, { before, after: args.permissions })
+        ) {
+          return yield* Effect.fail(
+            Rejection.cases.CannotChangePermissions.make({ roleId: args.id }),
+          );
+        }
+      }
+      if (role.id === everyoneRoleId && (args.name !== undefined || args.color !== undefined)) {
+        return yield* Effect.fail(Rejection.cases.CannotRenameEveryone.make({}));
+      }
+      if (args.name !== undefined || args.color !== undefined) {
+        const nextUpdatedAt = yield* Clock.currentTimeMillis;
+        yield* operation("Roles.updateDetails", () =>
+          tx.mutate.role.update({
+            id: role.id,
+            updatedAt: nextUpdatedAt,
+            ...(args.name === undefined ? {} : { name: args.name }),
+            ...(args.color === undefined ? {} : { color: args.color }),
+          }),
+        );
+      }
+      if (args.permissions !== undefined) {
+        const after = new globalThis.Set(args.permissions);
+        for (const { permission } of role.rolePermissions) {
+          if (!after.has(permission)) {
+            yield* operation("Roles.deletePermission", () =>
+              tx.mutate.rolePermission.delete({ roleId: role.id, permission }),
+            );
+          }
+        }
+        for (const permission of after) {
+          if (!Array.contains(before, permission)) {
+            yield* operation("Roles.insertPermission", () =>
+              tx.mutate.rolePermission.insert({ roleId: role.id, permission }),
+            );
+          }
+        }
+      }
+    },
+  }),
+
+  delete: defineWorkflow("Roles.delete", {
+    schema: DeleteRole,
+    body: function* ({ tx, ctx, args }) {
+      if (ctx.location === "server" && !can(ctx.access, "role.delete")) {
+        return yield* Effect.fail(Rejection.cases.CannotDeleteRole.make({ roleId: args.id }));
+      }
+      if (args.id === everyoneRoleId) {
+        return yield* Effect.fail(Rejection.cases.CannotDeleteEveryone.make({}));
+      }
+      const storedRole = yield* query("Roles.lookup", {
+        schema: Schema.OptionFromUndefinedOr(StoredRole),
+        run: () => tx.run(zql.role.where("id", args.id).one()),
+      });
+      if (Option.isNone(storedRole)) {
+        return;
+      }
+      const role = storedRole.value;
+      if (ctx.location === "server" && !canDeleteRole(ctx.access, role)) {
+        return yield* Effect.fail(Rejection.cases.RoleTooHighToDelete.make({ roleId: args.id }));
+      }
+      yield* operation("Roles.deleteRow", () => tx.mutate.role.delete({ id: role.id }));
+    },
+  }),
+
+  reorder: defineWorkflow("Roles.reorder", {
+    schema: ReorderRoles,
+    body: function* ({ tx, ctx, args }) {
+      if (ctx.location === "server" && !can(ctx.access, "role.update")) {
+        return yield* Effect.fail(Rejection.cases.CannotReorderRoles.make({}));
+      }
+      const current = yield* query("Roles.aboveEveryone", {
+        schema: Schema.Array(StoredRole),
+        run: () => tx.run(rolesAboveEveryone),
+      });
+      const reorder: Reorder =
+        ctx.location === "server"
+          ? reorderRoles(ctx.access, { current, order: args.order })
+          : Reorder.Reordered({ ranks: ranksOf(args.order) });
+      const ordered = yield* Reorder.$match(reorder, {
+        Reordered: ({ ranks }) => Effect.succeed(ranks),
+        NotAllowed: () => Effect.fail(Rejection.cases.CannotReorderRoles.make({})),
+        OutOfDate: () => Effect.fail(Rejection.cases.StaleRoles.make({})),
+        MovesHigherRole: () => Effect.fail(Rejection.cases.RoleTooHighToMove.make({})),
+      });
+      const ranks = new globalThis.Map<RoleId, number>(
+        Array.map(current, (role) => [role.id, role.rank]),
+      );
+      const now = yield* Clock.currentTimeMillis;
+      for (const role of ordered) {
+        const previousRank = Option.fromUndefinedOr(ranks.get(role.id));
+        if (Option.isSome(previousRank) && previousRank.value !== role.rank) {
+          yield* operation("Roles.updateRank", () =>
+            tx.mutate.role.update({ ...role, updatedAt: now }),
+          );
+        }
+      }
+    },
   }),
 };

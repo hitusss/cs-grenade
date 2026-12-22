@@ -1,6 +1,7 @@
 import { Config, ConfigProvider, Schema, Struct } from "effect";
 
 const Dataset = Schema.Struct({ name: Schema.NonEmptyString, url: Schema.URLFromString });
+
 const Axiom = Schema.Struct({
   stage: Schema.NonEmptyString,
   traceRatio: Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 1 })),
@@ -16,7 +17,9 @@ const Settings = Schema.Struct({
   AXIOM_INGEST_TOKEN: Schema.optionalKey(Schema.RedactedFromValue(Schema.String)),
 });
 export interface TelemetryBindings extends Schema.Codec.Encoded<typeof Settings> {}
+
 const settings = Config.schema(Settings);
 const keys = Struct.keys(Settings.fields);
-export const telemetryConfig = (env: TelemetryBindings) =>
-  settings.parse(ConfigProvider.fromUnknown(Struct.pick(env, keys)));
+
+export const telemetryConfig = (bindings: TelemetryBindings) =>
+  settings.parse(ConfigProvider.fromUnknown(Struct.pick(bindings, keys)));

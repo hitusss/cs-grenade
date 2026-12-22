@@ -1,9 +1,9 @@
-import { Schema } from "effect";
+import { Option, Schema } from "effect";
 import { expect, test } from "vite-plus/test";
 
 import { BrowserBatch } from "@cs-grenade/contracts/observability";
 
-import { mediaTiming } from "@/features/observability/media";
+import { mediaTiming } from "@/features/media/load-telemetry";
 
 const origin = "https://web.test";
 const resource = {
@@ -22,12 +22,15 @@ test("media timings distinguish cache reuse, transfers and errors without report
     [{ transferSize: 100, responseStatus: 403 }, "error"],
     [{ decodedBodySize: 0, responseStatus: 0 }, "unknown"],
   ] as const) {
-    const event = mediaTiming({ ...resource, ...changes }, origin);
+    const event = Option.getOrThrow(mediaTiming({ ...resource, ...changes }, origin));
+
     expect(event).toEqual({ type: "media", initiator: "img", delivery, durationMs: 42 });
+
     const batch = [event, { type: "sync", phase: "initial", durationMs: 108 }];
     expect(Schema.decodeSync(BrowserBatch)(JSON.stringify(batch))).toEqual(batch);
   }
-  expect(mediaTiming(resource, "https://other.test")).toBeUndefined();
-  expect(mediaTiming({ ...resource, name: `${origin}/api/auth` }, origin)).toBeUndefined();
-  expect(mediaTiming({ ...resource, duration: 3_600_001 }, origin)).toBeUndefined();
+
+  expect(mediaTiming(resource, "https://other.test")).toEqual(Option.none());
+  expect(mediaTiming({ ...resource, name: `${origin}/api/auth` }, origin)).toEqual(Option.none());
+  expect(mediaTiming({ ...resource, duration: 3_600_001 }, origin)).toEqual(Option.none());
 });

@@ -1,3 +1,4 @@
+import { Array, Option } from "effect";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -21,14 +22,14 @@ vi.mock("@rocicorp/zero/react", () => ({
       airTime: null,
       description: null,
       videoMediaId: null,
-      images: [1, 2, 3].map((n) => ({ mediaId: `00000000-0000-4000-8000-00000000000${n}` })),
+      images: Array.map([1, 2, 3], (n) => ({ mediaId: `00000000-0000-4000-8000-00000000000${n}` })),
     },
     { type: "complete" },
   ],
   useZero: () => ({ mutate: vi.fn() }),
 }));
 vi.mock("@/features/access/access-provider", () => ({
-  useAccess: () => resolveAccess({ userID: "viewer", ownerID: "owner", roles: [] }),
+  useAccess: () => resolveAccess({ userID: "viewer", ownerID: Option.some("owner"), roles: [] }),
 }));
 
 const container = document.body.appendChild(document.createElement("div"));

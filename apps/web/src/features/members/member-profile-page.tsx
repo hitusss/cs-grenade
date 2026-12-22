@@ -1,4 +1,5 @@
 import { useQuery } from "@rocicorp/zero/react";
+import { Array, Option } from "effect";
 import { CrownIcon, UserIcon } from "lucide-react";
 
 import { can, queries } from "@cs-grenade/sync";
@@ -7,15 +8,16 @@ import { ContentState, LoadingState } from "@/components/content-state";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAccess, useOwnerID } from "@/features/access/access-provider";
+import { GrenadeLineupsTable } from "@/features/grenade-lineups/grenade-lineups-table";
+import { assignedRoles } from "@/features/roles/assigned-roles";
 import { RoleBadge } from "@/features/roles/role-badge";
 import { TacticsTable } from "@/features/tactics/tactics-table";
 import { formatDate } from "@/lib/format-time";
 import { MemberAvatar } from "./member-avatar";
-import { MemberGrenadeLineups } from "./member-grenade-lineups";
 
 export function MemberProfilePage({ memberId }: { memberId: string }) {
   const access = useAccess();
-  const ownerID = useOwnerID();
+  const ownerId = useOwnerID();
   const [member, details] = useQuery(queries.members.byId({ id: memberId }));
 
   if (member === undefined) {
@@ -24,26 +26,27 @@ export function MemberProfilePage({ memberId }: { memberId: string }) {
         icon={UserIcon}
         heading="h1"
         title="Member not found"
-        hint="They may have been removed, or you don’t have permission to view Members."
+        hint="They may have been removed, or you don’t have permission to view Members. Check the Member link with the Owner."
       />
     ) : (
       <LoadingState label="Loading Member Profile…" />
     );
   }
 
-  const roles = member.memberRoles
-    .flatMap(({ role }) => role ?? [])
-    .sort((a, b) => b.rank - a.rank);
+  const roles = assignedRoles(member.memberRoles);
   const isSelf = member.id === access.userID;
+  const emptyTacticsHint = isSelf
+    ? "Tactics you add show up here."
+    : `Tactics ${member.name} adds show up here.`;
   const grenadeLineups = can(access, "grenadeLineup.read") && (
-    <MemberGrenadeLineups
+    <GrenadeLineupsTable
       key={member.id}
-      memberId={member.id}
-      emptyHint={
-        isSelf
+      profile={{
+        memberId: member.id,
+        emptyHint: isSelf
           ? "Grenade Lineups you add to a Map show up here."
-          : `Grenade Lineups ${member.name} adds to a Map show up here.`
-      }
+          : `Grenade Lineups ${member.name} adds to a Map show up here.`,
+      }}
     />
   );
 
@@ -54,7 +57,7 @@ export function MemberProfilePage({ memberId }: { memberId: string }) {
         <div className="flex min-w-0 flex-col gap-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="truncate text-2xl font-bold">{member.name}</h1>
-            {member.id === ownerID && (
+            {Option.contains(ownerId, member.id) && (
               <Badge variant="secondary">
                 <CrownIcon /> Owner
               </Badge>
@@ -64,9 +67,9 @@ export function MemberProfilePage({ memberId }: { memberId: string }) {
           {member.createdAt !== null && (
             <p className="text-sm text-muted-foreground">Joined {formatDate(member.createdAt)}</p>
           )}
-          {roles.length > 0 && (
+          {Array.isReadonlyArrayNonEmpty(roles) && (
             <div className="flex flex-wrap items-center gap-1.5">
-              {roles.map((role) => (
+              {Array.map(roles, (role) => (
                 <RoleBadge key={role.id} role={role} />
               ))}
             </div>
@@ -86,9 +89,7 @@ export function MemberProfilePage({ memberId }: { memberId: string }) {
             <TacticsTable
               profile={{
                 memberId: member.id,
-                emptyHint: isSelf
-                  ? "Tactics you add show up here."
-                  : `Tactics ${member.name} adds show up here.`,
+                emptyHint: emptyTacticsHint,
               }}
             />
           </TabsContent>

@@ -22,23 +22,28 @@ afterEach(() => {
 
 test("long Radar names leave room for both floor and zoom controls", async () => {
   root.render(<MapView radars={radars} />);
+
   const below = page.getByRole("button", { name: "Show the Radar below" });
   await expect.element(below).toBeEnabled();
+
   const zoom = page.getByRole("button", { name: "Zoom in" });
   expect(below.element().getBoundingClientRect().right).toBeLessThan(
     zoom.element().getBoundingClientRect().left,
   );
+
   await below.click();
   await expect.element(below).toBeDisabled();
 });
 
 test("a large group of Grenade Lineups is scrollable within the viewport", async () => {
   await page.viewport(320, 568);
-  const grenadeLineups = Array.from({ length: 60 }, (_, i) => ({
-    id: String(i),
+
+  const grenadeLineups = globalThis.Array.from({ length: 60 }, (_, i) => ({
+    id: globalThis.String(i),
     name: `Choice ${i}`,
     grenade: "smoke" as const,
   }));
+
   root.render(
     <MapView
       radars={radars}
@@ -52,11 +57,13 @@ test("a large group of Grenade Lineups is scrollable within the viewport", async
     />,
   );
   await page.getByRole("button", { name: "Choices" }).click();
+
   const popup = page.getByRole("dialog");
   await expect.element(popup).toBeVisible();
   expect(popup.element().getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
   expect(popup.element().getBoundingClientRect().left).toBeGreaterThanOrEqual(0);
   expect(popup.element().clientHeight).toBeLessThan(window.innerHeight);
+
   await page.getByRole("button", { name: "Choice 59" }).click();
   await expect.element(popup).not.toBeInTheDocument();
 });

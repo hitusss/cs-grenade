@@ -24,7 +24,7 @@ function getThemeScript(storageKey: string, defaultTheme: Theme) {
   const fallback = JSON.stringify(defaultTheme);
   const known = JSON.stringify(themes);
 
-  return `(function(){try{var t=localStorage.getItem(${key});if(${known}.indexOf(t)<0){t=${fallback}}var d=matchMedia('(prefers-color-scheme: dark)').matches;var r=t==='system'?(d?'dark':'light'):t;var e=document.documentElement;e.classList.add(r);e.style.colorScheme=r}catch(e){}})();`;
+  return `(function(){try{var t=localStorage.getItem(${key});if(${known}.indexOf(t)<0){t=${fallback}}var d=matchMedia('(prefers-color-scheme: dark)').matches;var r=t;if(t==='system'){r=d?'dark':'light'}var e=document.documentElement;e.classList.add(r);e.style.colorScheme=r}catch(e){}})();`;
 }
 
 const ThemeProviderContext = createContext<ThemeProviderState | undefined>(undefined);
@@ -33,12 +33,10 @@ function applyTheme(theme: Theme) {
   const root = document.documentElement;
   root.classList.remove("light", "dark");
 
-  const resolved =
-    theme === "system"
-      ? window.matchMedia("(prefers-color-scheme: dark)").matches
-        ? "dark"
-        : "light"
-      : theme;
+  let resolved = theme;
+  if (theme === "system") {
+    resolved = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
 
   root.classList.add(resolved);
   root.style.colorScheme = resolved;
@@ -59,16 +57,22 @@ export function ThemeProvider({
   }, [defaultTheme, storageKey]);
 
   useEffect(() => {
-    if (!mounted) return;
+    if (!mounted) {
+      return;
+    }
+
     applyTheme(theme);
   }, [theme, mounted]);
 
   useEffect(() => {
-    if (!mounted || theme !== "system") return;
+    if (!mounted || theme !== "system") {
+      return;
+    }
 
     const media = window.matchMedia("(prefers-color-scheme: dark)");
     const onChange = () => applyTheme("system");
     media.addEventListener("change", onChange);
+
     return () => media.removeEventListener("change", onChange);
   }, [theme, mounted]);
 
@@ -87,6 +91,9 @@ export function ThemeProvider({
 
 export function useTheme() {
   const context = useContext(ThemeProviderContext);
-  if (context === undefined) throw new Error("useTheme must be used within a ThemeProvider");
+  if (context === undefined) {
+    throw new Error("useTheme found no theme context. Wrap the component in a ThemeProvider.");
+  }
+
   return context;
 }

@@ -3,7 +3,7 @@ import type { MediaKind } from "@cs-grenade/contracts/media";
 import { Effect } from "effect";
 
 import { ApiClient } from "@/lib/api";
-import { formatBytes } from "./format-bytes";
+import { MediaChoice } from "./media-choice";
 
 export const uploadMedia = Effect.fn("Media.upload")(function* (
   kind: MediaKind,
@@ -11,22 +11,14 @@ export const uploadMedia = Effect.fn("Media.upload")(function* (
 ) {
   const api = yield* ApiClient;
   const { id } = yield* api.media.upload({ query: { kind }, payload: bytes });
+
   return id;
 });
 
-export type UploadError = Effect.Error<ReturnType<typeof uploadMedia>>;
+export const mediaIdOf = (choice: MediaChoice, kind: MediaKind) =>
+  MediaChoice.match(choice, {
+    Stored: ({ mediaId }) => Effect.succeed(mediaId),
+    Picked: ({ bytes }) => uploadMedia(kind, bytes),
+  });
 
-export const uploadErrorMessage = (error: UploadError): string => {
-  switch (error._tag) {
-    case "SignInRequired":
-      return "Your session ended. Sign in again to upload files.";
-    case "UploadNotAllowed":
-      return "You're no longer allowed to upload these files.";
-    case "MediaTooLarge":
-      return `A file is larger than ${formatBytes(error.maxBytes)}.`;
-    case "UnsupportedMediaType":
-      return "A file wasn't converted before uploading. Pick it again.";
-    default:
-      return "Could not upload the files. Try again.";
-  }
-};
+export type UploadError = Effect.Error<ReturnType<typeof uploadMedia>>;

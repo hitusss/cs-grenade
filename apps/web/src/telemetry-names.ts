@@ -26,6 +26,9 @@ export const browser = {
     connectionState: "zero.connection.state",
   },
   messages: {
-    exception: "Browser exception",
+    error: "Browser exception: a script or resource failed. Check the browser console.",
+    rejection:
+      "Browser exception: a promise was rejected without a handler. Check the browser console.",
+    react: "Browser exception: React caught a route rendering error. Check the browser console.",
   },
 } as const;

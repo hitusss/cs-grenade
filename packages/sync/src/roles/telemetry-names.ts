@@ -1,0 +1,16 @@
+export const rolesOperations = [
+  "Roles.aboveEveryone",
+  "Roles.create",
+  "Roles.delete",
+  "Roles.deletePermission",
+  "Roles.deleteRow",
+  "Roles.grants",
+  "Roles.insert",
+  "Roles.insertPermission",
+  "Roles.lookup",
+  "Roles.raiseRank",
+  "Roles.reorder",
+  "Roles.update",
+  "Roles.updateDetails",
+  "Roles.updateRank",
+] as const;

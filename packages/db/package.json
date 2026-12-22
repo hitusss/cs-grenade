@@ -11,7 +11,8 @@
     "./schema/grenade-lineups": "./src/schema/grenade-lineups.ts",
     "./schema/access": "./src/schema/access.ts",
     "./schema/maps": "./src/schema/maps.ts",
-    "./schema/media": "./src/schema/media.ts"
+    "./schema/media": "./src/schema/media.ts",
+    "./pglite-template": "./src/pglite-template.ts"
   },
   "scripts": {
     "generate": "drizzle-kit generate",
@@ -26,6 +27,7 @@
     "pg": "catalog:"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "catalog:",
     "@types/node": "catalog:",
     "@types/pg": "catalog:",
     "drizzle-kit": "catalog:",

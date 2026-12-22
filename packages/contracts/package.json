@@ -7,13 +7,18 @@
     "./access": "./src/access.ts",
     "./api": "./src/api.ts",
     "./auth": "./src/auth.ts",
+    "./auth-messages": "./src/auth-messages.ts",
     "./drawing": "./src/drawing.ts",
     "./tactics": "./src/tactics.ts",
     "./grenade-lineups": "./src/grenade-lineups.ts",
+    "./grenades": "./src/grenades.ts",
     "./invites": "./src/invites.ts",
+    "./invites-messages": "./src/invites-messages.ts",
     "./maps": "./src/maps.ts",
     "./media": "./src/media.ts",
+    "./media-messages": "./src/media-messages.ts",
     "./ownership": "./src/ownership.ts",
+    "./sides": "./src/sides.ts",
     "./observability": "./src/observability.ts"
   },
   "scripts": {
@@ -21,6 +26,7 @@
     "test": "vp test --passWithNoTests"
   },
   "dependencies": {
+    "@cs-grenade/utils": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {

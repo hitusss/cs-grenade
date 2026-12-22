@@ -1,32 +1,27 @@
-import { Deferred, Effect } from "effect";
+import { assert, it } from "@effect/vitest";
+import { Array, Deferred, Effect, Option, Schema } from "effect";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import { MediaId } from "@cs-grenade/contracts/media";
+import { Rejection } from "@cs-grenade/sync";
 
-import { emptyMapFields, saveMap, type MapFields, type SavedMap } from "@/features/maps/map-form";
+import { emptyMapFields, type MapFields } from "@/features/maps/map-form";
 import { MapFormDialog } from "@/features/maps/map-form-dialog";
-import { picked } from "@/features/media/media-choice";
-import { uploadMedia } from "@/features/media/upload-media";
+import { saveMap, type SavedMap } from "@/features/maps/save-map";
+import { MediaChoice, picked } from "@/features/media/media-choice";
 import { MutationServerError, type Mutation } from "@/features/sync/mutation";
-import { runtime } from "@/lib/api";
+import { upload, uploadLayer, uploaded } from "./upload";
 
 import "@/styles.css";
 
-const conversions: Array<(bytes: Uint8Array) => void> = [];
+const conversions: ((bytes: Uint8Array) => void)[] = [];
 
 vi.mock("@/features/media/convert-to-webp", async (original) => ({
   ...(await original<typeof import("@/features/media/convert-to-webp")>()),
   convertToWebp: () =>
     Effect.promise(() => new Promise<Uint8Array>((resolve) => conversions.push(resolve))),
-}));
-
-vi.mock("@/features/media/upload-media", async (original) => ({
-  ...(await original<typeof import("@/features/media/upload-media")>()),
-  uploadMedia: vi.fn((_kind: string, bytes: Uint8Array) =>
-    Effect.succeed(`00000000-0000-4000-8000-${String(bytes.byteLength).padStart(12, "0")}`),
-  ),
 }));
 
 const container = document.body.appendChild(document.createElement("div"));
@@ -39,10 +34,10 @@ beforeEach(() => {
   conversions.length = 0;
 });
 
-const stored = (n: number) => ({
-  _tag: "Stored" as const,
-  mediaId: MediaId.make(`00000000-0000-4000-8000-${String(n).padStart(12, "0")}`),
-});
+const mediaId = (n: number) =>
+  MediaId.make(`00000000-0000-4000-8000-${globalThis.String(n).padStart(12, "0")}`);
+
+const stored = (n: number) => Option.some(MediaChoice.cases.Stored.make({ mediaId: mediaId(n) }));
 
 const savedMap = (): MapFields => ({
   name: "Nuke",
@@ -68,35 +63,68 @@ const openDialog = async (
     />,
   );
   await page.getByRole("button", { name: "Edit Map" }).click();
+
   return onSave;
 };
 
-test("a missing Radar image fails before uploading the logo", async () => {
-  vi.mocked(uploadMedia).mockClear();
-  const submit = vi.fn(() => Effect.void);
-  const fields = { ...emptyMapFields(), name: "Nuke", logo: picked(new Uint8Array(8)) };
-  const failure = await runtime.runPromise(Effect.flip(saveMap(fields, submit)));
-  expect(failure._tag).toBe("SchemaError");
-  expect(uploadMedia).not.toHaveBeenCalled();
+it.effect("a missing Radar image fails before uploading the logo", () =>
+  Effect.gen(function* () {
+    const submit = vi.fn(() => Effect.void);
+    const fields = {
+      ...emptyMapFields(),
+      name: "Nuke",
+      logo: Option.some(picked(new Uint8Array(8))),
+    };
+
+    const failure = yield* Effect.flip(saveMap(fields, submit));
+
+    assert.isTrue(Schema.isSchemaError(failure));
+    assert.isEmpty(upload.mock.calls);
+    assert.isEmpty(submit.mock.calls);
+  }).pipe(Effect.provide(uploadLayer)),
+);
+
+test("an upload connection failure explains why the Map was not submitted and allows retry", async () => {
+  upload.mockRejectedValueOnce(new TypeError("private address")).mockResolvedValueOnce(uploaded(4));
+  const submit = await openDialog(() => ({
+    ...savedMap(),
+    logo: Option.some(picked(new Uint8Array(8))),
+  }));
+  const save = page.getByRole("button", { name: "Save changes" });
+  await save.click();
+  await expect
+    .element(page.getByRole("alert"))
+    .toHaveTextContent(
+      "Could not confirm the upload because the connection failed. Check your connection and try again.",
+    );
   expect(submit).not.toHaveBeenCalled();
+  await save.click();
+  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+  expect(submit).toHaveBeenCalledTimes(1);
 });
 
 test("closing during upload interrupts it before the Map is submitted", async () => {
-  const started = Deferred.makeUnsafe<void>();
-  const upload = Deferred.makeUnsafe<MediaId>();
-  const interrupted = vi.fn();
-  vi.mocked(uploadMedia).mockReturnValueOnce(
-    Deferred.succeed(started, undefined).pipe(
-      Effect.andThen(Deferred.await(upload)),
-      Effect.onInterrupt(() => Effect.sync(interrupted)),
-    ),
+  let finish: (response: Response) => void = () => {};
+  upload.mockReturnValueOnce(
+    new Promise<Response>((resolve) => {
+      finish = resolve;
+    }),
   );
-  const submit = await openDialog(() => ({ ...savedMap(), logo: picked(new Uint8Array(8)) }));
+
+  const submit = await openDialog(() => ({
+    ...savedMap(),
+    logo: Option.some(picked(new Uint8Array(8))),
+  }));
   await page.getByRole("button", { name: "Save changes" }).click();
-  await Effect.runPromise(Deferred.await(started));
+  await expect.poll(() => upload.mock.calls.length).toBe(1);
+
+  const signal = upload.mock.calls[0]?.[1]?.signal;
+  expect(signal?.aborted).toBe(false);
+
   await page.getByRole("button", { name: "Cancel" }).click();
-  await expect.poll(() => interrupted.mock.calls.length).toBe(1);
-  await Effect.runPromise(Deferred.succeed(upload, stored(4).mediaId));
+  await expect.poll(() => signal?.aborted).toBe(true);
+
+  finish(uploaded(4));
   await page.getByRole("button", { name: "Edit Map" }).click();
   await expect.element(page.getByRole("button", { name: "Save changes" })).toBeEnabled();
   expect(submit).not.toHaveBeenCalled();
@@ -106,15 +134,15 @@ test("confirmation of an already submitted Map does not navigate or close a reop
   const confirmation = Deferred.makeUnsafe<void>();
   const navigate = vi.fn();
   const submit = await openDialog(savedMap);
-  submit.mockReturnValueOnce(
-    Deferred.await(confirmation).pipe(Effect.tap(() => Effect.sync(navigate))),
-  );
+  submit.mockReturnValueOnce(Effect.tap(Deferred.await(confirmation), () => Effect.sync(navigate)));
+
   const save = page.getByRole("button", { name: "Save changes" });
   await save.click();
   await expect.poll(() => submit.mock.calls.length).toBe(1);
   await page.getByRole("button", { name: "Cancel" }).click();
   await page.getByRole("button", { name: "Edit Map" }).click();
-  await Effect.runPromise(Deferred.succeed(confirmation, undefined));
+
+  Deferred.doneUnsafe(confirmation, Effect.void);
   await page.getByLabelText("Name").fill("Nuke 2");
   await expect.element(save).toBeEnabled();
   expect(navigate).not.toHaveBeenCalled();
@@ -126,11 +154,19 @@ test("confirmation of an already submitted Map does not navigate or close a reop
 test("server refusal leaves the Map dialog open for correction", async () => {
   const submit = await openDialog(savedMap);
   submit.mockReturnValueOnce(
-    Effect.fail(new MutationServerError({ message: "Name taken", cause: null })),
+    Effect.fail(
+      new MutationServerError({
+        reason: Option.some(Rejection.cases.MapNameTaken.make({ mapId: "nuke", name: "Nuke" })),
+        cause: null,
+      }),
+    ),
   );
+
   const save = page.getByRole("button", { name: "Save changes" });
   await save.click();
-  await expect.element(page.getByText("Name taken")).toBeVisible();
+  await expect
+    .element(page.getByText("A Map named Nuke already exists. Choose another name and try again."))
+    .toBeVisible();
   await save.click();
   await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
 });
@@ -138,7 +174,7 @@ test("server refusal leaves the Map dialog open for correction", async () => {
 const pickImage = (label: string) =>
   page.getByLabelText(label).upload(new File(["image"], "radar.png", { type: "image/png" }));
 
-const conversionStarted = () => expect.poll(() => conversions.length).toBeGreaterThan(0);
+const conversionStarted = () => expect.poll(() => Array.isArrayNonEmpty(conversions)).toBe(true);
 
 test("saving waits for an image that's still converting, instead of saving the one it replaces", async () => {
   const onSave = await openDialog(savedMap);
@@ -151,11 +187,14 @@ test("saving waits for an image that's still converting, instead of saving the o
   page.getByLabelText("Name").element().closest("form")!.requestSubmit();
   expect(onSave).not.toHaveBeenCalled();
 
+  upload.mockResolvedValueOnce(uploaded(42));
   conversions[0]!(new Uint8Array(42));
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect.poll(() => onSave.mock.calls.length).toBe(1);
-  const saved = onSave.mock.calls[0]?.[0];
-  expect(saved?.radars.map((radar) => radar.imageMediaId.slice(-2))).toEqual(["42", "03"]);
+
+  const saved = onSave.mock.calls[0]![0];
+  expect(upload.mock.calls[0]?.[1]?.body).toEqual(new Uint8Array(42));
+  expect(Array.map(saved.radars, (radar) => radar.imageMediaId.slice(-2))).toEqual(["42", "03"]);
 });
 
 test("an image finishing after its Radar was removed lands nowhere", async () => {
@@ -165,26 +204,30 @@ test("an image finishing after its Radar was removed lands nowhere", async () =>
   await page.getByRole("button", { name: "Remove Radar 1" }).click();
 
   conversions[0]!(new Uint8Array(42));
+
   const save = page.getByRole("button", { name: "Save changes" });
   await expect.element(save).toBeEnabled();
   await save.click();
   await expect.poll(() => onSave.mock.calls.length).toBe(1);
+
   const saved = onSave.mock.calls[0]?.[0];
-  expect(saved?.radars).toEqual([{ id: "lower", name: "Lower", imageMediaId: stored(3).mediaId }]);
+  expect(saved?.radars).toEqual([{ id: "lower", name: "Lower", imageMediaId: mediaId(3) }]);
 });
 
 test("previews of picked images are released when replaced, removed or the dialog closes", async () => {
-  const created: Array<string> = [];
+  const created: string[] = [];
   const revoked = new Set<string>();
   const createObjectURL = vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
     const url = `blob:test/${created.length}`;
     created.push(url);
     void blob;
+
     return url;
   });
   const revokeObjectURL = vi
     .spyOn(URL, "revokeObjectURL")
     .mockImplementation((url) => void revoked.add(url));
+
   try {
     await openDialog(emptyMapFields);
     await page.getByRole("button", { name: "Add Radar" }).click();

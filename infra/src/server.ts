@@ -14,10 +14,14 @@ export const ServerWorker = Effect.fn("ServerWorker")(function* (props: {
   telemetry: ObservabilityBindings;
   hyperdrive: Cloudflare.Hyperdrive.Connection;
   media: Cloudflare.R2.Bucket;
-  zero: Effect.Success<ReturnType<typeof ZeroCacheBindings>>;
+  zeroCacheBindings: Effect.Success<ReturnType<typeof ZeroCacheBindings>>;
   appOrigin: Output.Output<string>;
   ownerSetupToken: Output.Output<Redacted.Redacted<string>>;
 }) {
+  const betterAuthSecret = yield* Alchemy.makeRandom("BetterAuthSecret");
+  const discordClientId = yield* Config.String("DISCORD_CLIENT_ID");
+  const discordClientSecret = yield* Config.Redacted("DISCORD_CLIENT_SECRET");
+
   return yield* Cloudflare.Worker(serverId, {
     main: join(import.meta.dirname, "../../apps/server/src/worker.ts"),
     workersDev: false,
@@ -27,12 +31,12 @@ export const ServerWorker = Effect.fn("ServerWorker")(function* (props: {
       ...props.telemetry,
       HYPERDRIVE: props.hyperdrive,
       MEDIA: props.media,
-      ...props.zero,
+      ...props.zeroCacheBindings,
       APP_ORIGIN: props.appOrigin,
-      BETTER_AUTH_SECRET: yield* Alchemy.makeRandom("BetterAuthSecret"),
+      BETTER_AUTH_SECRET: betterAuthSecret,
       OWNER_SETUP_TOKEN: props.ownerSetupToken,
-      DISCORD_CLIENT_ID: yield* Config.String("DISCORD_CLIENT_ID"),
-      DISCORD_CLIENT_SECRET: yield* Config.Redacted("DISCORD_CLIENT_SECRET"),
+      DISCORD_CLIENT_ID: discordClientId,
+      DISCORD_CLIENT_SECRET: discordClientSecret,
     },
   });
 });

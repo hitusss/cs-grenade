@@ -9,7 +9,7 @@ import {
   type QueryResponse,
 } from "@rocicorp/zero/server";
 import { zeroDrizzle } from "@rocicorp/zero/server/adapters/drizzle";
-import { Effect, Metric, Schema } from "effect";
+import { Array, Effect, Metric, pipe, Schema } from "effect";
 
 import { Database } from "@cs-grenade/db";
 import { requestFields } from "@cs-grenade/observability";
@@ -24,7 +24,7 @@ import {
 
 import { MemberAccess } from "@/features/access/member-access";
 import { observeOperation } from "@/operation-telemetry";
-import { fields, messages, metrics, operations } from "@/telemetry-names";
+import { batchOperations, fields, messages, metrics, operations } from "./telemetry-names.ts";
 
 export class SyncError extends Schema.TaggedError<SyncError, { readonly brand: unique symbol }>()(
   "SyncError",
@@ -34,18 +34,28 @@ export class SyncError extends Schema.TaggedError<SyncError, { readonly brand: u
   },
 ) {}
 
+export const syncErrors = {
+  [SyncError.identifier]: "sync",
+} as const;
+
 const syncFailures = Metric.counter(metrics.syncFailures, { incremental: true });
 
 const syncOperations = Metric.counter(metrics.syncOperations, { incremental: true });
 const batchFailures = Metric.counter(metrics.syncBatchFailures, { incremental: true });
-type SyncOperation = typeof operations.query | typeof operations.mutate;
+type SyncOperation = (typeof batchOperations)[keyof typeof batchOperations];
+
+const messagesForBatchFailure = {
+  database: messages.syncDatabaseFailed,
+  timeout: messages.syncTimedOut,
+  internal: messages.syncFailed,
+} as const;
 
 const recordBatchFailure = Effect.fnUntraced(function* (operation: SyncOperation, reason: string) {
   const attributes = { [operationField]: operation, [requestFields.errorType]: reason };
   yield* Metric.update(Metric.withAttributes(batchFailures, attributes), 1);
   yield* Effect.annotateCurrentSpan({ ...attributes, [outcomeField]: "failure" });
   if (reason === "database" || reason === "internal" || reason === "timeout") {
-    yield* Effect.logError(messages.syncFailed).pipe(Effect.annotateLogs(attributes));
+    yield* Effect.annotateLogs(Effect.logError(messagesForBatchFailure[reason]), attributes);
   }
 });
 
@@ -53,57 +63,74 @@ const recordSync = Effect.fnUntraced(function* (
   operation: SyncOperation,
   body: QueryResponse | MutateResponse,
 ) {
-  if ("reason" in body) return yield* recordBatchFailure(operation, body.reason);
-  if ("error" in body) return yield* recordBatchFailure(operation, body.error);
-  if (Array.isArray(body) && body[0] === "transformFailed")
-    return yield* recordBatchFailure(operation, body[1].reason);
-  const results =
-    "queries" in body
-      ? body.queries
-      : "mutations" in body
-        ? body.mutations.map(({ result }) => result)
-        : body[1];
-  const kind = "mutations" in body ? "MutateResponse" : "QueryResponse";
-  const counts = new Map<string, number>();
-  let failures = 0;
-  for (const result of results) {
-    if (!("error" in result)) continue;
-    counts.set(result.error, (counts.get(result.error) ?? 0) + 1);
-    failures++;
+  if ("reason" in body) {
+    return yield* recordBatchFailure(operation, body.reason);
   }
+  if ("error" in body) {
+    return yield* recordBatchFailure(operation, body.error);
+  }
+  if (globalThis.Array.isArray(body) && body[0] === "transformFailed") {
+    return yield* recordBatchFailure(operation, body[1].reason);
+  }
+
+  let results;
+  if ("queries" in body) {
+    results = body.queries;
+  } else if ("mutations" in body) {
+    results = Array.map(body.mutations, ({ result }) => result);
+  } else {
+    results = body[1];
+  }
+
+  const kind = "mutations" in body ? "MutateResponse" : "QueryResponse";
+  const batchResults: ReadonlyArray<(typeof results)[number]> = results;
+  const failures = pipe(
+    batchResults,
+    Array.filter((result) => "error" in result),
+    Array.map((result) => result.error),
+  );
+  const failuresByReason = Array.groupBy(failures, (reason) => reason);
+
   yield* Metric.update(
     Metric.withAttributes(syncOperations, { [fields.syncKind]: kind }),
     results.length,
   );
-  for (const [reason, count] of counts) {
+  for (const [reason, errors] of globalThis.Object.entries(failuresByReason)) {
     yield* Metric.update(
       Metric.withAttributes(syncFailures, {
         [fields.syncKind]: kind,
         [requestFields.errorType]: reason,
       }),
-      count,
+      errors.length,
     );
   }
   yield* Effect.annotateCurrentSpan({
     [fields.syncKind]: kind,
-    [fields.syncFailureCount]: failures,
+    [fields.syncFailureCount]: failures.length,
   });
 });
 
 const tryZero = <A extends QueryResponse | MutateResponse>(
-  operation: SyncOperation,
+  key: keyof typeof batchOperations,
   run: () => Promise<A>,
-) =>
-  Effect.tryPromise({ try: run, catch: (cause) => new SyncError({ operation, cause }) }).pipe(
-    observeOperation(operation),
+) => {
+  const operation = batchOperations[key];
+
+  return Effect.tryPromise({
+    try: run,
+    catch: (cause) => new SyncError({ operation, cause }),
+  }).pipe(
+    observeOperation[key],
     Effect.tapError(() => recordBatchFailure(operation, "internal")),
     Effect.tap((body) => recordSync(operation, body)),
   );
+};
 
 export const queryBatch = Effect.fn(operations.query)(function* (request: Request, userID: UserId) {
-  const access = yield* (yield* MemberAccess).load(userID);
+  const members = yield* MemberAccess;
+  const access = yield* members.load(userID);
   const ctx: ServerSyncContext = { location: "server", userID, access };
-  return yield* tryZero(operations.query, () =>
+  return yield* tryZero("query", () =>
     handleQueryRequest({
       handler: (name, args) => {
         const query: AnyCustomQuery = mustGetQuery(queries, name);
@@ -125,14 +152,14 @@ export const mutateBatch = Effect.fn(operations.mutate)(function* (
   const context = yield* Effect.context<never>();
   const runFork = Effect.runForkWith(context);
   const runMutation = Effect.runPromiseWith(context);
-  return yield* tryZero(operations.mutate, () =>
+  return yield* tryZero("mutate", () =>
     handleMutateRequest({
       dbProvider: zeroDrizzle(schema, database),
       logLevel: "error",
       logSink: { log: () => runFork(Effect.logError(messages.mutationError)) },
       handler: (transact) =>
         transact((tx, name, args) =>
-          runMutation(runMutationWithFreshAccess(tx, userID, name, args)),
+          runMutation(runMutationWithFreshAccess(tx, { userID, name, args })),
         ),
       request,
       userID,

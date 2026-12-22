@@ -1,33 +1,60 @@
 import type { Transaction } from "@rocicorp/zero";
 import type { SyncSchema } from "../schema.ts";
 
-import { Clock, Effect, Schema } from "effect";
+import { Array, Option, Clock, Effect, Iterable, Schema } from "effect";
 
 import { GrenadeLineupId } from "@cs-grenade/contracts/grenade-lineups";
 import { MapId, RadarId } from "@cs-grenade/contracts/maps";
 import { Tactic, TacticId } from "@cs-grenade/contracts/tactics";
 
 import { can } from "../access/access.ts";
+import { operation, query } from "../database.ts";
 import { defineWorkflow } from "../define.ts";
-import { operation, query, reject } from "../errors.ts";
 import { rejectExistingId } from "../reject-existing-id.ts";
+import { Rejection } from "../rejection.ts";
 import { zql } from "../schema.ts";
+import { TacticLineupConflict } from "./rejections.ts";
 
 const checkMap = Effect.fnUntraced(function* (tx: Transaction<SyncSchema>, tactic: Tactic) {
-  const map = yield* query(
-    "Tactics.map",
-    Schema.UndefinedOr(Schema.Struct({ radars: Schema.Array(Schema.Struct({ id: RadarId })) })),
-    () => tx.run(zql.map.where("id", tactic.mapId).related("radars").one()),
-  );
-  if (!map) return yield* reject("That Map no longer exists.");
-  const ids = new Set(map.radars.map((radar) => radar.id));
-  if (tactic.drawings.some((drawing) => !ids.has(drawing.radarId)))
-    return yield* reject("Draw only on this Map's Radars.");
-  if (tactic.grenadeLineupIds.length) {
-    const entries = yield* query(
-      "Tactics.grenadeLineups",
-      Schema.Array(Schema.Struct({ id: GrenadeLineupId })),
-      () =>
+  const map = yield* query("Tactics.map", {
+    schema: Schema.OptionFromUndefinedOr(
+      Schema.Struct({ radars: Schema.Array(Schema.Struct({ id: RadarId })) }),
+    ),
+    run: () => tx.run(zql.map.where("id", tactic.mapId).related("radars").one()),
+  });
+  if (Option.isNone(map)) {
+    return yield* Effect.fail(Rejection.cases.MissingMap.make({ mapId: tactic.mapId }));
+  }
+  const ids = new globalThis.Set(Array.map(map.value.radars, (radar) => radar.id));
+  const outside = Array.findFirst(tactic.drawings, (drawing) => !ids.has(drawing.radarId));
+  if (Option.isSome(outside)) {
+    return yield* Effect.fail(
+      Rejection.cases.DrawingOutsideMap.make({
+        mapId: tactic.mapId,
+        tacticId: tactic.id,
+        radarId: outside.value.radarId,
+      }),
+    );
+  }
+  if (Array.isReadonlyArrayNonEmpty(tactic.grenadeLineupIds)) {
+    const invalidLink = (conflict: typeof TacticLineupConflict.Type) =>
+      Rejection.cases.InvalidTacticLineups.make({
+        mapId: tactic.mapId,
+        tacticId: tactic.id,
+        conflict,
+      });
+    const linked = new globalThis.Set<GrenadeLineupId>();
+    for (const grenadeLineupId of tactic.grenadeLineupIds) {
+      if (linked.has(grenadeLineupId)) {
+        return yield* Effect.fail(
+          invalidLink(TacticLineupConflict.cases.Repeated.make({ grenadeLineupId })),
+        );
+      }
+      linked.add(grenadeLineupId);
+    }
+    const entries = yield* query("Tactics.grenadeLineups", {
+      schema: Schema.Array(Schema.Struct({ id: GrenadeLineupId })),
+      run: () =>
         tx.run(
           zql.grenadeLineup
             .where("id", "IN", tactic.grenadeLineupIds)
@@ -35,23 +62,33 @@ const checkMap = Effect.fnUntraced(function* (tx: Transaction<SyncSchema>, tacti
               spot.whereExists("radar", (radar) => radar.where("mapId", tactic.mapId)),
             ),
         ),
-    );
-    if (entries.length !== tactic.grenadeLineupIds.length)
-      return yield* reject("Choose distinct Grenade Lineups from this Map.");
+    });
+    for (const { id } of entries) linked.delete(id);
+    const unavailable = Iterable.head(linked);
+    if (Option.isSome(unavailable)) {
+      return yield* Effect.fail(
+        invalidLink(
+          TacticLineupConflict.cases.UnavailableOnMap.make({ grenadeLineupId: unavailable.value }),
+        ),
+      );
+    }
   }
 });
 
 const saveLinks = Effect.fnUntraced(function* (
   tx: Transaction<SyncSchema>,
-  tactic: Tactic,
-  previous: readonly { grenadeLineupId: string }[],
+  {
+    tactic,
+    previous,
+  }: { readonly tactic: Tactic; readonly previous: readonly { grenadeLineupId: string }[] },
 ) {
-  const next = new Set<string>(tactic.grenadeLineupIds);
+  const next = new globalThis.Set<string>(tactic.grenadeLineupIds);
   for (const { grenadeLineupId } of previous) {
-    if (!next.delete(grenadeLineupId))
+    if (!next.delete(grenadeLineupId)) {
       yield* operation("Tactics.unlink", () =>
         tx.mutate.tacticGrenadeLineup.delete({ tacticId: tactic.id, grenadeLineupId }),
       );
+    }
   }
   for (const grenadeLineupId of next)
     yield* operation("Tactics.link", () =>
@@ -69,55 +106,64 @@ const columnsOf = ({ id, name, side, mapId, description, drawings }: Tactic) => 
 });
 
 export const tacticMutators = {
-  create: defineWorkflow("Tactics.create", Tactic, function* ({ tx, ctx, args }) {
-    if (ctx.location === "server" && !can(ctx.access, "tactic.create"))
-      return yield* reject("You can't add Tactics.");
-    yield* rejectExistingId(
-      tx,
-      zql.tactic.where("id", args.id).one(),
-      "That Tactic already exists.",
-    );
-    yield* checkMap(tx, args);
-    const now = yield* Clock.currentTimeMillis;
-    yield* operation("Tactics.insert", () =>
-      tx.mutate.tactic.insert({
-        ...columnsOf(args),
-        createdById: ctx.userID,
-        createdAt: now,
-        updatedAt: now,
-      }),
-    );
-    yield* saveLinks(tx, args, []);
-  }),
-  update: defineWorkflow("Tactics.update", Tactic, function* ({ tx, ctx, args }) {
-    if (ctx.location === "server" && !can(ctx.access, "tactic.update"))
-      return yield* reject("You can't edit Tactics.");
-    const current = yield* query(
-      "Tactics.lookup",
-      Schema.UndefinedOr(
-        Schema.Struct({
-          mapId: MapId,
-          links: Schema.Array(Schema.Struct({ grenadeLineupId: GrenadeLineupId })),
+  create: defineWorkflow("Tactics.create", {
+    schema: Tactic,
+    body: function* ({ tx, ctx, args }) {
+      if (ctx.location === "server" && !can(ctx.access, "tactic.create")) {
+        return yield* Effect.fail(Rejection.cases.CannotCreateTactic.make({ tacticId: args.id }));
+      }
+      yield* rejectExistingId(tx, {
+        lookup: zql.tactic.where("id", args.id).one(),
+        onConflict: Rejection.cases.DuplicateTactic.make({ tacticId: args.id }),
+      });
+      yield* checkMap(tx, args);
+      const now = yield* Clock.currentTimeMillis;
+      yield* operation("Tactics.insert", () =>
+        tx.mutate.tactic.insert({
+          ...columnsOf(args),
+          createdById: ctx.userID,
+          createdAt: now,
+          updatedAt: now,
         }),
-      ),
-      () => tx.run(zql.tactic.where("id", args.id).related("links").one()),
-    );
-    if (current?.mapId !== args.mapId)
-      return yield* reject("That Tactic no longer exists on this Map.");
-    yield* checkMap(tx, args);
-    const updatedAt = yield* Clock.currentTimeMillis;
-    yield* operation("Tactics.updateRow", () =>
-      tx.mutate.tactic.update({ ...columnsOf(args), updatedAt }),
-    );
-    yield* saveLinks(tx, args, current.links);
+      );
+      yield* saveLinks(tx, { tactic: args, previous: [] });
+    },
   }),
-  delete: defineWorkflow(
-    "Tactics.delete",
-    Schema.Struct({ id: TacticId }),
-    function* ({ tx, ctx, args }) {
-      if (ctx.location === "server" && !can(ctx.access, "tactic.delete"))
-        return yield* reject("You can't delete Tactics.");
+  update: defineWorkflow("Tactics.update", {
+    schema: Tactic,
+    body: function* ({ tx, ctx, args }) {
+      if (ctx.location === "server" && !can(ctx.access, "tactic.update")) {
+        return yield* Effect.fail(Rejection.cases.CannotEditTactic.make({ tacticId: args.id }));
+      }
+      const current = yield* query("Tactics.lookup", {
+        schema: Schema.OptionFromUndefinedOr(
+          Schema.Struct({
+            mapId: MapId,
+            links: Schema.Array(Schema.Struct({ grenadeLineupId: GrenadeLineupId })),
+          }),
+        ),
+        run: () => tx.run(zql.tactic.where("id", args.id).related("links").one()),
+      });
+      if (Option.isNone(current) || current.value.mapId !== args.mapId) {
+        return yield* Effect.fail(
+          Rejection.cases.MissingTactic.make({ tacticId: args.id, mapId: args.mapId }),
+        );
+      }
+      yield* checkMap(tx, args);
+      const nextUpdatedAt = yield* Clock.currentTimeMillis;
+      yield* operation("Tactics.updateRow", () =>
+        tx.mutate.tactic.update({ ...columnsOf(args), updatedAt: nextUpdatedAt }),
+      );
+      yield* saveLinks(tx, { tactic: args, previous: current.value.links });
+    },
+  }),
+  delete: defineWorkflow("Tactics.delete", {
+    schema: Schema.Struct({ id: TacticId }),
+    body: function* ({ tx, ctx, args }) {
+      if (ctx.location === "server" && !can(ctx.access, "tactic.delete")) {
+        return yield* Effect.fail(Rejection.cases.CannotDeleteTactic.make({ tacticId: args.id }));
+      }
       yield* operation("Tactics.deleteRow", () => tx.mutate.tactic.delete({ id: args.id }));
     },
-  ),
+  }),
 };

@@ -1,15 +1,9 @@
-import { Schema } from "effect";
+import { Array, Schema } from "effect";
 
+import { Grenade } from "./grenades.ts";
 import { RadarId, RadarPoint } from "./maps.ts";
 import { MediaId } from "./media.ts";
-
-export const grenades = ["smoke", "flash", "molotov", "he"] as const;
-export const Grenade = Schema.Literals(grenades);
-export type Grenade = typeof Grenade.Type;
-
-export const sides = ["any", "ct", "t"] as const;
-export const Side = Schema.Literals(sides);
-export type Side = typeof Side.Type;
+import { Side } from "./sides.ts";
 
 export const mouseButtons = ["left", "right", "both"] as const;
 export const MouseButton = Schema.Literals(mouseButtons);
@@ -47,9 +41,9 @@ export const OtherMovement = Schema.String.check(
 );
 
 export const describesOtherMovement = Schema.makeFilter(
-  (lineup: { readonly movement: Movement; readonly otherMovement: string | null }) =>
-    (lineup.movement === "other") === (lineup.otherMovement !== null) ||
-    (lineup.movement === "other"
+  (grenadeLineup: { readonly movement: Movement; readonly otherMovement: string | null }) =>
+    (grenadeLineup.movement === "other") === (grenadeLineup.otherMovement !== null) ||
+    (grenadeLineup.movement === "other"
       ? "Describe the movement."
       : "Only describe the movement when it's Other."),
 );
@@ -62,7 +56,8 @@ export const AirTime = Schema.Finite.check(
 export const GrenadeLineupId = Schema.NonEmptyString.pipe(Schema.brand("GrenadeLineupId"));
 export type GrenadeLineupId = typeof GrenadeLineupId.Type;
 
-export const LandingSpotId = Schema.String.check(Schema.isNonEmpty()).pipe(
+export const LandingSpotId = Schema.String.pipe(
+  Schema.check(Schema.isNonEmpty()),
   Schema.brand("LandingSpotId"),
 );
 export type LandingSpotId = typeof LandingSpotId.Type;
@@ -82,7 +77,7 @@ export const LandingSpotChoice = Schema.TaggedUnion({
 export type LandingSpotChoice = typeof LandingSpotChoice.Type;
 
 export const showsHowToThrow = (imageCount: number, hasVideo: boolean): true | string =>
-  imageCount > 0 || hasVideo || "Add at least one image or a video.";
+  imageCount > 0 || hasVideo || "The Grenade Lineup has no image or video. Add at least one.";
 
 export const GrenadeLineupMedia = Schema.Struct({
   imageMediaIds: Schema.Array(MediaId).check(Schema.isMaxLength(maxGrenadeLineupImages)),
@@ -93,8 +88,8 @@ export const GrenadeLineupMedia = Schema.Struct({
   ),
   Schema.makeFilter(
     (media) =>
-      new Set(media.imageMediaIds).size === media.imageMediaIds.length ||
-      "Each image can be added once.",
+      Array.dedupe(media.imageMediaIds).length === media.imageMediaIds.length ||
+      "An image appears more than once. Remove the duplicate image.",
   ),
 );
 

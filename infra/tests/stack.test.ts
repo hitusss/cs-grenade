@@ -1,12 +1,12 @@
-import { randomUUID } from "node:crypto";
 import * as Axiom from "@alchemy.run/axiom";
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Docker from "@alchemy.run/docker";
 import * as Neon from "@alchemy.run/neon";
 import * as Test from "@alchemy.run/test/Vitest";
-import { expect } from "@effect/vitest";
+import { assert } from "@effect/vitest";
 import * as Alchemy from "alchemy";
-import { ConfigProvider, Effect, Layer, Schema } from "effect";
+import { Array, ConfigProvider, Data, Effect, Layer, Option, pipe, Schema } from "effect";
+import { SecureRandom } from "effect/crypto";
 import { FetchHttpClient } from "effect/http";
 import { vi, afterAll as onFinish } from "vite-plus/test";
 
@@ -17,13 +17,16 @@ vi.mock(import("../src/observability.ts"), async (load) => {
   const actual = await load();
   return { ...actual, Observability: actual.AxiomBindings };
 });
+
 const axiom = await localAxiom();
 onFinish(() => {
   axiom.close();
 });
-const stage = `test_${randomUUID().slice(0, 8)}`;
+
+const stage = `test_${SecureRandom.uuidV4Unsafe().slice(0, 8)}`;
 const devPort = 3999;
 const appUrl = `http://localhost:${devPort}`;
+
 const config = ConfigProvider.layerAdd(
   ConfigProvider.fromUnknown({
     AXIOM_TRACE_RATIO: 1,
@@ -38,52 +41,84 @@ const { test, beforeAll, afterAll, deploy, destroy } = Test.make({
   dev: true,
   stage,
   providers: Layer.mergeAll(
-    Axiom.providers().pipe(Layer.provide(axiom.credentials)),
-    Cloudflare.providers().pipe(Layer.provide(FetchHttpClient.layer)),
+    Layer.provide(Axiom.providers(), [axiom.credentials, axiom.transport]),
+    Layer.provide(Cloudflare.providers(), FetchHttpClient.layer),
     Neon.providers(),
     Docker.providers(),
     Alchemy.RandomProvider(),
   ),
 });
 
-class StackTestError extends Schema.TaggedError<
-  StackTestError,
-  { readonly brand: unique symbol }
->()("StackTestError", {
-  message: Schema.String,
-  cause: Schema.optional(Schema.Defect()),
-}) {}
+class MissingWebUrl extends Data.TaggedError("MissingWebUrl")<{ stage: string }> {
+  override get message() {
+    return `The test stack has no Web URL. Inspect the Web Worker for stage ${this.stage}.`;
+  }
+}
 
-const deployed = beforeAll(deploy(Stack.pipe(Effect.provide([config, axiom.credentials]))), {
+const failureKind = (cause: unknown) => (cause instanceof Error ? cause.name : "unknown error");
+
+class StackRequestFailed extends Data.TaggedError("StackRequestFailed")<{
+  path: string;
+  cause: unknown;
+}> {
+  override get message() {
+    return `The test HTTP request to ${this.path} failed before a response arrived (${failureKind(this.cause)}). Check the Worker logs for this path.`;
+  }
+}
+
+class WebSocketConnectionFailed extends Data.TaggedError("WebSocketConnectionFailed")<{
+  path: string;
+}> {
+  override get message() {
+    return `The Zero WebSocket connection to ${this.path} failed during the opening handshake. Check the zero-cache logs for this path.`;
+  }
+}
+
+class SetupStatusReadFailed extends Data.TaggedError("SetupStatusReadFailed")<{ cause: unknown }> {
+  override get message() {
+    return `The Setup status check failed while reading the response body (${failureKind(this.cause)}). Inspect the /api/setup response body.`;
+  }
+}
+
+const stackServices = Layer.mergeAll(config, axiom.credentials, axiom.transport);
+
+const configuredStack = Effect.provide(Stack, stackServices);
+
+const deployed = beforeAll(Effect.provide(deploy(configuredStack), axiom.transport), {
   timeout: 300_000,
 });
-const stack = deployed.pipe(
-  Effect.flatMap(({ url, setupUrl }) =>
-    Effect.all({ url: Effect.fromNullishOr(url), setupUrl: Effect.succeed(setupUrl) }),
-  ),
-  Effect.mapError(() => new StackTestError({ message: "The stack has no Web URL" })),
-);
+
+const stack = Effect.gen(function* () {
+  const { url, setupUrl } = yield* deployed;
+  if (url === undefined) {
+    return yield* new MissingWebUrl({ stage });
+  }
+
+  return { url, setupUrl };
+});
 
 const request = Effect.fn("StackTest.request")(function* (url: string, init?: RequestInit) {
   return yield* Effect.tryPromise({
     try: (signal) => fetch(url, { ...init, signal }),
-    catch: (cause) => new StackTestError({ message: `${url} failed`, cause }),
+    catch: (cause) => new StackRequestFailed({ path: new URL(url).pathname, cause }),
   });
 });
+
 const setupStatus = Schema.decodeUnknownEffect(
   Schema.fromJsonString(Schema.Struct({ claimed: Schema.Boolean })),
 );
-afterAll(destroy(Stack).pipe(Effect.provide([config, axiom.credentials])));
+
+afterAll(Effect.provide(destroy(Stack), stackServices));
 
 const openWebSocket = (url: string) =>
-  Effect.callback<void, StackTestError>((resume) => {
+  Effect.callback<void, WebSocketConnectionFailed>((resume) => {
     const socket = new WebSocket(url, { headers: { Origin: appUrl } });
     socket.addEventListener("open", () => {
       socket.close();
       resume(Effect.void);
     });
     socket.addEventListener("error", () =>
-      resume(Effect.fail(new StackTestError({ message: `${url} refused` }))),
+      resume(Effect.fail(new WebSocketConnectionFailed({ path: new URL(url).pathname }))),
     );
     return Effect.sync(() => socket.close());
   });
@@ -92,13 +127,14 @@ test(
   "the Web Worker serves the app and routes /api to the Server",
   Effect.gen(function* () {
     const { url } = yield* stack;
-    expect(url).toBe(appUrl);
+    assert.strictEqual(url, appUrl);
 
     const home = yield* Test.getWhenReady(url, { times: 7 });
-    expect(home.status).toBe(200);
+    assert.strictEqual(home.status, 200);
 
     const health = yield* Test.getWhenReady(`${url}/api/health`, { times: 3 });
-    expect(yield* health.json).toEqual({ status: "ok" });
+    const status = yield* health.json;
+    assert.deepStrictEqual(status, { status: "ok" });
   }),
   { timeout: 120_000 },
 );
@@ -123,14 +159,18 @@ test(
         { type: "conversion", format: "webp", outcome: "success", durationMs: 200 },
       ]),
     });
-    expect(response.status).toBe(204);
-    const browser = () => axiom.requests.filter(({ body }) => body.includes("browser"));
+    assert.strictEqual(response.status, 204);
+
+    const browser = () => Array.filter(axiom.requests, ({ body }) => body.includes("browser"));
     yield* axiom.waitFor(
       () =>
-        browser().some(({ path }) => path === "/v1/metrics") &&
-        browser().some(({ path }) => path === "/v1/logs"),
+        Array.some(browser(), ({ path }) => path === "/v1/metrics") &&
+        Array.some(browser(), ({ path }) => path === "/v1/logs"),
     );
-    const metrics = browser().find(({ path }) => path === "/v1/metrics");
+
+    const metricsRequest = Array.findFirst(browser(), ({ path }) => path === "/v1/metrics");
+    const metrics = yield* Effect.fromOption(metricsRequest);
+
     for (const name of [
       "lcp",
       "inp",
@@ -139,10 +179,16 @@ test(
       "zero.connection.states",
       "media.conversion.duration",
     ]) {
-      expect(metrics?.body.includes(`browser.${name}`)).toBe(true);
+      assert.isTrue(metrics.body.includes(`browser.${name}`));
     }
-    expect(browser().some(({ body }) => body.includes("Browser exception"))).toBe(true);
-    expect(browser().some(({ body }) => body.includes("private-canary"))).toBe(false);
+    assert.strictEqual(
+      Array.some(browser(), ({ body }) => body.includes("Browser exception")),
+      true,
+    );
+    assert.strictEqual(
+      Array.some(browser(), ({ body }) => body.includes("private-canary")),
+      false,
+    );
   }),
   { timeout: 30_000 },
 );
@@ -153,11 +199,17 @@ test(
     const { url } = yield* stack;
     const prefix = `cs-grenade-${stage}`;
     const signals = ["traces", "logs", "metrics"];
-    const token = axiom.resources.get(`/v2/tokens/${prefix}-ingest`);
-    expect(token?.orgCapabilities).toBeUndefined();
-    expect(token?.datasetCapabilities).toEqual(
-      Object.fromEntries(signals.map((signal) => [`${prefix}-${signal}`, { ingest: ["create"] }])),
+    const tokenCreation = axiom.creationAt(`/v2/tokens/${prefix}-ingest`);
+    const { body: token } = yield* Effect.fromOption(tokenCreation);
+
+    assert.isUndefined(token.orgCapabilities);
+    const capabilities = pipe(
+      signals,
+      Array.map((signal) => [`${prefix}-${signal}`, { ingest: ["create"] }] as const),
+      Object.fromEntries,
     );
+    assert.deepStrictEqual(token.datasetCapabilities, capabilities);
+
     const start = axiom.requests.length;
     const response = yield* request(
       `${url}/api/invites/aaaaaaaaaaaaaaaaaaaaaa?token=private-canary`,
@@ -165,35 +217,44 @@ test(
         headers: { cookie: "session=private-canary", "user-agent": "private-canary" },
       },
     );
-    expect(response.status).toBe(404);
+    assert.strictEqual(response.status, 404);
+
     for (const signal of ["traces", "metrics"]) {
       const exports = () =>
-        axiom.requests.slice(start).filter(({ path }) => path === `/v1/${signal}`);
+        pipe(
+          axiom.requests,
+          Array.drop(start),
+          Array.filter(({ path }) => path === `/v1/${signal}`),
+        );
       yield* axiom.waitFor(
         () =>
-          exports().some(({ body }) => body.includes("/api/invites/:inviteId")) &&
-          exports().some(({ body }) => body.includes("/api/*")),
+          Array.some(exports(), ({ body }) => body.includes("/api/invites/:inviteId")) &&
+          Array.some(exports(), ({ body }) => body.includes("/api/*")),
       );
       if (signal === "traces") {
-        expect(exports().some(({ body }) => body.includes("InviteRepository.findUsable"))).toBe(
-          true,
+        assert.isTrue(
+          Array.some(exports(), ({ body }) => body.includes("InviteRepository.findUsable")),
         );
       }
     }
+
     for (const signal of signals) {
-      expect(axiom.resources.get(`/v2/datasets/${prefix}-${signal}`)?.kind).toBe(
-        `otel:${signal}:v1`,
-      );
+      const datasetCreation = axiom.creationAt(`/v2/datasets/${prefix}-${signal}`);
+      const { body: dataset } = yield* Effect.fromOption(datasetCreation);
+
+      assert.strictEqual(dataset.kind, `otel:${signal}:v1`);
     }
+
     for (const { path, headers, body } of axiom.requests) {
       const signal = path.slice(4);
-      expect(headers.authorization).toBe("Bearer ingest-only");
-      expect(headers["content-type"]).toBe("application/x-protobuf");
-      expect(headers[signal === "metrics" ? "x-axiom-metrics-dataset" : "x-axiom-dataset"]).toBe(
+      assert.strictEqual(headers.authorization, "Bearer ingest-only");
+      assert.strictEqual(headers["content-type"], "application/x-protobuf");
+      assert.strictEqual(
+        headers[signal === "metrics" ? "x-axiom-metrics-dataset" : "x-axiom-dataset"],
         `${prefix}-${signal}`,
       );
-      expect(body.includes("private-canary")).toBe(false);
-      expect(body.includes("aaaaaaaaaaaaaaaaaaaaaa")).toBe(false);
+      assert.strictEqual(body.includes("private-canary"), false);
+      assert.strictEqual(body.includes("aaaaaaaaaaaaaaaaaaaaaa"), false);
     }
   }),
   { timeout: 30_000 },
@@ -209,7 +270,7 @@ test(
       headers: { "content-type": "application/json", origin: url },
       body: JSON.stringify({ provider: "discord", callbackURL: "/" }),
     });
-    expect(response.status).toBe(200);
+    assert.strictEqual(response.status, 200);
   }),
   { timeout: 60_000 },
 );
@@ -219,31 +280,36 @@ test(
   Effect.gen(function* () {
     const { url } = yield* stack;
     const plain = yield* request(`${url}/api/sync/v57/connect`);
-    expect(plain.status).toBe(426);
+    assert.strictEqual(plain.status, 426);
+
     for (const endpoint of ["query", "mutate"]) {
       const callback = yield* request(`${url}/api/sync/${endpoint}`, {
         method: "POST",
         body: "[]",
       });
-      expect(callback.status).toBe(401);
+      assert.strictEqual(callback.status, 401);
     }
-    const stats = yield* request(`${url}/api/sync/statz`);
-    expect(stats.status).toBe(404);
 
-    yield* openWebSocket(`${url.replace(/^http/, "ws")}/api/sync/v57/connect`).pipe(
-      Effect.timeout("150 seconds"),
-    );
+    const stats = yield* request(`${url}/api/sync/statz`);
+    assert.strictEqual(stats.status, 404);
+
+    const socketUrl = `${url.replace(/^http/, "ws")}/api/sync/v57/connect`;
+    yield* Effect.timeout(openWebSocket(socketUrl), "150 seconds");
+
     const startup = () =>
-      axiom.requests.find(
+      Array.findFirst(
+        axiom.requests,
         ({ path, body }) => path === "/v1/logs" && body.includes("Starting zero-cache"),
       );
     yield* axiom.waitFor(
       () =>
-        startup() !== undefined &&
-        axiom.requests.some(({ body }) => body.includes("ZeroCache.proxy")),
+        Option.isSome(startup()) &&
+        Array.some(axiom.requests, ({ body }) => body.includes("ZeroCache.proxy")),
     );
-    expect(startup()?.headers.authorization).toBe("Bearer ingest-only");
-    expect(startup()?.headers["x-axiom-dataset"]).toBe(`cs-grenade-${stage}-logs`);
+    const { headers } = yield* Effect.fromOption(startup());
+
+    assert.strictEqual(headers.authorization, "Bearer ingest-only");
+    assert.strictEqual(headers["x-axiom-dataset"], `cs-grenade-${stage}-logs`);
   }),
   { timeout: 180_000 },
 );
@@ -253,19 +319,20 @@ test(
   Effect.gen(function* () {
     const { url, setupUrl } = yield* stack;
     const link = new URL(setupUrl);
-    expect(link.origin + link.pathname).toBe(`${url}/setup`);
-    expect(/^[0-9a-f]{64}$/.test(link.searchParams.get("token") ?? "")).toBe(true);
+    assert.strictEqual(link.origin + link.pathname, `${url}/setup`);
+    assert.strictEqual(/^[0-9a-f]{64}$/.test(link.searchParams.get("token") ?? ""), true);
 
     const setup = yield* request(`${url}/api/setup`);
-    expect(setup.status).toBe(200);
+    assert.strictEqual(setup.status, 200);
     const body = yield* Effect.tryPromise({
       try: () => setup.text(),
-      catch: (cause) => new StackTestError({ message: "Could not read setup status", cause }),
+      catch: (cause) => new SetupStatusReadFailed({ cause }),
     });
-    expect(yield* setupStatus(body)).toEqual({ claimed: false });
+    const status = yield* setupStatus(body);
+    assert.deepStrictEqual(status, { claimed: false });
 
     const invite = yield* request(`${url}/api/invites/aaaaaaaaaaaaaaaaaaaaaa`);
-    expect(invite.status).toBe(404);
+    assert.strictEqual(invite.status, 404);
   }),
   { timeout: 60_000 },
 );

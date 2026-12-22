@@ -18,7 +18,7 @@ import {
 } from "@lexical/markdown";
 import { HeadingNode, QuoteNode } from "@lexical/rich-text";
 
-export const markdownTransformers: Array<Transformer> = [
+export const markdownTransformers: Transformer[] = [
   HEADING,
   QUOTE,
   UNORDERED_LIST,
@@ -56,11 +56,15 @@ const theme = {
   },
 };
 
-export const markdownConfig = (
-  namespace: string,
-  markdown: string,
-  editable: boolean,
-): InitialConfigType => ({
+export const markdownConfig = ({
+  namespace,
+  markdown,
+  editable,
+}: {
+  readonly namespace: string;
+  readonly markdown: string;
+  readonly editable: boolean;
+}): InitialConfigType => ({
   namespace,
   theme,
   editable,

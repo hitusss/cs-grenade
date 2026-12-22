@@ -1,13 +1,15 @@
-import type { AdmissionError } from "@cs-grenade/contracts/auth";
 import type { AnyRelations } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import type { AdmissionPersistenceError } from "./admission-repository.ts";
 import type { AuthTransaction } from "./auth-transaction.ts";
 
 import { APIError, getOAuthState } from "better-auth/api";
-import { type Context, Effect, Predicate, Schema } from "effect";
+import { type Context, Effect, Option, Predicate, Schema } from "effect";
 
-import { AdmissionReader, AdmissionWriter } from "./admission-repository.ts";
-import { admissionPolicy, AdmissionRefused, decodeAdmission } from "./admission.ts";
+import { AdmissionError } from "@cs-grenade/contracts/auth";
+
+import { layerAdmissionReader, layerAdmissionWriter } from "./admission-persistence.ts";
+import { admissionPolicy, decodeAdmission, type InvalidSignupAccount } from "./admission.ts";
 import { authOperation } from "./telemetry-names.ts";
 
 class MissingSignupTransaction extends Schema.TaggedError<
@@ -29,47 +31,70 @@ const currentState = Effect.fn(authOperation("Admission.getOAuthState"))(functio
   });
 });
 
-const messages: Record<AdmissionError, string> = {
-  INVITE_REQUIRED: "You need an Invite to join.",
-  INVITE_INVALID: "This Invite is no longer valid.",
-  SETUP_CLAIMED: "This installation already has an Owner.",
-  SETUP_TOKEN_INVALID: "This setup link is not valid.",
-};
+const forbidden = (error: AdmissionError) =>
+  Effect.fail(new APIError("FORBIDDEN", { code: error._tag }));
 
-const forbidden = (error: AdmissionRefused) =>
-  Effect.fail(new APIError("FORBIDDEN", { code: error.code, message: messages[error.code] }));
+const admissionFailures = {
+  InviteRequired: () => forbidden(AdmissionError.cases.INVITE_REQUIRED.make({})),
+  MalformedAdmission: () => forbidden(AdmissionError.cases.ADMISSION_INVALID.make({})),
+  InvalidInviteId: () => forbidden(AdmissionError.cases.INVITE_INVALID.make({})),
+  InviteUnavailable: () => forbidden(AdmissionError.cases.INVITE_INVALID.make({})),
+  InvalidSetupToken: () => forbidden(AdmissionError.cases.SETUP_TOKEN_INVALID.make({})),
+};
 
 export const admissionHooks = <Relations extends AnyRelations>(options: {
   readonly database: NodePgDatabase<Relations>;
-  readonly currentTransaction: () => AuthTransaction<Relations> | undefined;
+  readonly currentTransaction: () => Option.Option<AuthTransaction<Relations>>;
   readonly ownerSetupToken: string;
   readonly effectContext: Context.Context<never>;
 }) => {
   const policy = admissionPolicy(options.ownerSetupToken);
+
   const beforeUser = Effect.fn(authOperation("Admission.beforeUser"))(
     function* () {
-      const admission = yield* decodeAdmission(yield* currentState());
-      return yield* policy
-        .check(admission)
-        .pipe(
-          Effect.provide(AdmissionReader.layer(options.currentTransaction() ?? options.database)),
-        );
+      const state = yield* currentState();
+      const admission = yield* decodeAdmission(state);
+      const database = Option.getOrElse(options.currentTransaction(), () => options.database);
+
+      return yield* Effect.provide(policy.check(admission), layerAdmissionReader(database));
     },
-    Effect.catchTag("AdmissionRefused", forbidden),
+    Effect.catchTags({
+      ...admissionFailures,
+      SetupClaimed: () => forbidden(AdmissionError.cases.SETUP_CLAIMED.make({})),
+    }),
+    Effect.satisfiesErrorType<APIError | OAuthStateError | AdmissionPersistenceError>(),
   );
 
   const beforeAccount = Effect.fn(authOperation("Admission.beforeAccount"))(
     function* (account: unknown) {
       const state = yield* currentState();
-      if (!Predicate.hasProperty(state, "admission")) return;
+      if (!Predicate.hasProperty(state, "admission")) {
+        return;
+      }
+
       const admission = yield* decodeAdmission(state);
-      const tx = options.currentTransaction();
-      if (!tx) return yield* new MissingSignupTransaction();
-      return yield* policy
-        .claim(admission, account)
-        .pipe(Effect.provide([AdmissionReader.layer(tx), AdmissionWriter.layer(tx)]));
+      const transaction = options.currentTransaction();
+      if (Option.isNone(transaction)) {
+        return yield* new MissingSignupTransaction();
+      }
+
+      return yield* Effect.provide(policy.claim(admission, account), [
+        layerAdmissionReader(transaction.value),
+        layerAdmissionWriter(transaction.value),
+      ]);
     },
-    Effect.catchTag("AdmissionRefused", forbidden),
+    Effect.catchTags({
+      ...admissionFailures,
+      InviteAlreadyConsumed: () => forbidden(AdmissionError.cases.INVITE_INVALID.make({})),
+      OwnershipClaimConflict: () => forbidden(AdmissionError.cases.SETUP_CLAIMED.make({})),
+    }),
+    Effect.satisfiesErrorType<
+      | APIError
+      | OAuthStateError
+      | AdmissionPersistenceError
+      | InvalidSignupAccount
+      | MissingSignupTransaction
+    >(),
   );
 
   const run = Effect.runPromiseWith(options.effectContext);

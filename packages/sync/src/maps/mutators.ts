@@ -2,25 +2,35 @@ import type { Transaction } from "@rocicorp/zero";
 import type { MediaUse } from "../media/attach.ts";
 import type { SyncSchema } from "../schema.ts";
 
-import { Clock, Effect, Schema } from "effect";
+import { Array, Option, Clock, Effect, Schema } from "effect";
 
 import { GrenadeLineupId, LandingSpotId } from "@cs-grenade/contracts/grenade-lineups";
-import { MapId, MapName, Radars, RadarDraft, type RadarId } from "@cs-grenade/contracts/maps";
+import {
+  hasDistinctRadarNames,
+  MapId,
+  MapName,
+  Radars,
+  RadarDraft,
+  type RadarId,
+} from "@cs-grenade/contracts/maps";
 import { MediaId } from "@cs-grenade/contracts/media";
 
 import { can } from "../access/access.ts";
+import { readable } from "../access/guards.ts";
+import { operation, query } from "../database.ts";
 import { defineWorkflow } from "../define.ts";
-import { operation, query, reject } from "../errors.ts";
 import {
   deleteGrenadeLineupKeepingLandingSpot,
   StoredGrenadeLineup,
 } from "../grenade-lineups/mutators.ts";
 import { attachMedia, detachMedia, replaceMedia } from "../media/attach.ts";
 import { rejectExistingId } from "../reject-existing-id.ts";
+import { Rejection } from "../rejection.ts";
 import { zql } from "../schema.ts";
 import { syncOperation } from "../telemetry-names.ts";
 import { deleteMapOnServer } from "./delete-map.ts";
 import { radarSortOrder } from "./radar-order.ts";
+import { RadarUse } from "./rejections.ts";
 
 const StoredMap = Schema.Struct({ id: MapId, name: MapName, logoMediaId: MediaId });
 const StoredRadar = Schema.Struct({ ...RadarDraft.fields, sortOrder: Schema.Int });
@@ -34,59 +44,72 @@ const UpdateMap = Schema.Struct({
 });
 const DeleteMap = Schema.Struct({ id: MapId });
 
+const findStoredMap = (tx: Transaction<SyncSchema>, mapId: MapId) =>
+  query("Maps.lookup", {
+    schema: Schema.OptionFromUndefinedOr(StoredMap),
+    run: () => tx.run(zql.map.where("id", mapId).one()),
+  });
+
 const rejectTakenName = Effect.fn(syncOperation("Maps.rejectTakenName"))(function* (
   tx: Transaction<SyncSchema>,
-  name: string,
-  mapId: MapId,
+  { name, mapId }: { readonly name: string; readonly mapId: MapId },
 ) {
-  const maps = yield* query(
-    "Maps.names",
-    Schema.Array(Schema.Struct({ id: MapId, name: MapName })),
-    () => tx.run(zql.map),
-  );
+  const maps = yield* query("Maps.names", {
+    schema: Schema.Array(Schema.Struct({ id: MapId, name: MapName })),
+    run: () => tx.run(zql.map),
+  });
   if (
-    maps.some(
+    Array.some(
+      maps,
       (map) => map.id !== mapId && map.name.toLocaleLowerCase() === name.toLocaleLowerCase(),
     )
   ) {
-    return yield* reject(`A Map named ${name} already exists.`);
+    return yield* Effect.fail(Rejection.cases.MapNameTaken.make({ mapId, name }));
   }
 });
 
-const rejectDuplicateRadars = Effect.fn(syncOperation("Maps.rejectDuplicateRadars"))(function* (
-  radars: ReadonlyArray<RadarDraft>,
-) {
-  if (new Set(radars.map((radar) => radar.id)).size !== radars.length) {
-    return yield* reject("Each Radar needs its own id.");
+const rejectDuplicateRadars = Effect.fn(syncOperation("Maps.rejectDuplicateRadars"))(function* ({
+  mapId,
+  radars,
+}: {
+  readonly mapId: MapId;
+  readonly radars: ReadonlyArray<RadarDraft>;
+}) {
+  if (new globalThis.Set(Array.map(radars, (radar) => radar.id)).size !== radars.length) {
+    return yield* Effect.fail(Rejection.cases.DuplicateRadarIds.make({ mapId }));
   }
-  if (new Set(radars.map((radar) => radar.name.toLocaleLowerCase())).size !== radars.length) {
-    return yield* reject("Each Radar of a Map needs a different name.");
+  if (!hasDistinctRadarNames(radars)) {
+    return yield* Effect.fail(Rejection.cases.DuplicateRadarNames.make({ mapId }));
   }
 });
 
-const radarHasGrenadeLineups = Effect.fn(syncOperation("Maps.radarHasGrenadeLineups"))(function* (
+const findRadarUse = Effect.fn(syncOperation("Maps.radarHasGrenadeLineups"))(function* (
   tx: Transaction<SyncSchema>,
   radarId: RadarId,
 ) {
-  const spot = yield* query("Maps.radarLandingSpot", Schema.UndefinedOr(StoredLandingSpot), () =>
-    tx.run(zql.landingSpot.where("radarId", radarId).one()),
-  );
-  if (spot !== undefined) return true;
-  const lineup = yield* query(
-    "Maps.radarGrenadeLineup",
-    Schema.UndefinedOr(Schema.Struct({ id: GrenadeLineupId })),
-    () => tx.run(zql.grenadeLineup.where("throwRadarId", radarId).one()),
-  );
-  return lineup !== undefined;
+  const landingSpot = yield* query("Maps.radarLandingSpot", {
+    schema: Schema.OptionFromUndefinedOr(StoredLandingSpot),
+    run: () => tx.run(zql.landingSpot.where("radarId", radarId).one()),
+  });
+  if (Option.isSome(landingSpot)) {
+    return Option.some(RadarUse.cases.LandingSpot.make({}));
+  }
+  const grenadeLineup = yield* query("Maps.radarGrenadeLineup", {
+    schema: Schema.OptionFromUndefinedOr(Schema.Struct({ id: GrenadeLineupId })),
+    run: () => tx.run(zql.grenadeLineup.where("throwRadarId", radarId).one()),
+  });
+
+  return Option.map(grenadeLineup, () => RadarUse.cases.ThrowPosition.make({}));
 });
 
 const loadRadars = Effect.fn(syncOperation("Maps.loadRadars"))(function* (
   tx: Transaction<SyncSchema>,
   mapId: MapId,
 ) {
-  return yield* query("Maps.radars", Schema.Array(StoredRadar), () =>
-    tx.run(zql.radar.where("mapId", mapId)),
-  );
+  return yield* query("Maps.radars", {
+    schema: Schema.Array(StoredRadar),
+    run: () => tx.run(zql.radar.where("mapId", mapId)),
+  });
 });
 
 const deleteRadar = Effect.fn(syncOperation("Maps.deleteRadar"))(function* (
@@ -99,46 +122,59 @@ const deleteRadar = Effect.fn(syncOperation("Maps.deleteRadar"))(function* (
 
 const saveRadars = Effect.fn(syncOperation("Maps.saveRadars"))(function* (
   use: MediaUse,
-  mapId: MapId,
-  radarsUppermostFirst: ReadonlyArray<RadarDraft>,
+  {
+    mapId,
+    radarsUppermostFirst,
+  }: { readonly mapId: MapId; readonly radarsUppermostFirst: ReadonlyArray<RadarDraft> },
 ) {
   const { tx, now } = use;
-  yield* rejectDuplicateRadars(radarsUppermostFirst);
-  yield* rejectExistingId(
-    tx,
-    zql.radar
+  yield* rejectDuplicateRadars({ mapId, radars: radarsUppermostFirst });
+  yield* rejectExistingId(tx, {
+    lookup: zql.radar
       .where(
         "id",
         "IN",
-        radarsUppermostFirst.map((radar) => radar.id),
+        Array.map(radarsUppermostFirst, (radar) => radar.id),
       )
       .where("mapId", "!=", mapId),
-    "A Radar with this id already belongs to another Map.",
-  );
+    onConflict: Rejection.cases.RadarOnAnotherMap.make({ mapId }),
+  });
   const current = yield* loadRadars(tx, mapId);
   for (const radar of current) {
-    if (!radarsUppermostFirst.some((next) => next.id === radar.id)) {
-      if (yield* radarHasGrenadeLineups(tx, radar.id)) {
-        return yield* reject(`The Radar ${radar.name} has Grenade Lineups. Delete them first.`);
+    if (!Array.some(radarsUppermostFirst, (next) => next.id === radar.id)) {
+      const inUse = yield* findRadarUse(tx, radar.id);
+      if (Option.isSome<typeof RadarUse.Type>(inUse)) {
+        return yield* Effect.fail(
+          Rejection.cases.RadarInUse.make({
+            mapId,
+            radarId: radar.id,
+            name: radar.name,
+            ...(readable(use.ctx, "grenadeLineup.read") ? { use: inUse.value } : {}),
+          }),
+        );
       }
       yield* deleteRadar(use, radar);
     }
   }
   for (const [floorsAbove, radar] of radarsUppermostFirst.entries()) {
-    const sortOrder = radarSortOrder(floorsAbove);
+    const nextSortOrder = radarSortOrder(floorsAbove);
     const { id, name, imageMediaId } = radar;
-    const values = { id, name, imageMediaId, sortOrder, updatedAt: now };
-    const kept = current.find((candidate) => candidate.id === id);
-    if (kept === undefined) {
-      yield* attachMedia(use, radar.imageMediaId, "radar");
-      yield* operation("Maps.insertRadar", () => tx.mutate.radar.insert({ ...values, mapId }));
+    const nextRadar = { id, name, imageMediaId, sortOrder: nextSortOrder, updatedAt: now };
+    const existingRadar = Array.findFirst(current, (candidate) => candidate.id === id);
+    if (Option.isNone(existingRadar)) {
+      yield* attachMedia(use, { mediaId: radar.imageMediaId, kind: "radar" });
+      yield* operation("Maps.insertRadar", () => tx.mutate.radar.insert({ ...nextRadar, mapId }));
     } else if (
-      kept.name !== radar.name ||
-      kept.imageMediaId !== radar.imageMediaId ||
-      kept.sortOrder !== sortOrder
+      existingRadar.value.name !== radar.name ||
+      existingRadar.value.imageMediaId !== radar.imageMediaId ||
+      existingRadar.value.sortOrder !== nextSortOrder
     ) {
-      yield* replaceMedia(use, kept.imageMediaId, radar.imageMediaId, "radar");
-      yield* operation("Maps.updateRadar", () => tx.mutate.radar.update(values));
+      yield* replaceMedia(use, {
+        current: existingRadar.value.imageMediaId,
+        next: radar.imageMediaId,
+        kind: "radar",
+      });
+      yield* operation("Maps.updateRadar", () => tx.mutate.radar.update(nextRadar));
     }
   }
 });
@@ -148,27 +184,29 @@ const contentsOfMap = Effect.fn(syncOperation("Maps.contentsOfMap"))(function* (
   mapId: MapId,
 ) {
   const radars = yield* loadRadars(tx, mapId);
-  const landingSpots = yield* query("Maps.landingSpots", Schema.Array(StoredLandingSpot), () =>
-    tx.run(
-      zql.landingSpot.where(
-        "radarId",
-        "IN",
-        radars.map((radar) => radar.id),
+  const landingSpots = yield* query("Maps.landingSpots", {
+    schema: Schema.Array(StoredLandingSpot),
+    run: () =>
+      tx.run(
+        zql.landingSpot.where(
+          "radarId",
+          "IN",
+          Array.map(radars, (radar) => radar.id),
+        ),
       ),
-    ),
-  );
-  const grenadeLineups = yield* query(
-    "Maps.grenadeLineups",
-    Schema.Array(StoredGrenadeLineup),
-    () =>
+  });
+  const grenadeLineups = yield* query("Maps.grenadeLineups", {
+    schema: Schema.Array(StoredGrenadeLineup),
+    run: () =>
       tx.run(
         zql.grenadeLineup.where(
           "landingSpotId",
           "IN",
-          landingSpots.map((landingSpot) => landingSpot.id),
+          Array.map(landingSpots, (landingSpot) => landingSpot.id),
         ),
       ),
-  );
+  });
+
   return { radars, landingSpots, grenadeLineups };
 });
 
@@ -189,66 +227,88 @@ const deleteMapContents = Effect.fn(syncOperation("Maps.deleteMapContents"))(fun
 });
 
 export const mapMutators = {
-  create: defineWorkflow("Maps.create", CreateMap, function* ({ tx, ctx, args }) {
-    if (ctx.location === "server" && !can(ctx.access, "map.create")) {
-      return yield* reject("You can't create Maps.");
-    }
-    yield* rejectExistingId(
-      tx,
-      zql.map.where("id", args.id).one(),
-      "A Map with this id already exists.",
-    );
-    yield* rejectTakenName(tx, args.name, args.id);
-    const now = yield* Clock.currentTimeMillis;
-    const use = { tx, ctx, now };
-    yield* attachMedia(use, args.logoMediaId, "mapLogo");
-    yield* operation("Maps.insert", () =>
-      tx.mutate.map.insert({
-        id: args.id,
-        name: args.name,
-        logoMediaId: args.logoMediaId,
-        createdAt: now,
-        updatedAt: now,
-      }),
-    );
-    yield* saveRadars(use, args.id, args.radars);
-  }),
-  update: defineWorkflow("Maps.update", UpdateMap, function* ({ tx, ctx, args }) {
-    if (ctx.location === "server" && !can(ctx.access, "map.update")) {
-      return yield* reject("You can't edit Maps.");
-    }
-    const map = yield* query("Maps.lookup", Schema.UndefinedOr(StoredMap), () =>
-      tx.run(zql.map.where("id", args.id).one()),
-    );
-    if (map === undefined) return yield* reject("That Map no longer exists.");
-    if (args.name !== undefined) yield* rejectTakenName(tx, args.name, map.id);
-    const now = yield* Clock.currentTimeMillis;
-    const use = { tx, ctx, now };
-    if (args.logoMediaId !== undefined) {
-      yield* replaceMedia(use, map.logoMediaId, args.logoMediaId, "mapLogo");
-    }
-    if (args.name !== undefined || args.logoMediaId !== undefined) {
-      yield* operation("Maps.updateRow", () =>
-        tx.mutate.map.update({
-          id: map.id,
+  create: defineWorkflow("Maps.create", {
+    schema: CreateMap,
+    body: function* ({ tx, ctx, args }) {
+      if (ctx.location === "server" && !can(ctx.access, "map.create")) {
+        return yield* Effect.fail(Rejection.cases.CannotCreateMap.make({ mapId: args.id }));
+      }
+      yield* rejectExistingId(tx, {
+        lookup: zql.map.where("id", args.id).one(),
+        onConflict: Rejection.cases.DuplicateMap.make({ mapId: args.id }),
+      });
+      yield* rejectTakenName(tx, { name: args.name, mapId: args.id });
+      const now = yield* Clock.currentTimeMillis;
+      const use = { tx, ctx, now };
+      yield* attachMedia(use, { mediaId: args.logoMediaId, kind: "mapLogo" });
+      yield* operation("Maps.insert", () =>
+        tx.mutate.map.insert({
+          id: args.id,
+          name: args.name,
+          logoMediaId: args.logoMediaId,
+          createdAt: now,
           updatedAt: now,
-          ...(args.name === undefined ? {} : { name: args.name }),
-          ...(args.logoMediaId === undefined ? {} : { logoMediaId: args.logoMediaId }),
         }),
       );
-    }
-    if (args.radars !== undefined) yield* saveRadars(use, map.id, args.radars);
+      yield* saveRadars(use, { mapId: args.id, radarsUppermostFirst: args.radars });
+    },
   }),
-  delete: defineWorkflow("Maps.delete", DeleteMap, function* ({ tx, ctx, args }) {
-    if (ctx.location === "server") return yield* deleteMapOnServer(tx, ctx.access, args.id);
-    const map = yield* query("Maps.lookup", Schema.UndefinedOr(StoredMap), () =>
-      tx.run(zql.map.where("id", args.id).one()),
-    );
-    if (map === undefined) return;
-    const contents = yield* contentsOfMap(tx, map.id);
-    const use = { tx, ctx, now: yield* Clock.currentTimeMillis };
-    yield* deleteMapContents(use, contents);
-    yield* operation("Maps.deleteRow", () => tx.mutate.map.delete({ id: map.id }));
-    yield* detachMedia(use, map.logoMediaId);
+  update: defineWorkflow("Maps.update", {
+    schema: UpdateMap,
+    body: function* ({ tx, ctx, args }) {
+      if (ctx.location === "server" && !can(ctx.access, "map.update")) {
+        return yield* Effect.fail(Rejection.cases.CannotEditMap.make({ mapId: args.id }));
+      }
+      const storedMap = yield* findStoredMap(tx, args.id);
+      if (Option.isNone(storedMap)) {
+        return yield* Effect.fail(Rejection.cases.MissingMap.make({ mapId: args.id }));
+      }
+      const map = storedMap.value;
+      if (args.name !== undefined) {
+        yield* rejectTakenName(tx, { name: args.name, mapId: map.id });
+      }
+      const nextUpdatedAt = yield* Clock.currentTimeMillis;
+      const use = { tx, ctx, now: nextUpdatedAt };
+      if (args.logoMediaId !== undefined) {
+        yield* replaceMedia(use, {
+          current: map.logoMediaId,
+          next: args.logoMediaId,
+          kind: "mapLogo",
+        });
+      }
+      if (args.name !== undefined || args.logoMediaId !== undefined) {
+        yield* operation("Maps.updateRow", () =>
+          tx.mutate.map.update({
+            id: map.id,
+            updatedAt: nextUpdatedAt,
+            ...(args.name === undefined ? {} : { name: args.name }),
+            ...(args.logoMediaId === undefined ? {} : { logoMediaId: args.logoMediaId }),
+          }),
+        );
+      }
+      if (args.radars !== undefined) {
+        yield* saveRadars(use, { mapId: map.id, radarsUppermostFirst: args.radars });
+      }
+    },
+  }),
+  delete: defineWorkflow("Maps.delete", {
+    schema: DeleteMap,
+    body: function* ({ tx, ctx, args }) {
+      if (ctx.location === "server") {
+        yield* deleteMapOnServer(tx, { access: ctx.access, id: args.id });
+      } else {
+        const storedMap = yield* findStoredMap(tx, args.id);
+        if (Option.isNone(storedMap)) {
+          return;
+        }
+        const map = storedMap.value;
+        const contents = yield* contentsOfMap(tx, map.id);
+        const now = yield* Clock.currentTimeMillis;
+        const use = { tx, ctx, now };
+        yield* deleteMapContents(use, contents);
+        yield* operation("Maps.deleteRow", () => tx.mutate.map.delete({ id: map.id }));
+        yield* detachMedia(use, map.logoMediaId);
+      }
+    },
   }),
 };

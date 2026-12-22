@@ -1,4 +1,5 @@
 import { useQuery } from "@rocicorp/zero/react";
+import { Array, Option } from "effect";
 import { PlusIcon, ShieldIcon } from "lucide-react";
 
 import { can, canEditRole, queries } from "@cs-grenade/sync";
@@ -21,58 +22,59 @@ export function RolesPage({
 }) {
   const access = useAccess();
   const [roles, details] = useQuery(queries.roles.list());
-  const { optimistic, error } = useMutate();
-  const selected = roles.find((role) => role.id === selectedId) ?? roles[0];
+  const { optimistic, status } = useMutate();
+  const canCreate = can(access, "role.create");
+  const emptyHint = canCreate
+    ? "Create a Role to give Members Permissions."
+    : "Roles your team creates show up here.";
+  const selectedRole = Option.orElse(
+    Array.findFirst(roles, (role) => role.id === selectedId),
+    () => Array.head(roles),
+  );
 
   return (
     <SettingsPage
       title="Roles"
       description="Higher Roles outrank lower ones. Members can only manage Roles and Members below their own highest Role."
       allowed={can(access, "role.read")}
-      error={error}
+      status={status}
       actions={
-        can(access, "role.create") && (
+        canCreate && (
           <Button onClick={() => optimistic(createRole(onSelect))}>
             <PlusIcon /> Create Role
           </Button>
         )
       }
     >
-      {!selected ? (
-        details.type === "complete" ? (
-          <ContentState
-            icon={ShieldIcon}
-            title="No Roles yet"
-            hint={
-              can(access, "role.create")
-                ? "Create a Role to give Members Permissions."
-                : "Roles your team creates show up here."
-            }
-          />
-        ) : (
-          <LoadingState label="Loading Roles…" />
-        )
-      ) : (
-        <div className="grid gap-6 md:grid-cols-[14rem_minmax(0,1fr)]">
-          <RoleList
-            roles={roles}
-            selectedId={selected?.id}
-            onSelect={onSelect}
-            movable={(role) => canEditRole(access, role)}
-            onReorder={(order) => optimistic(reorderRoles(order))}
-          />
-          <RoleEditor
-            key={selected.id}
-            role={selected}
-            access={access}
-            onSave={(changes) => optimistic(updateRole(selected.id, changes))}
-            onDelete={() => {
-              optimistic(deleteRole(selected.id));
-              onSelect(undefined);
-            }}
-          />
-        </div>
-      )}
+      {Option.match(selectedRole, {
+        onNone: () =>
+          details.type === "complete" ? (
+            <ContentState icon={ShieldIcon} title="No Roles yet" hint={emptyHint} />
+          ) : (
+            <LoadingState label="Loading Roles…" />
+          ),
+        onSome: (selected) => (
+          <div className="grid gap-6 md:grid-cols-[14rem_minmax(0,1fr)]">
+            <RoleList
+              roles={roles}
+              selectedId={selected.id}
+              onSelect={onSelect}
+              movable={(role) => canEditRole(access, role)}
+              onReorder={(order) => optimistic(reorderRoles(order))}
+            />
+            <RoleEditor
+              key={selected.id}
+              role={selected}
+              access={access}
+              onSave={(changes) => optimistic(updateRole(selected.id, changes))}
+              onDelete={() => {
+                optimistic(deleteRole(selected.id));
+                onSelect(undefined);
+              }}
+            />
+          </div>
+        ),
+      })}
     </SettingsPage>
   );
 }

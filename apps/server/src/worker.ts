@@ -1,6 +1,6 @@
 import type { ZeroCache, ZeroCacheBindings } from "@/features/sync/zero-cache";
 
-import { ConfigProvider, Context, Effect } from "effect";
+import { ConfigProvider, Context, Effect, Option } from "effect";
 import { HttpMiddleware, HttpRouter, HttpServerResponse } from "effect/http";
 
 import { requestFields, runRequest, runWorker, traceparent } from "@cs-grenade/observability";
@@ -26,43 +26,53 @@ const app = HttpRouter.toWebHandler(ServerRoutes, { disableLogger: true });
 const configOf = (env: ServerBindings) => requestConfig(env, env.HYPERDRIVE.connectionString);
 
 const bindingsOf = (env: ServerBindings) =>
-  Context.make(ConfigProvider.ConfigProvider, configOf(env)).pipe(
-    Context.add(MediaStore, mediaStoreFromBucket(env.MEDIA)),
+  Context.add(
+    Context.make(ConfigProvider.ConfigProvider, configOf(env)),
+    MediaStore,
+    mediaStoreFromBucket(env.MEDIA),
   );
 
 export default {
   fetch(request: Request, env: ServerBindings, context: ExecutionContext) {
-    return runRequest(telemetry, env, context, request, "unmatched", (span) =>
-      Effect.gen(function* () {
-        const zero = routeToZeroCache(request, env.ZERO_CACHE, traceparent(span));
-        if (zero !== undefined) {
-          yield* Effect.annotateCurrentSpan(requestFields.route, "/api/sync/:version/connect");
-          return yield* zero.pipe(
-            Effect.provide(AppOrigin.layer),
-            Effect.provideService(ConfigProvider.ConfigProvider, configOf(env)),
-            Effect.catchTag(["ConfigError", "SyncError"], (failure) =>
-              Effect.map(unavailableResponse(failure), (response) =>
-                HttpServerResponse.toWeb(response),
+    return runRequest(telemetry, {
+      env,
+      lifetime: context,
+      request,
+      route: "unmatched",
+      handle: (span) =>
+        Effect.gen(function* () {
+          const zeroRoute = routeToZeroCache(request, {
+            zeroCache: env.ZERO_CACHE,
+            traceparent: traceparent(span),
+          });
+          if (Option.isSome(zeroRoute)) {
+            yield* Effect.annotateCurrentSpan(requestFields.route, "/api/sync/:version/connect");
+            return yield* zeroRoute.value.pipe(
+              Effect.provide(AppOrigin.layer),
+              Effect.provideService(ConfigProvider.ConfigProvider, configOf(env)),
+              Effect.catchTag(["ConfigError", "SyncForwardFailed"], (failure) =>
+                Effect.map(unavailableResponse(failure), HttpServerResponse.toWeb),
               ),
-            ),
-          );
-        }
-        const services = (yield* Effect.context<never>()).pipe(
-          Context.merge(bindingsOf(env)),
-          Context.add(HttpMiddleware.TracerDisabledWhen, () => true),
-        );
-        return yield* Effect.promise(() => app.handler(request, services));
-      }),
-    );
+            );
+          } else {
+            const context = yield* Effect.context<never>();
+            const services = context.pipe(
+              Context.merge(bindingsOf(env)),
+              Context.add(HttpMiddleware.TracerDisabledWhen, () => true),
+            );
+
+            return yield* Effect.promise(() => app.handler(request, services));
+          }
+        }),
+    });
   },
   scheduled(_controller: ScheduledController, env: ServerBindings, context: ExecutionContext) {
     context.waitUntil(
-      runWorker(
-        telemetry,
+      runWorker(telemetry, {
         env,
-        context,
-        scheduledCleanup.pipe(Effect.provideContext(bindingsOf(env))),
-      ),
+        lifetime: context,
+        program: Effect.provideContext(scheduledCleanup, bindingsOf(env)),
+      }),
     );
   },
 };

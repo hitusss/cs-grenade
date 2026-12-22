@@ -98,7 +98,9 @@ test("a failed session check can be retried", async ({ page }) => {
     route.fulfill({ status: 503, json: { message: "Service unavailable" } }),
   );
 
+  const sessionChecked = page.waitForResponse(sessionEndpoint);
   await page.goto("/");
+  await sessionChecked;
   await expect(page.getByRole("alert")).toHaveText(
     "Could not check your session. Please try again.",
   );

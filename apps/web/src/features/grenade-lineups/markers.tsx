@@ -1,9 +1,11 @@
-import type { Grenade } from "@cs-grenade/contracts/grenade-lineups";
+import type { Grenade } from "@cs-grenade/contracts/grenades";
 import type { RadarPoint } from "@cs-grenade/contracts/maps";
 
+import { Array } from "effect";
+
+import { GrenadeIcon } from "@/features/grenades/grenade-icon";
 import { MapMarker } from "@/features/maps/map-marker";
 import { cn } from "@/lib/utils";
-import { GrenadeIcon } from "./grenade-icon";
 
 interface MarkerProps {
   point: RadarPoint;
@@ -26,20 +28,21 @@ function markerActions({
   onOpenGrenadeLineup,
   disabled,
 }: MarkerProps) {
-  if (disabled) return { onSelect: undefined, popover: undefined };
+  if (disabled) {
+    return { onSelect: undefined, renderChoices: undefined };
+  }
   const many = grenadeLineups !== undefined && grenadeLineups.length > 1;
   const first = grenadeLineups?.[0];
+  const openFirst = first && onOpenGrenadeLineup ? () => onOpenGrenadeLineup(first.id) : undefined;
+
   return {
-    onSelect: many
-      ? undefined
-      : (onSelect ??
-        (first && onOpenGrenadeLineup ? () => onOpenGrenadeLineup(first.id) : undefined)),
-    popover: many
+    onSelect: many ? undefined : (onSelect ?? openFirst),
+    renderChoices: many
       ? (close: () => void) => (
           <>
             <p className="px-2 pt-1 pb-1.5 text-muted-foreground">{label}</p>
             <ul aria-label={label} className="flex flex-col">
-              {grenadeLineups.map((grenadeLineup) => (
+              {Array.map(grenadeLineups, (grenadeLineup) => (
                 <li key={grenadeLineup.id}>
                   <button
                     type="button"
@@ -94,12 +97,12 @@ export function LandingSpotMarker(
       point={point}
       label={label}
       {...actions}
-      pressed={onSelect === undefined ? undefined : selected}
-      zIndexOffset={selected ? 1000 : 0}
+      selected={onSelect === undefined ? undefined : selected}
+      stackingPriority={selected ? 1000 : 0}
       className={cn(
         "rounded-full border-2 border-primary bg-primary/85 text-primary-foreground shadow-md shadow-black/40 transition-transform dark:text-neutral-100",
         props.compact ? "size-6" : "size-9",
-        (actions.onSelect || actions.popover) && "hover:scale-110",
+        (actions.onSelect || actions.renderChoices) && "hover:scale-110",
         selected && "scale-110 border-white",
         faded && "opacity-50",
       )}
@@ -119,13 +122,13 @@ export function ThrowPositionMarker(props: MarkerProps) {
       point={point}
       label={label}
       {...actions}
-      zIndexOffset={500}
+      stackingPriority={500}
       className="group size-6 rounded-full"
     >
       <span
         className={cn(
           "block size-3.5 rounded-full border-2 border-primary bg-primary/60 shadow-sm shadow-black/50 transition-transform",
-          (actions.onSelect || actions.popover) &&
+          (actions.onSelect || actions.renderChoices) &&
             "group-hover:scale-125 group-focus-visible:scale-125",
           selected && "scale-125 bg-primary",
           count > 1 && "bg-primary",

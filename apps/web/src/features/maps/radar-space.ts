@@ -1,6 +1,6 @@
 import type { RadarPoint } from "@cs-grenade/contracts/maps";
 
-import { createContext, useContext } from "react";
+import { Option } from "effect";
 
 export const sharedRadarWidth = 1024;
 
@@ -28,17 +28,8 @@ export const latLngOf = (space: RadarSpace, point: RadarPoint): [number, number]
 export const radarPointOf = (
   space: RadarSpace,
   latLng: { readonly lat: number; readonly lng: number },
-): RadarPoint | undefined => {
+): Option.Option<RadarPoint> => {
   const x = latLng.lng / space.width;
   const y = 1 - latLng.lat / space.height;
-  return x < 0 || x > 1 || y < 0 || y > 1 ? undefined : { x, y };
-};
-
-export const RadarSpaceContext = createContext<RadarSpace | undefined>(undefined);
-
-export const useRadarSpaceContext = (): RadarSpace => {
-  const space = useContext(RadarSpaceContext);
-  if (space === undefined)
-    throw new Error("Map overlays must be drawn inside a MapView's overlays");
-  return space;
+  return x < 0 || x > 1 || y < 0 || y > 1 ? Option.none() : Option.some({ x, y });
 };

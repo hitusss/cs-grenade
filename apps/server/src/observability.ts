@@ -1,4 +1,4 @@
-import { SchemaAST } from "effect";
+import { Array, pipe, Predicate, SchemaAST } from "effect";
 import { HttpApi } from "effect/http-api";
 
 import { authOperations } from "@cs-grenade/auth";
@@ -7,24 +7,32 @@ import { databaseMessages } from "@cs-grenade/db";
 import { workerTelemetry } from "@cs-grenade/observability";
 import { syncOperations } from "@cs-grenade/sync";
 
-import { MemberAccessError } from "@/features/access/member-access";
-import { AuthError } from "@/features/auth/auth";
-import { InviteLookupError } from "@/features/invites/invites";
-import { MediaRecordsError } from "@/features/media/media-records";
-import { MediaStoreError, RangeNotSatisfiable } from "@/features/media/media-store";
-import { SetupStatusError } from "@/features/ownership/ownership";
-import { SyncError } from "@/features/sync/zero-adapter";
-import { fields, messages, metrics, operations } from "./telemetry-names.ts";
+import { accessErrors } from "@/features/access/member-access";
+import { authErrors } from "@/features/auth/auth";
+import { inviteErrors } from "@/features/invites/invites";
+import { mediaRecordsErrors } from "@/features/media/media-records";
+import { mediaStoreErrors, RangeNotSatisfiable } from "@/features/media/media-store";
+import { ownershipErrors } from "@/features/ownership/ownership";
+import { syncErrors } from "@/features/sync/zero-adapter";
+import { failureMessages, fields, messages, metrics, operations } from "./telemetry-names.ts";
 
-const expected = new Set([RangeNotSatisfiable.identifier]);
+const expectedErrors = new Set([RangeNotSatisfiable.identifier]);
+
 HttpApi.reflect(ServerApi, {
   onGroup: () => {},
   onEndpoint: ({ errors }) => {
     for (const [status, schemas] of errors) {
-      if (status < 400 || status >= 500) continue;
-      for (const schema of schemas) {
-        const name = SchemaAST.resolveIdentifier(schema.ast);
-        if (name) expected.add(name);
+      if (status < 400 || status >= 500) {
+        continue;
+      }
+
+      const names = pipe(
+        schemas,
+        Array.map((schema) => SchemaAST.resolveIdentifier(schema.ast)),
+        Array.filter(Predicate.isNotUndefined),
+      );
+      for (const name of names) {
+        expectedErrors.add(name);
       }
     }
   },
@@ -35,15 +43,17 @@ export const telemetry = workerTelemetry("server", {
   messages: [...Object.values(messages), ...Object.values(databaseMessages)],
   metrics: Object.values(metrics),
   fields: Object.values(fields),
+  failureMessages,
   errors: {
+    SyncForwardFailed: "sync",
     ConfigError: "configuration",
-    [AuthError.identifier]: "auth",
-    [InviteLookupError.identifier]: "database",
-    [SetupStatusError.identifier]: "database",
-    [MemberAccessError.identifier]: "database",
-    [MediaRecordsError.identifier]: "database",
-    [MediaStoreError.identifier]: "storage",
-    [SyncError.identifier]: "sync",
+    ...accessErrors,
+    ...authErrors,
+    ...inviteErrors,
+    ...mediaRecordsErrors,
+    ...mediaStoreErrors,
+    ...ownershipErrors,
+    ...syncErrors,
   },
-  expected,
+  expectedErrors,
 });

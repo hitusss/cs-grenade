@@ -1,8 +1,6 @@
-import type { SyncOperation } from "./telemetry-names.ts";
+import { Schema } from "effect";
 
-import { Effect, Schema } from "effect";
-
-import { database, observeDependency } from "@cs-grenade/observability/dependency";
+import { Rejection } from "./rejection.ts";
 
 export class SyncOperationError extends Schema.TaggedError<
   SyncOperationError,
@@ -12,28 +10,14 @@ export class SyncOperationError extends Schema.TaggedError<
   cause: Schema.Defect(),
 }) {}
 
-export const operation = <A>(name: SyncOperation, run: () => Promise<A>) =>
-  Effect.tryPromise({
-    try: run,
-    catch: (cause) => new SyncOperationError({ operation: name, cause }),
-  }).pipe(observeDependency(database, name), Effect.withSpan(name));
-
-export const query = Effect.fnUntraced(function* <A>(
-  name: SyncOperation,
-  schema: Schema.Decoder<A>,
-  run: () => Promise<unknown>,
-) {
-  const rows = yield* operation(name, run);
-  return yield* Schema.decodeUnknownEffect(schema)(rows).pipe(
-    Effect.mapError((cause) => new SyncOperationError({ operation: name, cause })),
-  );
-});
-
 export class MutationRejected extends Schema.TaggedError<
   MutationRejected,
   { readonly brand: unique symbol }
 >()("MutationRejected", {
-  message: Schema.String,
-}) {}
-
-export const reject = (message: string) => Effect.fail(new MutationRejected({ message }));
+  reason: Rejection,
+}) {
+  // Zero sends a thrown error's `details` to the client as the application error's details.
+  get details(): Rejection {
+    return this.reason;
+  }
+}

@@ -12,7 +12,7 @@ export class ApiClient extends Context.Service<ApiClient, HttpApiClient.ForApi<t
   static readonly layer = Layer.effect(
     ApiClient,
     Effect.flatMap(browserOrigin, (baseUrl) => HttpApiClient.make(ServerApi, { baseUrl })),
-  ).pipe(Layer.provide(FetchHttpClient.layer));
+  );
 }
 
-export const runtime = ManagedRuntime.make(ApiClient.layer);
+export const runtime = ManagedRuntime.make(Layer.provide(ApiClient.layer, FetchHttpClient.layer));

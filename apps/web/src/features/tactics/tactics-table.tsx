@@ -1,41 +1,41 @@
-import type { Side } from "@cs-grenade/contracts/grenade-lineups";
+import type { Side } from "@cs-grenade/contracts/sides";
+import type { Map as GameMap, Tactic } from "@cs-grenade/sync";
 
 import { useQuery } from "@rocicorp/zero/react";
 import { Link } from "@tanstack/react-router";
-import {
-  ArrowDownIcon,
-  ArrowUpIcon,
-  ArrowUpDownIcon,
-  PlusIcon,
-  RotateCcwIcon,
-  WaypointsIcon,
-  SearchIcon,
-} from "lucide-react";
-import { useState } from "react";
+import { useTable } from "@tanstack/react-table";
+import { Array, Option, pipe } from "effect";
+import { PlusIcon, RotateCcwIcon, WaypointsIcon } from "lucide-react";
+import { useMemo, useState } from "react";
 
 import { can, queries } from "@cs-grenade/sync";
 
 import { ContentState, LoadingState } from "@/components/content-state";
+import {
+  activeColumnFilters,
+  DataTable,
+  dataTableColumns,
+  dataTableFeatures,
+} from "@/components/data-table";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { useAccess } from "@/features/access/access-provider";
-import { SideIcon } from "@/features/grenade-lineups/grenade-icon";
-import { sideNames } from "@/features/grenade-lineups/grenade-lineup-filter";
-import { SidePicker } from "@/features/grenade-lineups/side-picker";
-import { MapName, MapPicker } from "@/features/maps/map-picker";
+import { MapName } from "@/features/maps/map-name";
+import { MapPicker } from "@/features/maps/map-picker";
+import { useMapFilter } from "@/features/maps/use-map-filter";
 import { RestrictedPage } from "@/features/shell/restricted-page";
+import { sideNames } from "@/features/sides/labels";
+import { matchesSide, sideFilterValue } from "@/features/sides/side-filter";
+import { SideIcon } from "@/features/sides/side-icon";
+import { SidePicker } from "@/features/sides/side-picker";
 
 export function TacticsPage() {
   const access = useAccess();
-  if (!can(access, "tactic.read")) return <RestrictedPage title="Tactics" />;
+
+  if (!can(access, "tactic.read")) {
+    return <RestrictedPage title="Tactics" />;
+  }
+
   return (
     <div className="mx-auto w-full max-w-5xl">
       <TacticsTable />
@@ -43,8 +43,61 @@ export function TacticsPage() {
   );
 }
 
-const columns = ["Name", "Map", "Side"] as const;
-type Column = (typeof columns)[number];
+interface TacticRow {
+  entry: Tactic & { side: Side };
+  map: GameMap;
+}
+
+interface Filters {
+  search: string;
+  mapId: string;
+  side: Side;
+}
+
+const defaults: Filters = { search: "", mapId: "", side: "any" };
+
+const column = dataTableColumns<TacticRow>();
+
+const columns = column.columns([
+  column.accessor((row) => row.entry.name, {
+    id: "name",
+    header: "Name",
+    sortFn: "text",
+    cell: ({ row }) => (
+      <Link
+        className="block font-medium after:absolute after:inset-0"
+        to="/tactics/$tacticId"
+        params={{ tacticId: row.original.entry.id }}
+      >
+        {row.original.entry.name}
+      </Link>
+    ),
+    filterFn: (row, _, query: string) => row.original.entry.name.toLowerCase().includes(query),
+  }),
+  column.accessor((row) => row.map.name, {
+    id: "map",
+    header: "Map",
+    sortFn: "text",
+    cell: ({ row }) => <MapName map={row.original.map} />,
+    filterFn: (row, _, id) => row.original.map.id === id,
+  }),
+  column.accessor((row) => sideNames[row.entry.side], {
+    id: "side",
+    header: "Side",
+    sortFn: "text",
+    filterFn: (row, _, side: Side) => matchesSide(side, row.original.entry.side),
+    cell: ({ row, getValue }) => (
+      <span className="flex items-center gap-2">
+        <SideIcon side={row.original.entry.side} className="size-5" />
+        {getValue()}
+      </span>
+    ),
+  }),
+]);
+
+const columnStyles: globalThis.Record<string, string> = {
+  side: "w-32",
+};
 
 export function TacticsTable({ profile }: { profile?: { memberId: string; emptyHint: string } }) {
   const memberId = profile?.memberId;
@@ -52,35 +105,45 @@ export function TacticsTable({ profile }: { profile?: { memberId: string; emptyH
   const [entries, details] = useQuery(
     queries.tactics.list(memberId === undefined ? {} : { memberId }),
   );
-  const [search, setSearch] = useState("");
-  const [mapId, setMapId] = useState("");
-  const [side, setSide] = useState<Side>("any");
-  const [sort, setSort] = useState<{ column: Column; descending: boolean }>({
-    column: "Name",
-    descending: false,
+  const [filters, setFilters] = useState(defaults);
+  const { search, side } = filters;
+  const available = useMemo(
+    () =>
+      Array.flatMap(entries, (entry) =>
+        pipe(
+          Option.fromNullishOr(entry.map),
+          Option.map((map) => ({ entry: { ...entry, side: entry.side ?? "any" }, map })),
+          Option.toArray,
+        ),
+      ),
+    [entries],
+  );
+  const { maps, mapId } = useMapFilter({ rows: available, selectedMapId: filters.mapId });
+  const columnFilters = useMemo(
+    () =>
+      activeColumnFilters({
+        name: search.trim().toLowerCase(),
+        map: mapId,
+        side: sideFilterValue(side),
+      }),
+    [search, mapId, side],
+  );
+  const loading = Array.isReadonlyArrayEmpty(available) && details.type !== "complete";
+  const table = useTable({
+    features: dataTableFeatures,
+    data: available,
+    getRowId: (row) => row.entry.id,
+    enableSortingRemoval: false,
+    state: { columnFilters },
+    columns,
+    initialState: { sorting: [{ id: "name", desc: false }] },
   });
-  const available = entries.flatMap((entry) =>
-    entry.map ? [{ entry: { ...entry, side: entry.side ?? "any" }, map: entry.map }] : [],
-  );
-  const maps = new Map(
-    available
-      .map(({ map }) => map)
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .map((map) => [map.id, map]),
-  );
-  const selected = maps.has(mapId) ? mapId : "";
-  const term = search.trim().toLowerCase();
-  const rows = available.filter(
-    ({ entry, map }) =>
-      (!selected || map.id === selected) &&
-      (side === "any" || entry.side === "any" || entry.side === side) &&
-      entry.name.toLowerCase().includes(term),
-  );
-  const value = ({ entry, map }: (typeof rows)[number]) =>
-    sort.column === "Map" ? map.name : sort.column === "Side" ? sideNames[entry.side] : entry.name;
-  rows.sort((a, b) => value(a).localeCompare(value(b)) * (sort.descending ? -1 : 1));
-  const loading = !available.length && details.type !== "complete";
+
+  const emptyHint = can(access, "tactic.create")
+    ? "Add your team’s first Tactic."
+    : "Tactics your team adds show up here.";
   const Heading = memberId === undefined ? "h1" : "h2";
+
   return (
     <section aria-labelledby="tactics" className="space-y-3">
       <div className="flex items-center gap-3">
@@ -89,7 +152,7 @@ export function TacticsTable({ profile }: { profile?: { memberId: string; emptyH
         </Heading>
         {!loading && (
           <span role="status" className="text-sm tabular-nums text-muted-foreground">
-            {rows.length} of {available.length}
+            {table.getRowModel().rows.length} of {available.length}
           </span>
         )}
         {memberId === undefined && can(access, "tactic.create") && (
@@ -99,118 +162,56 @@ export function TacticsTable({ profile }: { profile?: { memberId: string; emptyH
           </Link>
         )}
       </div>
-      {!available.length ? (
-        loading ? (
-          <LoadingState label="Loading Tactics…" />
-        ) : (
-          <ContentState
-            icon={WaypointsIcon}
-            title="No Tactics yet"
-            hint={
-              profile?.emptyHint ??
-              (can(access, "tactic.create")
-                ? "Add your team’s first Tactic."
-                : "Tactics your team adds show up here.")
-            }
-          />
-        )
-      ) : (
-        <>
-          <div className="flex flex-wrap items-end gap-3">
-            <Input
-              type="search"
-              className="h-10 flex-[1_1_15rem]"
-              placeholder="Search Tactics by name"
-              aria-label="Search Tactics by name"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
+      {Array.match(available, {
+        onEmpty: () =>
+          loading ? (
+            <LoadingState label="Loading Tactics…" />
+          ) : (
+            <ContentState
+              icon={WaypointsIcon}
+              title="No Tactics yet"
+              hint={profile?.emptyHint ?? emptyHint}
             />
-            <MapPicker allowAll maps={maps} value={selected} onChange={setMapId} />
-            <SidePicker value={side} onChange={setSide} />
-            <Button
-              variant="outline"
-              size="icon"
-              className="size-10"
-              aria-label="Reset Tactic filters"
-              disabled={!search && !selected && side === "any"}
-              onClick={() => {
-                setSearch("");
-                setMapId("");
-                setSide("any");
-              }}
-            >
-              <RotateCcwIcon />
-            </Button>
-          </div>
-          <div className="overflow-hidden rounded-lg border">
-            <Table aria-label="Tactics" className="table-fixed">
-              <TableHeader>
-                <TableRow>
-                  {columns.map((column) => {
-                    const active = sort.column === column;
-                    const Icon = active
-                      ? sort.descending
-                        ? ArrowDownIcon
-                        : ArrowUpIcon
-                      : ArrowUpDownIcon;
-                    return (
-                      <TableHead
-                        key={column}
-                        aria-sort={active ? (sort.descending ? "descending" : "ascending") : "none"}
-                      >
-                        <button
-                          className="flex cursor-pointer items-center gap-1"
-                          onClick={() =>
-                            setSort({ column, descending: active && !sort.descending })
-                          }
-                        >
-                          {column}
-                          <Icon className="size-4" />
-                        </button>
-                      </TableHead>
-                    );
-                  })}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map(({ entry, map }) => (
-                  <TableRow key={entry.id} className="relative">
-                    <TableCell>
-                      <Link
-                        className="block truncate font-medium after:absolute after:inset-0"
-                        to="/tactics/$tacticId"
-                        params={{ tacticId: entry.id }}
-                      >
-                        {entry.name}
-                      </Link>
-                    </TableCell>
-                    <TableCell>
-                      <MapName map={map} />
-                    </TableCell>
-                    <TableCell>
-                      <span className="flex items-center gap-2">
-                        <SideIcon side={entry.side} className="size-5" />
-                        {sideNames[entry.side]}
-                      </span>
-                    </TableCell>
-                  </TableRow>
-                ))}
-                {!rows.length && (
-                  <TableRow>
-                    <TableCell colSpan={3} className="whitespace-normal">
-                      <ContentState
-                        icon={SearchIcon}
-                        title="No matching Tactics"
-                        hint="Try a different search or reset the filters."
-                      />
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </>
-      )}
+          ),
+        onNonEmpty: () => (
+          <>
+            <div className="flex flex-wrap items-end gap-3">
+              <Input
+                type="search"
+                className="h-10 flex-[1_1_15rem]"
+                placeholder="Search Tactics by name"
+                aria-label="Search Tactics by name"
+                value={search}
+                onChange={(event) => setFilters({ ...filters, search: event.target.value })}
+              />
+              <MapPicker
+                allowAll
+                maps={maps}
+                value={mapId}
+                onChange={(mapId) => setFilters({ ...filters, mapId })}
+              />
+              <SidePicker value={side} onChange={(side) => setFilters({ ...filters, side })} />
+              <Button
+                variant="outline"
+                size="icon"
+                className="size-10"
+                aria-label="Reset filters"
+                title="Reset filters"
+                disabled={Array.isReadonlyArrayEmpty(columnFilters)}
+                onClick={() => setFilters(defaults)}
+              >
+                <RotateCcwIcon className="size-4" />
+              </Button>
+            </div>
+            <DataTable
+              table={table}
+              label="Tactics"
+              noMatchesTitle="No Tactics match these filters."
+              columnStyles={columnStyles}
+            />
+          </>
+        ),
+      })}
     </section>
   );
 }

@@ -12,6 +12,7 @@ export {
   type Radar,
   type Role,
   type RolePermission,
+  type Tactic,
   type Schema as SyncSchema,
   type User,
 } from "./zero-schema.gen.ts";

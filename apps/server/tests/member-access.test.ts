@@ -1,15 +1,14 @@
-import { resolve } from "node:path";
-import { expect, it } from "@effect/vitest";
-import { PGlite } from "@electric-sql/pglite";
+import { assert, it } from "@effect/vitest";
+import { deepStrictEqual } from "@effect/vitest/utils";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
-import { Effect } from "effect";
+import { Array, Effect } from "effect";
 
-import { everyoneRoleId, permissions } from "@cs-grenade/contracts/access";
+import { permissions, everyoneRoleId } from "@cs-grenade/contracts/access";
 import { UserId } from "@cs-grenade/contracts/auth";
 import { instance, memberRole, role, rolePermission } from "@cs-grenade/db/schema/access";
 import { user } from "@cs-grenade/db/schema/auth";
+import { migratedPGlite } from "@cs-grenade/db/testing";
 
 import { memberAccessFromDatabase } from "@/features/access/member-access";
 
@@ -17,9 +16,8 @@ it.effect(
   "loads current Member access in one statement and rejects invalid grants",
   () =>
     Effect.gen(function* () {
-      const client = yield* Effect.acquireRelease(
-        Effect.tryPromise(() => PGlite.create()),
-        (client) => Effect.promise(() => client.close()),
+      const client = yield* Effect.acquireRelease(Effect.sync(migratedPGlite), (client) =>
+        Effect.promise(() => client.close()),
       );
       let statements = 0;
       const db = drizzle({
@@ -33,16 +31,19 @@ it.effect(
       const owner = UserId.make("owner");
       const member = UserId.make("member");
       const { load } = memberAccessFromDatabase(db);
+
       yield* Effect.tryPromise(async () => {
-        await migrate(db, {
-          migrationsFolder: resolve(import.meta.dirname, "../../../packages/db/migrations"),
-        });
         await db
           .insert(user)
-          .values([owner, member].map((id) => ({ id, name: id, email: `${id}@example.org` })));
+          .values(
+            Array.map([owner, member], (id) => ({ id, name: id, email: `${id}@example.org` })),
+          );
         await db.insert(instance).values({ ownerId: owner });
       });
-      expect((yield* load(owner)).permissions).toEqual(new Set(permissions));
+
+      const ownerAccess = yield* load(owner);
+      assert.deepEqual(ownerAccess.permissions, new Set(permissions));
+
       yield* Effect.tryPromise(async () => {
         await db.insert(role).values([
           { id: everyoneRoleId, name: "@everyone", rank: 0 },
@@ -63,33 +64,44 @@ it.effect(
         ]);
       });
       statements = 0;
-      expect(yield* load(member)).toEqual({
+      const access = yield* load(member);
+      assert.deepEqual(access, {
         userID: member,
         isOwner: false,
         rank: 2,
-        permissions: new Set(["member.read", "map.update", "map.read", "role.read"]),
+        permissions: new Set(["member.read", "map.update", "map.read", "role.read"] as const),
       });
-      expect(statements).toBe(1);
+      assert.strictEqual(statements, 1);
+
       yield* Effect.tryPromise(() => db.delete(memberRole).where(eq(memberRole.userId, member)));
-      expect((yield* load(member)).permissions).toEqual(new Set(["member.read"]));
-      expect((yield* load(UserId.make("missing"))).permissions).toEqual(new Set());
+      const remaining = yield* load(member);
+      assert.deepEqual(remaining.permissions, new Set(["member.read"]));
+      const missing = yield* load(UserId.make("missing"));
+      assert.deepEqual(missing.permissions, new Set());
+
       yield* Effect.tryPromise(async () => {
         await db.insert(role).values({ id: "", name: "Invalid", rank: 1 });
         await db.insert(memberRole).values({ userId: member, roleId: "" });
       });
-      expect((yield* Effect.flip(load(member)))._tag).toBe("MemberAccessError");
+      const invalidRole = yield* Effect.flip(load(member));
+      deepStrictEqual(invalidRole._tag, "MemberAccessError");
+
       yield* Effect.tryPromise(() => db.delete(role).where(eq(role.id, "")));
+
       yield* Effect.tryPromise(() =>
         db.update(role).set({ rank: -1 }).where(eq(role.id, everyoneRoleId)),
       );
-      expect((yield* Effect.flip(load(member)))._tag).toBe("MemberAccessError");
+      const invalidRank = yield* Effect.flip(load(member));
+      deepStrictEqual(invalidRank._tag, "MemberAccessError");
+
       yield* Effect.tryPromise(async () => {
         await db.update(role).set({ rank: 0 }).where(eq(role.id, everyoneRoleId));
         await client.exec(
           "INSERT INTO role_permission (role_id, permission) VALUES ('everyone', 'invalid')",
         );
       });
-      expect((yield* Effect.flip(load(owner)))._tag).toBe("MemberAccessError");
+      const invalidPermission = yield* Effect.flip(load(owner));
+      deepStrictEqual(invalidPermission._tag, "MemberAccessError");
     }),
   15000,
 );

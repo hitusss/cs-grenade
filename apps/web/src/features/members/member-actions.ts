@@ -1,68 +1,76 @@
 import type { MutationWorkflow } from "@/features/sync/mutation";
 
+import { Array, Option, Schema } from "effect";
+
 import {
   canGiveRole,
   canRemoveMember,
   canTakeRole,
+  memberRankOf,
   mutators,
   permissionsOf,
-  rankOf,
   type Access,
   type Role,
   type RolePermission,
 } from "@cs-grenade/sync";
 
-export interface Confirmation {
-  readonly kind: "remove" | "transfer";
-  readonly userId: string;
-  readonly name: string;
-}
+import { assignedRoles } from "@/features/roles/assigned-roles";
+
+const memberChange = { userId: Schema.String, name: Schema.String };
+
+export const Confirmation = Schema.TaggedUnion({ Remove: memberChange, Transfer: memberChange });
+export type Confirmation = typeof Confirmation.Type;
 
 export const confirmMemberChange =
-  ({ kind, userId }: Confirmation): MutationWorkflow =>
+  (confirmation: Confirmation): MutationWorkflow =>
   (submit) =>
-    submit(
-      kind === "remove"
-        ? mutators.members.remove({ userId })
-        : mutators.ownership.transfer({ userId }),
-    );
+    Confirmation.match(confirmation, {
+      Remove: ({ userId }) => submit(mutators.members.remove({ userId })),
+      Transfer: ({ userId }) => submit(mutators.ownership.transfer({ userId })),
+    });
 
 export function memberActions(
   access: Access,
-  ownerID: string | undefined,
-  member: {
-    readonly id: string;
-    readonly memberRoles: ReadonlyArray<{ readonly role: Role | undefined }>;
+  {
+    ownerId,
+    member,
+    roles,
+  }: {
+    readonly ownerId: Option.Option<string>;
+    readonly member: {
+      readonly id: string;
+      readonly memberRoles: ReadonlyArray<{ readonly role: Role | undefined }>;
+    };
+    readonly roles: ReadonlyArray<
+      Role & { readonly rolePermissions: ReadonlyArray<RolePermission> }
+    >;
   },
-  roles: ReadonlyArray<Role & { readonly rolePermissions: ReadonlyArray<RolePermission> }>,
 ) {
   const userId = member.id;
-  const memberRoles = member.memberRoles
-    .flatMap(({ role }) => role ?? [])
-    .sort((a, b) => b.rank - a.rank);
-  const isOwner = userId === ownerID;
-  const rank = {
-    userID: userId,
-    isOwner,
-    rank: isOwner ? Number.POSITIVE_INFINITY : rankOf(memberRoles),
-  };
-  const held = new Set(memberRoles.map((role) => role.id));
+  const memberRoles = assignedRoles(member.memberRoles);
+  const isOwner = Option.contains(ownerId, userId);
+
+  const rank = memberRankOf({ userID: userId, isOwner, roles: memberRoles });
+
+  const held = new globalThis.Set(Array.map(memberRoles, (role) => role.id));
+
   return {
     isOwner,
-    removable: canRemoveMember(access, rank),
-    transferable: access.isOwner && userId !== access.userID,
+    canRemoveMember: canRemoveMember(access, rank),
+    canTransferOwnership: access.isOwner && userId !== access.userID,
     memberRoles,
-    assignable: roles.filter(
+    assignable: Array.filter(
+      roles,
       (role) =>
         !held.has(role.id) &&
-        canGiveRole(access, rank, { ...role, permissions: permissionsOf(role) }),
+        canGiveRole(access, { member: rank, role: { ...role, permissions: permissionsOf(role) } }),
     ),
-    canTake: (role: Role) => canTakeRole(access, rank, role),
-    give:
+    canTakeRole: (role: Role) => canTakeRole(access, { member: rank, role }),
+    giveRole:
       (roleId: string): MutationWorkflow =>
       (submit) =>
         submit(mutators.members.addRole({ userId, roleId })),
-    take:
+    takeRole:
       (roleId: string): MutationWorkflow =>
       (submit) =>
         submit(mutators.members.removeRole({ userId, roleId })),

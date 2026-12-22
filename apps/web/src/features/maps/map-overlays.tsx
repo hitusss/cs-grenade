@@ -7,15 +7,16 @@ import { useMap } from "react-leaflet";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { latLngOf, useRadarSpaceContext } from "./radar-space";
+import { latLngOf } from "./radar-space";
+import { useRadarSpaceContext } from "./radar-space-context";
 
 export function MarkerOverlay({
   point,
   label,
   onSelect,
-  popover,
-  pressed,
-  zIndexOffset = 0,
+  renderChoices,
+  selected,
+  stackingPriority = 0,
   className,
   children,
 }: MapMarkerProps) {
@@ -24,7 +25,7 @@ export function MarkerOverlay({
   const [container] = useState(() => document.createElement("div"));
   const marker = useRef<L.Marker>(undefined);
   const latLng = latLngOf(space, point);
-  const interactive = onSelect !== undefined || popover !== undefined;
+  const interactive = onSelect !== undefined || renderChoices !== undefined;
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -48,8 +49,8 @@ export function MarkerOverlay({
   }, [lat, lng, interactive]);
 
   useEffect(() => {
-    marker.current?.setZIndexOffset(zIndexOffset);
-  }, [zIndexOffset, interactive]);
+    marker.current?.setZIndexOffset(stackingPriority);
+  }, [stackingPriority, interactive]);
 
   const centered = "absolute top-0 left-0 -translate-x-1/2 -translate-y-1/2";
   const buttonClassName = cn(
@@ -57,8 +58,9 @@ export function MarkerOverlay({
     "grid cursor-pointer place-items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/60",
     className,
   );
-  return createPortal(
-    popover !== undefined ? (
+  let content;
+  if (renderChoices !== undefined) {
+    content = (
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger
           aria-label={label}
@@ -72,14 +74,16 @@ export function MarkerOverlay({
           aria-label={label}
           className="max-h-(--available-height) w-60 gap-1 overflow-y-auto overscroll-contain p-1.5"
         >
-          {popover(() => setOpen(false))}
+          {renderChoices(() => setOpen(false))}
         </PopoverContent>
       </Popover>
-    ) : onSelect !== undefined ? (
+    );
+  } else if (onSelect !== undefined) {
+    content = (
       <button
         type="button"
         aria-label={label}
-        aria-pressed={pressed}
+        aria-pressed={selected}
         title={label}
         className={buttonClassName}
         onClick={(event) => {
@@ -89,7 +93,9 @@ export function MarkerOverlay({
       >
         {children}
       </button>
-    ) : (
+    );
+  } else {
+    content = (
       <div
         role="img"
         aria-label={label}
@@ -98,9 +104,10 @@ export function MarkerOverlay({
       >
         {children}
       </div>
-    ),
-    container,
-  );
+    );
+  }
+
+  return createPortal(content, container);
 }
 
 export function LineOverlay({ from, to, className }: MapLineProps) {

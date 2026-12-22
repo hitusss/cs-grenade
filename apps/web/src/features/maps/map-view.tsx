@@ -1,6 +1,6 @@
 import type { RadarPoint } from "@cs-grenade/contracts/maps";
 import type { ReactNode } from "react";
-import type { RadarsUpperFloorFirst } from "./radar-order";
+import type { RadarsUpperFloorFirst } from "./viewed-radar";
 
 import { ClientOnly, lazyRouteComponent } from "@tanstack/react-router";
 import { Suspense } from "react";
@@ -9,19 +9,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { MapLine, MapMarker } from "./map-marker";
 
-export interface ViewedRadar {
-  readonly id: string;
-  readonly name: string;
-  readonly imageUrl: string;
-}
-
 export interface MapViewProps {
   readonly radars: RadarsUpperFloorFirst;
   readonly radarId?: string | undefined;
   readonly onRadarChange?: ((radarId: string) => void) | undefined;
   readonly overlays?: ((radarId: string) => ReactNode) | undefined;
-  readonly onPick?: ((radarId: string, point: RadarPoint) => void) | undefined;
-  readonly picking?: boolean | undefined;
+  readonly onPointSelect?: ((radarId: string, point: RadarPoint) => void) | undefined;
+  readonly placingMarker?: boolean | undefined;
   readonly className?: string | undefined;
 }
 

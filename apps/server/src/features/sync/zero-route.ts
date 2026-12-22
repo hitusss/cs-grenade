@@ -1,8 +1,14 @@
-import { Effect } from "effect";
+import { Data, Effect, Option } from "effect";
 
 import { AppOrigin } from "@/config";
-import { operations } from "@/telemetry-names";
-import { SyncError } from "./zero-adapter.ts";
+import { operations } from "./telemetry-names.ts";
+
+class SyncMethodNotAllowed extends Data.TaggedError("SyncMethodNotAllowed") {}
+class WebSocketUpgradeRequired extends Data.TaggedError("WebSocketUpgradeRequired") {}
+class SyncOriginRejected extends Data.TaggedError("SyncOriginRejected") {}
+export class SyncForwardFailed extends Data.TaggedError("SyncForwardFailed")<{
+  readonly cause: unknown;
+}> {}
 
 const connectPath = /^\/api\/sync\/v\d+\/connect$/;
 
@@ -10,31 +16,53 @@ interface ZeroCacheNamespace {
   getByName(name: string): { fetch(request: Request, init: RequestInit): Promise<Response> };
 }
 
-const forward = Effect.fn(operations.forward)(function* (
-  request: Request,
-  zeroCache: ZeroCacheNamespace,
-  traceparent?: string,
-) {
-  if (request.method !== "GET" || request.headers.get("upgrade")?.toLowerCase() !== "websocket") {
-    return new Response("Expected a WebSocket upgrade", { status: 426 });
-  }
-  const app = yield* AppOrigin;
-  if (request.headers.get("origin") !== app.origin) {
-    return new Response("Unexpected Origin", { status: 403 });
-  }
-  const headers = new Headers(request.headers);
-  if (traceparent) headers.set("traceparent", traceparent);
-  return yield* Effect.tryPromise({
-    try: (signal) => zeroCache.getByName("primary").fetch(request, { headers, signal }),
-    catch: (cause) => new SyncError({ operation: operations.forward, cause }),
-  });
-});
+interface ForwardOptions {
+  readonly zeroCache: ZeroCacheNamespace;
+  readonly traceparent?: string | undefined;
+}
 
-export const routeToZeroCache = (
-  request: Request,
-  zeroCache: ZeroCacheNamespace,
-  traceparent?: string,
-) =>
+const forward = Effect.fn(operations.forward)(
+  function* (request: Request, { zeroCache, traceparent }: ForwardOptions) {
+    if (request.method !== "GET") return yield* new SyncMethodNotAllowed();
+    if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") {
+      return yield* new WebSocketUpgradeRequired();
+    }
+    const app = yield* AppOrigin;
+    if (request.headers.get("origin") !== app.origin) {
+      return yield* new SyncOriginRejected();
+    }
+    const headers = new Headers(request.headers);
+    if (traceparent) headers.set("traceparent", traceparent);
+    return yield* Effect.tryPromise({
+      try: (signal) => zeroCache.getByName("primary").fetch(request, { headers, signal }),
+      catch: (cause) => new SyncForwardFailed({ cause }),
+    });
+  },
+  Effect.catchTags({
+    SyncMethodNotAllowed: () =>
+      Effect.succeed(
+        new Response("Sync connections require GET. Retry with a WebSocket GET request.", {
+          status: 426,
+        }),
+      ),
+    WebSocketUpgradeRequired: () =>
+      Effect.succeed(
+        new Response(
+          "Sync requires a WebSocket connection. Retry with a WebSocket upgrade request.",
+          { status: 426 },
+        ),
+      ),
+    SyncOriginRejected: () =>
+      Effect.succeed(
+        new Response(
+          "Sync requires the configured app origin. Open the app at its configured address and reconnect.",
+          { status: 403 },
+        ),
+      ),
+  }),
+);
+
+export const routeToZeroCache = (request: Request, options: ForwardOptions) =>
   connectPath.test(new URL(request.url).pathname)
-    ? forward(request, zeroCache, traceparent)
-    : undefined;
+    ? Option.some(forward(request, options))
+    : Option.none();

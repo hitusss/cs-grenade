@@ -1,104 +1,85 @@
-import type { RadarDraft } from "@cs-grenade/contracts/maps";
-import type { MediaId } from "@cs-grenade/contracts/media";
 import type { Map, Radar } from "@cs-grenade/sync";
-import type { Mutation } from "@/features/sync/mutation";
 
-import { Effect, Schema } from "effect";
+import { Array, Option, Schema } from "effect";
+import { SecureRandom } from "effect/crypto";
 
 import {
+  hasDistinctRadarNames,
+  MapName,
   maxMapNameLength,
   maxRadarNameLength,
   maxRadarsPerMap,
   RadarId,
+  RadarName,
 } from "@cs-grenade/contracts/maps";
 
-import { MediaChoice, mediaIdOf } from "@/features/media/media-choice";
+import { MediaChoice } from "@/features/media/media-choice";
 
 const chosen = (message: string) =>
-  Schema.NullOr(Schema.toType(MediaChoice)).pipe(
-    Schema.refine((image): image is MediaChoice => image !== null, { message }),
-  );
+  Schema.Option(Schema.toType(MediaChoice)).pipe(Schema.refine(Option.isSome, { message }));
 
-const nameOf = (what: string, maxLength: number) =>
-  Schema.String.check(
-    Schema.makeFilter((name: string) => name.trim().length > 0 || `Enter a name for the ${what}.`),
+const nameOf = (what: string, savedName: Schema.Codec<string>, maxLength: number) => {
+  const isSaved = Schema.is(savedName);
+  return Schema.String.check(
     Schema.makeFilter(
-      (name: string) => name.trim().length <= maxLength || `Use at most ${maxLength} characters.`,
+      (name: string) => name.trim().length > 0 || `The ${what} name is missing. Enter a name.`,
+    ),
+    Schema.makeFilter(
+      (name: string) =>
+        name.trim().length === 0 ||
+        isSaved(name.trim()) ||
+        `The ${what} name is too long. Shorten it to ${maxLength} characters or fewer.`,
     ),
   );
+};
 
 const RadarFields = Schema.Struct({
   id: RadarId,
-  name: nameOf("Radar", maxRadarNameLength),
-  image: chosen("Choose the Radar's image."),
+  name: nameOf("Radar", RadarName, maxRadarNameLength),
+  image: chosen("The Radar has no image. Choose an image."),
 });
 export type RadarFields = typeof RadarFields.Encoded;
 
 export const MapFields = Schema.Struct({
-  name: nameOf("Map", maxMapNameLength),
-  logo: chosen("Choose a logo."),
+  name: nameOf("Map", MapName, maxMapNameLength),
+  logo: chosen("The Map has no logo. Choose a logo."),
   radars: Schema.mutable(Schema.Array(RadarFields)).check(
-    Schema.makeFilter((radars: ReadonlyArray<RadarFields>) => radars.length > 0 || "Add a Radar."),
     Schema.makeFilter(
       (radars: ReadonlyArray<RadarFields>) =>
-        radars.length <= maxRadarsPerMap || `A Map has at most ${maxRadarsPerMap} Radars.`,
+        Array.isReadonlyArrayNonEmpty(radars) || "The Map needs at least one Radar. Add a Radar.",
     ),
-    Schema.makeFilter((radars: ReadonlyArray<RadarFields>) => {
-      const names = radars.map((radar) => radar.name.trim().toLocaleLowerCase());
-      return new Set(names).size === names.length || "Give each Radar a different name.";
-    }),
+    Schema.makeFilter(
+      (radars: ReadonlyArray<RadarFields>) =>
+        radars.length <= maxRadarsPerMap ||
+        `The Map exceeds the limit of ${maxRadarsPerMap} Radars. Remove the extra Radars.`,
+    ),
+    Schema.makeFilter(
+      (radars: ReadonlyArray<RadarFields>) =>
+        hasDistinctRadarNames(Array.map(radars, (radar) => ({ name: radar.name.trim() }))) ||
+        "Multiple Radars have the same name. Give each Radar a different name.",
+    ),
   ),
 });
 export type MapFields = typeof MapFields.Encoded;
 
 export const newRadar = (name: string): RadarFields => ({
-  id: RadarId.make(crypto.randomUUID()),
+  id: RadarId.make(SecureRandom.uuidV4Unsafe()),
   name,
-  image: null,
+  image: Option.none(),
 });
 
 export const emptyMapFields = (): MapFields => ({
   name: "",
-  logo: null,
+  logo: Option.none(),
   radars: [newRadar("Main")],
 });
 
 export const mapFieldsOf = (map: Map & { readonly radars: ReadonlyArray<Radar> }): MapFields => ({
   name: map.name,
-  logo: { _tag: "Stored", mediaId: map.logoMediaId },
-  radars: map.radars.map((radar) => ({
+  logo: Option.some(MediaChoice.cases.Stored.make({ mediaId: map.logoMediaId })),
+  radars: Array.map(map.radars, (radar) => ({
     id: radar.id,
     name: radar.name,
-    image: { _tag: "Stored", mediaId: radar.imageMediaId },
+    image: Option.some(MediaChoice.cases.Stored.make({ mediaId: radar.imageMediaId })),
   })),
-});
-
-export interface SavedMap {
-  readonly name: string;
-  readonly logoMediaId: MediaId;
-  readonly radars: ReadonlyArray<RadarDraft>;
-}
-
-export const saveMap = Effect.fn("Maps.save")(function* (
-  fields: MapFields,
-  submit: (map: SavedMap) => Mutation,
-) {
-  const map = yield* Schema.decodeEffect(MapFields)(fields);
-  const [logoMediaId, radars] = yield* Effect.all(
-    [
-      mediaIdOf(map.logo, "mapLogo"),
-      Effect.forEach(
-        map.radars,
-        (radar) =>
-          Effect.map(mediaIdOf(radar.image, "radar"), (imageMediaId) => ({
-            id: radar.id,
-            name: radar.name.trim(),
-            imageMediaId,
-          })),
-        { concurrency: 2 },
-      ),
-    ],
-    { concurrency: 2 },
-  );
-  yield* submit({ name: map.name.trim(), logoMediaId, radars });
 });

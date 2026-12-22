@@ -7,7 +7,9 @@ import { MapLogo } from "./map-logo";
 export function MapBreadcrumb({ mapId }: { mapId: string }) {
   const [map] = useQuery(queries.maps.byId({ id: mapId }));
 
-  if (map === undefined) return null;
+  if (map === undefined) {
+    return null;
+  }
 
   return (
     <>

@@ -1,25 +1,34 @@
 import { join } from "node:path";
 import * as Cloudflare from "@alchemy.run/cloudflare";
-import { Effect } from "effect";
+import { Data, Effect, Option } from "effect";
 
 import { workerObservability, type ObservabilityBindings } from "./observability.ts";
 
+class WebWorkerUrlMissing extends Data.TaggedError("WebWorkerUrlMissing") {
+  override get message() {
+    return "The Web Worker has no public URL. Check the Web Worker routes and workers.dev settings.";
+  }
+}
+
 export const originOf = (url: string | undefined) => {
-  if (url === undefined) throw new Error("The Web Worker has no public URL");
+  if (url === undefined) {
+    throw new WebWorkerUrlMissing();
+  }
+
   return new URL(url).origin;
 };
 
 export const WebSite = Effect.fn("WebSite")(function* (props: {
   telemetry: ObservabilityBindings;
   server: Cloudflare.Worker;
-  devPort: number;
-  name: string | undefined;
+  developmentPort: number;
+  workerName: Option.Option<string>;
 }) {
   return yield* Cloudflare.Website.Vite("Web", {
-    ...(props.name ? { name: props.name } : {}),
+    ...Option.match(props.workerName, { onNone: () => ({}), onSome: (name) => ({ name }) }),
     rootDir: join(import.meta.dirname, "../../apps/web"),
     main: "./src/worker.ts",
-    dev: { port: props.devPort, strictPort: true },
+    dev: { port: props.developmentPort, strictPort: true },
     assets: { runWorkerFirst: ["/api/*"] },
     observability: workerObservability,
     env: {

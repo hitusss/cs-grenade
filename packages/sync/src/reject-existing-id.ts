@@ -1,9 +1,10 @@
 import type { Query, Transaction } from "@rocicorp/zero";
+import type { Rejection } from "./rejection.ts";
 import type { SyncSchema } from "./schema.ts";
 
-import { Effect } from "effect";
+import { Array, Effect } from "effect";
 
-import { operation, reject } from "./errors.ts";
+import { operation } from "./database.ts";
 import { syncOperation } from "./telemetry-names.ts";
 
 type Table = Extract<keyof SyncSchema["tables"], string>;
@@ -14,7 +15,19 @@ type Table = Extract<keyof SyncSchema["tables"], string>;
 export const rejectExistingId = Effect.fn(syncOperation("Sync.rejectExistingId"))(function* <
   TTable extends Table,
   TReturn,
->(tx: Transaction<SyncSchema>, existing: Query<TTable, SyncSchema, TReturn>, message: string) {
-  const found: unknown = yield* operation("Sync.existingId", () => tx.run(existing));
-  if (Array.isArray(found) ? found.length > 0 : found !== undefined) return yield* reject(message);
+>(
+  tx: Transaction<SyncSchema>,
+  {
+    lookup,
+    onConflict,
+  }: { readonly lookup: Query<TTable, SyncSchema, TReturn>; readonly onConflict: Rejection },
+) {
+  const found: unknown = yield* operation("Sync.existingId", () => tx.run(lookup));
+  const exists = globalThis.Array.isArray(found)
+    ? Array.isReadonlyArrayNonEmpty(found)
+    : found !== undefined;
+
+  if (exists) {
+    return yield* Effect.fail(onConflict);
+  }
 });

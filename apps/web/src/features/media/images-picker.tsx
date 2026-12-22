@@ -1,6 +1,6 @@
-import type { ImageKind } from "./convert-to-webp";
+import type { ImageKind, ImageConversionError } from "./convert-to-webp";
 
-import { Cause, Effect, Exit, Option } from "effect";
+import { Array, Data, Effect, Exit, Match, Result } from "effect";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -11,17 +11,35 @@ import {
 import { useEffect, useRef, useState } from "react";
 
 import { mediaKindRules } from "@cs-grenade/contracts/media";
+import { formatBytes } from "@cs-grenade/utils";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { acceptedImages, conversionErrorMessage, convertToWebp } from "./convert-to-webp";
-import { formatBytes } from "./format-bytes";
-import { keyOf, picked, usePreviewUrl, type MediaChoice } from "./media-choice";
+import { acceptedImages, imageConversionMessage, convertToWebp } from "./convert-to-webp";
+import { keyOf, picked, type MediaChoice } from "./media-choice";
+import { usePreviewUrl } from "./use-preview-url";
+
+type ImageSelectionError = Data.TaggedEnum<{
+  ImageLimitExceeded: { maxImages: number; skipped: number };
+  ConversionInterrupted: { fileName: string };
+  ConversionFailed: { fileName: string; error: ImageConversionError };
+}>;
+const ImageSelectionError = Data.taggedEnum<ImageSelectionError>();
+
+const selectionErrorMessage = (error: ImageSelectionError) =>
+  Match.valueTags(error, {
+    ConversionFailed: ({ fileName, error }) =>
+      `Could not add ${fileName}. ${imageConversionMessage(error)}`,
+    ImageLimitExceeded: ({ maxImages, skipped }) =>
+      `Could not add all images because the limit is ${maxImages}. Files skipped: ${skipped}. Remove an image and select a skipped file again.`,
+    ConversionInterrupted: ({ fileName }) =>
+      `Could not add ${fileName} because its conversion stopped unexpectedly. Try another file.`,
+  });
 
 export function ImagesPicker({
   kind,
   label,
-  max,
+  maxImages,
   value,
   invalid,
   onAdd,
@@ -31,7 +49,7 @@ export function ImagesPicker({
 }: {
   kind: ImageKind;
   label: string;
-  max: number;
+  maxImages: number;
   value: ReadonlyArray<MediaChoice>;
   invalid: boolean;
   onAdd: (image: MediaChoice) => void;
@@ -42,7 +60,7 @@ export function ImagesPicker({
   const input = useRef<HTMLInputElement>(null);
   const conversions = useRef(new Set<AbortController>());
   const [converting, setConverting] = useState(0);
-  const [errors, setErrors] = useState<ReadonlyArray<string>>([]);
+  const [errors, setErrors] = useState<ReadonlyArray<ImageSelectionError>>([]);
 
   useEffect(() => {
     const running = conversions.current;
@@ -51,48 +69,69 @@ export function ImagesPicker({
 
   const busy = converting > 0;
   useEffect(() => {
-    if (!busy) return;
+    if (!busy) {
+      return;
+    }
     onConvertingChange(true);
     return () => onConvertingChange(false);
   }, [busy, onConvertingChange]);
 
-  const room = max - value.length - converting;
+  const room = Math.max(0, maxImages - value.length - converting);
 
-  const convert = async (file: File) => {
-    const controller = new AbortController();
-    conversions.current.add(controller);
-    setConverting((count) => count + 1);
-    const exit = await Effect.runPromiseExit(convertToWebp(file, kind), {
+  const convert = async (file: File, controller: AbortController) => {
+    const exit = await Effect.runPromiseExit(Effect.result(convertToWebp(file, kind)), {
       signal: controller.signal,
     });
-    conversions.current.delete(controller);
-    if (controller.signal.aborted) return;
+    if (controller.signal.aborted) {
+      return;
+    }
+
     setConverting((count) => count - 1);
-    if (Exit.isSuccess(exit)) return onAdd(picked(exit.value));
-    const failure = Cause.findErrorOption(exit.cause);
-    const message = Option.isSome(failure)
-      ? conversionErrorMessage(failure.value)
-      : "Could not read this image. Try another file.";
-    setErrors((current) => [...current, `${file.name}: ${message}`]);
+    if (Exit.isFailure(exit)) {
+      setErrors((current) => [
+        ...current,
+        ImageSelectionError.ConversionInterrupted({ fileName: file.name }),
+      ]);
+    } else if (Result.isFailure(exit.value)) {
+      const failure = ImageSelectionError.ConversionFailed({
+        fileName: file.name,
+        error: exit.value.failure,
+      });
+      setErrors((current) => [...current, failure]);
+    } else {
+      onAdd(picked(exit.value.success));
+    }
   };
 
   const convertInOrder = async (files: ReadonlyArray<File>) => {
-    for (const file of files) await convert(file);
+    const controller = new AbortController();
+    conversions.current.add(controller);
+    setConverting((count) => count + files.length);
+    for (const file of files) {
+      if (controller.signal.aborted) break;
+      await convert(file, controller);
+    }
+    conversions.current.delete(controller);
   };
 
   const pick = (files: ReadonlyArray<File>) => {
     setErrors(
       files.length > room
-        ? [`Only ${max} images fit, so ${files.length - room} of those weren't added.`]
+        ? [
+            ImageSelectionError.ImageLimitExceeded({
+              maxImages,
+              skipped: files.length - room,
+            }),
+          ]
         : [],
     );
-    void convertInOrder(files.slice(0, Math.max(0, room)));
+    void convertInOrder(files.slice(0, room));
   };
 
   return (
     <div className="flex flex-col gap-2">
       <ol className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-2">
-        {value.map((image, index) => (
+        {Array.map(value, (image, index) => (
           <li
             key={keyOf(image)}
             aria-label={`Image ${index + 1}`}
@@ -137,7 +176,7 @@ export function ImagesPicker({
             </div>
           </li>
         ))}
-        {Array.from({ length: converting }, (_, index) => (
+        {globalThis.Array.from({ length: converting }, (_, index) => (
           <li
             key={`converting-${index}`}
             aria-label="Converting image"
@@ -177,10 +216,10 @@ export function ImagesPicker({
         }}
       />
       <span className="text-[0.625rem] text-muted-foreground">
-        Up to {max} JPEG, PNG or WebP images, each up to{" "}
+        Up to {maxImages} JPEG, PNG or WebP images, each up to{" "}
         {formatBytes(mediaKindRules[kind].maxBytes)} as WebP.
       </span>
-      {errors.map((error) => (
+      {Array.map(Array.map(errors, selectionErrorMessage), (error) => (
         <p key={error} role="alert" className="text-xs text-destructive">
           {error}
         </p>

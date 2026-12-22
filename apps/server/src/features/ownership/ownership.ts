@@ -1,17 +1,21 @@
 import type { SetupStatus } from "@cs-grenade/contracts/ownership";
 
-import { Context, Effect, Layer, Schema } from "effect";
+import { Array, Context, Effect, Layer, Schema } from "effect";
 
 import { Database } from "@cs-grenade/db";
 import { instance } from "@cs-grenade/db/schema";
 
 import { observeOperation } from "@/operation-telemetry";
-import { operations } from "@/telemetry-names";
+import { operations } from "./telemetry-names.ts";
 
 export class SetupStatusError extends Schema.TaggedError<
   SetupStatusError,
   { readonly brand: unique symbol }
 >()("SetupStatusError", { cause: Schema.Defect() }) {}
+
+export const ownershipErrors = {
+  [SetupStatusError.identifier]: "database",
+} as const;
 
 export class Ownership extends Context.Service<
   Ownership,
@@ -28,8 +32,10 @@ export class Ownership extends Context.Service<
           try: () => database.select({ id: instance.id }).from(instance).limit(1),
           catch: (cause) => new SetupStatusError({ cause }),
         });
-        return { claimed: owners.length > 0 };
-      }).pipe(observeOperation(operations.setup), Effect.withSpan(operations.setup));
+
+        return { claimed: Array.isReadonlyArrayNonEmpty(owners) };
+      }).pipe(observeOperation.setup, Effect.withSpan(operations.setup));
+
       return Ownership.of({ setupStatus });
     }),
   );

@@ -1,52 +1,43 @@
-import { Cache, Context, Duration, Effect, Exit, Option, Schema } from "effect";
+import { Cache, Duration, Effect, Exit, Schema, pipe } from "effect";
 
-import { mediaUrl, type MediaId } from "@cs-grenade/contracts/media";
+import { mediaUrl, MediaId } from "@cs-grenade/contracts/media";
 
-interface ImageSize {
-  readonly width: number;
-  readonly height: number;
-}
+import { imagePriority, measureImage } from "./measure-image";
 
-class PreloadFailed extends Schema.TaggedError<PreloadFailed, { readonly brand: unique symbol }>()(
-  "PreloadFailed",
-  { cause: Schema.Defect() },
-) {}
+class VideoRequestFailed extends Schema.TaggedError<
+  VideoRequestFailed,
+  { readonly brand: unique symbol }
+>()("VideoRequestFailed", { mediaId: MediaId, cause: Schema.Defect() }) {}
 
-const imagePriority = Context.Reference<"auto" | "low">("@cs-grenade/web/media/imagePriority", {
-  defaultValue: () => "auto",
-});
+class VideoRequestRejected extends Schema.TaggedError<
+  VideoRequestRejected,
+  { readonly brand: unique symbol }
+>()("VideoRequestRejected", { mediaId: MediaId, status: Schema.Finite }) {}
 
-const measureImage = Effect.fn("Media.measureImage")(function* (url: string) {
-  const priority = yield* imagePriority;
-  return yield* Effect.callback<ImageSize, PreloadFailed>((resume) => {
-    const image = new Image();
-    image.decoding = "async";
-    image.fetchPriority = priority;
-    image.onload = () =>
-      resume(Effect.succeed({ width: image.naturalWidth, height: image.naturalHeight }));
-    image.onerror = (cause) => resume(Effect.fail(new PreloadFailed({ cause })));
-    image.src = url;
-    return Effect.sync(() => image.removeAttribute("src"));
-  });
-});
+class VideoBodyMissing extends Schema.TaggedError<
+  VideoBodyMissing,
+  { readonly brand: unique symbol }
+>()("VideoBodyMissing", { mediaId: MediaId }) {}
+
+class VideoStreamFailed extends Schema.TaggedError<
+  VideoStreamFailed,
+  { readonly brand: unique symbol }
+>()("VideoStreamFailed", { mediaId: MediaId, cause: Schema.Defect() }) {}
 
 const cacheOptions = {
   capacity: 512,
-  timeToLive: (exit: Exit.Exit<unknown, PreloadFailed>) =>
+  timeToLive: (exit: Exit.Exit<unknown, unknown>) =>
     Exit.isSuccess(exit) ? Duration.infinity : Duration.zero,
 };
 const imageSizes = Effect.runSync(Cache.makeWith(measureImage, cacheOptions));
 
-export const cachedImageSize = (url: string) =>
-  Option.getOrUndefined(Effect.runSync(Cache.getSuccess(imageSizes, url)));
+export const cachedImageSize = (url: string) => Effect.runSync(Cache.getSuccess(imageSizes, url));
 
 export function loadImageSize(url: string, priority: "auto" | "low" = "auto") {
-  return Effect.runPromise(
-    Cache.get(imageSizes, url).pipe(
-      Effect.provideService(imagePriority, priority),
-      Effect.option,
-      Effect.map(Option.getOrUndefined),
-    ),
+  return Cache.get(imageSizes, url).pipe(
+    Effect.provideService(imagePriority, priority),
+    Effect.option,
+    Effect.runPromise,
   );
 }
 
@@ -55,20 +46,27 @@ export function preloadImage(mediaId: MediaId, priority: "auto" | "low" = "low")
 }
 
 const fetchVideo = Effect.fn("Media.preloadVideo")(function* (mediaId: MediaId) {
+  const response = yield* Effect.tryPromise({
+    try: (signal) => fetch(mediaUrl(mediaId), { priority: "low", signal }),
+    catch: (cause) => new VideoRequestFailed({ mediaId, cause }),
+  });
+  if (!response.ok) {
+    return yield* new VideoRequestRejected({ mediaId, status: response.status });
+  }
+
+  const body = response.body;
+  if (body === null) {
+    return yield* new VideoBodyMissing({ mediaId });
+  }
+
   yield* Effect.tryPromise({
-    try: async (signal) => {
-      const response = await fetch(mediaUrl(mediaId), { priority: "low", signal });
-      if (!response.ok || response.body === null) throw new Error(`HTTP ${response.status}`);
-      await response.body.pipeTo(new WritableStream(), { signal });
-    },
-    catch: (cause) => new PreloadFailed({ cause }),
+    try: (signal) => body.pipeTo(new WritableStream(), { signal }),
+    catch: (cause) => new VideoStreamFailed({ mediaId, cause }),
   });
 });
+
 const videos = Effect.runSync(Cache.makeWith(fetchVideo, cacheOptions));
 
 export function preloadVideo(mediaId: MediaId) {
-  Effect.runFork(Cache.get(videos, mediaId).pipe(Effect.ignore));
+  pipe(Cache.get(videos, mediaId), Effect.ignore, Effect.runFork);
 }
-
-export const savesData = (): boolean =>
-  (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;

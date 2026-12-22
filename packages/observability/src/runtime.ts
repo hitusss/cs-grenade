@@ -1,79 +1,118 @@
 import type { WorkerTelemetry } from "./policy.ts";
 
-import { Context, Effect, Exit, Layer, Logger, Metric, Redacted, Scope, type Tracer } from "effect";
+import { Context, Effect, Exit, Layer, Logger, Metric, Option, Redacted, Scope } from "effect";
 import { FetchHttpClient, type HttpClient } from "effect/http";
 
 import { telemetryConfig, type TelemetryBindings } from "./config.ts";
 import { exporters, reportExportIssue } from "./exporters.ts";
 import { fallbackLogger } from "./fallback.ts";
-import { observeRequest, type HttpRequest, type Route } from "./request.ts";
+import { observeRequest, type RequestHandler } from "./request.ts";
 
 export interface Lifetime {
   waitUntil(promise: Promise<unknown>): void;
 }
 
 const localContext = (telemetry: WorkerTelemetry) =>
-  Context.make(Metric.MetricRegistry, new Map()).pipe(
-    Context.add(Logger.CurrentLoggers, new Set([fallbackLogger(telemetry)])),
+  Context.add(
+    Context.make(Metric.MetricRegistry, new Map()),
+    Logger.CurrentLoggers,
+    new Set([fallbackLogger(telemetry)]),
   );
+
+interface WorkerBindings {
+  readonly env: TelemetryBindings;
+  readonly lifetime: Lifetime;
+}
+
+interface WorkerContextOptions extends WorkerBindings {
+  readonly transport: Layer.Layer<HttpClient.HttpClient>;
+}
 
 const workerContext = Effect.fnUntraced(function* (
   telemetry: WorkerTelemetry,
-  env: TelemetryBindings,
-  lifetime: Lifetime,
-  transport: Layer.Layer<HttpClient.HttpClient>,
+  { env, lifetime, transport }: WorkerContextOptions,
 ) {
-  const settings = yield* Effect.exit(telemetryConfig(env));
-  if (Exit.isFailure(settings)) {
-    reportExportIssue(undefined, telemetry, "unknown", "initialization");
-    return localContext(telemetry);
-  }
+  const invalidSettings = () =>
+    Effect.sync(() => {
+      reportExportIssue(telemetry, {
+        stage: Option.none(),
+        signal: "unknown",
+        issue: "initialization",
+      });
+
+      return Option.none();
+    });
+
+  const settings = yield* telemetryConfig(env).pipe(
+    Effect.asSome,
+    Effect.catchTag("ConfigError", invalidSettings),
+    Effect.catchDefect(invalidSettings),
+  );
+  if (Option.isNone(settings)) return localContext(telemetry);
+
   const { AXIOM: config, AXIOM_INGEST_TOKEN: token, CF_VERSION_METADATA: version } = settings.value;
   if (!config) return localContext(telemetry);
+
+  const stage = Option.some(config.stage);
   if (!token || Redacted.value(token) === "") {
-    reportExportIssue(config.stage, telemetry, "unknown", "missing_token");
+    reportExportIssue(telemetry, { stage, signal: "unknown", issue: "missing_token" });
     return localContext(telemetry);
   }
+
   const scope = yield* Scope.make("parallel");
-  const run = Effect.runPromiseWith(yield* Effect.context<never>());
+  const context = yield* Effect.context<never>();
+  const run = Effect.runPromiseWith(context);
   yield* Effect.addFinalizer(() =>
     Effect.sync(() => {
       lifetime.waitUntil(run(Scope.close(scope, Exit.void)));
     }),
   );
-  const built = yield* Effect.exit(
-    Effect.suspend(() =>
-      Layer.buildWithScope(exporters(telemetry, config, token, version?.id, transport), scope),
+
+  return yield* Effect.suspend(() => {
+    const layer = exporters(telemetry, {
+      config,
+      token,
+      version: Option.fromNullishOr(version?.id),
+      transport,
+    });
+
+    return Layer.buildWithScope(layer, scope);
+  }).pipe(
+    Effect.catchDefect(() =>
+      Effect.sync(() => {
+        reportExportIssue(telemetry, { stage, signal: "unknown", issue: "initialization" });
+
+        return localContext(telemetry);
+      }),
     ),
   );
-  if (Exit.isSuccess(built)) return built.value;
-  reportExportIssue(config.stage, telemetry, "unknown", "initialization");
-  return localContext(telemetry);
 });
 
 export const makeWorkerRuntime = (transport: Layer.Layer<HttpClient.HttpClient>) => {
   const runWorker = <A, E>(
     telemetry: WorkerTelemetry,
-    env: TelemetryBindings,
-    lifetime: Lifetime,
-    program: Effect.Effect<A, E>,
+    { env, lifetime, program }: WorkerBindings & { readonly program: Effect.Effect<A, E> },
   ) =>
     Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {
-          const context = yield* workerContext(telemetry, env, lifetime, transport);
+          const context = yield* workerContext(telemetry, { env, lifetime, transport });
+
           return yield* Effect.provideContext(program, context);
         }),
       ),
     );
+
   const runRequest = <A extends { status: number }, E>(
     telemetry: WorkerTelemetry,
-    env: TelemetryBindings,
-    lifetime: Lifetime,
-    request: HttpRequest,
-    route: Route,
-    handle: (span: Tracer.Span) => Effect.Effect<A, E>,
-  ) => runWorker(telemetry, env, lifetime, observeRequest(telemetry, request, route, handle));
+    options: WorkerBindings & RequestHandler<A, E>,
+  ) =>
+    runWorker(telemetry, {
+      env: options.env,
+      lifetime: options.lifetime,
+      program: observeRequest(telemetry, options),
+    });
+
   return { runWorker, runRequest };
 };
 

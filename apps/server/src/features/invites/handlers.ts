@@ -1,21 +1,26 @@
-import { Effect, Schema } from "effect";
+import { Effect, Layer, Schema } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 
 import { ServerApi } from "@cs-grenade/contracts/api";
 import { InviteId, InviteNotFound } from "@cs-grenade/contracts/invites";
+import { Database } from "@cs-grenade/db";
 
-import { InviteServices } from "@/http/request-services";
 import { unavailable } from "@/http/unavailable";
-import { previewInvite } from "./invites.ts";
+import { InviteRepository, previewInvite } from "./invites.ts";
+
+const InviteServices = Layer.provide(InviteRepository.layer, Database.layer);
 
 const decodeId = Schema.decodeUnknownEffect(InviteId);
 
 export const InviteHandlers = HttpApiBuilder.group(ServerApi, "invites", (handlers) =>
   handlers.handle("preview", ({ params }) =>
-    decodeId(params.inviteId).pipe(
-      Effect.mapError(() => new InviteNotFound()),
-      Effect.flatMap((id) => previewInvite(id).pipe(Effect.provide(InviteServices))),
-      Effect.catchTag(["ConfigError", "InviteLookupError"], unavailable),
+    Effect.gen(function* () {
+      const id = yield* decodeId(params.inviteId);
+
+      return yield* Effect.provide(previewInvite(id), InviteServices);
+    }).pipe(
+      Effect.catchTag(["SchemaError", "InviteNotUsable"], () => Effect.fail(new InviteNotFound())),
+      Effect.catchTag(["ConfigError", "InviteLookupError", "InvalidInvitePreview"], unavailable),
     ),
   ),
 );

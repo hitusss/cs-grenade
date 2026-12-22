@@ -11,7 +11,7 @@ import {
   dropTargetForElements,
   monitorForElements,
 } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
-import { Schema } from "effect";
+import { Array, Equal, Option, Schema } from "effect";
 import { ChevronDownIcon, ChevronUpIcon, GripVerticalIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -21,15 +21,23 @@ import { cn } from "@/lib/utils";
 import { RoleDot } from "./role-badge";
 
 const isRoleId = Schema.is(RoleId);
-const roleIdOf = (data: Record<string | symbol, unknown>): RoleId | undefined =>
-  data["type"] === "role" && isRoleId(data["roleId"]) ? data["roleId"] : undefined;
+const roleIdOf = (data: globalThis.Record<string | symbol, unknown>) =>
+  data["type"] === "role" && isRoleId(data["roleId"])
+    ? Option.some(data["roleId"])
+    : Option.none<RoleId>();
 
-const step = (order: RoleIdsHighestFirst, roleId: string, by: -1 | 1): RoleIdsHighestFirst => {
-  const index = order.findIndex((id) => id === roleId);
-  const next = [...order];
-  const [moved] = next.splice(index, 1);
-  if (moved !== undefined) next.splice(index + by, 0, moved);
-  return next;
+const moveRole = (
+  order: RoleIdsHighestFirst,
+  { index, by }: { readonly index: number; readonly by: -1 | 1 },
+): RoleIdsHighestFirst => {
+  const roleId = Array.get(order, index);
+  if (Option.isNone(roleId)) {
+    return order;
+  }
+
+  const updatedOrder = Array.insertAt(Array.remove(order, index), index + by, roleId.value);
+
+  return Option.getOrElse(updatedOrder, () => order);
 };
 
 export function RoleList({
@@ -45,30 +53,45 @@ export function RoleList({
   movable: (role: Role) => boolean;
   onReorder: (order: RoleIdsHighestFirst) => void;
 }) {
-  const ranked = roles.filter((role) => role.id !== everyoneRoleId);
-  const everyone = roles.find((role) => role.id === everyoneRoleId);
-  const order = ranked.map((role) => RoleId.make(role.id));
+  const ranked = Array.filter(roles, (role) => role.id !== everyoneRoleId);
+  const everyoneRole = Array.findFirst(roles, (role) => role.id === everyoneRoleId);
+  const order = Array.map(ranked, (role) => RoleId.make(role.id));
   const latest = useRef({ order, onReorder });
   latest.current = { order, onReorder };
 
   useEffect(
     () =>
       monitorForElements({
-        canMonitor: ({ source }) => roleIdOf(source.data) !== undefined,
+        canMonitor: ({ source }) => Option.isSome(roleIdOf(source.data)),
         onDrop: ({ source, location }) => {
-          const target = location.current.dropTargets[0];
-          const sourceId = roleIdOf(source.data);
-          const targetId = target && roleIdOf(target.data);
-          if (target === undefined || sourceId === undefined || targetId === undefined) return;
+          const dropTarget = Array.head(location.current.dropTargets);
+          if (Option.isNone(dropTarget)) {
+            return;
+          }
+
+          const target = dropTarget.value;
           const { order, onReorder } = latest.current;
-          const next = reorderWithEdge({
+          const indexOfRole = (data: typeof source.data) =>
+            Option.flatMap(roleIdOf(data), (id) =>
+              Array.findFirstIndex(order, (roleId) => roleId === id),
+            );
+          const sourceIndex = indexOfRole(source.data);
+          const targetIndex = indexOfRole(target.data);
+          if (Option.isNone(sourceIndex) || Option.isNone(targetIndex)) {
+            return;
+          }
+
+          const nextOrder = reorderWithEdge({
             list: [...order],
-            startIndex: order.indexOf(sourceId),
-            indexOfTarget: order.indexOf(targetId),
+            startIndex: sourceIndex.value,
+            indexOfTarget: targetIndex.value,
             closestEdgeOfTarget: extractClosestEdge(target.data),
             axis: "vertical",
           });
-          if (next.some((id, index) => id !== order[index])) onReorder(next);
+
+          if (!Equal.equals(nextOrder, order)) {
+            onReorder(nextOrder);
+          }
         },
       }),
     [],
@@ -76,10 +99,11 @@ export function RoleList({
 
   return (
     <ol className="flex flex-col gap-0.5" aria-label="Roles">
-      {ranked.map((role, index) => {
+      {Array.map(ranked, (role, index) => {
         const canMove = movable(role);
-        const above = ranked[index - 1];
-        const below = ranked[index + 1];
+        const canMoveUp = canMove && Option.exists(Array.get(ranked, index - 1), movable);
+        const canMoveDown = canMove && index + 1 < ranked.length;
+
         return (
           <RoleListItem
             key={role.id}
@@ -87,18 +111,18 @@ export function RoleList({
             selected={role.id === selectedId}
             onSelect={() => onSelect(role.id)}
             canMove={canMove}
-            canMoveUp={canMove && above !== undefined && movable(above)}
-            canMoveDown={canMove && below !== undefined}
-            onMove={(by) => onReorder(step(order, role.id, by))}
+            canMoveUp={canMoveUp}
+            canMoveDown={canMoveDown}
+            onMove={(by) => onReorder(moveRole(order, { index, by }))}
           />
         );
       })}
-      {everyone !== undefined && (
+      {Option.isSome(everyoneRole) && (
         <li>
           <RoleButton
-            role={everyone}
-            selected={everyone.id === selectedId}
-            onSelect={() => onSelect(everyone.id)}
+            role={everyoneRole.value}
+            selected={everyoneRole.value.id === selectedId}
+            onSelect={() => onSelect(everyoneRole.value.id)}
           />
         </li>
       )}
@@ -131,8 +155,13 @@ function RoleListItem({
   useEffect(() => {
     const element = ref.current;
     const dragHandle = handleRef.current;
-    if (element === null || dragHandle === null || !canMove) return;
+
+    if (element === null || dragHandle === null || !canMove) {
+      return;
+    }
+
     const data = { type: "role", roleId: role.id };
+
     return combine(
       draggable({
         element,
@@ -143,10 +172,8 @@ function RoleListItem({
       }),
       dropTargetForElements({
         element,
-        canDrop: ({ source }) => {
-          const sourceId = roleIdOf(source.data);
-          return sourceId !== undefined && sourceId !== role.id;
-        },
+        canDrop: ({ source }) =>
+          Option.exists(roleIdOf(source.data), (sourceId) => sourceId !== role.id),
         getData: ({ input, element }) =>
           attachClosestEdge(data, { input, element, allowedEdges: ["top", "bottom"] }),
         onDrag: ({ self }) => setEdge(extractClosestEdge(self.data)),

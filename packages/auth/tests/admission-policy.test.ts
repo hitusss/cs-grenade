@@ -1,6 +1,8 @@
-import { expect, it } from "@effect/vitest";
+import { assert, it } from "@effect/vitest";
+import { deepStrictEqual } from "@effect/vitest/utils";
 import { Effect, Layer } from "effect";
 
+import { Admission, UserId } from "@cs-grenade/contracts/auth";
 import { InviteId } from "@cs-grenade/contracts/invites";
 
 import {
@@ -8,30 +10,52 @@ import {
   AdmissionReader,
   AdmissionWriter,
 } from "../src/admission-repository.ts";
-import { admissionPolicy, decodeAdmission } from "../src/admission.ts";
+import {
+  admissionPolicy,
+  decodeAdmission,
+  InvalidInviteId,
+  InvalidSetupToken,
+  InvalidSignupAccount,
+  InviteAlreadyConsumed,
+  InviteRequired,
+  InviteUnavailable,
+  MalformedAdmission,
+  OwnershipClaimConflict,
+} from "../src/admission.ts";
 
 const policy = admissionPolicy("secret");
-const setup = { kind: "setup", token: "secret" } as const;
-const invite = { kind: "invite", inviteId: InviteId.make("admission-policy-test-invite") } as const;
-const account = { userId: "new" };
+const setup = Admission.cases.setup.make({ token: "secret" });
+const invite = Admission.cases.invite.make({ inviteId: "admission-policy-test-invite" });
+const inviteId = InviteId.make(invite.inviteId);
+const userId = UserId.make("new");
+const account = { userId };
 
 it.effect("malformed OAuth state and blank Invite IDs are refused", () =>
   Effect.gen(function* () {
-    for (const state of [null, {}, { admission: { kind: "setup", token: 42 } }]) {
-      expect(yield* Effect.flip(decodeAdmission(state))).toMatchObject({ code: "INVITE_REQUIRED" });
+    for (const state of [null, {}]) {
+      const failure = yield* Effect.flip(decodeAdmission(state));
+      deepStrictEqual(failure, new InviteRequired());
     }
-    expect(
-      yield* Effect.flip(decodeAdmission({ admission: { ...invite, inviteId: " " } })),
-    ).toMatchObject({ code: "INVITE_INVALID" });
+
+    const malformed = yield* Effect.flip(
+      decodeAdmission({ admission: { kind: "setup", token: 42 } }),
+    );
+    deepStrictEqual(malformed, new MalformedAdmission());
+
+    const blankInvite = yield* Effect.flip(
+      decodeAdmission({ admission: { ...invite, inviteId: " " } }),
+    );
+    deepStrictEqual(blankInvite, new InvalidInviteId({ inviteId: " " }));
   }),
 );
 
 it.effect("claim validates the account and checks the setup token again before writing", () =>
   Effect.gen(function* () {
     const invalidAccount = yield* Effect.flip(policy.claim(setup, { userId: "" }));
-    expect(invalidAccount._tag).toBe("InvalidSignupAccount");
+    deepStrictEqual(invalidAccount, new InvalidSignupAccount());
+
     const invalidToken = yield* Effect.flip(policy.claim({ ...setup, token: "wrong" }, account));
-    expect(invalidToken).toMatchObject({ code: "SETUP_TOKEN_INVALID" });
+    deepStrictEqual(invalidToken, new InvalidSetupToken());
   }).pipe(Effect.provide([Layer.mock(AdmissionReader, {}), Layer.mock(AdmissionWriter, {})])),
 );
 
@@ -40,20 +64,35 @@ it.effect("a competing signup can win Ownership or consume the Invite after pref
     hasOwner: Effect.succeed(false),
     findInvite: (id) => Effect.succeedSome({ id, roleIds: [], expiresAt: null }),
   });
+
   const writer = Layer.succeed(AdmissionWriter, {
     claimOwnership: () => Effect.succeed(false),
     consumeInvite: () => Effect.succeed(false),
   });
+
   return Effect.gen(function* () {
     yield* policy.check(setup);
-    expect(yield* Effect.flip(policy.claim(setup, account))).toMatchObject({
-      code: "SETUP_CLAIMED",
-    });
-    yield* policy.check(invite);
-    expect(yield* Effect.flip(policy.claim(invite, account))).toMatchObject({
-      code: "INVITE_INVALID",
-    });
+
+    const setupFailure = yield* Effect.flip(policy.claim(setup, account));
+    deepStrictEqual(setupFailure, new OwnershipClaimConflict({ userId }));
+
+    const admission = yield* decodeAdmission({ admission: invite });
+    yield* policy.check(admission);
+
+    const inviteFailure = yield* Effect.flip(policy.claim(admission, account));
+    deepStrictEqual(inviteFailure, new InviteAlreadyConsumed({ inviteId, userId }));
   }).pipe(Effect.provide([reader, writer]));
+});
+
+it.effect("an unavailable Invite is refused before signup", () => {
+  const reader = Layer.mock(AdmissionReader, { findInvite: () => Effect.succeedNone });
+
+  return Effect.gen(function* () {
+    const admission = yield* decodeAdmission({ admission: invite });
+
+    const failure = yield* Effect.flip(policy.check(admission));
+    deepStrictEqual(failure, new InviteUnavailable({ inviteId }));
+  }).pipe(Effect.provide(reader));
 });
 
 it.effect("lookup failures remain infrastructure errors, not invalid Invites", () => {
@@ -62,7 +101,12 @@ it.effect("lookup failures remain infrastructure errors, not invalid Invites", (
     cause: new Error("offline"),
   });
   const reader = Layer.mock(AdmissionReader, { findInvite: () => Effect.fail(failure) });
+
   return Effect.gen(function* () {
-    expect(yield* Effect.flip(policy.check(invite))).toBe(failure);
+    const admission = yield* decodeAdmission({ admission: invite });
+
+    const actual = yield* Effect.flip(policy.check(admission));
+    deepStrictEqual(actual, failure);
+    assert.strictEqual(actual, failure);
   }).pipe(Effect.provide(reader));
 });

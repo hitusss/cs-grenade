@@ -1,20 +1,22 @@
 import type { ReactNode } from "react";
+import type { SubmitStatus } from "@/lib/submit-status";
 
-import { PermissionState } from "@/components/content-state";
+import { SubmitFailure } from "@/components/submit-failure";
+import { PermissionState } from "@/features/access/permission-state";
 
 export function SettingsPage({
   title,
   description,
   allowed,
   actions,
-  error,
+  status,
   children,
 }: {
   title: string;
   description: string;
   allowed: boolean;
   actions?: ReactNode;
-  error?: string | undefined;
+  status: SubmitStatus;
   children: ReactNode;
 }) {
   return (
@@ -26,11 +28,7 @@ export function SettingsPage({
         </div>
         {allowed && actions}
       </div>
-      {error !== undefined && (
-        <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {error}
-        </p>
-      )}
+      <SubmitFailure status={status} />
       {allowed ? children : <PermissionState action={`view ${title}`} />}
     </div>
   );

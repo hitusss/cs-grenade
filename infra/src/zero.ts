@@ -11,6 +11,9 @@ export const ZeroCacheBindings = Effect.fn("ZeroCacheBindings")(function* (props
   replicationUrl: Input.Input<Redacted.Redacted<string>>;
   appOrigin: Output.Output<string>;
 }) {
+  const adminPassword = yield* Alchemy.makeRandom("ZeroAdminPassword");
+  const apiKey = yield* Alchemy.makeRandom("ZeroApiKey");
+
   return {
     ZERO_CACHE: Cloudflare.Container("ZeroCache", {
       className: "ZeroCache",
@@ -19,9 +22,9 @@ export const ZeroCacheBindings = Effect.fn("ZeroCacheBindings")(function* (props
       maxInstances: 1,
     }),
     ZERO_UPSTREAM_DB: props.replicationUrl,
-    ZERO_ADMIN_PASSWORD: yield* Alchemy.makeRandom("ZeroAdminPassword"),
-    ZERO_API_KEY: yield* Alchemy.makeRandom("ZeroApiKey"),
-    ZERO_QUERY_URL: props.appOrigin.pipe(Output.map((app) => `${app}/api/sync/query`)),
-    ZERO_MUTATE_URL: props.appOrigin.pipe(Output.map((app) => `${app}/api/sync/mutate`)),
+    ZERO_ADMIN_PASSWORD: adminPassword,
+    ZERO_API_KEY: apiKey,
+    ZERO_QUERY_URL: Output.map(props.appOrigin, (app) => `${app}/api/sync/query`),
+    ZERO_MUTATE_URL: Output.map(props.appOrigin, (app) => `${app}/api/sync/mutate`),
   };
 });

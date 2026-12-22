@@ -13,7 +13,7 @@
     "fmt": "vp fmt",
     "fmt:check": "vp fmt --check",
     "test": "vp run --filter './apps/*' --filter './packages/*' test && vp run @cs-grenade/infra#test",
-    "test:infra": "vp run --no-cache @cs-grenade/infra#test",
+    "test:infra": "vp run --no-cache @cs-grenade/infra#test:stack",
     "ready": "vp check && vp run typecheck && vp run test && vp run -r build",
     "prepare": "vp config --no-agent && effect-tsgo patch --typescript --oxlint"
   },

@@ -2,7 +2,8 @@ import { once } from "node:events";
 import { createServer, type IncomingHttpHeaders } from "node:http";
 import { buffer } from "node:stream/consumers";
 import * as Axiom from "@alchemy.run/axiom";
-import { Effect, Layer, Queue, Redacted, Schema } from "effect";
+import { Array, Effect, Layer, Option, Queue, Redacted, Schema } from "effect";
+import { FetchHttpClient } from "effect/http";
 
 const resource = Schema.fromJsonString(
   Schema.Struct({
@@ -15,62 +16,90 @@ const resource = Schema.fromJsonString(
 );
 
 export async function localAxiom() {
-  const resources = new Map<string, typeof resource.Type>();
-  const requests: Array<{ path: string; headers: IncomingHttpHeaders; body: Buffer }> = [];
+  const creations: { path: string; body: typeof resource.Type }[] = [];
+  const requests: { path: string; headers: IncomingHttpHeaders; body: Buffer }[] = [];
   const received = Effect.runSync(Queue.sliding<void>(1));
   const waitFor = Effect.fn("LocalAxiom.waitFor")(function* (ready: () => boolean) {
     while (!ready()) yield* Queue.take(received);
   }, Effect.timeout("5 seconds"));
+
+  // Worker processes send OTLP over the network, outside the test's Effect context.
   const server = createServer(async (req, res) => {
     const path = req.url ?? "";
+    if (!path.startsWith("/v1/")) {
+      res.writeHead(404).end();
+      return;
+    }
+
     const body = await buffer(req);
-    if (path.startsWith("/v1/")) {
-      requests.push({ path, headers: req.headers, body });
-      Queue.offerUnsafe(received, undefined);
-      res.writeHead(200, { "content-type": "application/x-protobuf" }).end();
-      return;
-    }
-    res.setHeader("content-type", "application/json");
-    if (req.headers.authorization !== "Bearer deploy-only") {
-      res.writeHead(403).end("{}");
-      return;
-    }
-    if (req.method === "DELETE") {
-      resources.delete(path);
-      res.writeHead(204).end();
-      return;
-    }
-    const create = req.method === "POST";
-    const item = create ? Schema.decodeSync(resource)(body.toString()) : resources.get(path);
-    if (!item) {
-      res.writeHead(404).end(JSON.stringify({ message: "Not found" }));
-      return;
-    }
-    if (create) resources.set(`${path}/${item.name}`, item);
-    res.end(
-      JSON.stringify({
-        ...item,
-        id: item.name,
-        created: "2026-01-01",
-        updatedAt: "2026-01-01",
-        who: "test",
-        labelIds: [],
-        labelNames: [],
-        edgeDeployment: "test",
-        edgeDeploymentUrl: apiBaseUrl,
-        orgCapabilities: {},
-        token: "ingest-only",
-      }),
-    );
+    requests.push({ path, headers: req.headers, body });
+    Queue.offerUnsafe(received, undefined);
+    res.writeHead(200, { "content-type": "application/x-protobuf" }).end();
   });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const address = server.address();
-  if (!address || typeof address === "string") throw new Error("Missing test port");
+  if (!address || typeof address === "string") {
+    server.close();
+    throw new Error("The OTLP test listener has no TCP port. Check loopback access on 127.0.0.1.");
+  }
+
   const apiBaseUrl = `http://127.0.0.1:${address.port}`;
+  const creationAt = (path: string) => Array.findFirst(creations, (entry) => entry.path === path);
+  const reply = (item: typeof resource.Type) =>
+    Response.json({
+      ...item,
+      id: item.name,
+      created: "2026-01-01",
+      updatedAt: "2026-01-01",
+      who: "test",
+      labelIds: [],
+      labelNames: [],
+      edgeDeployment: "test",
+      edgeDeploymentUrl: apiBaseUrl,
+      orgCapabilities: {},
+      token: "ingest-only",
+    });
+
+  const transport = Layer.succeed(FetchHttpClient.Fetch, async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    if (url.origin !== apiBaseUrl || url.pathname.startsWith("/v1/")) {
+      return fetch(input, init);
+    }
+
+    const request = new Request(input, init);
+    if (request.headers.get("authorization") !== "Bearer deploy-only") {
+      return Response.json({}, { status: 403 });
+    }
+
+    if (request.method === "DELETE") {
+      return new Response(null, { status: 204 });
+    }
+
+    if (request.method === "POST") {
+      const body = Schema.decodeSync(resource)(await request.text());
+      creations.push({ path: `${url.pathname}/${body.name}`, body });
+
+      return reply(body);
+    } else {
+      return Option.match(creationAt(url.pathname), {
+        onNone: () =>
+          Response.json(
+            {
+              message:
+                "The requested Axiom test resource has not been created. Check the resource name in the test stack.",
+            },
+            { status: 404 },
+          ),
+        onSome: ({ body }) => reply(body),
+      });
+    }
+  });
+
   const credentials = Layer.succeed(
     Axiom.Credentials,
     Effect.succeed({ apiBaseUrl, apiKey: Redacted.make("deploy-only") }),
   );
-  return { resources, requests, credentials, waitFor, close: () => server.close() };
+
+  return { creationAt, requests, credentials, transport, waitFor, close: () => server.close() };
 }

@@ -1,8 +1,9 @@
-import { Cause, Effect, Exit, Option } from "effect";
+import { Option } from "effect";
 import { FilmIcon, LoaderCircleIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 
 import { mediaKindRules } from "@cs-grenade/contracts/media";
+import { formatBytes } from "@cs-grenade/utils";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -10,67 +11,43 @@ import {
   acceptedVideos,
   convertToMp4,
   maxVideoHeight,
-  videoConversionErrorMessage,
+  videoConversionMessage,
+  VideoConversionError,
 } from "./convert-to-mp4";
-import { formatBytes } from "./format-bytes";
-import { picked, usePreviewUrl, type MediaChoice } from "./media-choice";
+import { MediaChoice } from "./media-choice";
+import { mediaConversion, useMediaConversion } from "./use-media-conversion";
+import { usePreviewUrl } from "./use-preview-url";
+
+const phases = mediaConversion(VideoConversionError);
 
 export function VideoPicker({
   label,
-  value,
+  value: videoChoice,
   invalid,
   onChange,
   onConvertingChange,
 }: {
   label: string;
-  value: MediaChoice | null;
+  value: Option.Option<MediaChoice>;
   invalid: boolean;
-  onChange: (video: MediaChoice | null) => void;
+  onChange: (videoChoice: Option.Option<MediaChoice>) => void;
   onConvertingChange: (converting: boolean) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
-  const conversion = useRef<AbortController | null>(null);
-  const [progress, setProgress] = useState<number>();
-  const [error, setError] = useState<string>();
-  const converting = progress !== undefined;
+  const { conversion, pick, cancel } = useMediaConversion({
+    phases,
+    convert: convertToMp4,
+    onChange,
+    onConvertingChange,
+  });
 
-  useEffect(() => () => conversion.current?.abort(), []);
-
-  useEffect(() => {
-    if (!converting) return;
-    onConvertingChange(true);
-    return () => onConvertingChange(false);
-  }, [converting, onConvertingChange]);
-
-  const pick = async (file: File) => {
-    conversion.current?.abort();
-    const controller = new AbortController();
-    conversion.current = controller;
-    setProgress(0);
-    setError(undefined);
-    const exit = await Effect.runPromiseExit(
-      convertToMp4(file, (done) => {
-        if (!controller.signal.aborted) setProgress(done);
-      }),
-      { signal: controller.signal },
-    );
-    if (controller.signal.aborted) return;
-    conversion.current = null;
-    setProgress(undefined);
-    if (Exit.isSuccess(exit)) return onChange(picked(exit.value));
-    const failure = Cause.findErrorOption(exit.cause);
-    setError(
-      Option.isSome(failure)
-        ? videoConversionErrorMessage(failure.value)
-        : "Could not convert this video. Try another file.",
-    );
-  };
-
-  const cancel = () => {
-    conversion.current?.abort();
-    conversion.current = null;
-    setProgress(undefined);
-  };
+  const converting = conversion._tag === "Converting";
+  const preview = Option.match(videoChoice, {
+    onNone: () => <FilmIcon className="size-6 text-neutral-500" />,
+    onSome: (video) => <VideoPreview video={video} />,
+  });
+  const action = Option.isNone(videoChoice) ? "Choose video" : "Replace video";
+  const pickedVideo = Option.filter(videoChoice, MediaChoice.guards.Picked);
 
   return (
     <div className="flex flex-col gap-2">
@@ -83,12 +60,10 @@ export function VideoPicker({
         {converting ? (
           <div className="flex flex-col items-center gap-2 text-xs text-neutral-300">
             <LoaderCircleIcon className="size-5 animate-spin" />
-            <span role="status">Converting… {Math.round(progress * 100)}%</span>
+            <span role="status">Converting… {Math.round(conversion.progress * 100)}%</span>
           </div>
-        ) : value === null ? (
-          <FilmIcon className="size-6 text-neutral-500" />
         ) : (
-          <VideoPreview video={value} />
+          preview
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -116,23 +91,25 @@ export function VideoPicker({
             aria-invalid={invalid}
             onClick={() => input.current?.click()}
           >
-            {value === null ? "Choose video" : "Replace video"}
+            {action}
           </Button>
         )}
-        {value !== null && !converting && (
-          <Button type="button" variant="ghost" size="sm" onClick={() => onChange(null)}>
+        {Option.isSome(videoChoice) && !converting && (
+          <Button type="button" variant="ghost" size="sm" onClick={() => onChange(Option.none())}>
             Remove video
           </Button>
         )}
       </div>
       <span className="text-[0.625rem] text-muted-foreground">
-        {value?._tag === "Picked"
-          ? `MP4, ${formatBytes(value.bytes.byteLength)}`
+        {Option.isSome(pickedVideo)
+          ? `MP4, ${formatBytes(pickedVideo.value.bytes.byteLength)}`
           : `One MP4, up to ${formatBytes(mediaKindRules.grenadeLineupVideo.maxBytes)} once converted to H.264 and AAC, at most ${maxVideoHeight}p.`}
       </span>
-      {error !== undefined && (
+      {(conversion._tag === "Failed" || conversion._tag === "Interrupted") && (
         <p role="alert" className="text-xs text-destructive">
-          {error}
+          {conversion._tag === "Failed"
+            ? videoConversionMessage(conversion.error)
+            : "Video conversion stopped unexpectedly. Try another file."}
         </p>
       )}
     </div>

@@ -3,7 +3,7 @@ import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Alchemy from "alchemy";
 import * as Output from "alchemy/Output";
 import * as RemovalPolicy from "alchemy/RemovalPolicy";
-import { Config, Effect, Schema } from "effect";
+import { Array, Config, Effect, pipe, Schema } from "effect";
 
 import { isLocalRun, isPersistentStage } from "./stage.ts";
 
@@ -32,22 +32,28 @@ export const AxiomBindings = Effect.gen(function* () {
   const ingest = yield* Axiom.ApiToken("AxiomIngest", {
     name: `${prefix}-ingest`,
     datasetCapabilities: Output.map(Output.all(logs.name, traces.name, metrics.name), (names) =>
-      Object.fromEntries(names.map((name) => [name, { ingest: ["create"] }])),
+      pipe(
+        names,
+        Array.map((name) => [name, { ingest: ["create"] }] as const),
+        Object.fromEntries,
+      ),
     ),
   });
+
+  const endpoints = Output.all(
+    logs.name,
+    logs.otelLogsEndpoint,
+    traces.name,
+    traces.otelTracesEndpoint,
+    metrics.name,
+    metrics.otelMetricsEndpoint,
+  );
 
   return {
     CF_VERSION_METADATA: Cloudflare.Workers.VersionMetadata(),
     AXIOM_INGEST_TOKEN: ingest.token,
     AXIOM: Output.map(
-      Output.all(
-        logs.name,
-        logs.otelLogsEndpoint,
-        traces.name,
-        traces.otelTracesEndpoint,
-        metrics.name,
-        metrics.otelMetricsEndpoint,
-      ),
+      endpoints,
       ([logName, logUrl, traceName, traceUrl, metricName, metricUrl]) => ({
         stage,
         traceRatio,
@@ -60,10 +66,18 @@ export const AxiomBindings = Effect.gen(function* () {
 });
 
 export const Observability = Effect.gen(function* () {
-  if (yield* isLocalRun) return {};
+  const local = yield* isLocalRun;
+  if (local) {
+    return {};
+  }
+
   const { stage } = yield* Alchemy.Stack;
-  const enabled = yield* Config.Boolean("AXIOM_ENABLED").pipe(Config.withDefault(stage === "prod"));
-  return enabled ? yield* AxiomBindings : {};
+  const enabled = yield* Config.withDefault(Config.Boolean("AXIOM_ENABLED"), stage === "prod");
+  if (!enabled) {
+    return {};
+  }
+
+  return yield* AxiomBindings;
 });
 
 export type ObservabilityBindings = Effect.Success<typeof Observability>;

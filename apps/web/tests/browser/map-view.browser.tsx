@@ -1,10 +1,10 @@
 import { createRoot } from "react-dom/client";
 import { useMapEvents } from "react-leaflet";
-import { afterEach, expect, test, vi } from "vite-plus/test";
+import { afterEach, beforeAll, expect, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import { MapLine, MapMarker } from "@/features/maps/map-marker";
-import { MapView } from "@/features/maps/map-view";
+import { MapView, preloadMapCanvas } from "@/features/maps/map-view";
 
 import "@/styles.css";
 
@@ -25,6 +25,11 @@ const radars = [
 const container = document.body.appendChild(document.createElement("div"));
 container.style.cssText = "width: 400px; height: 400px; display: flex;";
 let root = createRoot(container);
+
+beforeAll(async () => {
+  await preloadMapCanvas();
+});
+
 afterEach(() => {
   root.unmount();
   root = createRoot(container);
@@ -162,14 +167,14 @@ test("draws markers where they sit on the Radar shown, and clicking one selects 
 });
 
 test("clicking the Radar picks a point as fractions of its size, but not through a marker", async () => {
-  const onPick = vi.fn();
+  const onPointSelect = vi.fn();
   const onSelect = vi.fn();
   root.render(
     <MapView
       className="flex-1"
       radars={radars}
-      picking
-      onPick={onPick}
+      placingMarker
+      onPointSelect={onPointSelect}
       overlays={() => (
         <MapMarker point={{ x: 0.75, y: 0.25 }} label="Jungle" onSelect={onSelect}>
           <span className="block size-6" />
@@ -186,13 +191,13 @@ test("clicking the Radar picks a point as fractions of its size, but not through
       y: image.top - container.getBoundingClientRect().top + image.height * 0.25,
     },
   });
-  expect(onPick).toHaveBeenCalledTimes(1);
-  const [radarId, point] = onPick.mock.calls[0]!;
+  expect(onPointSelect).toHaveBeenCalledTimes(1);
+  const [radarId, point] = onPointSelect.mock.calls[0]!;
   expect(radarId).toBe("upper");
   expect(point.x).toBeCloseTo(0.5, 1);
   expect(point.y).toBeCloseTo(0.25, 1);
 
   await page.getByRole("button", { name: "Jungle" }).click();
   expect(onSelect).toHaveBeenCalledTimes(1);
-  expect(onPick).toHaveBeenCalledTimes(1);
+  expect(onPointSelect).toHaveBeenCalledTimes(1);
 });

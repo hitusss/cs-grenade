@@ -1,5 +1,4 @@
-import type { useDrawing } from "./use-drawing";
-
+import { Array } from "effect";
 import {
   EraserIcon,
   HandIcon,
@@ -13,17 +12,18 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
+import { tools, type DrawingControls } from "./use-drawing";
 
-const tools = [
-  ["Pan", HandIcon],
-  ["Select", MousePointer2Icon],
-  ["Pen", PencilIcon],
-  ["Arrow", MoveUpRightIcon],
-  ["Text", TypeIcon],
-  ["Erase", EraserIcon],
-] as const;
+const toolIcons = {
+  Pan: HandIcon,
+  Select: MousePointer2Icon,
+  Pen: PencilIcon,
+  Arrow: MoveUpRightIcon,
+  Text: TypeIcon,
+  Erase: EraserIcon,
+};
 
-type ToolbarProps = NonNullable<ReturnType<typeof useDrawing>["toolbar"]> & {
+type ToolbarProps = DrawingControls & {
   multipleRadars: boolean;
 };
 
@@ -53,19 +53,23 @@ export function DrawingToolbar({
           className="size-7 cursor-pointer overflow-hidden rounded-md border bg-transparent p-0 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:border-0"
         />
         <Separator orientation="vertical" className="mx-1 my-1" />
-        {tools.map(([name, Icon]) => (
-          <Button
-            key={name}
-            title={name}
-            aria-label={name}
-            aria-pressed={name === tool}
-            size="icon"
-            variant={name === tool ? "default" : "outline"}
-            onClick={() => setTool(name)}
-          >
-            <Icon />
-          </Button>
-        ))}
+        {Array.map(tools, (name) => {
+          const Icon = toolIcons[name];
+
+          return (
+            <Button
+              key={name}
+              title={name}
+              aria-label={name}
+              aria-pressed={name === tool}
+              size="icon"
+              variant={name === tool ? "default" : "outline"}
+              onClick={() => setTool(name)}
+            >
+              <Icon />
+            </Button>
+          );
+        })}
         <Separator orientation="vertical" className="mx-1 my-1" />
         <div className="flex items-center gap-1">
           <Button

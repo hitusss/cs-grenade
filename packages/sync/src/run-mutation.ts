@@ -11,13 +11,17 @@ import { MutationRejected, SyncOperationError } from "./errors.ts";
 import { mutators } from "./mutators.ts";
 import { syncOperation } from "./telemetry-names.ts";
 
-export const runMutationWithFreshAccess = Effect.fn(
-  syncOperation("Sync.runMutationWithFreshAccess"),
-)(function* (
+export const runMutation = Effect.fn(syncOperation("Sync.runMutationWithFreshAccess"))(function* (
   tx: Transaction<SyncSchema>,
-  userID: UserId,
-  name: string,
-  args: ReadonlyJSONValue | undefined,
+  {
+    userID,
+    name,
+    args,
+  }: {
+    readonly userID: UserId;
+    readonly name: string;
+    readonly args: ReadonlyJSONValue | undefined;
+  },
 ) {
   const mutator: Mutator<ReadonlyJSONValue | undefined, SyncSchema, SyncContext> =
     yield* Effect.try({

@@ -1,7 +1,6 @@
-import type { BrowserEvent } from "@cs-grenade/contracts/observability";
-
 import { Effect, Metric } from "effect";
 
+import { BrowserEvent } from "@cs-grenade/contracts/observability";
 import { requestFields, workerTelemetry } from "@cs-grenade/observability";
 import { outcomeField } from "@cs-grenade/observability/outcome";
 
@@ -17,6 +16,7 @@ export const telemetry = workerTelemetry("browser", {
 
 const seconds = (name: string, boundaries: number[]) =>
   Metric.histogram(name, { attributes: { unit: "s" }, boundaries });
+
 const timings = {
   LCP: seconds(metrics.LCP, [0.25, 0.5, 1, 1.5, 2, 2.5, 3, 4, 5, 10, 30]),
   INP: seconds(metrics.INP, [0.016, 0.05, 0.1, 0.2, 0.3, 0.5, 1, 2, 5]),
@@ -34,48 +34,40 @@ const exceptions = Metric.counter(metrics.exceptions, { incremental: true });
 const mutationFailures = Metric.counter(metrics.mutationFailures, { incremental: true });
 const connections = Metric.counter(metrics.connection, { incremental: true });
 
-export const record = Effect.fnUntraced(function* (event: BrowserEvent) {
-  switch (event.type) {
-    case "LCP":
-    case "INP":
-      return yield* Metric.update(timings[event.type], event.value / 1000);
-    case "CLS":
-      return yield* Metric.update(layout, event.value);
-    case "sync":
-      return yield* Metric.update(
-        Metric.withAttributes(sync, { [fields.syncPhase]: event.phase }),
-        event.durationMs / 1000,
-      );
-    case "media":
-      return yield* Metric.update(
+export const record = (event: BrowserEvent) =>
+  BrowserEvent.match(event, {
+    LCP: ({ value }) => Metric.update(timings.LCP, value / 1000),
+    INP: ({ value }) => Metric.update(timings.INP, value / 1000),
+    CLS: ({ value }) => Metric.update(layout, value),
+    sync: ({ phase, durationMs }) =>
+      Metric.update(Metric.withAttributes(sync, { [fields.syncPhase]: phase }), durationMs / 1000),
+    media: ({ initiator, delivery, durationMs }) =>
+      Metric.update(
         Metric.withAttributes(media, {
-          [fields.mediaInitiator]: event.initiator,
-          [fields.mediaDelivery]: event.delivery,
+          [fields.mediaInitiator]: initiator,
+          [fields.mediaDelivery]: delivery,
         }),
-        event.durationMs / 1000,
-      );
-    case "conversion":
-      return yield* Metric.update(
+        durationMs / 1000,
+      ),
+    conversion: ({ format, outcome, durationMs }) =>
+      Metric.update(
         Metric.withAttributes(conversion, {
-          [fields.conversionFormat]: event.format,
-          [outcomeField]: event.outcome,
+          [fields.conversionFormat]: format,
+          [outcomeField]: outcome,
         }),
-        event.durationMs / 1000,
-      );
-    case "connection":
-      return yield* Metric.update(
-        Metric.withAttributes(connections, { [fields.connectionState]: event.state }),
+        durationMs / 1000,
+      ),
+    connection: ({ state }) =>
+      Metric.update(Metric.withAttributes(connections, { [fields.connectionState]: state }), 1),
+    mutation: ({ error }) =>
+      Metric.update(
+        Metric.withAttributes(mutationFailures, { [requestFields.errorType]: error }),
         1,
-      );
-    case "mutation":
-      return yield* Metric.update(
-        Metric.withAttributes(mutationFailures, { [requestFields.errorType]: event.error }),
-        1,
-      );
-    case "exception": {
-      const attributes = { [fields.exceptionSource]: event.kind };
-      yield* Metric.update(Metric.withAttributes(exceptions, attributes), 1);
-      return yield* Effect.logError(messages.exception).pipe(Effect.annotateLogs(attributes));
-    }
-  }
-});
+      ),
+    exception: ({ kind }) =>
+      Effect.gen(function* () {
+        const attributes = { [fields.exceptionSource]: kind };
+        yield* Metric.update(Metric.withAttributes(exceptions, attributes), 1);
+        yield* Effect.annotateLogs(Effect.logError(messages[kind]), attributes);
+      }),
+  });

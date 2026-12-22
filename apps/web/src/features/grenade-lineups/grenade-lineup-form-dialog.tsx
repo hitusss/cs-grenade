@@ -1,29 +1,26 @@
 import type { LandingSpot } from "@cs-grenade/sync";
-import type { RadarsUpperFloorFirst } from "@/features/maps/radar-order";
+import type { RadarsUpperFloorFirst } from "@/features/maps/viewed-radar";
 import type { Mutation } from "@/features/sync/mutation";
 
 import { useForm } from "@tanstack/react-form";
-import { Schema } from "effect";
+import { Array, Option, Schema } from "effect";
 
 import {
-  grenades,
   type GrenadeLineupDraft,
   maxGrenadeLineupImages,
   maxOtherMovementLength,
   mouseButtons,
   movements,
-  sides,
 } from "@cs-grenade/contracts/grenade-lineups";
 
 import { MarkdownEditor } from "@/components/markdown/markdown";
 import { ResetOnOpen } from "@/components/reset-on-open";
+import { SaveDialogFooter } from "@/components/save-dialog-footer";
 import { SegmentedControl } from "@/components/segmented-control";
-import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -39,22 +36,26 @@ import {
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { GrenadePicker } from "@/features/grenades/grenade-picker";
 import { ImagesPicker } from "@/features/media/images-picker";
+import { MediaTab, MediaTabsList } from "@/features/media/media-tabs";
+import { withMediaSaveStatus } from "@/features/media/save-error-message";
 import { usePendingConversions } from "@/features/media/use-pending-conversions";
-import { useSaveForm } from "@/features/media/use-save-form";
 import { VideoPicker } from "@/features/media/video-picker";
-import { GrenadeIcon, SideIcon } from "./grenade-icon";
-import { sideNames } from "./grenade-lineup-filter";
+import { SidePicker } from "@/features/sides/side-picker";
+import { useSaveForm } from "@/hooks/use-save-form";
+import { invalidOf } from "@/lib/form";
 import {
+  LandingSpotField,
   describeOtherMovement,
-  GrenadeLineupFields,
-  saveGrenadeLineup,
+  type GrenadeLineupFields,
+  ValidGrenadeLineupFields,
 } from "./grenade-lineup-form";
-import { grenadeLabels, mouseButtonLabels, movementLabels } from "./labels";
-import { MediaTab, MediaTabsList } from "./media-tabs";
+import { mouseButtonLabels, movementLabels } from "./labels";
 import { PlacementPicker } from "./placement-picker";
+import { saveGrenadeLineup } from "./save-grenade-lineup";
 
-const validator = Schema.toStandardSchemaV1(Schema.toType(GrenadeLineupFields));
+const validator = Schema.toStandardSchemaV1(Schema.toType(ValidGrenadeLineupFields));
 
 export function GrenadeLineupFormDialog({
   open,
@@ -101,9 +102,6 @@ export function GrenadeLineupFormDialog({
   );
 }
 
-const invalidOf = (meta: { isTouched: boolean; isValid: boolean }) =>
-  meta.isTouched && !meta.isValid;
-
 function GrenadeLineupForm({
   initial,
   radars,
@@ -119,9 +117,13 @@ function GrenadeLineupForm({
   onClose: () => void;
   onSave: (grenadeLineup: GrenadeLineupDraft) => Mutation;
 }) {
-  const { save, saveError } = useSaveForm("Could not upload the files. Try again.");
+  const { save, saveStatus } = useSaveForm(
+    withMediaSaveStatus,
+    "Saving the Grenade Lineup stopped unexpectedly. Check whether it was saved before trying again.",
+  );
   const { pendingConversions, onConvertingChange } = usePendingConversions();
   const canSave = pendingConversions === 0;
+  const idleLabel = canSave ? submitLabel : "Converting media…";
   const form = useForm({
     defaultValues: initial,
     validators: { onChange: validator, onSubmit: validator },
@@ -147,25 +149,25 @@ function GrenadeLineupForm({
                   {(throwField) => {
                     const invalid =
                       invalidOf(landingSpotField.state.meta) || invalidOf(throwField.state.meta);
-                    const landingSpot = landingSpotField.state.value;
+                    const landingSpot = Option.getOrUndefined(landingSpotField.state.value);
                     return (
                       <>
                         <PlacementPicker
                           radars={radars}
                           landingSpots={landingSpots}
-                          landingSpot={landingSpot}
+                          landingSpot={landingSpotField.state.value}
                           throwPosition={throwField.state.value}
                           invalid={invalid}
                           onLandingSpotChange={(next) => {
-                            landingSpotField.handleChange(next);
+                            landingSpotField.handleChange(Option.some(next));
                             landingSpotField.handleBlur();
                           }}
                           onThrowPositionChange={(next) => {
-                            throwField.handleChange(next);
+                            throwField.handleChange(Option.some(next));
                             throwField.handleBlur();
                           }}
                         />
-                        {landingSpot?._tag === "New" && (
+                        {landingSpot !== undefined && LandingSpotField.guards.New(landingSpot) && (
                           <Field data-invalid={invalidOf(landingSpotField.state.meta)}>
                             <FieldLabel htmlFor="landing-spot-name">Landing Spot name</FieldLabel>
                             <Input
@@ -176,17 +178,20 @@ function GrenadeLineupForm({
                               aria-invalid={invalidOf(landingSpotField.state.meta)}
                               onBlur={landingSpotField.handleBlur}
                               onChange={(event) =>
-                                landingSpotField.handleChange({
-                                  ...landingSpot,
-                                  name: event.target.value,
-                                })
+                                landingSpotField.handleChange(
+                                  Option.some({
+                                    ...landingSpot,
+                                    name: event.target.value,
+                                  }),
+                                )
                               }
                             />
                           </Field>
                         )}
-                        {landingSpot?._tag === "Existing" && (
-                          <FieldDescription>Lands on {landingSpot.name}.</FieldDescription>
-                        )}
+                        {landingSpot !== undefined &&
+                          LandingSpotField.guards.Existing(landingSpot) && (
+                            <FieldDescription>Lands on {landingSpot.name}.</FieldDescription>
+                          )}
                         {invalidOf(landingSpotField.state.meta) && (
                           <FieldError errors={landingSpotField.state.meta.errors} />
                         )}
@@ -223,35 +228,11 @@ function GrenadeLineupForm({
             </form.Field>
             <div className="flex flex-wrap gap-6">
               <form.Field name="side">
-                {(field) => (
-                  <Field className="w-auto">
-                    <FieldLabel>Side</FieldLabel>
-                    <SegmentedControl
-                      label="Side"
-                      options={sides}
-                      names={sideNames}
-                      value={field.state.value}
-                      onChange={field.handleChange}
-                      render={(side) => <SideIcon side={side} className="size-7" />}
-                      appearance="icons"
-                    />
-                  </Field>
-                )}
+                {(field) => <SidePicker value={field.state.value} onChange={field.handleChange} />}
               </form.Field>
               <form.Field name="grenade">
                 {(field) => (
-                  <Field className="w-auto">
-                    <FieldLabel>Grenade</FieldLabel>
-                    <SegmentedControl
-                      label="Grenade"
-                      options={grenades}
-                      names={grenadeLabels}
-                      value={field.state.value}
-                      onChange={field.handleChange}
-                      render={(option) => <GrenadeIcon grenade={option} className="size-6" />}
-                      appearance="icons"
-                    />
-                  </Field>
+                  <GrenadePicker value={field.state.value} onChange={field.handleChange} />
                 )}
               </form.Field>
             </div>
@@ -307,7 +288,7 @@ function GrenadeLineupForm({
                             />
                             {invalid && (
                               <FieldError
-                                errors={otherField.state.meta.errors.map((error) =>
+                                errors={Array.map(otherField.state.meta.errors, (error) =>
                                   typeof error === "string" ? { message: error } : error,
                                 )}
                               />
@@ -368,12 +349,16 @@ function GrenadeLineupForm({
                   Show where to stand and where to aim: up to {maxGrenadeLineupImages} images, in
                   the order a player follows them, a video, or both.
                 </FieldDescription>
-                <Tabs defaultValue={images.length === 0 && video !== null ? "video" : "images"}>
+                <Tabs
+                  defaultValue={
+                    Array.isReadonlyArrayEmpty(images) && Option.isSome(video) ? "video" : "images"
+                  }
+                >
                   <MediaTabsList aria-label="Add">
                     <MediaTab value="images" count={images.length}>
                       Images
                     </MediaTab>
-                    <MediaTab value="video" count={video === null ? 0 : 1}>
+                    <MediaTab value="video" count={Option.isNone(video) ? 0 : 1}>
                       Video
                     </MediaTab>
                   </MediaTabsList>
@@ -384,7 +369,7 @@ function GrenadeLineupForm({
                           <ImagesPicker
                             kind="grenadeLineupImage"
                             label="Image files"
-                            max={maxGrenadeLineupImages}
+                            maxImages={maxGrenadeLineupImages}
                             value={field.state.value}
                             invalid={invalid || invalidOf(field.state.meta)}
                             onConvertingChange={onConvertingChange}
@@ -449,26 +434,12 @@ function GrenadeLineupForm({
         </form.Field>
       </div>
       <div className="flex flex-col gap-3 border-t p-4">
-        {saveError !== undefined && (
-          <p
-            role="alert"
-            className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive"
-          >
-            {saveError}
-          </p>
-        )}
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
-          <form.Subscribe selector={(state) => state.isSubmitting}>
-            {(isSubmitting) => (
-              <Button type="submit" disabled={isSubmitting || !canSave}>
-                {isSubmitting ? "Saving…" : !canSave ? "Converting media…" : submitLabel}
-              </Button>
-            )}
-          </form.Subscribe>
-        </DialogFooter>
+        <SaveDialogFooter
+          saveStatus={saveStatus}
+          onClose={onClose}
+          canSave={canSave}
+          idleLabel={idleLabel}
+        />
       </div>
     </form>
   );

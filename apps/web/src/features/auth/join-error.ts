@@ -1,16 +1,33 @@
-import { Schema, SchemaTransformation } from "effect";
+import { Match, Schema } from "effect";
 
 import { AdmissionError } from "@cs-grenade/contracts";
+import { admissionErrorMessage } from "@cs-grenade/contracts/auth-messages";
 
-const isAdmissionError = Schema.is(AdmissionError);
-
-export const JoinError = Schema.String.pipe(
-  Schema.decodeTo(
-    Schema.Union([AdmissionError, Schema.Literal("UNKNOWN")]),
-    SchemaTransformation.transform({
-      decode: (code) => (isAdmissionError(code) ? code : "UNKNOWN"),
-      encode: (error) => error,
-    }),
-  ),
-);
+const CallbackError = Schema.TaggedUnion({
+  access_denied: {},
+  unable_to_create_user: {},
+  UnknownJoinError: {},
+});
+const JoinError = Schema.Union([AdmissionError, CallbackError]);
 export type JoinError = typeof JoinError.Type;
+const isJoinError = Schema.is(JoinError);
+
+export const joinErrorFromCode = (code: string): JoinError => {
+  const failure = { _tag: code };
+  return isJoinError(failure) ? failure : CallbackError.cases.UnknownJoinError.make({});
+};
+
+export const joinErrorMessage = (error: JoinError): string =>
+  Match.value(error).pipe(
+    Match.tag(
+      "access_denied",
+      () =>
+        "Could not join because Discord access was not granted. Try again and authorize CS-Grenade in Discord.",
+    ),
+    Match.tag(
+      "unable_to_create_user",
+      () => "Could not join because the sign-in account could not be created. Try joining again.",
+    ),
+    Match.tag("UnknownJoinError", () => "Could not join with Discord. Please try again."),
+    Match.orElse(admissionErrorMessage),
+  );
