@@ -9,10 +9,26 @@ import {
   sortFn_text,
   tableFeatures,
 } from "@tanstack/react-table";
-import { Array, Record, pipe } from "effect";
-import { ArrowDownIcon, ArrowUpIcon, ArrowUpDownIcon, SearchIcon } from "lucide-react";
+import { Array, Option, Record, pipe } from "effect";
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  ArrowUpDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  SearchIcon,
+} from "lucide-react";
+import { useState, useSyncExternalStore } from "react";
 
 import { ContentState } from "@/components/content-state";
+import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -59,62 +75,208 @@ export function DataTable<TData extends RowData>({
   noMatchesTitle: string;
   columnStyles?: globalThis.Record<string, string>;
 }) {
-  const rows = table.getRowModel().rows;
-  return (
-    <div className="overflow-hidden rounded-lg border">
-      <Table className="table-fixed text-left text-sm" aria-label={label}>
-        <TableHeader className="bg-muted/60 text-xs">
-          {Array.map(table.getHeaderGroups(), (group) => (
-            <TableRow key={group.id}>
-              {Array.map(group.headers, (header) => {
-                const { Icon, ariaSort } = sortIndicators[header.column.getIsSorted() || "none"];
+  const { columnFilters, sorting } = table.state;
+  const [picked, setPicked] = useState({ firstRow: 0, columnFilters, sorting });
+  const pageSize = usePageSize();
+  const matchingRows = table.getRowModel().rows;
+  const pages = Array.chunksOf(matchingRows, pageSize);
+  const isSameView = picked.columnFilters === columnFilters && picked.sorting === sorting;
+  const lastPageIndex = Math.max(0, pages.length - 1);
+  const pageIndex = isSameView
+    ? Math.min(Math.floor(picked.firstRow / pageSize), lastPageIndex)
+    : 0;
+  const rows = pipe(
+    Array.get(pages, pageIndex),
+    Option.getOrElse(() => []),
+  );
+  const showPage = (pageIndex: number) =>
+    setPicked({ firstRow: pageIndex * pageSize, columnFilters, sorting });
+  const resizePages = (nextPageSize: number) => {
+    showPage(pageIndex);
+    savePageSize(nextPageSize);
+  };
 
-                return (
-                  <TableHead
-                    key={header.id}
-                    className={columnStyles[header.column.id]}
-                    aria-sort={ariaSort}
-                  >
-                    <button
-                      type="button"
-                      className="flex h-full w-full items-center gap-1 px-1 text-muted-foreground hover:text-foreground"
-                      onClick={header.column.getToggleSortingHandler()}
+  return (
+    <div className="space-y-3">
+      <div className="overflow-hidden rounded-lg border">
+        <Table className="table-fixed text-left text-sm" aria-label={label}>
+          <TableHeader className="bg-muted/60 text-xs">
+            {Array.map(table.getHeaderGroups(), (group) => (
+              <TableRow key={group.id}>
+                {Array.map(group.headers, (header) => {
+                  const { Icon, ariaSort } = sortIndicators[header.column.getIsSorted() || "none"];
+
+                  return (
+                    <TableHead
+                      key={header.id}
+                      className={columnStyles[header.column.id]}
+                      aria-sort={ariaSort}
                     >
-                      <table.FlexRender header={header} />
-                      <Icon className="size-3 shrink-0" />
-                    </button>
-                  </TableHead>
-                );
-              })}
-            </TableRow>
-          ))}
-        </TableHeader>
-        <TableBody>
-          {Array.map(rows, (row) => (
-            <TableRow key={row.id} className="relative focus-within:bg-muted/60">
-              {Array.map(row.getAllCells(), (cell) => (
-                <TableCell
-                  key={cell.id}
-                  className={`p-3 wrap-anywhere whitespace-normal ${columnStyles[cell.column.id] ?? ""}`}
-                >
-                  <table.FlexRender cell={cell} />
+                      <button
+                        type="button"
+                        className="flex h-full w-full items-center gap-1 px-1 text-muted-foreground hover:text-foreground"
+                        onClick={header.column.getToggleSortingHandler()}
+                      >
+                        <table.FlexRender header={header} />
+                        <Icon className="size-3 shrink-0" />
+                      </button>
+                    </TableHead>
+                  );
+                })}
+              </TableRow>
+            ))}
+          </TableHeader>
+          <TableBody>
+            {Array.map(rows, (row) => (
+              <TableRow key={row.id} className="relative focus-within:bg-muted/60">
+                {Array.map(row.getAllCells(), (cell) => (
+                  <TableCell
+                    key={cell.id}
+                    className={`p-3 wrap-anywhere whitespace-normal ${columnStyles[cell.column.id] ?? ""}`}
+                  >
+                    <table.FlexRender cell={cell} />
+                  </TableCell>
+                ))}
+              </TableRow>
+            ))}
+            {Array.isReadonlyArrayEmpty(rows) && (
+              <TableRow>
+                <TableCell colSpan={table.getAllLeafColumns().length} className="whitespace-normal">
+                  <ContentState
+                    icon={SearchIcon}
+                    title={noMatchesTitle}
+                    hint="Try a different search or reset the filters."
+                  />
                 </TableCell>
-              ))}
-            </TableRow>
-          ))}
-          {Array.isReadonlyArrayEmpty(rows) && (
-            <TableRow>
-              <TableCell colSpan={table.getAllLeafColumns().length} className="whitespace-normal">
-                <ContentState
-                  icon={SearchIcon}
-                  title={noMatchesTitle}
-                  hint="Try a different search or reset the filters."
-                />
-              </TableCell>
-            </TableRow>
-          )}
-        </TableBody>
-      </Table>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </div>
+      {matchingRows.length > smallestPageSize && (
+        <PageControls
+          label={`${label} pages`}
+          pageIndex={pageIndex}
+          pageCount={pages.length}
+          pageSize={pageSize}
+          onPageChange={showPage}
+          onPageSizeChange={resizePages}
+        />
+      )}
     </div>
+  );
+}
+
+const smallestPageSize = 10;
+
+const defaultPageSize = 25;
+
+const pageSizes = [smallestPageSize, defaultPageSize, 50, 100];
+
+const storageKey = "table-page-size";
+
+const listeners = new globalThis.Set<() => void>();
+
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  window.addEventListener("storage", listener);
+
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener("storage", listener);
+  };
+};
+
+const savedPageSize = () => {
+  const saved = localStorage.getItem(storageKey);
+
+  return pipe(
+    pageSizes,
+    Array.findFirst((size) => globalThis.String(size) === saved),
+    Option.getOrElse(() => defaultPageSize),
+  );
+};
+
+const savePageSize = (pageSize: number) => {
+  localStorage.setItem(storageKey, globalThis.String(pageSize));
+  listeners.forEach((listener) => listener());
+};
+
+function usePageSize() {
+  return useSyncExternalStore(subscribe, savedPageSize, () => defaultPageSize);
+}
+
+function PageControls({
+  label,
+  pageIndex,
+  pageCount,
+  pageSize,
+  onPageChange,
+  onPageSizeChange,
+}: {
+  label: string;
+  pageIndex: number;
+  pageCount: number;
+  pageSize: number;
+  onPageChange: (pageIndex: number) => void;
+  onPageSizeChange: (pageSize: number) => void;
+}) {
+  return (
+    <nav aria-label={label} className="flex flex-wrap items-center justify-end gap-3">
+      <div className="mr-auto flex items-center gap-2 text-sm text-muted-foreground">
+        <span aria-hidden>Rows per page</span>
+        <Select
+          value={pageSize}
+          onValueChange={(size) => {
+            if (size !== null) {
+              onPageSizeChange(size);
+            }
+          }}
+        >
+          <SelectTrigger
+            aria-label="Rows per page"
+            className="text-sm tabular-nums text-foreground data-[size=default]:h-8"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent
+            alignItemWithTrigger={false}
+            align="start"
+            className="min-w-20 bg-popover p-1"
+          >
+            {Array.map(pageSizes, (size) => (
+              <SelectItem key={size} value={size} className="text-sm tabular-nums">
+                {size}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <span aria-live="polite" className="text-sm tabular-nums text-muted-foreground">
+        Page {pageIndex + 1} of {pageCount}
+      </span>
+      <div className="flex gap-1">
+        <Button
+          variant="outline"
+          size="icon-lg"
+          aria-label="Previous page"
+          title="Previous page"
+          disabled={pageIndex === 0}
+          onClick={() => onPageChange(pageIndex - 1)}
+        >
+          <ChevronLeftIcon />
+        </Button>
+        <Button
+          variant="outline"
+          size="icon-lg"
+          aria-label="Next page"
+          title="Next page"
+          disabled={pageIndex === pageCount - 1}
+          onClick={() => onPageChange(pageIndex + 1)}
+        >
+          <ChevronRightIcon />
+        </Button>
+      </div>
+    </nav>
   );
 }

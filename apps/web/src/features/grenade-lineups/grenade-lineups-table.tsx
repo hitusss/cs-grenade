@@ -101,101 +101,107 @@ function GuideDialog({
   );
 }
 
-function NameLink({ entry, landingSpot, map }: GrenadeLineupRow) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <Link
-        aria-haspopup="dialog"
-        onClick={(event) => {
-          if (
-            event.button !== 0 ||
-            event.metaKey ||
-            event.ctrlKey ||
-            event.shiftKey ||
-            event.altKey
-          ) {
-            return;
-          }
+function NameLink({
+  row,
+  onOpen,
+}: {
+  row: GrenadeLineupRow;
+  onOpen: (row: GrenadeLineupRow) => void;
+}) {
+  const { entry, landingSpot, map } = row;
 
-          event.preventDefault();
-          setOpen(true);
-        }}
-        to="/maps/$mapId"
-        params={{ mapId: map.id }}
-        search={{
-          radar: landingSpot.radarId,
-          landingSpot: landingSpot.id,
-          grenadeLineup: entry.id,
-          side: entry.side,
-          grenade: entry.grenade,
-        }}
-        className="block font-medium after:absolute after:inset-0"
-      >
-        <span className="block truncate">{entry.name}</span>
-        <span className="block text-xs font-normal wrap-anywhere text-muted-foreground md:hidden">
-          {landingSpot.name}
-          <span className="mt-1 flex flex-wrap items-center gap-1">
-            <SideIcon side={entry.side} className="size-4" />
-            {sideNames[entry.side]} · <GrenadeIcon grenade={entry.grenade} className="size-4" />
-            {grenadeLabels[entry.grenade]}
-          </span>
+  return (
+    <Link
+      aria-haspopup="dialog"
+      onClick={(event) => {
+        if (
+          event.button !== 0 ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey
+        ) {
+          return;
+        }
+
+        event.preventDefault();
+        onOpen(row);
+      }}
+      to="/maps/$mapId"
+      params={{ mapId: map.id }}
+      search={{
+        radar: landingSpot.radarId,
+        landingSpot: landingSpot.id,
+        grenadeLineup: entry.id,
+        side: entry.side,
+        grenade: entry.grenade,
+      }}
+      className="block font-medium after:absolute after:inset-0"
+    >
+      <span className="block truncate">{entry.name}</span>
+      <span className="block text-xs font-normal wrap-anywhere text-muted-foreground md:hidden">
+        {landingSpot.name}
+        <span className="mt-1 flex flex-wrap items-center gap-1">
+          <SideIcon side={entry.side} className="size-4" />
+          {sideNames[entry.side]} · <GrenadeIcon grenade={entry.grenade} className="size-4" />
+          {grenadeLabels[entry.grenade]}
         </span>
-      </Link>
-      {open && <GuideDialog entry={entry} mapId={map.id} onClose={() => setOpen(false)} />}
-    </>
+      </span>
+    </Link>
   );
 }
 
 const column = dataTableColumns<GrenadeLineupRow>();
 
-const columns = column.columns([
-  column.accessor((row) => row.entry.name, {
-    id: "name",
-    header: "Name",
-    sortFn: "text",
-    cell: ({ row }) => <NameLink {...row.original} />,
-    filterFn: (row, _, query: string) =>
-      row.original.entry.name.toLowerCase().includes(query) ||
-      row.original.landingSpot.name.toLowerCase().includes(query),
-  }),
-  column.accessor((row) => row.map.name, {
-    id: "map",
-    header: "Map",
-    sortFn: "text",
-    cell: ({ row }) => <MapName map={row.original.map} />,
-    filterFn: (row, _, id) => row.original.map.id === id,
-  }),
-  column.accessor((row) => row.landingSpot.name, {
-    id: "landingSpot",
-    header: "Landing Spot",
-    sortFn: "text",
-  }),
-  column.accessor((row) => sideNames[row.entry.side], {
-    id: "side",
-    header: "Side",
-    sortFn: "text",
-    filterFn: (row, _, side: Side) => matchesSide({ filter: side, side: row.original.entry.side }),
-    cell: ({ row, getValue }) => (
-      <span className="flex items-center gap-2">
-        <SideIcon side={row.original.entry.side} className="size-5" />
-        {getValue()}
-      </span>
-    ),
-  }),
-  column.accessor((row) => grenadeLabels[row.entry.grenade], {
-    id: "grenade",
-    header: "Grenade",
-    sortFn: "text",
-    filterFn: (row, _, grenade) => row.original.entry.grenade === grenade,
-    cell: ({ row, getValue }) => (
-      <span className="flex items-center gap-2">
-        <GrenadeIcon grenade={row.original.entry.grenade} className="size-4" />
-        {getValue()}
-      </span>
-    ),
-  }),
-]);
+const columnsOf = (onOpen: (row: GrenadeLineupRow) => void) =>
+  column.columns([
+    column.accessor((row) => row.entry.name, {
+      id: "name",
+      header: "Name",
+      sortFn: "text",
+      cell: ({ row }) => <NameLink row={row.original} onOpen={onOpen} />,
+      filterFn: (row, _, query: string) =>
+        row.original.entry.name.toLowerCase().includes(query) ||
+        row.original.landingSpot.name.toLowerCase().includes(query),
+    }),
+    column.accessor((row) => row.map.name, {
+      id: "map",
+      header: "Map",
+      sortFn: "text",
+      cell: ({ row }) => <MapName map={row.original.map} />,
+      filterFn: (row, _, id) => row.original.map.id === id,
+    }),
+    column.accessor((row) => row.landingSpot.name, {
+      id: "landingSpot",
+      header: "Landing Spot",
+      sortFn: "text",
+    }),
+    column.accessor((row) => sideNames[row.entry.side], {
+      id: "side",
+      header: "Side",
+      sortFn: "text",
+      filterFn: (row, _, side: Side) =>
+        matchesSide({ filter: side, side: row.original.entry.side }),
+      cell: ({ row, getValue }) => (
+        <span className="flex items-center gap-2">
+          <SideIcon side={row.original.entry.side} className="size-5" />
+          {getValue()}
+        </span>
+      ),
+    }),
+    column.accessor((row) => grenadeLabels[row.entry.grenade], {
+      id: "grenade",
+      header: "Grenade",
+      sortFn: "text",
+      filterFn: (row, _, grenade) => row.original.entry.grenade === grenade,
+      cell: ({ row, getValue }) => (
+        <span className="flex items-center gap-2">
+          <GrenadeIcon grenade={row.original.entry.grenade} className="size-4" />
+          {getValue()}
+        </span>
+      ),
+    }),
+  ]);
 
 const columnStyles: globalThis.Record<string, string> = {
   name: "w-2/3 md:w-1/3",
@@ -215,6 +221,8 @@ export function GrenadeLineupsTable({
     queries.grenadeLineups.list(memberId === undefined ? {} : { memberId }),
   );
   const [filters, setFilters] = useState(defaults);
+  const [guide, setGuide] = useState<GrenadeLineupRow>();
+  const columns = useMemo(() => columnsOf(setGuide), []);
   const { search, side, grenade } = filters;
   const available = useMemo(
     () =>
@@ -327,6 +335,9 @@ export function GrenadeLineupsTable({
           </>
         ),
       })}
+      {guide && (
+        <GuideDialog entry={guide.entry} mapId={guide.map.id} onClose={() => setGuide(undefined)} />
+      )}
     </section>
   );
 }
