@@ -25,8 +25,8 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { permissionGroups } from "./permission-catalog";
@@ -110,8 +110,8 @@ export function RoleEditor({
 
       {!isEveryone && (
         <section className="flex flex-col gap-4">
-          <div className="flex flex-col gap-2">
-            <Label htmlFor={nameId}>Role name</Label>
+          <Field data-invalid={!valid}>
+            <FieldLabel htmlFor={nameId}>Role name</FieldLabel>
             <Input
               id={nameId}
               value={draft.name}
@@ -120,7 +120,8 @@ export function RoleEditor({
               aria-invalid={!valid}
               onChange={(event) => setEdits({ ...edits, name: event.target.value })}
             />
-          </div>
+            {!valid && <FieldError>The Role name is missing. Enter a name.</FieldError>}
+          </Field>
           <fieldset className="flex flex-col gap-2" disabled={!editable}>
             <legend className="mb-2 text-xs font-medium">Role color</legend>
             <div className="flex flex-wrap items-center gap-2">

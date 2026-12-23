@@ -1,6 +1,6 @@
 import type { ImageKind } from "./convert-to-webp";
 
-import { Array, Effect, Exit, pipe, Result, Schema } from "effect";
+import { Array, Effect, Exit, Result, Schema } from "effect";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -14,6 +14,7 @@ import { mediaKindRules } from "@cs-grenade/contracts/media";
 import { formatBytes } from "@cs-grenade/utils";
 
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
 import {
   acceptedImages,
@@ -233,15 +234,9 @@ export function ImagesPicker({
         Up to {maxImages} JPEG, PNG or WebP images, each up to{" "}
         {formatBytes(mediaKindRules[kind].maxBytes)} as WebP.
       </span>
-      {pipe(
-        errors,
-        Array.map(selectionErrorMessage),
-        Array.map((message) => (
-          <p key={message} role="alert" className="text-xs text-destructive">
-            {message}
-          </p>
-        )),
-      )}
+      <FieldError
+        errors={Array.map(errors, (error) => ({ message: selectionErrorMessage(error) }))}
+      />
     </div>
   );
 }

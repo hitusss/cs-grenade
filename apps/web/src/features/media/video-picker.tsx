@@ -6,6 +6,7 @@ import { mediaKindRules } from "@cs-grenade/contracts/media";
 import { formatBytes } from "@cs-grenade/utils";
 
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
 import {
   acceptedVideos,
@@ -113,11 +114,7 @@ export function VideoPicker({
           ? `MP4, ${formatBytes(pickedVideo.value.bytes.byteLength)}`
           : `One MP4, up to ${formatBytes(mediaKindRules.grenadeLineupVideo.maxBytes)} once converted to H.264 and AAC, at most ${maxVideoHeight}p.`}
       </span>
-      {Option.isSome(failureMessage) && (
-        <p role="alert" className="text-xs text-destructive">
-          {failureMessage.value}
-        </p>
-      )}
+      {Option.isSome(failureMessage) && <FieldError>{failureMessage.value}</FieldError>}
     </div>
   );
 }

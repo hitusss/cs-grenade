@@ -8,6 +8,7 @@ import { mediaKindRules } from "@cs-grenade/contracts/media";
 import { formatBytes } from "@cs-grenade/utils";
 
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
 import {
   acceptedImages,
@@ -113,11 +114,7 @@ export function ImagePicker({
           </span>
         </div>
       </div>
-      {Option.isSome(failureMessage) && (
-        <p role="alert" className="text-xs text-destructive">
-          {failureMessage.value}
-        </p>
-      )}
+      {Option.isSome(failureMessage) && <FieldError>{failureMessage.value}</FieldError>}
     </div>
   );
 }

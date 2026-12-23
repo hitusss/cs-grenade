@@ -7,6 +7,7 @@ import { InviteId, inviteLifetimes, type InviteLifetime } from "@cs-grenade/cont
 import { canGiveRoleByInvite, permissionsOf, queries } from "@cs-grenade/sync";
 
 import { CopyButton } from "@/components/copy-button";
+import { SubmitFailure } from "@/components/submit-failure";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -31,6 +32,7 @@ import { useAccess } from "@/features/access/access-provider";
 import { RoleDot } from "@/features/roles/role-badge";
 import { mutationDefect, MutationError, type SubmitMutation } from "@/features/sync/mutation";
 import { mutationErrorMessage } from "@/features/sync/mutation-message";
+import { submitFailed } from "@/lib/submit-status";
 import { createInvite } from "./invite-actions";
 import { inviteLink } from "./invite-link";
 
@@ -216,9 +218,7 @@ export function CreateInviteDialog({ mutate }: { mutate: SubmitMutation }) {
           </div>
         )}
         {Creation.guards.Failed(creation) && (
-          <p role="alert" className="text-sm text-destructive">
-            {creationErrorMessage(creation.error)}
-          </p>
+          <SubmitFailure status={submitFailed(creationErrorMessage(creation.error))} />
         )}
         <DialogFooter>
           {!created ? (

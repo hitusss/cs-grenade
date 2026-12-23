@@ -2,7 +2,7 @@ import type { LandingSpot } from "@cs-grenade/sync";
 import type { RadarsUpperFloorFirst } from "@/features/maps/viewed-radar";
 import type { Mutation } from "@/features/sync/mutation";
 
-import { useForm } from "@tanstack/react-form";
+import { useForm, useStore } from "@tanstack/react-form";
 import { Array, Option, Schema } from "effect";
 
 import {
@@ -137,6 +137,10 @@ function GrenadeLineupForm({
     validators: { onChange: validator, onSubmit: validator },
     onSubmit: ({ value }) => save(saveGrenadeLineup(value, onSave), onClose),
   });
+  const otherMovementInvalid = useStore(form.store, ({ values }) => {
+    const meta = form.getFieldMeta("otherMovement");
+    return values.movement === "other" && meta !== undefined && invalidOf(meta);
+  });
 
   return (
     <form
@@ -264,7 +268,7 @@ function GrenadeLineupForm({
             </form.Field>
             <form.Field name="movement">
               {(field) => (
-                <Field>
+                <Field data-invalid={otherMovementInvalid}>
                   <FieldLabel>Movement</FieldLabel>
                   <SegmentedControl
                     label="Movement"

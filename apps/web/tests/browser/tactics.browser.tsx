@@ -286,3 +286,33 @@ test("a Member's own Tactic save never warns while the server confirms it", asyn
     container.remove();
   }
 });
+
+test("a new Tactic asks for its name only after the name is left blank", async () => {
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+
+  try {
+    root.render(
+      <InRouter>
+        <NewTactic />
+      </InRouter>,
+    );
+
+    const name = page.getByRole("textbox", { name: "Tactic name" });
+    await expect.element(name).toBeVisible();
+    await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
+
+    await name.click();
+    await page.getByRole("textbox", { name: "Tactic description" }).click();
+    await expect
+      .element(page.getByRole("alert"))
+      .toHaveTextContent("The Tactic name is missing. Enter a name.");
+    await expect.element(name).toHaveAttribute("aria-invalid", "true");
+
+    await name.fill("First round");
+    await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
+  } finally {
+    root.unmount();
+    container.remove();
+  }
+});

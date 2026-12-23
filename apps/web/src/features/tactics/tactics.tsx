@@ -4,7 +4,7 @@ import { useQuery } from "@rocicorp/zero/react";
 import { useNavigate } from "@tanstack/react-router";
 import { Array, Effect, Exit, Option, Schema, pipe } from "effect";
 import { CrosshairIcon, MapIcon, PencilIcon, TrashIcon, WaypointsIcon, XIcon } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 
 import {
   maxTacticDescriptionLength,
@@ -28,7 +28,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { FieldError } from "@/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useAccess } from "@/features/access/access-provider";
 import { defaultFilter } from "@/features/grenade-lineups/grenade-lineup-filter";
@@ -122,6 +122,7 @@ const TacticEditing = Schema.TaggedUnion({
   Viewing: {},
   Editing: {
     draft: TacticDraft,
+    nameTouched: Schema.Boolean,
     expectedVersion: Schema.Option(Schema.Int),
     saveStatus: SubmitStatus,
   },
@@ -132,12 +133,18 @@ type EditingTactic = typeof TacticEditing.cases.Editing.Type;
 const viewing = TacticEditing.cases.Viewing.make({});
 
 const editing = (draft: TacticDraft, expectedVersion: Option.Option<number>) =>
-  TacticEditing.cases.Editing.make({ draft, expectedVersion, saveStatus: submitIdle });
+  TacticEditing.cases.Editing.make({
+    draft,
+    nameTouched: false,
+    expectedVersion,
+    saveStatus: submitIdle,
+  });
 
 function TacticPage({ current, onDelete }: { current?: CurrentTactic; onDelete?: () => void }) {
   const access = useAccess();
   const navigate = useNavigate();
   const back = () => void navigate({ to: "/tactics" });
+  const nameId = useId();
   const [editState, setEditState] = useState<TacticEditing>(() =>
     current
       ? viewing
@@ -307,6 +314,11 @@ function TacticPage({ current, onDelete }: { current?: CurrentTactic; onDelete?:
     ) : (
       <ContentState icon={MapIcon} title={noMapTitle} />
     );
+  const nameMissing = draft !== undefined && draft.name.trim() === "";
+  const nameInvalid =
+    nameMissing && TacticEditing.guards.Editing(editState) && editState.nameTouched;
+  const descriptionTooLong =
+    draft !== undefined && draft.description.length > maxTacticDescriptionLength;
   const boardMode = draft ? "edit" : "view";
   const updateDrawings = draft
     ? (drawings: Drawings) => updateDraft((previous) => ({ ...previous, drawings }))
@@ -331,8 +343,8 @@ function TacticPage({ current, onDelete }: { current?: CurrentTactic; onDelete?:
               saving ||
               changedWhileEditing ||
               Option.isNone(tacticMap) ||
-              !draft.name.trim() ||
-              draft.description.length > maxTacticDescriptionLength
+              nameMissing ||
+              descriptionTooLong
             }
             onClick={() => void save()}
           >
@@ -385,18 +397,28 @@ function TacticPage({ current, onDelete }: { current?: CurrentTactic; onDelete?:
         <div className="flex min-w-0 flex-col gap-4 wrap-anywhere">
           {draft ? (
             <>
-              <label className="flex flex-col gap-1.5 text-sm font-semibold">
-                Tactic name
+              <Field data-invalid={nameInvalid}>
+                <FieldLabel htmlFor={nameId} className="text-sm font-semibold">
+                  Tactic name
+                </FieldLabel>
                 <Input
+                  id={nameId}
                   placeholder="Tactic name"
-                  className="h-10 font-normal"
+                  className="h-10"
                   value={draft.name}
                   maxLength={maxTacticNameLength}
+                  aria-invalid={nameInvalid}
+                  onBlur={() => updateEditing((state) => ({ ...state, nameTouched: true }))}
                   onChange={(event) =>
-                    updateDraft((previous) => ({ ...previous, name: event.target.value }))
+                    updateEditing((state) => ({
+                      ...state,
+                      nameTouched: true,
+                      draft: { ...state.draft, name: event.target.value },
+                    }))
                   }
                 />
-              </label>
+                {nameInvalid && <FieldError>The Tactic name is missing. Enter a name.</FieldError>}
+              </Field>
               <div className="flex flex-wrap items-end gap-3">
                 <MapPicker
                   maps={mapChoices(maps)}
@@ -414,25 +436,28 @@ function TacticPage({ current, onDelete }: { current?: CurrentTactic; onDelete?:
                   Remove drawings and linked Grenade Lineups to change the Map.
                 </p>
               )}
-              <MarkdownEditor
-                className="[&_[contenteditable]]:min-h-96"
-                label="Tactic description"
-                defaultValue={draft.description}
-                placeholder="Describe the round…"
-                mentions={mentions}
-                onChange={(description) =>
-                  updateDraft((previous) => ({ ...previous, description }))
-                }
-              />
-              <p className="text-sm text-muted-foreground">
-                Type @ to mention a Grenade Lineup by name and show it on the Radar.
-              </p>
-              {draft.description.length > maxTacticDescriptionLength && (
-                <FieldError>
-                  Shorten the description to at most{" "}
-                  {maxTacticDescriptionLength.toLocaleString("en")} characters.
-                </FieldError>
-              )}
+              <Field data-invalid={descriptionTooLong}>
+                <MarkdownEditor
+                  className="[&_[contenteditable]]:min-h-96"
+                  label="Tactic description"
+                  defaultValue={draft.description}
+                  placeholder="Describe the round…"
+                  mentions={mentions}
+                  invalid={descriptionTooLong}
+                  onChange={(description) =>
+                    updateDraft((previous) => ({ ...previous, description }))
+                  }
+                />
+                <FieldDescription>
+                  Type @ to mention a Grenade Lineup by name and show it on the Radar.
+                </FieldDescription>
+                {descriptionTooLong && (
+                  <FieldError>
+                    Shorten the description to at most{" "}
+                    {maxTacticDescriptionLength.toLocaleString("en")} characters.
+                  </FieldError>
+                )}
+              </Field>
             </>
           ) : (
             <>
