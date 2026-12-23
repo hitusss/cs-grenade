@@ -1,4 +1,4 @@
-import type { ColumnFiltersState, ReactTable, RowData } from "@tanstack/react-table";
+import type { ColumnFiltersState, ReactTable, Row, RowData } from "@tanstack/react-table";
 
 import {
   columnFilteringFeature,
@@ -18,7 +18,7 @@ import {
   ChevronRightIcon,
   SearchIcon,
 } from "lucide-react";
-import { useState, useSyncExternalStore } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 
 import { ContentState } from "@/components/content-state";
 import { Button } from "@/components/ui/button";
@@ -64,30 +64,35 @@ const sortIndicators = {
   none: { Icon: ArrowUpDownIcon, ariaSort: undefined },
 } as const;
 
-export function DataTable<TData extends RowData>({
-  table,
-  label,
-  noMatchesTitle,
-  columnStyles = {},
-}: {
-  table: ReactTable<typeof dataTableFeatures, TData>;
-  label: string;
-  noMatchesTitle: string;
-  columnStyles?: globalThis.Record<string, string>;
-}) {
+interface TablePages<TData extends RowData> {
+  readonly rows: ReadonlyArray<Row<typeof dataTableFeatures, TData>>;
+  readonly pageIndex: number;
+  readonly pageCount: number;
+  readonly pageSize: number;
+  readonly showPage: (pageIndex: number) => void;
+  readonly resizePages: (pageSize: number) => void;
+}
+
+export function useTablePages<TData extends RowData>(
+  table: ReactTable<typeof dataTableFeatures, TData>,
+): TablePages<TData> {
   const { columnFilters, sorting } = table.state;
   const [picked, setPicked] = useState({ firstRow: 0, columnFilters, sorting });
   const pageSize = usePageSize();
   const matchingRows = table.getRowModel().rows;
-  const pages = Array.chunksOf(matchingRows, pageSize);
+  const pages = useMemo(() => Array.chunksOf(matchingRows, pageSize), [matchingRows, pageSize]);
   const isSameView = picked.columnFilters === columnFilters && picked.sorting === sorting;
   const lastPageIndex = Math.max(0, pages.length - 1);
   const pageIndex = isSameView
     ? Math.min(Math.floor(picked.firstRow / pageSize), lastPageIndex)
     : 0;
-  const rows = pipe(
-    Array.get(pages, pageIndex),
-    Option.getOrElse(() => []),
+  const rows = useMemo(
+    () =>
+      pipe(
+        Array.get(pages, pageIndex),
+        Option.getOrElse(() => []),
+      ),
+    [pages, pageIndex],
   );
   const showPage = (pageIndex: number) =>
     setPicked({ firstRow: pageIndex * pageSize, columnFilters, sorting });
@@ -96,6 +101,22 @@ export function DataTable<TData extends RowData>({
     savePageSize(nextPageSize);
   };
 
+  return { rows, pageIndex, pageCount: pages.length, pageSize, showPage, resizePages };
+}
+
+export function DataTable<TData extends RowData>({
+  table,
+  pages,
+  label,
+  noMatchesTitle,
+  columnStyles = {},
+}: {
+  table: ReactTable<typeof dataTableFeatures, TData>;
+  pages: TablePages<TData>;
+  label: string;
+  noMatchesTitle: string;
+  columnStyles?: globalThis.Record<string, string>;
+}) {
   return (
     <div className="space-y-3">
       <div className="overflow-hidden rounded-lg border">
@@ -127,7 +148,7 @@ export function DataTable<TData extends RowData>({
             ))}
           </TableHeader>
           <TableBody>
-            {Array.map(rows, (row) => (
+            {Array.map(pages.rows, (row) => (
               <TableRow key={row.id} className="relative focus-within:bg-muted/60">
                 {Array.map(row.getAllCells(), (cell) => (
                   <TableCell
@@ -139,7 +160,7 @@ export function DataTable<TData extends RowData>({
                 ))}
               </TableRow>
             ))}
-            {Array.isReadonlyArrayEmpty(rows) && (
+            {Array.isReadonlyArrayEmpty(pages.rows) && (
               <TableRow>
                 <TableCell colSpan={table.getAllLeafColumns().length} className="whitespace-normal">
                   <ContentState
@@ -153,14 +174,14 @@ export function DataTable<TData extends RowData>({
           </TableBody>
         </Table>
       </div>
-      {matchingRows.length > smallestPageSize && (
+      {table.getRowModel().rows.length > smallestPageSize && (
         <PageControls
           label={`${label} pages`}
-          pageIndex={pageIndex}
-          pageCount={pages.length}
-          pageSize={pageSize}
-          onPageChange={showPage}
-          onPageSizeChange={resizePages}
+          pageIndex={pages.pageIndex}
+          pageCount={pages.pageCount}
+          pageSize={pages.pageSize}
+          onPageChange={pages.showPage}
+          onPageSizeChange={pages.resizePages}
         />
       )}
     </div>

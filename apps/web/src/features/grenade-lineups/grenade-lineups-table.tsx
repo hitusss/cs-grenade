@@ -1,3 +1,4 @@
+import type { MediaId } from "@cs-grenade/contracts/media";
 import type { GrenadeLineup, LandingSpot, Map as GameMap } from "@cs-grenade/sync";
 
 import { useQuery } from "@rocicorp/zero/react";
@@ -16,6 +17,7 @@ import {
   DataTable,
   dataTableColumns,
   dataTableFeatures,
+  useTablePages,
 } from "@/components/data-table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,6 +29,7 @@ import { MapName } from "@/features/maps/map-name";
 import { MapPicker } from "@/features/maps/map-picker";
 import { useMapFilter } from "@/features/maps/use-map-filter";
 import { viewedRadarOf } from "@/features/maps/viewed-radar";
+import { usePreloadGrenadeLineupMedia } from "@/features/preloading/use-preload-grenade-lineup-media";
 import { RestrictedPage } from "@/features/shell/restricted-page";
 import { sideNames } from "@/features/sides/labels";
 import { matchesSide, sideFilterValue } from "@/features/sides/side-filter";
@@ -50,8 +53,12 @@ export function GrenadeLineupsPage() {
   );
 }
 
+interface GrenadeLineupWithImages extends GrenadeLineup {
+  readonly images: ReadonlyArray<{ readonly mediaId: MediaId }>;
+}
+
 interface GrenadeLineupRow {
-  entry: GrenadeLineup;
+  entry: GrenadeLineupWithImages;
   landingSpot: LandingSpot;
   map: GameMap;
 }
@@ -260,6 +267,12 @@ export function GrenadeLineupsTable({
     columns,
     initialState: { sorting: [{ id: "map", desc: false }] },
   });
+  const pages = useTablePages(table);
+  const pageGrenadeLineups = useMemo(
+    () => Array.map(pages.rows, (row) => row.original.entry),
+    [pages.rows],
+  );
+  usePreloadGrenadeLineupMedia(pageGrenadeLineups);
 
   const canAdd = memberId === undefined && can(access, "grenadeLineup.create");
   const emptyHint = canAdd
@@ -328,6 +341,7 @@ export function GrenadeLineupsTable({
             </div>
             <DataTable
               table={table}
+              pages={pages}
               label="Grenade Lineups"
               noMatchesTitle="No Grenade Lineups match these filters."
               columnStyles={columnStyles}

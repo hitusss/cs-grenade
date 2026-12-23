@@ -2,9 +2,9 @@ import type { Drawings } from "@cs-grenade/contracts/drawing";
 import type { LandingSpotWithGrenadeLineups } from "@/features/grenade-lineups/grenade-lineup-overlays";
 import type { ViewedRadar } from "@/features/maps/viewed-radar";
 
-import { lazyRouteComponent } from "@tanstack/react-router";
 import { Array, Option, pipe } from "effect";
 
+import { DrawingOverlay } from "@/features/drawing/drawing-overlay";
 import { DrawingToolbar } from "@/features/drawing/drawing-toolbar";
 import { useDrawing } from "@/features/drawing/use-drawing";
 import { ThrowPositionMarkers } from "@/features/grenade-lineups/grenade-lineup-overlays";
@@ -13,11 +13,6 @@ import { LandingSpotMarker } from "@/features/grenade-lineups/markers";
 import { groupByThrowPosition, throwPositionOf } from "@/features/grenade-lineups/throw-position";
 import { MapLine } from "@/features/maps/map-marker";
 import { MapView } from "@/features/maps/map-view";
-
-const DrawingOverlay = lazyRouteComponent(
-  () => import("@/features/drawing/drawing-overlay"),
-  "DrawingOverlay",
-);
 
 function sharedGrenade(landingSpot: LandingSpotWithGrenadeLineups) {
   return pipe(

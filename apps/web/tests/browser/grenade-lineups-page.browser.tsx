@@ -29,6 +29,8 @@ const grenadeLineupOn = (map: typeof mirage, name: string) => ({
   name,
   grenade: "smoke",
   side: "t",
+  images: [],
+  videoMediaId: null,
   landingSpot: {
     id: `${name}-spot`,
     name: `${name} Spot`,

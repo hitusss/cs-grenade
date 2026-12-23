@@ -7,6 +7,7 @@ import { page } from "vite-plus/test/browser";
 
 import { resolveAccess } from "@cs-grenade/sync";
 
+import { preloadImage, preloadVideos } from "@/features/media/preload-media";
 import { MemberProfilePage } from "@/features/members/member-profile-page";
 import { InRouter } from "./in-router";
 
@@ -29,6 +30,8 @@ const grenadeLineupOn = ({
   name,
   grenade: "flash",
   side,
+  images: [{ mediaId: `${id}-image` }],
+  videoMediaId: `${id}-video`,
   landingSpot: {
     id: `${id}-spot`,
     name: `${name} Spot`,
@@ -45,6 +48,12 @@ const shown = vi.hoisted(() => ({
   grenadeLineups: [] as unknown[],
   permissions: [] as string[],
   contributions: "populated" as "populated" | "unknown" | "complete",
+}));
+
+vi.mock("@/features/media/preload-media", async (original) => ({
+  ...(await original<object>()),
+  preloadImage: vi.fn(),
+  preloadVideos: vi.fn(),
 }));
 
 vi.mock("@rocicorp/zero/react", () => ({
@@ -100,6 +109,7 @@ let root = createRoot(container);
 
 afterEach(() => {
   shown.contributions = "populated";
+  vi.clearAllMocks();
   root.unmount();
   root = createRoot(container);
 });
@@ -153,6 +163,16 @@ test("shows the Member and the Grenade Lineups they added, by Map", async () => 
     landingSpot: "mid-spot",
     grenadeLineup: "mid",
   });
+});
+
+test("preloads the media of the Grenade Lineups the Member added", async () => {
+  open(["member.read", "grenadeLineup.read"]);
+  await expect
+    .poll(() => Array.map(vi.mocked(preloadImage).mock.calls, ([mediaId]) => mediaId))
+    .toEqual(["banana-image", "mid-image", "window-image"]);
+  expect(vi.mocked(preloadVideos).mock.lastCall).toEqual([
+    ["banana-video", "mid-video", "window-video"],
+  ]);
 });
 
 test.each(["unknown", "complete"] as const)(

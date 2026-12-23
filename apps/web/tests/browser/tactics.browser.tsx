@@ -6,7 +6,7 @@ import { page } from "vite-plus/test/browser";
 
 import { resolveAccess } from "@cs-grenade/sync";
 
-import { preloadImage, preloadVideo } from "@/features/media/preload-media";
+import { preloadImage, preloadVideos } from "@/features/media/preload-media";
 import { NewTactic, TacticDetails } from "@/features/tactics/tactics";
 import { InRouter } from "./in-router";
 
@@ -42,7 +42,7 @@ const tactic = {
 
 vi.mock("@/features/media/preload-media", () => ({
   preloadImage: vi.fn(),
-  preloadVideo: vi.fn(),
+  preloadVideos: vi.fn(),
 }));
 
 vi.mock("@/features/media/save-data", () => ({
@@ -127,7 +127,7 @@ test("opening a Tactic preloads images and videos only for linked Grenade Lineup
     await expect
       .poll(() => vi.mocked(preloadImage).mock.calls)
       .toEqual([["Window-aim", "auto"], ["Window-throw"]]);
-    expect(vi.mocked(preloadVideo).mock.calls).toEqual([["Window-video"]]);
+    expect(vi.mocked(preloadVideos).mock.lastCall).toEqual([["Window-video"]]);
   } finally {
     root.unmount();
     container.remove();

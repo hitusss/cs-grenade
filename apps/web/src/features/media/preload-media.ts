@@ -1,4 +1,4 @@
-import { Cache, Duration, Effect, Exit, Schema, pipe } from "effect";
+import { Cache, Duration, Effect, Exit, Fiber, Schema, Semaphore, pipe } from "effect";
 
 import { mediaUrl, MediaId } from "@cs-grenade/contracts/media";
 
@@ -25,7 +25,7 @@ class VideoStreamFailed extends Schema.TaggedError<
 >()("VideoStreamFailed", { mediaId: MediaId, cause: Schema.Defect() }) {}
 
 const cacheOptions = {
-  capacity: 512,
+  capacity: globalThis.Number.POSITIVE_INFINITY,
   timeToLive: (exit: Exit.Exit<unknown, unknown>) =>
     Exit.isSuccess(exit) ? Duration.infinity : Duration.zero,
 };
@@ -68,6 +68,24 @@ const fetchVideo = Effect.fn("Media.preloadVideo")(function* (mediaId: MediaId) 
 
 const videos = Effect.runSync(Cache.makeWith(fetchVideo, cacheOptions));
 
-export function preloadVideo(mediaId: MediaId) {
-  pipe(Cache.get(videos, mediaId), Effect.ignore, Effect.runFork);
+const videoSlots = Semaphore.makeUnsafe(5);
+
+const preloadVideo = (mediaId: MediaId) =>
+  pipe(
+    Cache.get(videos, mediaId),
+    Effect.ignore,
+    Effect.uninterruptible,
+    Semaphore.withPermit(videoSlots),
+  );
+
+export function preloadVideos(mediaIds: ReadonlyArray<MediaId>): () => void {
+  const downloads = pipe(
+    mediaIds,
+    Effect.forEach(preloadVideo, { concurrency: "unbounded", discard: true }),
+    Effect.runFork,
+  );
+
+  return function cancelWaitingVideos() {
+    Effect.runFork(Fiber.interrupt(downloads));
+  };
 }

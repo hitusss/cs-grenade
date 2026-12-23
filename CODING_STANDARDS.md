@@ -144,6 +144,7 @@ Workers export only allowlisted names. An unlisted metric or field is dropped, a
 
 - Route files only wire: params, breadcrumb and a component from `src/features/`.
 - Write components and hooks as `function` declarations, with props typed inline. Name the props type when it is reused or long.
+- Load a component lazily with `lazyRouteComponent`, declared in the component file that callers import (`map-view.tsx`, `map-marker.tsx`), and export its preload function from the same file. Don't add a separate `lazy-*` file.
 - Move save workflows, draft rules and other logic out of components into plain modules that tests can call without rendering.
 - Submit mutations through `useMutate`, and word failures with `mutationErrorMessage` or `mutationFailureHandlers`.
 - Tie effects started by a component to its lifetime with an `AbortController` signal, and set state only while it is live.

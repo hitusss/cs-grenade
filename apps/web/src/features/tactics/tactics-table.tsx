@@ -16,6 +16,7 @@ import {
   DataTable,
   dataTableColumns,
   dataTableFeatures,
+  useTablePages,
 } from "@/components/data-table";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -138,6 +139,7 @@ export function TacticsTable({ profile }: { profile?: { memberId: string; emptyH
     columns,
     initialState: { sorting: [{ id: "name", desc: false }] },
   });
+  const pages = useTablePages(table);
 
   const emptyHint = can(access, "tactic.create")
     ? "Add your team’s first Tactic."
@@ -205,6 +207,7 @@ export function TacticsTable({ profile }: { profile?: { memberId: string; emptyH
             </div>
             <DataTable
               table={table}
+              pages={pages}
               label="Tactics"
               noMatchesTitle="No Tactics match these filters."
               columnStyles={columnStyles}

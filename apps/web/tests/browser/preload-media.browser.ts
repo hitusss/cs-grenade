@@ -7,7 +7,12 @@ import { afterEach, expect, test, vi } from "vite-plus/test";
 
 import { MediaId, mediaUrl } from "@cs-grenade/contracts/media";
 
-import { cachedImageSize, loadImageSize, preloadImage } from "@/features/media/preload-media";
+import {
+  cachedImageSize,
+  loadImageSize,
+  preloadImage,
+  preloadVideos,
+} from "@/features/media/preload-media";
 import { usePreloadGrenadeLineupMedia } from "@/features/preloading/use-preload-grenade-lineup-media";
 
 const newId = () => MediaId.make(SecureRandom.uuidV4Unsafe());
@@ -64,7 +69,6 @@ test("a visible Radar shares a preload, retries a failure and reuses dimensions"
 });
 
 const lineup = () => ({
-  description: null,
   images: [{ mediaId: newId() }, { mediaId: newId() }] as const,
   videoMediaId: newId(),
 });
@@ -96,6 +100,33 @@ test("selecting a Landing Spot preloads every guide's images and video, prioriti
       image.dispatchEvent(new Event("load"));
     }
     root.unmount();
+  }
+});
+
+test("leaving a page lets started videos finish and drops the waiting ones", async () => {
+  const finish: (() => void)[] = [];
+  const fetch = vi.fn(
+    (_url: string) =>
+      new Promise<Response>((resolve) => finish.push(() => resolve(new Response("video")))),
+  );
+  vi.stubGlobal("fetch", fetch);
+  const requested = () => Array.map(fetch.mock.calls, ([url]) => url);
+  const firstPage = Array.makeBy(7, newId);
+  const nextPage = Array.makeBy(2, newId);
+  const started = Array.map(Array.take(firstPage, 5), mediaUrl);
+
+  const leaveFirstPage = preloadVideos(firstPage);
+  await expect.poll(requested).toEqual(started);
+
+  leaveFirstPage();
+  preloadVideos(nextPage);
+  for (const finishVideo of finish.splice(0)) {
+    finishVideo();
+  }
+
+  await expect.poll(requested).toEqual([...started, ...Array.map(nextPage, mediaUrl)]);
+  for (const finishVideo of finish) {
+    finishVideo();
   }
 });
 

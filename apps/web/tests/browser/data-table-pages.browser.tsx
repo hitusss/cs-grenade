@@ -6,6 +6,7 @@ import { page } from "vite-plus/test/browser";
 import { resolveAccess } from "@cs-grenade/sync";
 
 import { GrenadeLineupsPage } from "@/features/grenade-lineups/grenade-lineups-table";
+import { preloadImage, preloadVideos } from "@/features/media/preload-media";
 import { TacticsPage } from "@/features/tactics/tactics-table";
 import { InRouter } from "./in-router";
 
@@ -63,6 +64,12 @@ const shown = vi.hoisted(() => ({
   openGrenadeLineup: undefined as unknown,
 }));
 
+vi.mock("@/features/media/preload-media", async (original) => ({
+  ...(await original<object>()),
+  preloadImage: vi.fn(),
+  preloadVideos: vi.fn(),
+}));
+
 vi.mock("@rocicorp/zero/react", () => ({
   useZero: () => ({ mutate: vi.fn() }),
   useQuery: (request: false | { query: { queryName: string } }) => {
@@ -99,6 +106,7 @@ const closePage = () => {
 afterEach(() => {
   closePage();
   localStorage.clear();
+  vi.clearAllMocks();
 });
 
 const showTactics = (count: number) => {
@@ -259,6 +267,31 @@ test("synced changes keep the current page until it no longer exists", async () 
   showTactics(30);
   await expect.element(page.getByText("Page 2 of 2")).toBeVisible();
   await expect.element(tactic(30)).toBeInTheDocument();
+});
+
+test("Grenade Lineups preload the media of the shown page only", async () => {
+  const names = Array.makeBy(30, (index) => numbered("Smoke", index + 1));
+  showGrenadeLineups(
+    Array.map(names, (name) => ({
+      ...grenadeLineupNamed(name),
+      images: [{ mediaId: `${name}-image` }],
+      videoMediaId: `${name}-video`,
+    })),
+  );
+  const mediaOf = (kind: string, shownNames: string[]) =>
+    Array.map(shownNames, (name) => `${name}-${kind}`);
+  const preloadedImages = () =>
+    Array.map(vi.mocked(preloadImage).mock.calls, ([mediaId]) => mediaId);
+  const firstPage = Array.take(names, 25);
+  const secondPage = Array.drop(names, 25);
+
+  await expect.poll(preloadedImages).toEqual(mediaOf("image", firstPage));
+  expect(vi.mocked(preloadVideos).mock.lastCall).toEqual([mediaOf("video", firstPage)]);
+
+  vi.mocked(preloadImage).mockClear();
+  await next.click();
+  await expect.poll(preloadedImages).toEqual(mediaOf("image", secondPage));
+  expect(vi.mocked(preloadVideos).mock.lastCall).toEqual([mediaOf("video", secondPage)]);
 });
 
 test("editing a Grenade Lineup continues when synced changes move it to another page", async () => {
