@@ -175,6 +175,11 @@ export const emptyGrenadeLineupFields = (filter: GrenadeLineupFilter): GrenadeLi
   media: { images: [], video: Option.none() },
 });
 
+export interface GrenadeLineupEdit {
+  readonly expectedVersion: number;
+  readonly fields: GrenadeLineupFields;
+}
+
 export const grenadeLineupFieldsOf = (
   grenadeLineup: GrenadeLineup & {
     readonly landingSpot: LandingSpot | undefined;

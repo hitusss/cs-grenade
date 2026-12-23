@@ -1,4 +1,4 @@
-import { timestamp } from "drizzle-orm/pg-core";
+import { integer, timestamp } from "drizzle-orm/pg-core";
 import { Context, DateTime, Effect, Fiber } from "effect";
 
 const updatedAt = () => {
@@ -6,6 +6,8 @@ const updatedAt = () => {
 
   return Effect.runSyncWith(context)(DateTime.nowAsDate);
 };
+
+export const version = integer("version").notNull().default(1);
 
 export const timestamps = {
   createdAt: timestamp("created_at").defaultNow().notNull(),

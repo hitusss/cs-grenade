@@ -21,5 +21,6 @@ export const tacticRejections = {
   DuplicateTactic: { tacticId: Schema.String },
   CannotEditTactic: { tacticId: Schema.String },
   MissingTactic: { tacticId: Schema.String, mapId: Schema.String },
+  StaleTactic: { tacticId: Schema.String },
   CannotDeleteTactic: { tacticId: Schema.String },
 };

@@ -87,7 +87,7 @@ describe("Maps", () => {
 
       const editDenied = yield* rejectionOf(
         "player",
-        mutators.maps.update({ id: "mirage", name: "X" }),
+        mutators.maps.update({ id: "mirage", expectedVersion: 1, name: "X" }),
       );
       deepStrictEqual(editDenied, Rejection.cases.CannotEditMap.make({ mapId: "mirage" }));
 
@@ -113,7 +113,7 @@ describe("Maps", () => {
       yield* mutateAs("owner", mapWith({ id: "inferno", name: "Inferno" }));
       const conflictingUpdate = yield* rejectionOf(
         "owner",
-        mutators.maps.update({ id: "inferno", name: "mirage" }),
+        mutators.maps.update({ id: "inferno", expectedVersion: 1, name: "mirage" }),
       );
       deepStrictEqual(
         conflictingUpdate,
@@ -122,7 +122,7 @@ describe("Maps", () => {
 
       const caseChange = yield* rejectionOf(
         "owner",
-        mutators.maps.update({ id: "inferno", name: "INFERNO" }),
+        mutators.maps.update({ id: "inferno", expectedVersion: 1, name: "INFERNO" }),
       );
       assert.isUndefined(caseChange);
     }),
@@ -180,6 +180,7 @@ describe("Maps", () => {
         "mapper",
         mutators.maps.update({
           id: "nuke",
+          expectedVersion: 1,
           radars: [
             radar({ id: "nuke-lower", name: "Lower floor" }),
             radar({ id: "nuke-roof", name: "Roof" }),
@@ -191,12 +192,43 @@ describe("Maps", () => {
     }),
   );
 
+  it.effect("saving over someone else's change is refused and keeps the Radar they added", () =>
+    Effect.gen(function* () {
+      const main = radar({ id: "cache-main", name: "Main" });
+      const added = radar({ id: "cache-roof", name: "Roof" });
+      yield* mutateAs("mapper", mapWith({ id: "cache", name: "Cache", radars: [main] }));
+      yield* mutateAs(
+        "mapper",
+        mutators.maps.update({ id: "cache", expectedVersion: 1, radars: [main, added] }),
+      );
+
+      const staleUpdate = yield* rejectionOf(
+        "owner",
+        mutators.maps.update({
+          id: "cache",
+          expectedVersion: 1,
+          name: "Overwritten",
+          radars: [main],
+        }),
+      );
+      deepStrictEqual(staleUpdate, Rejection.cases.StaleMap.make({ mapId: "cache" }));
+
+      const map = yield* Effect.promise(() => mapById("cache"));
+      assert.strictEqual(map?.name, "Cache");
+      const names = yield* Effect.promise(() => radarNames("cache"));
+      assert.deepEqual(names, ["cache-main:Main", "cache-roof:Roof"]);
+      const addedAttached = yield* Effect.promise(() => attached(added.imageMediaId));
+      assert.strictEqual(addedAttached, true);
+    }),
+  );
+
   it.effect("a Radar of another Map can't be taken over", () =>
     Effect.gen(function* () {
       const radarTaken = yield* rejectionOf(
         "owner",
         mutators.maps.update({
           id: "inferno",
+          expectedVersion: 2,
           radars: [radar({ id: "nuke-roof", name: "Stolen" })],
         }),
       );
@@ -293,7 +325,12 @@ describe("media of Maps", () => {
       const newUpper = radar({ id: "vertigo-upper", name: "Upper" });
       yield* mutateAs(
         "mapper",
-        mutators.maps.update({ id: "vertigo", logoMediaId: newLogo, radars: [newUpper] }),
+        mutators.maps.update({
+          id: "vertigo",
+          expectedVersion: 1,
+          logoMediaId: newLogo,
+          radars: [newUpper],
+        }),
       );
       const newLogoAttached = yield* Effect.promise(() => attached(newLogo));
       assert.strictEqual(newLogoAttached, true);

@@ -1,0 +1,115 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "ea068e84-a5e7-4094-ba3a-b00c4169f102",
+  "prevIds": [
+    "6b28e136-9d83-4af1-b247-20d24951b7db"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "grenade_lineup",
+        "version"
+      ],
+      "writes": [
+        "s|col|public.grenade_lineup.version",
+        "n|col|public.grenade_lineup.version",
+        "e|col|public.grenade_lineup.version"
+      ],
+      "reads": [
+        "n|tbl|public.grenade_lineup",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "map",
+        "version"
+      ],
+      "writes": [
+        "s|col|public.map.version",
+        "n|col|public.map.version",
+        "e|col|public.map.version"
+      ],
+      "reads": [
+        "n|tbl|public.map",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "tactic",
+        "version"
+      ],
+      "writes": [
+        "s|col|public.tactic.version",
+        "n|col|public.tactic.version",
+        "e|col|public.tactic.version"
+      ],
+      "reads": [
+        "n|tbl|public.tactic",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "grenade_lineup",
+        "name": "version",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "map",
+        "name": "version",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tactic",
+        "name": "version",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

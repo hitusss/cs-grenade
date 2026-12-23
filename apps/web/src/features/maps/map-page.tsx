@@ -3,7 +3,7 @@ import type { MapPageView } from "./map-page-view";
 import { useQuery } from "@rocicorp/zero/react";
 import { useNavigate } from "@tanstack/react-router";
 import { Array, Option, pipe } from "effect";
-import { ArrowLeftIcon, MapIcon, PencilIcon, PlusIcon, TrashIcon } from "lucide-react";
+import { ArrowLeftIcon, MapIcon, PlusIcon, TrashIcon } from "lucide-react";
 import { useMemo } from "react";
 
 import { can, mutators, queries } from "@cs-grenade/sync";
@@ -36,8 +36,7 @@ import { RestrictedPage } from "@/features/shell/restricted-page";
 import { useMutate } from "@/features/sync/use-mutate";
 import { Deletion, usePendingDelete } from "@/features/sync/use-pending-delete";
 import { useWidth } from "@/hooks/use-width";
-import { mapFieldsOf } from "./map-form";
-import { MapFormDialog } from "./map-form-dialog";
+import { EditMapDialog } from "./edit-map-dialog";
 import { MapView } from "./map-view";
 import { radarForView, viewedRadarOf } from "./viewed-radar";
 
@@ -53,7 +52,6 @@ export function MapPage({
   const access = useAccess();
   const [map, details] = useQuery(queries.maps.byId({ id: mapId }));
   const [landingSpots] = useQuery(queries.grenadeLineups.landingSpotsOfMap({ mapId }));
-  const { mutateConfirmed: updateMap } = useMutate();
   const { mutateConfirmed: deleteMap, status } = useMutate();
   const filter = useMemo(
     () => ({
@@ -199,20 +197,7 @@ export function MapPage({
       </div>
       {(can(access, "map.update") || can(access, "map.delete")) && (
         <div className="mx-auto flex w-full justify-end gap-2" style={{ maxWidth: mapWidth }}>
-          {can(access, "map.update") && (
-            <MapFormDialog
-              title={`Edit ${map.name}`}
-              description="Change the Map's name, logo or Radars."
-              submitLabel="Save changes"
-              trigger={
-                <Button variant="outline">
-                  <PencilIcon /> Edit Map
-                </Button>
-              }
-              initial={() => mapFieldsOf(map)}
-              onSave={(changes) => updateMap(mutators.maps.update({ id: map.id, ...changes }))}
-            />
-          )}
+          {can(access, "map.update") && <EditMapDialog map={map} />}
           {can(access, "map.delete") && (
             <AlertDialog>
               <AlertDialogTrigger render={<Button variant="destructive" />}>
@@ -252,9 +237,9 @@ export function MapPage({
         <GrenadeLineupGuide
           grenadeLineupId={view.grenadeLineup}
           onClose={() => onViewChange({ grenadeLineup: undefined })}
-          onEdit={(grenadeLineupId, fields) => {
+          onEdit={(grenadeLineupId, edit) => {
             onViewChange({ grenadeLineup: undefined });
-            grenadeLineupEditor.edit(grenadeLineupId, fields);
+            grenadeLineupEditor.edit(grenadeLineupId, edit);
           }}
         />
       )}

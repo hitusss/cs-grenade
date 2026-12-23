@@ -16,3 +16,7 @@ export type TacticDraft = typeof TacticDraft.Type;
 export interface SavedTactic extends TacticDraft {
   readonly id: string;
 }
+
+export interface CurrentTactic extends SavedTactic {
+  readonly version: number;
+}

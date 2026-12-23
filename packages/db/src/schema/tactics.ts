@@ -4,7 +4,7 @@ import type { Side } from "@cs-grenade/contracts/sides";
 import { index, jsonb, pgTable, primaryKey, text } from "drizzle-orm/pg-core";
 
 import { user } from "./auth.ts";
-import { timestamps } from "./columns.ts";
+import { timestamps, version } from "./columns.ts";
 import { grenadeLineup } from "./grenade-lineups.ts";
 import { map } from "./maps.ts";
 
@@ -20,6 +20,7 @@ export const tactic = pgTable(
     createdById: text("created_by_id").references(() => user.id, { onDelete: "set null" }),
     description: text("description").notNull(),
     drawings: jsonb("drawings").$type<Drawings>().notNull(),
+    version,
     ...timestamps,
   },
   (table) => [

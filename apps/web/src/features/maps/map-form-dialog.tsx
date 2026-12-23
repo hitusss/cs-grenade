@@ -2,8 +2,7 @@ import type { ReactElement } from "react";
 import type { Mutation } from "@/features/sync/mutation";
 
 import { useForm } from "@tanstack/react-form";
-import { Array } from "effect";
-import { Schema } from "effect";
+import { Array, Option, Schema } from "effect";
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, TrashIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -35,6 +34,7 @@ import { withMediaSaveStatus } from "@/features/media/save-error-message";
 import { usePendingConversions } from "@/features/media/use-pending-conversions";
 import { useSaveForm } from "@/hooks/use-save-form";
 import { invalidOf } from "@/lib/form";
+import { conflictFailureOf } from "@/lib/submit-status";
 import { MapFields, newRadar } from "./map-form";
 import { saveMap, type SavedMap } from "./save-map";
 
@@ -46,6 +46,8 @@ export function MapFormDialog({
   submitLabel,
   trigger,
   initial,
+  conflict = Option.none(),
+  onOpen,
   onSave,
 }: {
   title: string;
@@ -53,11 +55,22 @@ export function MapFormDialog({
   submitLabel: string;
   trigger: ReactElement;
   initial: () => MapFields;
+  conflict?: Option.Option<string>;
+  onOpen?: () => void;
   onSave: (map: SavedMap) => Mutation;
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (nextOpen) {
+          onOpen?.();
+        }
+
+        setOpen(nextOpen);
+      }}
+    >
       <DialogTrigger render={trigger} />
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
@@ -67,7 +80,8 @@ export function MapFormDialog({
         <ResetOnOpen open={open}>
           {() => (
             <MapForm
-              initial={initial()}
+              initial={initial}
+              conflict={conflict}
               submitLabel={submitLabel}
               onClose={() => setOpen(false)}
               onSave={onSave}
@@ -81,11 +95,13 @@ export function MapFormDialog({
 
 function MapForm({
   initial,
+  conflict,
   submitLabel,
   onClose,
   onSave,
 }: {
-  initial: MapFields;
+  initial: () => MapFields;
+  conflict: Option.Option<string>;
   submitLabel: string;
   onClose: () => void;
   onSave: (map: SavedMap) => Mutation;
@@ -95,10 +111,13 @@ function MapForm({
     "Saving the Map stopped unexpectedly. Check whether it was saved before trying again.",
   );
   const { pendingConversions, onConvertingChange } = usePendingConversions();
-  const canSave = pendingConversions === 0;
-  const idleLabel = canSave ? submitLabel : "Converting images…";
+  const isConverting = pendingConversions > 0;
+  const idleLabel = isConverting ? "Converting images…" : submitLabel;
+  const conflictFailure = conflictFailureOf({ saveStatus, conflict });
+  const canSave = !isConverting && Option.isNone(conflictFailure);
+  const [defaultValues] = useState(initial);
   const form = useForm({
-    defaultValues: initial,
+    defaultValues,
     validators: { onChange: validator, onSubmit: validator },
     onSubmit: ({ value }) => save(saveMap(value, onSave), onClose),
   });
@@ -268,7 +287,7 @@ function MapForm({
         </form.Field>
       </FieldGroup>
       <SaveDialogFooter
-        saveStatus={saveStatus}
+        saveStatus={Option.getOrElse(conflictFailure, () => saveStatus)}
         onClose={onClose}
         canSave={canSave}
         idleLabel={idleLabel}

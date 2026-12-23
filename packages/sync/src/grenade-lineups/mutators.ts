@@ -17,9 +17,11 @@ import { operation, query } from "../database.ts";
 import { defineWorkflow } from "../define.ts";
 import { attachMedia, detachMedia, replaceMedia } from "../media/attach.ts";
 import { rejectExistingId } from "../reject-existing-id.ts";
+import { rejectStaleVersion } from "../reject-stale-version.ts";
 import { Rejection } from "../rejection.ts";
 import { zql } from "../schema.ts";
 import { syncOperation } from "../telemetry-names.ts";
+import { initialVersion } from "../version.ts";
 import { canChangeGrenadeLineup } from "./can-change.ts";
 
 const SaveGrenadeLineup = Schema.Struct({
@@ -27,6 +29,10 @@ const SaveGrenadeLineup = Schema.Struct({
   ...GrenadeLineupDraft.fields,
 }).check(describesOtherMovement);
 type SaveGrenadeLineup = typeof SaveGrenadeLineup.Type;
+const UpdateGrenadeLineup = Schema.Struct({
+  ...SaveGrenadeLineup.fields,
+  expectedVersion: Schema.Int,
+}).check(describesOtherMovement);
 const DeleteGrenadeLineup = Schema.Struct({ id: GrenadeLineupId });
 
 export const StoredGrenadeLineup = Schema.Struct({
@@ -36,6 +42,10 @@ export const StoredGrenadeLineup = Schema.Struct({
   videoMediaId: Schema.NullOr(MediaId),
 });
 export type StoredGrenadeLineup = typeof StoredGrenadeLineup.Type;
+const VersionedGrenadeLineup = Schema.Struct({
+  ...StoredGrenadeLineup.fields,
+  version: Schema.Int,
+});
 const StoredImage = Schema.Struct({ mediaId: MediaId, sortOrder: Schema.Int });
 const RadarMap = Schema.Struct({ mapId: MapId });
 const LandingSpotMap = Schema.Struct({ radar: Schema.OptionFromUndefinedOr(RadarMap) });
@@ -231,6 +241,7 @@ export const grenadeLineupMutators = {
         tx.mutate.grenadeLineup.insert({
           ...columnsOf(args, { landingSpotId, now }),
           createdById: ctx.userID,
+          version: initialVersion,
           createdAt: now,
         }),
       );
@@ -238,10 +249,10 @@ export const grenadeLineupMutators = {
     },
   }),
   update: defineWorkflow("GrenadeLineups.update", {
-    schema: SaveGrenadeLineup,
+    schema: UpdateGrenadeLineup,
     body: function* ({ tx, ctx, args }) {
       const existingGrenadeLineup = yield* query("GrenadeLineups.lookup", {
-        schema: Schema.OptionFromUndefinedOr(StoredGrenadeLineup),
+        schema: Schema.OptionFromUndefinedOr(VersionedGrenadeLineup),
         run: () => tx.run(zql.grenadeLineup.where("id", args.id).one()),
       });
       if (Option.isNone(existingGrenadeLineup)) {
@@ -262,6 +273,14 @@ export const grenadeLineupMutators = {
           Rejection.cases.CannotEditGrenadeLineup.make({ grenadeLineupId: args.id }),
         );
       }
+
+      yield* rejectStaleVersion(tx, {
+        table: "grenadeLineup",
+        id: args.id,
+        currentVersion: current.version,
+        expectedVersion: args.expectedVersion,
+        onStale: Rejection.cases.StaleGrenadeLineup.make({ grenadeLineupId: args.id }),
+      });
 
       const nextUpdatedAt = yield* Clock.currentTimeMillis;
       const use = { tx, ctx, now: nextUpdatedAt };
@@ -284,9 +303,10 @@ export const grenadeLineupMutators = {
       }
 
       yield* operation("GrenadeLineups.updateRow", () =>
-        tx.mutate.grenadeLineup.update(
-          columnsOf(args, { landingSpotId: nextLandingSpotId, now: nextUpdatedAt }),
-        ),
+        tx.mutate.grenadeLineup.update({
+          ...columnsOf(args, { landingSpotId: nextLandingSpotId, now: nextUpdatedAt }),
+          version: args.expectedVersion + 1,
+        }),
       );
       yield* saveImages(use, { grenadeLineupId: args.id, mediaIds: args.media.imageMediaIds });
       if (current.landingSpotId !== nextLandingSpotId) {

@@ -50,6 +50,8 @@ export { queries } from "./queries.ts";
 
 export { runMutation as runMutationWithFreshAccess } from "./run-mutation.ts";
 
+export { versionOf } from "./version.ts";
+
 export { syncOperations } from "./telemetry-names.ts";
 
 export {

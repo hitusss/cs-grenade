@@ -25,20 +25,24 @@ import {
 } from "../grenade-lineups/mutators.ts";
 import { attachMedia, detachMedia, replaceMedia } from "../media/attach.ts";
 import { rejectExistingId } from "../reject-existing-id.ts";
+import { rejectStaleVersion } from "../reject-stale-version.ts";
 import { Rejection } from "../rejection.ts";
 import { zql } from "../schema.ts";
 import { syncOperation } from "../telemetry-names.ts";
+import { initialVersion } from "../version.ts";
 import { deleteMapOnServer } from "./delete-map.ts";
 import { radarSortOrder } from "./radar-order.ts";
 import { RadarUse } from "./rejections.ts";
 
 const StoredMap = Schema.Struct({ id: MapId, name: MapName, logoMediaId: MediaId });
+const VersionedMap = Schema.Struct({ ...StoredMap.fields, version: Schema.Int });
 const StoredRadar = Schema.Struct({ ...RadarDraft.fields, sortOrder: Schema.Int });
 const StoredLandingSpot = Schema.Struct({ id: LandingSpotId });
 const CreateMap = Schema.Struct({ ...StoredMap.fields, radars: Radars });
 
 const UpdateMap = Schema.Struct({
   id: MapId,
+  expectedVersion: Schema.Int,
   name: Schema.optionalKey(MapName),
   logoMediaId: Schema.optionalKey(MediaId),
   radars: Schema.optionalKey(Radars),
@@ -48,7 +52,7 @@ const DeleteMap = Schema.Struct({ id: MapId });
 
 const findStoredMap = (tx: Transaction<SyncSchema>, mapId: MapId) =>
   query("Maps.lookup", {
-    schema: Schema.OptionFromUndefinedOr(StoredMap),
+    schema: Schema.OptionFromUndefinedOr(VersionedMap),
     run: () => tx.run(zql.map.where("id", mapId).one()),
   });
 
@@ -259,6 +263,7 @@ export const mapMutators = {
           id: args.id,
           name: args.name,
           logoMediaId: args.logoMediaId,
+          version: initialVersion,
           createdAt: now,
           updatedAt: now,
         }),
@@ -279,6 +284,14 @@ export const mapMutators = {
       }
 
       const map = storedMap.value;
+      yield* rejectStaleVersion(tx, {
+        table: "map",
+        id: map.id,
+        currentVersion: map.version,
+        expectedVersion: args.expectedVersion,
+        onStale: Rejection.cases.StaleMap.make({ mapId: map.id }),
+      });
+
       if (args.name !== undefined) {
         yield* rejectTakenName(tx, { name: args.name, mapId: map.id });
       }
@@ -291,16 +304,15 @@ export const mapMutators = {
           kind: "mapLogo",
         });
       }
-      if (args.name !== undefined || args.logoMediaId !== undefined) {
-        yield* operation("Maps.updateRow", () =>
-          tx.mutate.map.update({
-            id: map.id,
-            updatedAt: nextUpdatedAt,
-            ...(args.name === undefined ? {} : { name: args.name }),
-            ...(args.logoMediaId === undefined ? {} : { logoMediaId: args.logoMediaId }),
-          }),
-        );
-      }
+      yield* operation("Maps.updateRow", () =>
+        tx.mutate.map.update({
+          id: map.id,
+          version: args.expectedVersion + 1,
+          updatedAt: nextUpdatedAt,
+          ...(args.name === undefined ? {} : { name: args.name }),
+          ...(args.logoMediaId === undefined ? {} : { logoMediaId: args.logoMediaId }),
+        }),
+      );
       if (args.radars !== undefined) {
         yield* saveRadars(use, { mapId: map.id, radarsUppermostFirst: args.radars });
       }

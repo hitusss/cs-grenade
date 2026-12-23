@@ -1,6 +1,7 @@
-import { Array, Option, pipe } from "effect";
+import { Array, Deferred, Effect, Option, pipe } from "effect";
+import { useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, test, vi } from "vite-plus/test";
+import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import { resolveAccess } from "@cs-grenade/sync";
@@ -35,6 +36,7 @@ const tactic = {
   side: "t",
   description: "",
   drawings: [],
+  version: 1,
   links: [{ grenadeLineupId: "window" }],
 };
 
@@ -47,6 +49,32 @@ vi.mock("@/features/media/save-data", () => ({
   savesData: () => false,
 }));
 
+const zero = vi.hoisted(() => {
+  const listeners = new globalThis.Set<() => void>();
+  let tactic: unknown;
+
+  return {
+    get tactic() {
+      return tactic;
+    },
+    set tactic(next: unknown) {
+      tactic = next;
+      for (const listener of listeners) {
+        listener();
+      }
+    },
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+  };
+});
+
+beforeEach(() => {
+  zero.tactic = tactic;
+  mutate.mockClear();
+});
+
 const mutate = vi.fn(() => ({
   client: Promise.resolve({ type: "success" }),
   server: Promise.resolve({ type: "success" }),
@@ -55,13 +83,14 @@ const mutate = vi.fn(() => ({
 vi.mock("@rocicorp/zero/react", () => ({
   useZero: () => ({ mutate }),
   useQuery: (request: false | { query: { queryName: string } }) => {
+    const shownTactic = useSyncExternalStore(zero.subscribe, () => zero.tactic);
     if (!request) {
       return [undefined, { type: "complete" }];
     }
 
     const results: globalThis.Record<string, unknown> = {
       "maps.list": maps,
-      "tactics.byId": tactic,
+      "tactics.byId": shownTactic,
     };
 
     return [results[request.query.queryName] ?? landingSpots, { type: "complete" }];
@@ -181,6 +210,77 @@ test("a refused save says why and lets the Member save again", async () => {
         "Your Roles do not grant Permission to add Tactics. Check your Roles with the Owner before trying again.",
       );
     await expect.element(save).toBeEnabled();
+  } finally {
+    root.unmount();
+    container.remove();
+  }
+});
+
+const staleTactic =
+  "This Tactic changed after you started editing it. Copy anything you want to keep, then cancel and edit the latest version.";
+
+test("editing a Tactic warns as soon as someone else's change arrives and keeps the draft", async () => {
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+
+  try {
+    root.render(
+      <InRouter>
+        <TacticDetails tacticId={tactic.id} />
+      </InRouter>,
+    );
+    await page.getByRole("button", { name: "Edit Tactic" }).click();
+    const name = page.getByRole("textbox", { name: "Tactic name" });
+    await name.fill("My name");
+    await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
+
+    zero.tactic = { ...tactic, name: "Their name", version: 2 };
+    await expect.element(page.getByRole("alert")).toHaveTextContent(staleTactic);
+    await expect.element(name).toHaveValue("My name");
+    await expect.element(page.getByRole("button", { name: "Save Tactic" })).toBeDisabled();
+
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await page.getByRole("button", { name: "Edit Tactic" }).click();
+    await expect.element(name).toHaveValue("Their name");
+    await page.getByRole("button", { name: "Save Tactic" }).click();
+    await expect.poll(() => mutate.mock.calls.length).toBe(1);
+    expect(mutate).toHaveBeenCalledWith(
+      expect.objectContaining({ args: expect.objectContaining({ expectedVersion: 2 }) }),
+    );
+  } finally {
+    root.unmount();
+    container.remove();
+  }
+});
+
+test("a Member's own Tactic save never warns while the server confirms it", async () => {
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+  const confirmation = Deferred.makeUnsafe<{ type: string }>();
+  mutate.mockImplementationOnce(() => {
+    zero.tactic = { ...tactic, version: 2 };
+
+    return {
+      client: Promise.resolve({ type: "success" }),
+      server: Effect.runPromise(Deferred.await(confirmation)),
+    };
+  });
+
+  try {
+    root.render(
+      <InRouter>
+        <TacticDetails tacticId={tactic.id} />
+      </InRouter>,
+    );
+    await page.getByRole("button", { name: "Edit Tactic" }).click();
+    await page.getByRole("button", { name: "Save Tactic" }).click();
+    await expect.poll(() => mutate.mock.calls.length).toBe(1);
+    await expect.element(page.getByRole("button", { name: "Save Tactic" })).toBeDisabled();
+    await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
+
+    await Effect.runPromise(Deferred.succeed(confirmation, { type: "success" }));
+    await expect.element(page.getByRole("button", { name: "Edit Tactic" })).toBeVisible();
+    await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
   } finally {
     root.unmount();
     container.remove();

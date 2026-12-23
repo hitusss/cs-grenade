@@ -69,7 +69,9 @@ test("Zero materializes Maps with Radars, updates the live view and recovers off
       expect(initial).toHaveLength(count);
       expect(initial[0]).toMatchObject({ id, name: "Map 0", radars: [{ name: "Upper" }] });
       const update = performance.now();
-      const result = await zero.mutate(mutators.maps.update({ id, name: "Updated" })).client;
+      const result = await zero.mutate(
+        mutators.maps.update({ id, expectedVersion: 1, name: "Updated" }),
+      ).client;
       const updated = view.data;
       const incrementalMs = performance.now() - update;
       expect(result.type).toBe("success");

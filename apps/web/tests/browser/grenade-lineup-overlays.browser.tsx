@@ -68,6 +68,7 @@ const grenadeLineup = (
   createdById: "author",
   createdAt: 0,
   updatedAt: 0,
+  version: 1,
 });
 
 const landingSpotWith = (

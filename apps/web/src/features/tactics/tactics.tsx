@@ -11,10 +11,11 @@ import {
   maxTacticGrenadeLineups,
   maxTacticNameLength,
 } from "@cs-grenade/contracts/tactics";
-import { can, mutators, queries } from "@cs-grenade/sync";
+import { can, mutators, queries, Rejection, rejectionMessage, versionOf } from "@cs-grenade/sync";
 
 import { ContentState, LoadingState } from "@/components/content-state";
 import { MarkdownEditor, MarkdownView } from "@/components/markdown/markdown";
+import { SubmitFailure } from "@/components/submit-failure";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,6 +28,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useAccess } from "@/features/access/access-provider";
 import { defaultFilter } from "@/features/grenade-lineups/grenade-lineup-filter";
@@ -45,10 +47,16 @@ import { SidePicker } from "@/features/sides/side-picker";
 import { mutationFailureHandlers } from "@/features/sync/mutation-message";
 import { useMutate } from "@/features/sync/use-mutate";
 import { Deletion, usePendingDelete } from "@/features/sync/use-pending-delete";
-import { SubmitStatus, submitFailed, submitIdle, submitting } from "@/lib/submit-status";
+import {
+  conflictFailureOf,
+  SubmitStatus,
+  submitFailed,
+  submitIdle,
+  submitting,
+} from "@/lib/submit-status";
 import { saveTactic } from "./save-tactic";
 import { TacticBoard } from "./tactic-board";
-import { type SavedTactic, TacticDraft } from "./tactic-draft";
+import { type CurrentTactic, TacticDraft } from "./tactic-draft";
 
 export function NewTactic() {
   const access = useAccess();
@@ -90,11 +98,12 @@ export function TacticDetails({ tacticId }: { tacticId: string }) {
 
   return (
     <>
-      {SubmitStatus.guards.Failed(status) && <p role="alert">{status.message}</p>}
+      <SubmitFailure status={status} />
       <TacticPage
         current={{
           ...entry,
           side: entry.side ?? "any",
+          version: versionOf(entry),
           grenadeLineupIds: Array.map(entry.links, (link) => link.grenadeLineupId),
         }}
         onDelete={() =>
@@ -111,34 +120,44 @@ export function TacticDetails({ tacticId }: { tacticId: string }) {
 
 const TacticEditing = Schema.TaggedUnion({
   Viewing: {},
-  Editing: { draft: TacticDraft, saveStatus: SubmitStatus },
+  Editing: {
+    draft: TacticDraft,
+    expectedVersion: Schema.Option(Schema.Int),
+    saveStatus: SubmitStatus,
+  },
 });
 type TacticEditing = typeof TacticEditing.Type;
 type EditingTactic = typeof TacticEditing.cases.Editing.Type;
 
 const viewing = TacticEditing.cases.Viewing.make({});
 
-const editing = (draft: TacticDraft) =>
-  TacticEditing.cases.Editing.make({ draft, saveStatus: submitIdle });
+const editing = (draft: TacticDraft, expectedVersion: Option.Option<number>) =>
+  TacticEditing.cases.Editing.make({ draft, expectedVersion, saveStatus: submitIdle });
 
-function TacticPage({ current, onDelete }: { current?: SavedTactic; onDelete?: () => void }) {
+function TacticPage({ current, onDelete }: { current?: CurrentTactic; onDelete?: () => void }) {
   const access = useAccess();
   const navigate = useNavigate();
   const back = () => void navigate({ to: "/tactics" });
   const [editState, setEditState] = useState<TacticEditing>(() =>
     current
       ? viewing
-      : editing({
-          name: "",
-          mapId: "",
-          side: "any",
-          description: "",
-          drawings: [],
-          grenadeLineupIds: [],
-        }),
+      : editing(
+          {
+            name: "",
+            mapId: "",
+            side: "any",
+            description: "",
+            drawings: [],
+            grenadeLineupIds: [],
+          },
+          Option.none(),
+        ),
   );
   const draft = TacticEditing.guards.Editing(editState) ? editState.draft : undefined;
   const saveStatus = TacticEditing.guards.Editing(editState) ? editState.saveStatus : submitIdle;
+  const expectedVersion = TacticEditing.guards.Editing(editState)
+    ? editState.expectedVersion
+    : Option.none<number>();
   const updateEditing = (update: (state: EditingTactic) => TacticEditing) =>
     setEditState((previous) =>
       TacticEditing.guards.Editing(previous) ? update(previous) : previous,
@@ -150,6 +169,14 @@ function TacticPage({ current, onDelete }: { current?: SavedTactic; onDelete?: (
   const [ids, setIds] = useState<string[]>([]);
   const [guide, setGuide] = useState<string>();
   const saving = SubmitStatus.guards.Submitting(saveStatus);
+  const conflict =
+    current !== undefined &&
+    Option.exists(expectedVersion, (version) => version !== current.version)
+      ? Option.some(rejectionMessage(Rejection.cases.StaleTactic.make({ tacticId: current.id })))
+      : Option.none();
+  const conflictFailure = conflictFailureOf({ saveStatus, conflict });
+  const changedWhileEditing = Option.isSome(conflictFailure);
+  const shownStatus = Option.getOrElse(conflictFailure, () => saveStatus);
   const { mutateConfirmed } = useMutate();
   const [maps, mapDetails] = useQuery(queries.maps.list());
 
@@ -203,7 +230,7 @@ function TacticPage({ current, onDelete }: { current?: SavedTactic; onDelete?: (
   const mentions = { links: grenadeLineupLinks, options, onChange: setIds, onOpen: setGuide };
 
   async function save() {
-    if (!draft || Option.isNone(tacticMap) || saving) {
+    if (!draft || Option.isNone(tacticMap) || saving || changedWhileEditing) {
       return;
     }
 
@@ -216,9 +243,11 @@ function TacticPage({ current, onDelete }: { current?: SavedTactic; onDelete?: (
           draft,
         },
         (tactic) =>
-          mutateConfirmed(
-            current ? mutators.tactics.update(tactic) : mutators.tactics.create(tactic),
-          ),
+          Option.match(expectedVersion, {
+            onNone: () => mutateConfirmed(mutators.tactics.create(tactic)),
+            onSome: (version) =>
+              mutateConfirmed(mutators.tactics.update({ ...tactic, expectedVersion: version })),
+          }),
       ).pipe(Effect.catchTags(mutationFailureHandlers)),
     );
 
@@ -244,19 +273,22 @@ function TacticPage({ current, onDelete }: { current?: SavedTactic; onDelete?: (
   }
 
   function startEditing() {
-    if (!tactic) {
+    if (!current) {
       return;
     }
 
-    const nextDrawings = Array.filter(tactic.drawings, (drawing) =>
+    const nextDrawings = Array.filter(current.drawings, (drawing) =>
       Array.some(radars, (radar) => radar.id === drawing.radarId),
     );
-    const nextGrenadeLineupIds = Array.filter(tactic.grenadeLineupIds, (id) =>
+    const nextGrenadeLineupIds = Array.filter(current.grenadeLineupIds, (id) =>
       Array.some(options, (item) => item.id === id),
     );
 
     setEditState(
-      editing({ ...tactic, drawings: nextDrawings, grenadeLineupIds: nextGrenadeLineupIds }),
+      editing(
+        { ...current, drawings: nextDrawings, grenadeLineupIds: nextGrenadeLineupIds },
+        Option.some(current.version),
+      ),
     );
   }
 
@@ -297,6 +329,7 @@ function TacticPage({ current, onDelete }: { current?: SavedTactic; onDelete?: (
           <Button
             disabled={
               saving ||
+              changedWhileEditing ||
               Option.isNone(tacticMap) ||
               !draft.name.trim() ||
               draft.description.length > maxTacticDescriptionLength
@@ -395,10 +428,10 @@ function TacticPage({ current, onDelete }: { current?: SavedTactic; onDelete?: (
                 Type @ to mention a Grenade Lineup by name and show it on the Radar.
               </p>
               {draft.description.length > maxTacticDescriptionLength && (
-                <p role="alert">
+                <FieldError>
                   Shorten the description to at most{" "}
                   {maxTacticDescriptionLength.toLocaleString("en")} characters.
-                </p>
+                </FieldError>
               )}
             </>
           ) : (
@@ -477,7 +510,7 @@ function TacticPage({ current, onDelete }: { current?: SavedTactic; onDelete?: (
           missingMap
         )}
       </div>
-      {SubmitStatus.guards.Failed(saveStatus) && <p role="alert">{saveStatus.message}</p>}
+      <SubmitFailure status={shownStatus} />
       {actions}
       {guide &&
         (editor.isOpen ? (

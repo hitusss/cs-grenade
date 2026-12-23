@@ -5,22 +5,32 @@ import type { LandingSpot } from "@cs-grenade/sync";
 import type { GrenadeLineupFilter } from "./grenade-lineup-filter";
 import type { RadarsUpperFloorFirst } from "@/features/maps/viewed-radar";
 
+import { useQuery } from "@rocicorp/zero/react";
 import { Array, Effect, Option, pipe, Schema, Struct } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { useState } from "react";
 
 import { GrenadeLineupId, LandingSpotChoice } from "@cs-grenade/contracts/grenade-lineups";
-import { mutators } from "@cs-grenade/sync";
+import { mutators, queries } from "@cs-grenade/sync";
 
 import { useMutate } from "@/features/sync/use-mutate";
+import { grenadeLineupConflictOf } from "./grenade-lineup-conflict";
 import { matchesFilter } from "./grenade-lineup-filter";
-import { emptyGrenadeLineupFields, GrenadeLineupFields } from "./grenade-lineup-form";
+import {
+  emptyGrenadeLineupFields,
+  type GrenadeLineupEdit,
+  GrenadeLineupFields,
+} from "./grenade-lineup-form";
 import { GrenadeLineupFormDialog } from "./grenade-lineup-form-dialog";
 
 const Editing = Schema.TaggedUnion({
   Closed: {},
   Add: { fields: Schema.toType(GrenadeLineupFields) },
-  Edit: { grenadeLineupId: Schema.String, fields: Schema.toType(GrenadeLineupFields) },
+  Edit: {
+    grenadeLineupId: Schema.String,
+    expectedVersion: Schema.Int,
+    fields: Schema.toType(GrenadeLineupFields),
+  },
 });
 type Editing = typeof Editing.Type;
 
@@ -47,6 +57,15 @@ export function useGrenadeLineupEditor({
   const isOpen = !Editing.guards.Closed(editing);
   const isEditing = Editing.guards.Edit(editing);
   const { mutateConfirmed } = useMutate();
+  const [latest, latestDetails] = useQuery(
+    isEditing && queries.grenadeLineups.byId({ id: editing.grenadeLineupId }),
+  );
+  const conflict = isEditing
+    ? grenadeLineupConflictOf(editing, {
+        latest: Option.fromUndefinedOr(latest),
+        isComplete: latestDetails.type === "complete",
+      })
+    : Option.none();
 
   const save = Effect.fn("GrenadeLineups.submit")(function* (draft: GrenadeLineupDraft) {
     if (Editing.guards.Closed(editing)) {
@@ -57,11 +76,11 @@ export function useGrenadeLineupEditor({
     const uuid = yield* random.uuidV4();
     const id = Editing.guards.Edit(editing) ? editing.grenadeLineupId : GrenadeLineupId.make(uuid);
     const changes = Struct.assign(draft, { id });
-    yield* mutateConfirmed(
-      Editing.guards.Edit(editing)
-        ? mutators.grenadeLineups.update(changes)
-        : mutators.grenadeLineups.create(changes),
-    );
+    yield* Editing.guards.Edit(editing)
+      ? mutateConfirmed(
+          mutators.grenadeLineups.update({ ...changes, expectedVersion: editing.expectedVersion }),
+        )
+      : mutateConfirmed(mutators.grenadeLineups.create(changes));
 
     const chosen = draft.landingSpot;
     const nextSide = matchesFilter(draft, { ...filter, grenade: draft.grenade })
@@ -103,14 +122,15 @@ export function useGrenadeLineupEditor({
       })}
       radars={radars}
       landingSpots={landingSpots}
+      conflict={conflict}
       onSave={save}
     />
   );
 
   return {
     add: () => setEditing(Editing.cases.Add.make({ fields: emptyGrenadeLineupFields(filter) })),
-    edit: (grenadeLineupId: string, fields: GrenadeLineupFields) =>
-      setEditing(Editing.cases.Edit.make({ grenadeLineupId, fields })),
+    edit: (grenadeLineupId: string, { expectedVersion, fields }: GrenadeLineupEdit) =>
+      setEditing(Editing.cases.Edit.make({ grenadeLineupId, expectedVersion, fields })),
     isOpen,
     dialog,
   };

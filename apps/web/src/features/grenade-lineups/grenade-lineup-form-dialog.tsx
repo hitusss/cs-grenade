@@ -45,6 +45,7 @@ import { VideoPicker } from "@/features/media/video-picker";
 import { SidePicker } from "@/features/sides/side-picker";
 import { useSaveForm } from "@/hooks/use-save-form";
 import { invalidOf } from "@/lib/form";
+import { conflictFailureOf } from "@/lib/submit-status";
 import {
   LandingSpotField,
   describeOtherMovement,
@@ -66,6 +67,7 @@ export function GrenadeLineupFormDialog({
   initial,
   radars,
   landingSpots,
+  conflict,
   onSave,
 }: {
   open: boolean;
@@ -76,6 +78,7 @@ export function GrenadeLineupFormDialog({
   initial: GrenadeLineupFields;
   radars: RadarsUpperFloorFirst;
   landingSpots: ReadonlyArray<LandingSpot>;
+  conflict: Option.Option<string>;
   onSave: (grenadeLineup: GrenadeLineupDraft) => Mutation;
 }) {
   return (
@@ -92,6 +95,7 @@ export function GrenadeLineupFormDialog({
               radars={radars}
               landingSpots={landingSpots}
               submitLabel={submitLabel}
+              conflict={conflict}
               onClose={() => onOpenChange(false)}
               onSave={onSave}
             />
@@ -107,6 +111,7 @@ function GrenadeLineupForm({
   radars,
   landingSpots,
   submitLabel,
+  conflict,
   onClose,
   onSave,
 }: {
@@ -114,6 +119,7 @@ function GrenadeLineupForm({
   radars: RadarsUpperFloorFirst;
   landingSpots: ReadonlyArray<LandingSpot>;
   submitLabel: string;
+  conflict: Option.Option<string>;
   onClose: () => void;
   onSave: (grenadeLineup: GrenadeLineupDraft) => Mutation;
 }) {
@@ -122,8 +128,10 @@ function GrenadeLineupForm({
     "Saving the Grenade Lineup stopped unexpectedly. Check whether it was saved before trying again.",
   );
   const { pendingConversions, onConvertingChange } = usePendingConversions();
-  const canSave = pendingConversions === 0;
-  const idleLabel = canSave ? submitLabel : "Converting media…";
+  const isConverting = pendingConversions > 0;
+  const idleLabel = isConverting ? "Converting media…" : submitLabel;
+  const conflictFailure = conflictFailureOf({ saveStatus, conflict });
+  const canSave = !isConverting && Option.isNone(conflictFailure);
   const form = useForm({
     defaultValues: initial,
     validators: { onChange: validator, onSubmit: validator },
@@ -439,7 +447,7 @@ function GrenadeLineupForm({
       </div>
       <div className="flex flex-col gap-3 border-t p-4">
         <SaveDialogFooter
-          saveStatus={saveStatus}
+          saveStatus={Option.getOrElse(conflictFailure, () => saveStatus)}
           onClose={onClose}
           canSave={canSave}
           idleLabel={idleLabel}

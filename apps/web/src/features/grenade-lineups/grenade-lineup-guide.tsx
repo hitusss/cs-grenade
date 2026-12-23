@@ -4,7 +4,7 @@ import { Array, pipe, Predicate } from "effect";
 import { PencilIcon, TrashIcon } from "lucide-react";
 import { useState } from "react";
 
-import { canChangeGrenadeLineup, mutators, queries } from "@cs-grenade/sync";
+import { canChangeGrenadeLineup, mutators, queries, versionOf } from "@cs-grenade/sync";
 
 import { MarkdownView } from "@/components/markdown/markdown";
 import { SubmitFailure } from "@/components/submit-failure";
@@ -37,13 +37,13 @@ import { AddedBy } from "@/features/members/added-by";
 import { sideNames } from "@/features/sides/labels";
 import { useMutate } from "@/features/sync/use-mutate";
 import { Deletion, usePendingDelete } from "@/features/sync/use-pending-delete";
-import { grenadeLineupFieldsOf, type GrenadeLineupFields } from "./grenade-lineup-form";
+import { grenadeLineupFieldsOf, type GrenadeLineupEdit } from "./grenade-lineup-form";
 import { formatAirTime, mouseButtonLabels, movementOf } from "./labels";
 
 interface GuideProps {
   grenadeLineupId: string;
   onClose: () => void;
-  onEdit: (grenadeLineupId: string, fields: GrenadeLineupFields) => void;
+  onEdit: (grenadeLineupId: string, edit: GrenadeLineupEdit) => void;
   onDeleted?: () => void;
   showMapLink?: boolean;
 }
@@ -194,7 +194,12 @@ function GuideContent({ grenadeLineupId, onClose, onEdit, onDeleted, showMapLink
           {canEdit && (
             <Button
               variant="outline"
-              onClick={() => onEdit(grenadeLineup.id, grenadeLineupFieldsOf(grenadeLineup))}
+              onClick={() =>
+                onEdit(grenadeLineup.id, {
+                  expectedVersion: versionOf(grenadeLineup),
+                  fields: grenadeLineupFieldsOf(grenadeLineup),
+                })
+              }
             >
               <PencilIcon /> Edit
             </Button>

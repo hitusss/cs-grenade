@@ -11,9 +11,13 @@ import { can } from "../access/access.ts";
 import { operation, query } from "../database.ts";
 import { defineWorkflow } from "../define.ts";
 import { rejectExistingId } from "../reject-existing-id.ts";
+import { rejectStaleVersion } from "../reject-stale-version.ts";
 import { Rejection } from "../rejection.ts";
 import { zql } from "../schema.ts";
+import { initialVersion } from "../version.ts";
 import { TacticLineupConflict } from "./rejections.ts";
+
+const UpdateTactic = Schema.Struct({ ...Tactic.fields, expectedVersion: Schema.Int });
 
 const checkMap = Effect.fnUntraced(function* (tx: Transaction<SyncSchema>, tactic: Tactic) {
   const map = yield* query("Tactics.map", {
@@ -132,6 +136,7 @@ export const tacticMutators = {
         tx.mutate.tactic.insert({
           ...columnsOf(args),
           createdById: ctx.userID,
+          version: initialVersion,
           createdAt: now,
           updatedAt: now,
         }),
@@ -140,7 +145,7 @@ export const tacticMutators = {
     },
   }),
   update: defineWorkflow("Tactics.update", {
-    schema: Tactic,
+    schema: UpdateTactic,
     body: function* ({ tx, ctx, args }) {
       if (ctx.location === "server" && !can(ctx.access, "tactic.update")) {
         return yield* Effect.fail(Rejection.cases.CannotEditTactic.make({ tacticId: args.id }));
@@ -150,6 +155,7 @@ export const tacticMutators = {
         schema: Schema.OptionFromUndefinedOr(
           Schema.Struct({
             mapId: MapId,
+            version: Schema.Int,
             links: Schema.Array(Schema.Struct({ grenadeLineupId: GrenadeLineupId })),
           }),
         ),
@@ -161,12 +167,24 @@ export const tacticMutators = {
         );
       }
 
+      yield* rejectStaleVersion(tx, {
+        table: "tactic",
+        id: args.id,
+        currentVersion: current.value.version,
+        expectedVersion: args.expectedVersion,
+        onStale: Rejection.cases.StaleTactic.make({ tacticId: args.id }),
+      });
+
       yield* checkMap(tx, args);
 
       const nextUpdatedAt = yield* Clock.currentTimeMillis;
 
       yield* operation("Tactics.updateRow", () =>
-        tx.mutate.tactic.update({ ...columnsOf(args), updatedAt: nextUpdatedAt }),
+        tx.mutate.tactic.update({
+          ...columnsOf(args),
+          version: args.expectedVersion + 1,
+          updatedAt: nextUpdatedAt,
+        }),
       );
       yield* saveLinks(tx, { tactic: args, previous: current.value.links });
     },

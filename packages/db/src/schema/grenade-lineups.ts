@@ -15,7 +15,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 import { user } from "./auth.ts";
-import { timestamps } from "./columns.ts";
+import { timestamps, version } from "./columns.ts";
 import { radar } from "./maps.ts";
 import { media } from "./media.ts";
 
@@ -63,6 +63,7 @@ export const grenadeLineup = pgTable(
       .$type<MediaId>()
       .references(() => media.id),
     createdById: text("created_by_id").references(() => user.id, { onDelete: "set null" }),
+    version,
     ...timestamps,
   },
   (table) => [

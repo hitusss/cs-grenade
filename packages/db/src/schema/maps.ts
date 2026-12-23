@@ -3,7 +3,7 @@ import type { MediaId } from "@cs-grenade/contracts/media";
 import { sql } from "drizzle-orm";
 import { index, integer, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core";
 
-import { timestamps } from "./columns.ts";
+import { timestamps, version } from "./columns.ts";
 import { media } from "./media.ts";
 
 export const map = pgTable(
@@ -15,6 +15,7 @@ export const map = pgTable(
       .$type<MediaId>()
       .notNull()
       .references(() => media.id),
+    version,
     ...timestamps,
   },
   (table) => [uniqueIndex("map_name_unique").on(sql`lower(${table.name})`)],

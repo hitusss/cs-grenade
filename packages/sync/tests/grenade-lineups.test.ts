@@ -203,7 +203,11 @@ it.effect("Tactics persist drawings only for their Map and respect permissions",
 
     const invalidRadar = yield* rejectionOf(
       "owner",
-      mutators.tactics.update({ ...args, drawings: [{ ...drawing, radarId: "inferno-main" }] }),
+      mutators.tactics.update({
+        ...args,
+        expectedVersion: 1,
+        drawings: [{ ...drawing, radarId: "inferno-main" }],
+      }),
     );
     deepStrictEqual(
       invalidRadar,
@@ -216,10 +220,21 @@ it.effect("Tactics persist drawings only for their Map and respect permissions",
 
     yield* mutateAs(
       "owner",
-      mutators.tactics.update({ ...args, name: "Revised", grenadeLineupIds: [] }),
+      mutators.tactics.update({
+        ...args,
+        expectedVersion: 1,
+        name: "Revised",
+        grenadeLineupIds: [],
+      }),
     );
     const updatedTactic = yield* Effect.promise(() => details());
     assert.deepInclude(updatedTactic, { links: [] });
+
+    const staleUpdate = yield* rejectionOf(
+      "owner",
+      mutators.tactics.update({ ...args, expectedVersion: 1, name: "Overwritten" }),
+    );
+    deepStrictEqual(staleUpdate, Rejection.cases.StaleTactic.make({ tacticId: "round" }));
 
     yield* mutateAs("owner", mutators.grenadeLineups.delete({ id: "pinned" }));
     const protectedTactics = yield* rejectionOf("mapper", mutators.maps.delete({ id: "mirage" }));
@@ -420,24 +435,25 @@ describe("Grenade Lineups", () => {
 
   it.effect("its author edits and deletes it, and others need the Permissions to", () =>
     Effect.gen(function* () {
-      const rename = (by: string) =>
+      const rename = (by: string, expectedVersion: number) =>
         rejectionOf(
           by,
           mutators.grenadeLineups.update({
             ...grenadeLineupArgs("a", { landingSpot: existingLandingSpot("window") }),
             name: `By ${by}`,
+            expectedVersion,
           }),
         );
-      const otherRename = yield* rename("other");
+      const otherRename = yield* rename("other", 1);
       deepStrictEqual(
         otherRename,
         Rejection.cases.CannotEditGrenadeLineup.make({ grenadeLineupId: "a" }),
       );
 
-      const authorRename = yield* rename("author");
+      const authorRename = yield* rename("author", 1);
       assert.isUndefined(authorRename);
 
-      const editorRename = yield* rename("editor");
+      const editorRename = yield* rename("editor", 2);
       assert.isUndefined(editorRename);
 
       const lineup = yield* Effect.promise(() => grenadeLineupById("a"));
@@ -473,15 +489,16 @@ describe("Grenade Lineups", () => {
       );
       yield* mutateAs(
         "author",
-        mutators.grenadeLineups.update(
-          grenadeLineupArgs("media", {
+        mutators.grenadeLineups.update({
+          ...grenadeLineupArgs("media", {
             landingSpot: existingLandingSpot("window"),
             media: {
               imageMediaIds: [third, second],
               videoMediaId: null,
             },
           }),
-        ),
+          expectedVersion: 1,
+        }),
       );
       const savedLineup = yield* Effect.promise(() => grenadeLineupById("media"));
       assert.deepEqual(
@@ -509,6 +526,42 @@ describe("Grenade Lineups", () => {
         zql.run(builder.grenadeLineupImage.where("grenadeLineupId", "media")),
       );
       assert.deepEqual(remainingImages, []);
+    }),
+  );
+
+  it.effect("saving over someone else's change is refused and keeps that change's images", () =>
+    Effect.gen(function* () {
+      const original = grenadeLineupArgs("contested", {
+        landingSpot: existingLandingSpot("window"),
+      });
+      const nextImage = upload("grenadeLineupImage");
+      yield* mutateAs("author", mutators.grenadeLineups.create(original));
+      yield* mutateAs(
+        "author",
+        mutators.grenadeLineups.update({
+          ...original,
+          media: { imageMediaIds: [nextImage], videoMediaId: null },
+          expectedVersion: 1,
+        }),
+      );
+
+      const staleUpdate = yield* rejectionOf(
+        "editor",
+        mutators.grenadeLineups.update({ ...original, name: "Overwritten", expectedVersion: 1 }),
+      );
+      deepStrictEqual(
+        staleUpdate,
+        Rejection.cases.StaleGrenadeLineup.make({ grenadeLineupId: "contested" }),
+      );
+
+      const saved = yield* Effect.promise(() => grenadeLineupById("contested"));
+      assert.strictEqual(saved?.name, original.name);
+      assert.deepEqual(
+        Array.map(saved?.images ?? [], (image) => image.mediaId),
+        [nextImage],
+      );
+
+      yield* mutateAs("author", mutators.grenadeLineups.delete({ id: "contested" }));
     }),
   );
 
@@ -649,9 +702,10 @@ describe("Grenade Lineups", () => {
       );
       yield* mutateAs(
         "author",
-        mutators.grenadeLineups.update(
-          grenadeLineupArgs("lonely", { landingSpot: newLandingSpot("connector") }),
-        ),
+        mutators.grenadeLineups.update({
+          ...grenadeLineupArgs("lonely", { landingSpot: newLandingSpot("connector") }),
+          expectedVersion: 1,
+        }),
       );
       const jungle = yield* Effect.promise(() =>
         zql.run(builder.landingSpot.where("id", "jungle").one()),
@@ -679,6 +733,7 @@ describe("Grenade Lineups", () => {
           "mapper",
           mutators.maps.update({
             id: "mirage",
+            expectedVersion: 1,
             radars: [{ id: "mirage-other", name: "Other", imageMediaId: upload("radar") }],
           }),
         );
@@ -695,6 +750,7 @@ describe("Grenade Lineups", () => {
           "owner",
           mutators.maps.update({
             id: "mirage",
+            expectedVersion: 1,
             radars: [{ id: "mirage-other", name: "Other", imageMediaId: upload("radar") }],
           }),
         );
@@ -712,6 +768,7 @@ describe("Grenade Lineups", () => {
           "owner",
           mutators.maps.update({
             id: "mirage",
+            expectedVersion: 1,
             radars: [{ id: "mirage-main", name: "Main", imageMediaId: upload("radar") }],
           }),
         );
@@ -782,6 +839,7 @@ describe("a Grenade Lineup thrown from another Radar than its Landing Spot's", (
         "owner",
         mutators.maps.update({
           id: "nuke",
+          expectedVersion: 1,
           radars: [{ id: "nuke-lower", name: "Lower", imageMediaId: upload("radar") }],
         }),
       );

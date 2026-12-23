@@ -22,6 +22,8 @@ export const tacticRejectionMessages = {
     "Your Roles do not grant Permission to edit Tactics. Check your Roles with the Owner before trying again.",
   MissingTactic: () =>
     "That Tactic no longer exists on this Map. Refresh the list and choose an existing Tactic.",
+  StaleTactic: () =>
+    "This Tactic changed after you started editing it. Copy anything you want to keep, then cancel and edit the latest version.",
   CannotDeleteTactic: () =>
     "Your Roles do not grant Permission to delete Tactics. Check your Roles with the Owner before trying again.",
 } satisfies Partial<RejectionMessages>;

@@ -21,6 +21,7 @@ export const mapRejections = {
   CannotCreateMap: { mapId: Schema.String },
   DuplicateMap: { mapId: Schema.String },
   CannotEditMap: { mapId: Schema.String },
+  StaleMap: { mapId: Schema.String },
   CannotDeleteMap: { mapId: Schema.String },
   ServerTransactionRequired: { mapId: Schema.String },
   MapHasProtectedLineups: { mapId: Schema.String, name: Schema.String },

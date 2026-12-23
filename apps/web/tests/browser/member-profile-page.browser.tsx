@@ -49,7 +49,11 @@ const shown = vi.hoisted(() => ({
 
 vi.mock("@rocicorp/zero/react", () => ({
   useZero: () => ({ mutate: vi.fn() }),
-  useQuery: (request: { query: { queryName: string } }) => {
+  useQuery: (request: false | { query: { queryName: string } }) => {
+    if (!request) {
+      return [undefined, { type: "unknown" }];
+    }
+
     const results: globalThis.Record<string, unknown> = {
       "members.byId": shown.member,
       "tactics.list": [

@@ -9,6 +9,7 @@ export const grenadeLineupRejections = {
   CannotCreateGrenadeLineup: { grenadeLineupId: Schema.String },
   DuplicateGrenadeLineup: { grenadeLineupId: Schema.String },
   MissingGrenadeLineup: { grenadeLineupId: Schema.String },
+  StaleGrenadeLineup: { grenadeLineupId: Schema.String },
   CannotEditGrenadeLineup: { grenadeLineupId: Schema.String },
   CannotDeleteGrenadeLineup: { grenadeLineupId: Schema.String },
 };

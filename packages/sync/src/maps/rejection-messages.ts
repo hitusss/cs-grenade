@@ -27,6 +27,8 @@ export const mapRejectionMessages = {
     "A Map with this ID already exists. Check Maps for the saved Map before trying again.",
   CannotEditMap: () =>
     "Your Roles do not grant Permission to edit Maps. Check your Roles with the Owner before trying again.",
+  StaleMap: () =>
+    "This Map changed after you started editing it. Copy anything you want to keep, then cancel and edit the latest version.",
   CannotDeleteMap: () =>
     "Your Roles do not grant Permission to delete Maps. Check your Roles with the Owner before trying again.",
   ServerTransactionRequired: () =>

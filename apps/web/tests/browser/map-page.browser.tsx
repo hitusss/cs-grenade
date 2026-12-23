@@ -53,8 +53,12 @@ const zero = vi.hoisted(() => {
 const navigate = vi.hoisted(() => vi.fn());
 
 vi.mock("@rocicorp/zero/react", () => ({
-  useQuery: (request: { query: { queryName: string } }) => {
+  useQuery: (request: false | { query: { queryName: string } }) => {
     const map = useSyncExternalStore(zero.subscribe, () => zero.map);
+    if (!request) {
+      return [undefined, { type: "unknown" }];
+    }
+
     const results: globalThis.Record<string, unknown> = {
       "maps.byId": map,
       "grenadeLineups.landingSpotsOfMap": zero.landingSpots,

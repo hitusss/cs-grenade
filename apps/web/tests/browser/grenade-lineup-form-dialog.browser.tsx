@@ -87,6 +87,7 @@ function Harness({
       initial={initial}
       radars={radars}
       landingSpots={[window]}
+      conflict={Option.none()}
       onSave={onSave}
     />
   );

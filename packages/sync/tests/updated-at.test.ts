@@ -160,6 +160,7 @@ describe("updatedAt, which Zero mutators set themselves since Drizzle's $onUpdat
       yield* mutate(
         mutators.maps.update({
           id: "mirage",
+          expectedVersion: 1,
           name: "Mirage 2",
           logoMediaId: row.logo_media_id,
           radars: [{ id: "mirage-main", name: "Main 2", imageMediaId: row.image_media_id }],
@@ -182,6 +183,7 @@ describe("updatedAt, which Zero mutators set themselves since Drizzle's $onUpdat
       yield* mutate(
         mutators.grenadeLineups.update({
           ...grenadeLineup({ imageMediaId: lineupImage, name: "Window smoke 2" }),
+          expectedVersion: 1,
           landingSpot: LandingSpotChoice.cases.Existing.make({ id: LandingSpotId.make("window") }),
         }),
       );
