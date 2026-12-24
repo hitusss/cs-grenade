@@ -10,6 +10,7 @@ import { FetchHttpClient } from "effect/http";
 import { Database } from "./src/database.ts";
 import { MediaBucket } from "./src/media.ts";
 import { Observability } from "./src/observability.ts";
+import { RegionProvider, stageRegion } from "./src/region.ts";
 import { ServerWorker, serverId } from "./src/server.ts";
 import { isLocalRun, stageState } from "./src/stage.ts";
 import { originOf, WebSite } from "./src/web.ts";
@@ -24,6 +25,7 @@ export default Alchemy.Stack(
       Neon.providers(),
       Docker.providers(),
       Alchemy.RandomProvider(),
+      RegionProvider(),
     ),
     state: stageState,
   },
@@ -33,7 +35,10 @@ export default Alchemy.Stack(
     const developmentPort = yield* Config.withDefault(Config.Port("WEB_DEV_PORT"), 3000);
 
     const telemetry = yield* Observability;
-    const { hyperdrive, replicationUrl } = yield* Database;
+    const region = yield* stageRegion;
+    const { hyperdrive, replicationUrl } = yield* Database({
+      region: Option.map(region, ({ neonRegion }) => neonRegion),
+    });
     const media = yield* MediaBucket;
 
     const server = yield* Cloudflare.Worker.ref(serverId);
@@ -48,6 +53,7 @@ export default Alchemy.Stack(
     const zeroCacheBindings = yield* ZeroCacheBindings({ replicationUrl, appOrigin });
     const ownerSetupToken = yield* Alchemy.makeRandom("OwnerSetupToken");
     yield* ServerWorker({
+      region: Option.map(region, ({ cloudflareRegion }) => cloudflareRegion),
       hyperdrive,
       media,
       zeroCacheBindings,

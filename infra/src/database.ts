@@ -1,22 +1,21 @@
+import type { NeonRegion } from "./region.ts";
+
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Neon from "@alchemy.run/neon";
 import * as Alchemy from "alchemy";
 import * as Output from "alchemy/Output";
 import * as RemovalPolicy from "alchemy/RemovalPolicy";
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 
 import { LocalDatabase } from "./database.local.ts";
 import { migrationHashes, migrationsDir } from "./migrations.ts";
 import { postgresUrl } from "./postgres-url.ts";
-import { isLocalRun, isPersistentStage } from "./stage.ts";
+import { isPersistentStage } from "./stage.ts";
 
-// Fixed when the project is created; changing it means a new project.
-const neonRegion = "aws-eu-central-1";
-
-const HostedDatabase = Effect.gen(function* () {
+const HostedDatabase = Effect.fn("HostedDatabase")(function* (region: NeonRegion) {
   const { stage } = yield* Alchemy.Stack;
   const project = yield* Neon.Project("Database", {
-    region: neonRegion,
+    region,
     pgVersion: 17,
     enableLogicalReplication: true,
     migrations: migrationsDir,
@@ -32,20 +31,20 @@ const HostedDatabase = Effect.gen(function* () {
   };
 });
 
-const Postgres = Effect.gen(function* () {
-  const local = yield* isLocalRun;
-
-  if (local) {
+const Postgres = Effect.fn("Postgres")(function* (region: Option.Option<NeonRegion>) {
+  if (Option.isSome(region)) {
+    return yield* HostedDatabase(region.value);
+  } else {
     const hashes = yield* migrationHashes;
 
     return yield* LocalDatabase(hashes);
-  } else {
-    return yield* HostedDatabase;
   }
 });
 
-export const Database = Effect.gen(function* () {
-  const { origin, developmentOrigin, replicationUrl } = yield* Postgres;
+export const Database = Effect.fn("Database")(function* (props: {
+  region: Option.Option<NeonRegion>;
+}) {
+  const { origin, developmentOrigin, replicationUrl } = yield* Postgres(props.region);
 
   const hyperdrive = yield* Cloudflare.Hyperdrive.Connection("Hyperdrive", {
     origin,

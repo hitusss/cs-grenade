@@ -19,6 +19,7 @@ interface ServerBindings extends ZeroCacheBindings, ConfigBindings {
   HYPERDRIVE: Hyperdrive;
   MEDIA: R2Bucket;
   ZERO_CACHE: DurableObjectNamespace<ZeroCache>;
+  ZERO_CACHE_REGION?: DurableObjectLocationHint;
 }
 
 const app = HttpRouter.toWebHandler(ServerRoutes, { disableLogger: true });
@@ -43,6 +44,7 @@ export default {
         Effect.gen(function* () {
           const zeroRoute = routeToZeroCache(request, {
             zeroCache: env.ZERO_CACHE,
+            region: env.ZERO_CACHE_REGION,
             traceparent: traceparent(span),
           });
           if (Option.isSome(zeroRoute)) {

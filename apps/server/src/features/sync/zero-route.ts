@@ -17,16 +17,20 @@ export class SyncForwardFailed extends Schema.TaggedError<
 const connectPath = /^\/api\/sync\/v\d+\/connect$/;
 
 interface ZeroCacheNamespace {
-  getByName(name: string): { fetch(request: Request, init: RequestInit): Promise<Response> };
+  getByName(
+    name: string,
+    options?: { locationHint?: DurableObjectLocationHint },
+  ): { fetch(request: Request, init: RequestInit): Promise<Response> };
 }
 
 interface ForwardOptions {
   readonly zeroCache: ZeroCacheNamespace;
+  readonly region?: DurableObjectLocationHint | undefined;
   readonly traceparent?: string | undefined;
 }
 
 const forward = Effect.fn(operations.forward)(
-  function* (request: Request, { zeroCache, traceparent }: ForwardOptions) {
+  function* (request: Request, { zeroCache, region, traceparent }: ForwardOptions) {
     if (request.method !== "GET") {
       return yield* new SyncMethodNotAllowed();
     }
@@ -45,8 +49,11 @@ const forward = Effect.fn(operations.forward)(
       headers.set("traceparent", traceparent);
     }
 
+    const placement = region === undefined ? {} : { locationHint: region };
+
     return yield* Effect.tryPromise({
-      try: (signal) => zeroCache.getByName("primary").fetch(request, { headers, signal }),
+      try: (signal) =>
+        zeroCache.getByName("primary", placement).fetch(request, { headers, signal }),
       catch: (cause) => new SyncForwardFailed({ cause }),
     });
   },

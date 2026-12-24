@@ -237,6 +237,25 @@ describe("Zero connections", () => {
     }),
   );
 
+  it.effect("start zero-cache near the database", () =>
+    Effect.gen(function* () {
+      const starts: Array<unknown> = [];
+      const zeroRoute = routeToZeroCache(connect("http://server.test"), {
+        zeroCache: {
+          getByName: (name, options) => {
+            starts.push([name, options]);
+            return zeroCache.getByName();
+          },
+        },
+        region: "weur",
+      });
+      const route = yield* Effect.fromOption(zeroRoute);
+      yield* Effect.provideService(route, AppOrigin, new URL("http://server.test"));
+
+      assert.deepStrictEqual(starts, [["primary", { locationHint: "weur" }]]);
+    }),
+  );
+
   it.effect("come only from the app's own origin", () =>
     Effect.gen(function* () {
       const sibling = yield* forward("http://evil.server.test");
