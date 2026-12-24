@@ -8,10 +8,12 @@ import {
   Effect,
   Metric,
   Option,
+  pipe,
   Record,
   Redacted,
   Schedule,
   Schema,
+  String,
   Struct,
 } from "effect";
 
@@ -25,19 +27,23 @@ import {
 import { zeroPublication } from "@cs-grenade/sync/publication";
 
 import { Readiness, type RunShared } from "./readiness.ts";
+import { relaySocket } from "./socket-relay.ts";
 import { zeroCache } from "./telemetry-names.ts";
 
 const zeroPort = 4848;
 const idleTimeoutMs = 15 * 60_000;
+const idleTimeoutRenewal = "5 minutes";
 const authRecheckSeconds = 30;
 
 const ZeroCacheFailure = Schema.TaggedUnion({
   ContainerMissing: {},
+  ImageMissing: {},
   InspectionFailed: { cause: Schema.Defect() },
   PortUnavailable: { cause: Schema.Defect() },
   StartupTimedOut: {},
   ForwardFailed: { cause: Schema.Defect() },
   StartFailed: { cause: Schema.Defect() },
+  StopFailed: { cause: Schema.Defect() },
   IdleTimeoutFailed: { cause: Schema.Defect() },
   ProbeFailed: { cause: Schema.Defect() },
 });
@@ -70,6 +76,8 @@ const { operations, messages } = zeroCache;
 const failureMessages = {
   ContainerMissing:
     "Sync connection failed because zero-cache has no container. Check the container binding.",
+  ImageMissing:
+    "Sync connection failed because the container has no zero-cache image. Check the images attached to the Durable Object class.",
   InspectionFailed:
     "Sync connection failed because the container status could not be read. Inspect the zero-cache container logs.",
   PortUnavailable:
@@ -80,6 +88,7 @@ const failureMessages = {
     "Sync connection failed because the request could not reach the zero-cache container. Inspect the container logs.",
   StartFailed:
     "Sync connection failed because the zero-cache container could not start. Inspect the container startup logs.",
+  StopFailed: "The outdated zero-cache container could not be stopped. Check the container status.",
   IdleTimeoutFailed:
     "Sync connection failed because the container idle timeout could not be set. Inspect the container logs.",
   ProbeFailed:
@@ -111,6 +120,14 @@ export class ZeroCache extends DurableObject<ZeroCacheBindings> {
     );
   });
 
+  constructor(ctx: DurableObjectState, env: ZeroCacheBindings) {
+    super(ctx, env);
+
+    if (ctx.container !== undefined) {
+      this.connections.renewIdleTimeout(ctx.container);
+    }
+  }
+
   override fetch(request: Request): Promise<Response> {
     return runRequest(telemetry, {
       env: this.env,
@@ -129,7 +146,11 @@ export class ZeroCache extends DurableObject<ZeroCacheBindings> {
   }
 }
 
-interface CacheContainer extends Pick<Container, "running" | "start" | "setInactivityTimeout"> {
+interface CacheContainer extends Pick<
+  Container,
+  "images" | "running" | "start" | "destroy" | "setInactivityTimeout"
+> {
+  inspect(): Promise<Pick<ContainerInfo, "image"> | null>;
   getTcpPort(port: number): Pick<Fetcher, "fetch">;
 }
 
@@ -142,12 +163,55 @@ const isRunning = (container: CacheContainer) =>
       new ZeroCacheError({ reason: ZeroCacheFailure.cases.InspectionFailed.make({ cause }) }),
   });
 
+const getImage = (container: CacheContainer) =>
+  Effect.try({
+    try: () => Option.fromNullishOr(container.images["ZeroImage"]),
+    catch: (cause) =>
+      new ZeroCacheError({ reason: ZeroCacheFailure.cases.InspectionFailed.make({ cause }) }),
+  }).pipe(
+    Effect.flatMap(
+      Option.match({
+        onNone: () =>
+          Effect.fail(new ZeroCacheError({ reason: ZeroCacheFailure.cases.ImageMissing.make({}) })),
+        onSome: Effect.succeed,
+      }),
+    ),
+  );
+
+const getRunningImage = (container: CacheContainer) =>
+  Effect.tryPromise({
+    try: () => container.inspect(),
+    catch: (cause) =>
+      new ZeroCacheError({ reason: ZeroCacheFailure.cases.InspectionFailed.make({ cause }) }),
+  }).pipe(
+    Effect.map((info) =>
+      pipe(
+        Option.fromNullishOr(info),
+        Option.map(({ image }) => image),
+        // Cloudflare reports an empty image while the container is starting.
+        Option.filter(String.isNonEmpty),
+      ),
+    ),
+  );
+
 const getPort = (container: CacheContainer) =>
   Effect.try({
     try: () => container.getTcpPort(zeroPort),
     catch: (cause) =>
       new ZeroCacheError({ reason: ZeroCacheFailure.cases.PortUnavailable.make({ cause }) }),
   });
+
+const setIdleTimeout = (container: CacheContainer) =>
+  Effect.tryPromise({
+    try: () => container.setInactivityTimeout(idleTimeoutMs),
+    catch: (cause) =>
+      new ZeroCacheError({ reason: ZeroCacheFailure.cases.IdleTimeoutFailed.make({ cause }) }),
+  });
+
+const startupRetries = Schedule.min([
+  Schedule.exponential("500 millis"),
+  Schedule.spaced("5 seconds"),
+]);
 
 const deadline = Effect.timeoutOrElse({
   duration: "1 minute",
@@ -158,12 +222,39 @@ const deadline = Effect.timeoutOrElse({
 export class ZeroCacheProxy {
   private readonly readiness: Readiness<StartupError>;
   private startup = Option.none<Deferred.Deferred<void, StartupError>>();
+  private runsDeployedImage = false;
+  private openSockets = 0;
+  private allClosed = Deferred.makeUnsafe<void>();
 
   private readonly runShared: RunShared;
 
   constructor(runShared: RunShared) {
     this.runShared = runShared;
     this.readiness = new Readiness(runShared);
+  }
+
+  // Cloudflare drops the idle timeout when the Durable Object restarts, even if the container lives on.
+  // Its countdown can also run out while a WebSocket is still open.
+  renewIdleTimeout(container: CacheContainer) {
+    this.runShared(
+      Effect.gen(function* () {
+        const running = yield* isRunning(container);
+        if (!running) {
+          return;
+        }
+
+        yield* setIdleTimeout(container).pipe(
+          Effect.retry({
+            schedule: Schedule.exponential("500 millis"),
+            times: 3,
+            while: () => isRunning(container),
+          }),
+        );
+      }).pipe(
+        deadline,
+        Effect.catchTag("ZeroCacheError", () => Effect.logWarning(messages.idleTimeoutNotRenewed)),
+      ),
+    );
   }
 
   readonly connect = Effect.fn(operations.proxy)(
@@ -183,13 +274,46 @@ export class ZeroCacheProxy {
       );
       const port = yield* getPort(container);
 
-      return yield* Effect.tryPromise({
+      const response = yield* Effect.tryPromise({
         try: () => port.fetch(request.url.replace(/^https:/, "http:"), request),
         catch: (cause) =>
           new ZeroCacheError({ reason: ZeroCacheFailure.cases.ForwardFailed.make({ cause }) }),
       });
+
+      return Option.match(Option.fromNullishOr(response.webSocket), {
+        onNone: () => response,
+        onSome: (upstream) => {
+          this.socketOpened(container);
+
+          return relaySocket(response, { upstream, onClosed: () => this.socketClosed(container) });
+        },
+      });
     },
   );
+
+  private socketOpened(container: CacheContainer) {
+    this.openSockets++;
+    if (this.openSockets > 1) {
+      return;
+    }
+
+    this.allClosed = Deferred.makeUnsafe<void>();
+    this.runShared(
+      Effect.sync(() => this.renewIdleTimeout(container)).pipe(
+        Effect.repeat(Schedule.spaced(idleTimeoutRenewal)),
+        Effect.raceFirst(Deferred.await(this.allClosed)),
+        Effect.asVoid,
+      ),
+    );
+  }
+
+  private socketClosed(container: CacheContainer) {
+    this.openSockets--;
+    if (this.openSockets === 0) {
+      Deferred.doneUnsafe(this.allClosed, Effect.void);
+      this.renewIdleTimeout(container);
+    }
+  }
 
   private readonly ensureRunning = Effect.fn(operations.ensureRunning)(
     { self: this },
@@ -200,7 +324,7 @@ export class ZeroCacheProxy {
         return yield* Deferred.await(this.startup.value);
       }
 
-      if (running) {
+      if (running && this.runsDeployedImage) {
         return;
       }
 
@@ -208,15 +332,19 @@ export class ZeroCacheProxy {
       this.startup = Option.some(pending);
       this.readiness.reset();
       this.runShared(
-        this.startContainer(container).pipe(
-          Effect.retry({
-            schedule: Schedule.exponential("500 millis"),
-            times: 3,
-            while: (error) =>
-              error._tag === "ZeroCacheError"
-                ? Effect.map(isRunning(container), (live) => !live)
-                : Effect.succeed(false),
-          }),
+        this.stopOutdated(container).pipe(
+          Effect.andThen(
+            this.startContainer(container).pipe(
+              Effect.retry({
+                schedule: startupRetries,
+                while: (error) =>
+                  error._tag === "ZeroCacheError" &&
+                  !ZeroCacheFailure.guards.ImageMissing(error.reason)
+                    ? Effect.map(isRunning(container), (live) => !live)
+                    : Effect.succeed(false),
+              }),
+            ),
+          ),
           deadline,
           Effect.ensuring(
             Effect.sync(() => {
@@ -232,6 +360,36 @@ export class ZeroCacheProxy {
     },
   );
 
+  // A deploy restarts the Durable Object but leaves its container on the old image.
+  private readonly stopOutdated = Effect.fn(operations.stopOutdated)(
+    { self: this },
+    function* (container: CacheContainer) {
+      const running = yield* isRunning(container);
+      if (!running) {
+        return;
+      }
+
+      const deployedImage = yield* getImage(container);
+      const runningImage = yield* getRunningImage(container);
+      if (Option.isNone(runningImage)) {
+        return;
+      }
+
+      if (runningImage.value === deployedImage) {
+        this.runsDeployedImage = true;
+        return;
+      }
+
+      yield* Effect.logInfo(messages.stoppingOutdated);
+      yield* Effect.tryPromise({
+        try: () => container.destroy(),
+        catch: (cause) =>
+          new ZeroCacheError({ reason: ZeroCacheFailure.cases.StopFailed.make({ cause }) }),
+      });
+    },
+    Effect.catchTag("ZeroCacheError", () => Effect.logWarning(messages.outdatedNotStopped)),
+  );
+
   private readonly startContainer = Effect.fn(operations.startContainer)(
     { self: this },
     function* (container: CacheContainer) {
@@ -241,10 +399,13 @@ export class ZeroCacheProxy {
       }
 
       const config = yield* containerConfig;
+      const image = yield* getImage(container);
       yield* Effect.logInfo(messages.starting);
       yield* Effect.try({
         try: () =>
           container.start({
+            image,
+            instance: "standard-2",
             enableInternet: true,
             env: {
               ZERO_UPSTREAM_DB: Redacted.value(config.ZERO_UPSTREAM_DB),
@@ -264,20 +425,17 @@ export class ZeroCacheProxy {
               ZERO_APP_PUBLICATIONS: zeroPublication,
               // The container disk is ephemeral; the replica is rebuilt on start.
               ZERO_REPLICA_FILE: "/tmp/zero.db",
+              // Zero waits 20 seconds by default for the previous container to reclaim its slot.
+              ZERO_UPSTREAM_PG_RESUME_ORPHANED_SLOT_GRACE_PERIOD_MS: "0",
               ZERO_NUM_SYNC_WORKERS: "1",
             },
           }),
         catch: (cause) =>
           new ZeroCacheError({ reason: ZeroCacheFailure.cases.StartFailed.make({ cause }) }),
       });
+      this.runsDeployedImage = true;
       yield* Metric.update(starts, 1);
-      yield* Effect.tryPromise({
-        try: () => container.setInactivityTimeout(idleTimeoutMs),
-        catch: (cause) =>
-          new ZeroCacheError({
-            reason: ZeroCacheFailure.cases.IdleTimeoutFailed.make({ cause }),
-          }),
-      }).pipe(
+      yield* setIdleTimeout(container).pipe(
         Effect.tapError(() =>
           Effect.gen(function* () {
             const live = yield* isRunning(container);
@@ -301,5 +459,5 @@ const waitUntilListening = Effect.fn(operations.probe)(function* (container: Cac
     },
     catch: (cause) =>
       new ZeroCacheError({ reason: ZeroCacheFailure.cases.ProbeFailed.make({ cause }) }),
-  }).pipe(Effect.retry({ schedule: Schedule.spaced("500 millis"), times: 119 }));
+  }).pipe(Effect.retry({ schedule: Schedule.spaced("100 millis"), times: 599 }));
 });

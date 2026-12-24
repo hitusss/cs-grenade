@@ -34,12 +34,18 @@ export const zeroCache = {
     waitUntilListening: "ZeroCache.waitUntilListening",
     ensureRunning: "ZeroCache.ensureRunning",
     startContainer: "ZeroCache.startContainer",
+    stopOutdated: "ZeroCache.stopOutdated",
     probe: "ZeroCache.probe",
   },
   messages: {
     starting: "Starting zero-cache",
+    stoppingOutdated: "Stopping zero-cache because a newer image is deployed",
+    outdatedNotStopped:
+      "Zero-cache may still run an older image because it could not be checked or stopped. Check the container status.",
     allocationFailed:
       "Zero-cache stopped before the idle timeout could be set. Check the container logs.",
+    idleTimeoutNotRenewed:
+      "Zero-cache may stop early because its idle timeout could not be renewed. Check the container logs.",
   },
   metrics: {
     starts: "zero.container.starts",

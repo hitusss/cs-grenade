@@ -15,11 +15,13 @@ export const ZeroCacheBindings = Effect.fn("ZeroCacheBindings")(function* (props
   const apiKey = yield* Alchemy.makeRandom("ZeroApiKey");
 
   return {
-    ZERO_CACHE: Cloudflare.Container("ZeroCache", {
-      className: "ZeroCache",
-      image: zeroImage,
-      instanceType: "standard-1",
-      maxInstances: 1,
+    ZERO_CACHE: Cloudflare.DurableObject("ZeroCache", {
+      containers: [
+        Cloudflare.Container("ZeroImage", {
+          schedulingPolicy: "durable_object",
+          image: zeroImage,
+        }),
+      ],
     }),
     ZERO_UPSTREAM_DB: props.replicationUrl,
     ZERO_ADMIN_PASSWORD: adminPassword,
