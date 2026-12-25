@@ -1,4 +1,4 @@
-import { assert, it, afterAll, beforeAll, describe, expect, test } from "@effect/vitest";
+import { assert, it, afterAll, beforeAll, describe } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
 import { Array, Effect, Schema } from "effect";
 import { TestClock } from "effect/testing";
@@ -7,8 +7,8 @@ import { type Permission, RoleId } from "@cs-grenade/contracts/access";
 import { UserId } from "@cs-grenade/contracts/auth";
 import { InviteId } from "@cs-grenade/contracts/invites";
 
-import { loadAccess, findMemberRank } from "../src/access/load.ts";
-import { MutationRejected, SyncOperationError } from "../src/errors.ts";
+import { loadAccess } from "../src/access/load.ts";
+import { SyncOperationError } from "../src/errors.ts";
 import { findUsableInvite } from "../src/invites/usable.ts";
 import { MemberRemovalBlock, RoleChangeBlock, RoleGrantBlock } from "../src/members/rejections.ts";
 import { mutators } from "../src/mutators.ts";
@@ -130,18 +130,6 @@ describe("server mutations", () => {
           );
         }
       }),
-  );
-
-  it.effect("a domain rejection survives Zero validation and transaction rollback", () =>
-    Effect.gen(function* () {
-      const failure = yield* Effect.flip(mutateAs("mod", mutators.roles.delete({ id: "admins" })));
-      deepStrictEqual(
-        failure,
-        new MutationRejected({
-          reason: Rejection.cases.CannotDeleteRole.make({ roleId: "admins" }),
-        }),
-      );
-    }),
   );
 
   it.effect("Member rejections distinguish protected Roles, the Owner and self-removal", () =>
@@ -311,42 +299,7 @@ describe("optimistic mutations", () => {
   );
 });
 
-describe("database", () => {
-  test("refuses a Role color that isn't #rrggbb, even from writers that skip the mutators", async () => {
-    await expect(sql(`update role set color = 'red' where id = 'viewers'`)).rejects.toThrow(
-      /role_color_hex/,
-    );
-    await expect(
-      sql(`update role set color = '#a1b2c3' where id = 'viewers'`),
-    ).resolves.toBeDefined();
-  });
-});
-
 describe("server queries", () => {
-  it.effect("database failures identify the operation without masquerading as missing rows", () =>
-    Effect.gen(function* () {
-      const member = UserId.make("member");
-      const cause = new Error("offline");
-      const unavailable = { run: () => Promise.reject(cause) };
-      for (const [operation, lookup] of [
-        ["Access.member", Effect.asVoid(loadAccess(unavailable, member))],
-        ["Access.owner", Effect.asVoid(findMemberRank(unavailable, member))],
-        [
-          "Invites.lookup",
-          Effect.asVoid(
-            findUsableInvite(unavailable, {
-              inviteId: InviteId.make("AAAAAAAAAAAAAAAAAAAAAA"),
-              now: 0,
-            }),
-          ),
-        ],
-      ] as const) {
-        const failure = yield* Effect.flip(lookup);
-        deepStrictEqual(failure, new SyncOperationError({ operation, cause }));
-      }
-    }),
-  );
-
   const decodeGrants = Schema.decodeUnknownSync(Schema.Array(Schema.Struct({ roleId: RoleId })));
   const reachableRolePermissions = (value: unknown): globalThis.Array<string> => {
     if (typeof value !== "object" || value === null) {

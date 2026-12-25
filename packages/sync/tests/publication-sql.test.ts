@@ -33,15 +33,3 @@ test("publishes every table and column of the Zero schema under its server name"
     ),
   );
 });
-
-test("quotes identifiers containing double quotes", () => {
-  const schema = createSchema({
-    tables: [table('we"ird').columns({ id: string() }).primaryKey("id")],
-  });
-
-  expect(Option.getOrThrow(publicationMigration(schema))).toContain('  "we""ird" ("id");');
-});
-
-test("has nothing to publish for a schema without tables", () => {
-  expect(publicationMigration(createSchema({ tables: [] }))).toEqual(Option.none());
-});

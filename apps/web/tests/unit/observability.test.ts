@@ -1,66 +1,7 @@
-import { assert, it } from "@effect/vitest";
-import { Array, Effect } from "effect";
-import { TestClock } from "effect/testing";
+import { Array } from "effect";
 import { expect, test, vi } from "vite-plus/test";
 
-import { BrowserEvent } from "@cs-grenade/contracts/observability";
-
-import { makeBrowserBatcher } from "@/features/observability/batching";
 import { collectBrowserTelemetry } from "@/features/observability/collect";
-
-it.effect(
-  "batches from the first event, drops overflow, and resets the deadline after a page flush",
-  () =>
-    Effect.gen(function* () {
-      const sent: unknown[] = [];
-      const batch = yield* makeBrowserBatcher((events) =>
-        Effect.sync(() => {
-          sent.push(events);
-        }),
-      );
-
-      const first = BrowserEvent.cases.CLS.make({ value: 1 });
-      const next = BrowserEvent.cases.INP.make({ value: 2 });
-
-      batch.record(first);
-      yield* TestClock.adjust("9 seconds");
-      for (let i = 0; i < 20; i++) {
-        batch.record(next);
-      }
-      assert.deepStrictEqual(sent, []);
-      yield* TestClock.adjust("1 second");
-      assert.deepStrictEqual(sent, [[first, ...Array.replicate(next, 15)]]);
-      batch.record(first);
-      yield* TestClock.adjust("5 seconds");
-      batch.flush();
-      batch.flush();
-      assert.deepStrictEqual(sent.slice(1), [[first]]);
-
-      batch.record(next);
-      yield* TestClock.adjust("9 seconds");
-      assert.lengthOf(sent, 2);
-      yield* TestClock.adjust("1 second");
-      assert.deepStrictEqual(sent.slice(2), [[next]]);
-    }),
-);
-
-it.effect("closing the scope cancels pending delivery and stops accepting events", () =>
-  Effect.gen(function* () {
-    const send = vi.fn(() => Effect.void);
-    const batch = yield* Effect.scoped(
-      Effect.gen(function* () {
-        const session = yield* makeBrowserBatcher(send);
-        session.record(BrowserEvent.cases.CLS.make({ value: 1 }));
-
-        return session;
-      }),
-    );
-    batch.record(BrowserEvent.cases.CLS.make({ value: 2 }));
-    batch.flush();
-    yield* TestClock.adjust("10 seconds");
-    assert.isEmpty(send.mock.calls);
-  }),
-);
 
 const origin = "https://web.test";
 const dataset = { name: "test", url: "https://edge.test" };

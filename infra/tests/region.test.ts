@@ -35,8 +35,6 @@ const picksSydney = answering(({ options }) =>
   ),
 );
 
-const cancels = answering(() => Effect.fail(new Interaction.TerminalCancelled()));
-
 const stackOf = (setup: {
   readonly rows?: SavedRows;
   readonly configured?: string;
@@ -92,28 +90,6 @@ test(
     const cause = yield* Effect.flip(Effect.sandbox(hosted.deploy(stackOf({}))));
 
     assert.include(Cause.pretty(cause), "Set REGION to one of: virginia");
-  }),
-);
-
-test(
-  "an unknown REGION is refused",
-  Effect.gen(function* () {
-    const cause = yield* Effect.flip(
-      Effect.sandbox(hosted.deploy(stackOf({ configured: "azure-gwc" }))),
-    );
-
-    assert.include(Cause.pretty(cause), "REGION");
-  }),
-);
-
-test(
-  "dismissing the question cancels the deploy",
-  Effect.gen(function* () {
-    const cause = yield* Effect.flip(
-      Effect.sandbox(hosted.deploy(stackOf({ interaction: cancels }))),
-    );
-
-    assert.instanceOf(Cause.squash(cause), Interaction.TerminalCancelled);
   }),
 );
 

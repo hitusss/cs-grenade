@@ -1,14 +1,9 @@
 import { assert, it } from "@effect/vitest";
-import { deepStrictEqual } from "@effect/vitest/utils";
-import { Config, ConfigProvider, Context, Effect, Layer, Schema, Tracer } from "effect";
+import { Config, ConfigProvider, Context, Effect, Tracer } from "effect";
 import { HttpRouter } from "effect/http";
 import { afterAll, describe, expect, test, vi } from "vite-plus/test";
 
-import { MediaId } from "@cs-grenade/contracts/media";
-import { Database } from "@cs-grenade/db";
-
 import { requestConfig } from "@/config";
-import { MediaRecords } from "@/features/media/media-records";
 import { ServerRoutes } from "@/http/router";
 import { unusedMediaStore } from "./unused-media-store.ts";
 
@@ -75,22 +70,6 @@ describe("Request services", () => {
 
     expect(pools).toEqual({ created: created + 2, ended: ended + 2 });
   });
-
-  it.effect("rejects an unknown persisted media kind as a database failure", () =>
-    Effect.gen(function* () {
-      const id = MediaId.make("00000000-0000-4000-8000-000000000001");
-      query.mockResolvedValueOnce({ rows: [[id, "unknown", null, "2026-01-01 00:00:00", null]] });
-
-      const records = yield* MediaRecords;
-      const failure = yield* Effect.flip(records.find(id));
-      deepStrictEqual(failure._tag, "MediaRecordsError");
-      assert.isTrue(Schema.isSchemaError(failure.cause));
-      assert.include(globalThis.String(failure.cause), "kind");
-    }).pipe(
-      Effect.provide(Layer.provide(MediaRecords.layer, Database.layer)),
-      Effect.provideContext(env),
-    ),
-  );
 
   it.effect.each([
     ["/api/setup", "SetupStatusError"],

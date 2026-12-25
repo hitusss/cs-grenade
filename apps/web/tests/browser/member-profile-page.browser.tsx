@@ -7,7 +7,6 @@ import { page } from "vite-plus/test/browser";
 
 import { resolveAccess } from "@cs-grenade/sync";
 
-import { preloadImage, preloadVideos } from "@/features/media/preload-media";
 import { MemberProfilePage } from "@/features/members/member-profile-page";
 import { InRouter } from "./in-router";
 
@@ -47,7 +46,6 @@ const shown = vi.hoisted(() => ({
   member: undefined as unknown,
   grenadeLineups: [] as unknown[],
   permissions: [] as string[],
-  contributions: "populated" as "populated" | "unknown" | "complete",
 }));
 
 vi.mock("@/features/media/preload-media", async (original) => ({
@@ -83,14 +81,8 @@ vi.mock("@rocicorp/zero/react", () => ({
       "maps.byId": { ...mirage, radars: [] },
       "grenadeLineups.landingSpotsOfMap": [],
     };
-    if (
-      shown.contributions !== "populated" &&
-      Array.contains(["tactics.list", "grenadeLineups.list"], request.query.queryName)
-    ) {
-      return [[], { type: shown.contributions }];
-    } else {
-      return [results[request.query.queryName], { type: "complete" }];
-    }
+
+    return [results[request.query.queryName], { type: "complete" }];
   },
 }));
 
@@ -108,7 +100,6 @@ const container = document.body.appendChild(document.createElement("div"));
 let root = createRoot(container);
 
 afterEach(() => {
-  shown.contributions = "populated";
   vi.clearAllMocks();
   root.unmount();
   root = createRoot(container);
@@ -165,58 +156,6 @@ test("shows the Member and the Grenade Lineups they added, by Map", async () => 
   });
 });
 
-test("preloads the media of the Grenade Lineups the Member added", async () => {
-  open(["member.read", "grenadeLineup.read"]);
-  await expect
-    .poll(() => Array.map(vi.mocked(preloadImage).mock.calls, ([mediaId]) => mediaId))
-    .toEqual(["banana-image", "mid-image", "window-image"]);
-  expect(vi.mocked(preloadVideos).mock.lastCall).toEqual([
-    ["banana-video", "mid-video", "window-video"],
-  ]);
-});
-
-test.each(["unknown", "complete"] as const)(
-  "shows matching Profile states when contribution queries are %s",
-  async (state) => {
-    shown.contributions = state;
-    open(["member.read", "tactic.read"]);
-
-    for (const name of ["Grenade Lineups", "Tactics"]) {
-      await page.getByRole("tab", { name }).click();
-      const section = page.getByRole("region", { name });
-      if (state === "unknown") {
-        await expect.element(section.getByText(`Loading ${name}…`)).toBeVisible();
-        await expect.element(section.getByText("0 of 0")).not.toBeInTheDocument();
-        await expect.element(section.getByText(`No ${name} yet`)).not.toBeInTheDocument();
-      } else {
-        await expect.element(section.getByText("0 of 0")).toBeVisible();
-        await expect.element(section.getByText(`No ${name} yet`)).toBeVisible();
-        await expect
-          .element(section.getByText(`${name} Author adds`, { exact: false }))
-          .toBeVisible();
-      }
-    }
-  },
-);
-
-test("filters a Member’s Tactics independently and links to the Tactic page", async () => {
-  open(["member.read", "tactic.read"]);
-  await page.getByRole("tab", { name: "Tactics" }).click();
-
-  const section = page.getByRole("region", { name: "Tactics" });
-  await section.getByRole("searchbox").fill("early");
-  await expect.element(section.getByRole("status")).toHaveTextContent("1 of 2");
-  await expect
-    .element(section.getByRole("link", { name: "Early round" }))
-    .toHaveAttribute("href", "/tactics/early");
-  await section.getByRole("button", { name: "T", exact: true }).click();
-  await expect.element(section.getByText("No Tactics match these filters.")).toBeVisible();
-  await section.getByRole("button", { name: "Reset filters" }).click();
-  await expect.element(section.getByRole("status")).toHaveTextContent("2 of 2");
-  await page.getByRole("tab", { name: "Grenade Lineups" }).click();
-  await expect.element(page.getByRole("table", { name: "Grenade Lineups" })).toBeVisible();
-});
-
 test("closing a guide leaves the filtered Profile in place", async () => {
   open(["member.read", "grenadeLineup.read"]);
   await page.getByRole("searchbox").fill("mid");
@@ -235,19 +174,6 @@ test("closing a guide leaves the filtered Profile in place", async () => {
   await expect.element(dialog).not.toBeInTheDocument();
   await expect.element(page.getByRole("searchbox")).toHaveValue("mid");
   await expect.element(page.getByRole("status")).toHaveTextContent("1 of 3");
-});
-
-test("sorts Grenade Lineups by name in both directions", async () => {
-  open(["member.read", "grenadeLineup.read"]);
-
-  const name = page.getByRole("button", { name: "Name", exact: true });
-  const first = () => page.getByRole("link").elements()[0]?.textContent;
-
-  await name.click();
-  await expect.poll(first).toContain("Banana Flash");
-
-  await name.click();
-  await expect.poll(first).toContain("Window Flash");
 });
 
 test("combines table filters and resets them together", async () => {

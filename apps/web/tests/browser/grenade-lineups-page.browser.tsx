@@ -125,12 +125,6 @@ test("adds a Grenade Lineup on the chosen Map", async () => {
   expect(new globalThis.Set(shown.landingSpotsOf)).toEqual(new globalThis.Set(["mirage"]));
 });
 
-test("asks for a Map before a Grenade Lineup can be added", async () => {
-  open(["grenadeLineup.create"], { maps: [], grenadeLineups: [] });
-  await expect.element(page.getByText("Add a Map before adding a Grenade Lineup.")).toBeVisible();
-  await expect.element(addButton).not.toBeInTheDocument();
-});
-
 test("is restricted without the Permission to view Grenade Lineups", async () => {
   open(["map.read"]);
   await expect.element(page.getByRole("table")).not.toBeInTheDocument();

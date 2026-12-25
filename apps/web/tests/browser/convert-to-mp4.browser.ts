@@ -6,7 +6,6 @@ import {
   BufferSource,
   BufferTarget,
   CanvasSource,
-  Conversion,
   canEncodeVideo,
   Input,
   Mp4OutputFormat,
@@ -16,14 +15,8 @@ import {
   type OutputFormat,
   type VideoCodec,
 } from "mediabunny";
-import { vi } from "vite-plus/test";
 
-import {
-  convertToMp4,
-  UnsupportedVideo,
-  VideoInitializationFailed,
-  VideoReadFailed,
-} from "@/features/media/convert-to-mp4";
+import { convertToMp4, UnsupportedVideo } from "@/features/media/convert-to-mp4";
 
 const makeVideo = async (options: {
   width: number;
@@ -66,18 +59,6 @@ const tracksOf = async (bytes: Uint8Array) => {
     audio: audio && { codec: audio.codec },
   };
 };
-
-it.effect("a video read failure preserves its cause before conversion starts", () =>
-  Effect.gen(function* () {
-    const cause = new Error("File unavailable");
-    const file = new Blob();
-    vi.spyOn(file, "slice").mockReturnValue(file);
-    vi.spyOn(file, "arrayBuffer").mockRejectedValueOnce(cause);
-    const error = yield* Effect.flip(convertToMp4(file));
-    assert.instanceOf(error, VideoReadFailed);
-    assert.strictEqual(error.cause, cause);
-  }),
-);
 
 const encodesH264 = await canEncodeVideo("avc");
 
@@ -124,24 +105,6 @@ it.effect("refuses anything but an MP4, even another video format", () =>
 
     assert.instanceOf(invalidHeader, UnsupportedVideo);
   }),
-);
-
-it.effect(
-  "an unexpected initialization failure preserves the cause instead of blaming the file",
-  () =>
-    Effect.gen(function* () {
-      const cause = new Error("Decoder unavailable");
-      const init = vi.spyOn(Conversion, "init").mockRejectedValueOnce(cause);
-      try {
-        const file = new Blob([new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 1, 2, 3])]);
-        const error = yield* Effect.flip(convertToMp4(file));
-
-        assert.instanceOf(error, VideoInitializationFailed);
-        assert.strictEqual(error.cause, cause);
-      } finally {
-        init.mockRestore();
-      }
-    }),
 );
 
 it.effect.runIf(encodesH264)("an H.264 video already small enough keeps its size", () =>

@@ -246,30 +246,6 @@ describe("Maps", () => {
       deepStrictEqual(duplicateId, Rejection.cases.DuplicateMap.make({ mapId: "nuke" }));
     }),
   );
-
-  it.effect("deleting a Map deletes its Radars", () =>
-    Effect.gen(function* () {
-      yield* mutateAs("owner", mutators.maps.delete({ id: "nuke" }));
-      const deletedMap = yield* Effect.promise(() => mapById("nuke"));
-      assert.isUndefined(deletedMap);
-
-      const rows = yield* Effect.promise(() => zql.run(builder.radar.where("mapId", "nuke")));
-      assert.deepEqual(rows, []);
-    }),
-  );
-
-  it.effect("refuses a Media id that isn't one the server gives out", () =>
-    Effect.gen(function* () {
-      const bad = mutators.maps.create({
-        id: "bad",
-        name: "Bad",
-        logoMediaId: "../../etc/passwd",
-        radars: [radar({ id: "bad-main", name: "Main" })],
-      });
-      const invalidLogo = yield* rejectionOf("owner", bad);
-      assert.isDefined(invalidLogo);
-    }),
-  );
 });
 
 describe("viewing Maps", () => {

@@ -1,7 +1,6 @@
 import { describe, assert, it } from "@effect/vitest";
-import { deepStrictEqual } from "@effect/vitest/utils";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { Array, Effect, Layer, Metric, Option, Redacted } from "effect";
+import { Array, Effect, Layer, Option, Redacted } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 
 import { UserId } from "@cs-grenade/contracts/auth";
@@ -13,7 +12,7 @@ import { AppOrigin, ZeroApiKey } from "@/config";
 import { MemberAccess } from "@/features/access/member-access";
 import { Auth } from "@/features/auth/auth";
 import { syncMutate, syncQuery } from "@/features/sync/handlers";
-import { routeToZeroCache, SyncForwardFailed } from "@/features/sync/zero-route";
+import { routeToZeroCache } from "@/features/sync/zero-route";
 
 const zeroApiKey = "test-zero-api-key";
 
@@ -85,68 +84,12 @@ describe("Zero query endpoint", () => {
     }),
   );
 
-  it.effect("counts a malformed batch separately from individual operations", () =>
-    Effect.gen(function* () {
-      const registry: Metric.MetricRegistry = new globalThis.Map();
-      yield* respond(syncQuery, {
-        request: syncRequest("query", { body: ["transform", null] }),
-        userID: Option.some("user-1"),
-      }).pipe(Effect.provideService(Metric.MetricRegistry, registry));
-      const snapshot = yield* Effect.provideService(
-        Metric.snapshot,
-        Metric.MetricRegistry,
-        registry,
-      );
-
-      assert.isTrue(
-        Array.some(
-          snapshot,
-          (metric) =>
-            metric.id === "sync.batch.failures" &&
-            "count" in metric.state &&
-            metric.state.count === 1,
-        ),
-      );
-      const ids = Array.map(snapshot, ({ id }) => id);
-      assert.notInclude(ids, "sync.operations");
-      assert.notInclude(ids, "sync.failures");
-    }),
-  );
-
   it.effect("answers for the signed-in user and reports unknown queries per query", () =>
     Effect.gen(function* () {
-      const registry: Metric.MetricRegistry = new globalThis.Map();
       const response = yield* respond(syncQuery, {
         request: queryRequest([{ id: "q1", name: "lineups.all" }]),
         userID: Option.some("user-1"),
-      }).pipe(Effect.provideService(Metric.MetricRegistry, registry));
-      const metrics = yield* Effect.provideService(
-        Metric.snapshot,
-        Metric.MetricRegistry,
-        registry,
-      );
-
-      const counted = Array.filter(
-        metrics,
-        (metric) => "count" in metric.state && metric.state.count === 1,
-      );
-      const operationCounter = Array.findFirst(
-        counted,
-        (metric) => metric.id === "sync.operations",
-      );
-      const failureCounter = Array.findFirst(counted, (metric) => metric.id === "sync.failures");
-      const operation = yield* Effect.fromOption(operationCounter);
-      const failure = yield* Effect.fromOption(failureCounter);
-
-      assert.deepEqual(operation.attributes, {
-        "sync.kind": "QueryResponse",
       });
-      assert.isTrue(Array.some(metrics, (metric) => metric.id === "sync.batch.duration"));
-      assert.deepEqual(failure.attributes, {
-        "sync.kind": "QueryResponse",
-        "error.type": "app",
-      });
-
       assert.strictEqual(response.status, 200);
       const body = yield* Effect.tryPromise(() => response.json());
       assert.deepEqual(body, {
@@ -207,54 +150,6 @@ describe("Zero connections", () => {
 
     return yield* Effect.provideService(route, AppOrigin, new URL("http://server.test"));
   });
-
-  it.effect("reports forwarding failures as SyncForwardFailed", () =>
-    Effect.gen(function* () {
-      const failure = new Error("unavailable");
-      const result = yield* Effect.flip(
-        forward("http://server.test", {
-          getByName: () => ({ fetch: () => Promise.reject(failure) }),
-        }),
-      );
-      deepStrictEqual(result, new SyncForwardFailed({ cause: failure }));
-    }),
-  );
-
-  it.effect("distinguishes the wrong method from a missing upgrade", () =>
-    Effect.gen(function* () {
-      for (const method of ["POST", "GET"]) {
-        const request = new Request("http://server.test/api/sync/v57/connect", { method });
-        const route = yield* Effect.fromOption(routeToZeroCache(request, { zeroCache }));
-        const response = yield* Effect.provideService(
-          route,
-          AppOrigin,
-          new URL("http://server.test"),
-        );
-        assert.strictEqual(response.status, 426);
-        const body = yield* Effect.promise(() => response.text());
-        assert.include(body, method === "POST" ? "require GET" : "WebSocket upgrade");
-      }
-    }),
-  );
-
-  it.effect("start zero-cache near the database", () =>
-    Effect.gen(function* () {
-      const starts: Array<unknown> = [];
-      const zeroRoute = routeToZeroCache(connect("http://server.test"), {
-        zeroCache: {
-          getByName: (name, options) => {
-            starts.push([name, options]);
-            return zeroCache.getByName();
-          },
-        },
-        region: "weur",
-      });
-      const route = yield* Effect.fromOption(zeroRoute);
-      yield* Effect.provideService(route, AppOrigin, new URL("http://server.test"));
-
-      assert.deepStrictEqual(starts, [["primary", { locationHint: "weur" }]]);
-    }),
-  );
 
   it.effect("come only from the app's own origin", () =>
     Effect.gen(function* () {

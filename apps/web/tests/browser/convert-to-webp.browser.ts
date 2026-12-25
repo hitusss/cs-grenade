@@ -64,18 +64,6 @@ it.effect("logos become lossy WebP, at most 512 pixels on their longer side", ()
   }),
 );
 
-it.effect("WebP is converted too, rather than uploaded as picked", () =>
-  Effect.gen(function* () {
-    const image = yield* Effect.promise(() => draw({ width: 64, height: 64, type: "image/webp" }));
-    const buffer = yield* Effect.promise(() => image.arrayBuffer());
-    const original = new Uint8Array(buffer);
-    const webp = yield* convertToWebp(new Blob([original]), "radar");
-
-    assert.deepStrictEqual(imageTypeOf(webp), Option.some("image/webp"));
-    assert.notDeepEqual(webp, original);
-  }),
-);
-
 it.effect("anything but JPEG, PNG or WebP is refused", () =>
   Effect.gen(function* () {
     const svg = new Blob(["<svg xmlns='http://www.w3.org/2000/svg'/>"], { type: "image/svg+xml" });

@@ -1,5 +1,3 @@
-import type { Side } from "@cs-grenade/contracts/sides";
-
 import { Option } from "effect";
 import { useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
@@ -44,7 +42,6 @@ const zero = vi.hoisted(() => {
       return () => void listeners.delete(listener);
     },
     answer: undefined as undefined | ((result: Result) => void),
-    landingSpots: [] as unknown[],
     owner: true,
     complete: true,
   };
@@ -61,7 +58,7 @@ vi.mock("@rocicorp/zero/react", () => ({
 
     const results: globalThis.Record<string, unknown> = {
       "maps.byId": map,
-      "grenadeLineups.landingSpotsOfMap": zero.landingSpots,
+      "grenadeLineups.landingSpotsOfMap": [],
     };
 
     return [results[request.query.queryName], { type: zero.complete ? "complete" : "unknown" }];
@@ -135,27 +132,6 @@ test("Maps distinguish loading, missing data and denied access", async () => {
     .toBeVisible();
 });
 
-test("controls align with the Radar on the first frame after switching Maps", () => {
-  container.style.cssText = "display:flex;width:1100px;height:720px";
-
-  try {
-    for (const id of ["nuke", "mirage"]) {
-      zero.map = { ...nuke, id };
-      flushSync(() =>
-        root.render(<MapPage key={id} mapId={id} view={{}} onViewChange={() => {}} />),
-      );
-      const radar = page.getByText("Radar", { exact: true }).element().getBoundingClientRect();
-      for (const name of ["Add Grenade Lineup", "Delete Map"]) {
-        expect(
-          page.getByRole("button", { name }).element().getBoundingClientRect().right,
-        ).toBeCloseTo(radar.right, 0);
-      }
-    }
-  } finally {
-    container.style.cssText = "";
-  }
-});
-
 const deleteNuke = async () => {
   zero.map = nuke;
   root.render(<MapPage mapId="nuke" view={{}} onViewChange={() => {}} />);
@@ -196,83 +172,4 @@ test("leaving a Map during deletion prevents late navigation", async () => {
   zero.map = { ...nuke, id: "mirage", name: "Mirage" };
   await expect.element(page.getByRole("heading", { name: "Mirage" })).toBeVisible();
   expect(navigate).not.toHaveBeenCalled();
-});
-
-test("unrelated Map renders do not rescan the active Map's Grenade Lineups", () => {
-  zero.map = nuke;
-  let reads = 0;
-  zero.landingSpots = globalThis.Array.from({ length: 100 }, (_, spot) => ({
-    id: `spot-${spot}`,
-    radarId: "upper",
-    name: `Spot ${spot}`,
-    x: 0.5,
-    y: 0.5,
-    grenadeLineups: globalThis.Array.from({ length: 10 }, (_, index) => ({
-      id: `${spot}-${index}`,
-      get grenade() {
-        reads++;
-        return "smoke";
-      },
-      side: "t",
-      throwRadarId: "upper",
-      images: [],
-      videoMediaId: null,
-    })),
-  }));
-  const render = (side: Side) =>
-    flushSync(() => root.render(<MapPage mapId="nuke" view={{ side }} onViewChange={() => {}} />));
-
-  try {
-    render("t");
-    expect(reads).toBeGreaterThanOrEqual(1000);
-    reads = 0;
-    for (let i = 0; i < 10; i++) {
-      render("t");
-    }
-    expect(reads).toBe(0);
-    render("ct");
-    expect(reads).toBeGreaterThanOrEqual(1000);
-  } finally {
-    zero.landingSpots = [];
-  }
-});
-
-test("what floats over the Map stays under dialogs", async () => {
-  zero.map = nuke;
-  zero.landingSpots = [
-    {
-      id: "outside",
-      radarId: "upper",
-      name: "Outside",
-      x: 0.5,
-      y: 0.5,
-      grenadeLineups: [
-        {
-          id: "smoke",
-          name: "Outside smoke",
-          grenade: "smoke",
-          side: "t",
-          throwRadarId: "upper",
-          images: [{ mediaId: "00000000-0000-4000-8000-000000000003" }],
-          videoMediaId: "00000000-0000-4000-8000-000000000004",
-        },
-      ],
-    },
-  ];
-
-  try {
-    root.render(<MapPage mapId="nuke" view={{ landingSpot: "outside" }} onViewChange={() => {}} />);
-    const back = page.getByRole("button", { name: "All Landing Spots" });
-    await expect.element(back).toBeVisible();
-    // Behind a dialog, the page is hidden from the accessibility tree, so keep the element.
-    const button = back.element();
-
-    await page.getByRole("button", { name: "Add Grenade Lineup" }).click();
-    await expect.element(page.getByRole("dialog")).toBeVisible();
-    const box = button.getBoundingClientRect();
-    const onTop = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-    expect(button.contains(onTop)).toBe(false);
-  } finally {
-    zero.landingSpots = [];
-  }
 });

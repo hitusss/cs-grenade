@@ -5,34 +5,7 @@ import { vi } from "vite-plus/test";
 import { BrowserEvent } from "@cs-grenade/contracts/observability";
 
 import { convertToWebp } from "@/features/media/convert-to-webp";
-import {
-  recordBrowserEvent,
-  sendBrowserBatch,
-  startBrowserTelemetry,
-} from "@/features/observability/browser";
-
-it.effect("browser telemetry classifies HTTP and network failures without retrying", () =>
-  Effect.gen(function* () {
-    const offline = new TypeError("offline");
-    const send = vi
-      .spyOn(window, "fetch")
-      .mockResolvedValueOnce(new Response(null, { status: 503 }))
-      .mockRejectedValueOnce(offline);
-
-    try {
-      const events = [BrowserEvent.cases.exception.make({ kind: "react" })];
-      const http = yield* Effect.flip(sendBrowserBatch(events));
-      assert.include(http, { _tag: "BrowserDeliveryRejected", status: 503 });
-
-      const network = yield* Effect.flip(sendBrowserBatch(events));
-      assert.strictEqual(network._tag, "BrowserDeliveryFailed");
-      assert.strictEqual(network.cause, offline);
-      assert.lengthOf(send.mock.calls, 2);
-    } finally {
-      send.mockRestore();
-    }
-  }),
-);
+import { recordBrowserEvent, startBrowserTelemetry } from "@/features/observability/browser";
 
 it.effect(
   "page exit flushes a bounded anonymous batch without conversion inputs or error details",

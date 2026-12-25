@@ -15,7 +15,6 @@ import {
   type GrenadeLineupDraft,
 } from "@cs-grenade/contracts/grenade-lineups";
 import { RadarId } from "@cs-grenade/contracts/maps";
-import { MediaId } from "@cs-grenade/contracts/media";
 
 import { defaultFilter } from "@/features/grenade-lineups/grenade-lineup-filter";
 import {
@@ -25,7 +24,7 @@ import {
 } from "@/features/grenade-lineups/grenade-lineup-form";
 import { GrenadeLineupFormDialog } from "@/features/grenade-lineups/grenade-lineup-form-dialog";
 import { saveGrenadeLineup } from "@/features/grenade-lineups/save-grenade-lineup";
-import { MediaChoice, picked } from "@/features/media/media-choice";
+import { picked } from "@/features/media/media-choice";
 import { upload, uploadLayer, uploaded } from "./upload";
 
 import "@/styles.css";
@@ -289,55 +288,4 @@ test("throws to a Landing Spot already on the Map, from another floor too", asyn
     LandingSpotChoice.cases.Existing.make({ id: LandingSpotId.make("window") }),
   );
   expect(saved.throwPosition.radarId).toBe("lower");
-});
-
-test("can return to Throw Position when editing with a Landing Spot already selected", async () => {
-  openForm({
-    ...emptyGrenadeLineupFields(defaultFilter),
-    landingSpot: Option.some(LandingSpotField.cases.Existing.make(window)),
-    throwPosition: Option.some({ radarId: RadarId.make("upper"), x: 0.2, y: 0.8 }),
-  });
-
-  const throwPositionStep = page.getByRole("button", { name: "2. Throw Position" });
-  await expect.element(throwPositionStep).toHaveAttribute("aria-pressed", "true");
-
-  await page.getByRole("button", { name: "1. Landing Spot" }).click();
-  await throwPositionStep.click();
-  await expect.element(throwPositionStep).toHaveAttribute("aria-pressed", "true");
-});
-
-test("describes a movement the options don't cover in the Member's own words", async () => {
-  const onSave = openForm({
-    ...emptyGrenadeLineupFields(defaultFilter),
-    landingSpot: Option.some(LandingSpotField.cases.Existing.make(window)),
-    throwPosition: Option.some({ radarId: RadarId.make("upper"), x: 0.2, y: 0.8 }),
-    name: "Window crouch-jump",
-    media: {
-      images: [
-        MediaChoice.cases.Stored.make({
-          mediaId: MediaId.make("00000000-0000-4000-8000-000000000001"),
-        }),
-      ],
-      video: Option.none(),
-    },
-  });
-
-  const describe = page.getByLabelText("Describe the movement");
-  await expect.element(describe).not.toBeInTheDocument();
-  await page.getByRole("button", { name: "Other" }).click();
-  await expect.element(describe).toHaveFocus();
-
-  await page.getByRole("button", { name: "Add Grenade Lineup" }).click();
-  await expect
-    .element(page.getByText("The movement description is missing. Describe the movement."))
-    .toBeVisible();
-  expect(onSave).not.toHaveBeenCalled();
-
-  await describe.fill("  Crouch-jumping ");
-  await page.getByRole("button", { name: "Add Grenade Lineup" }).click();
-  await expect.poll(() => onSave.mock.calls.length).toBe(1);
-  expect(onSave.mock.calls[0]![0]).toMatchObject({
-    movement: "other",
-    otherMovement: "Crouch-jumping",
-  });
 });

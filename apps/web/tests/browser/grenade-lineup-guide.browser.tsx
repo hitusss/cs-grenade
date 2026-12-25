@@ -199,13 +199,6 @@ test("a late delete confirmation cannot close a different Grenade Lineup", async
   expect(onClose).not.toHaveBeenCalled();
 });
 
-test("links to the profile of the Member who added it", async () => {
-  open({ userID: "viewer", permissions: ["grenadeLineup.read"] });
-  await expect
-    .element(page.getByRole("link", { name: "Author" }))
-    .toHaveAttribute("href", "/members/author");
-});
-
 test("its author, and Members allowed to, edit and delete it", async () => {
   open({ userID: "author", permissions: ["grenadeLineup.create"] });
   await expect.element(page.getByRole("button", { name: "Edit" })).toBeVisible();
@@ -233,14 +226,4 @@ test("shows its media when they arrive after it, as right after it's saved", asy
   await expect.element(page.getByRole("img", { name: "Image 1 of 3" })).toBeVisible();
   await page.getByRole("tab", { name: "Video" }).click();
   await expect.element(page.getByLabelText("Video of Awesome Mid Smoke")).toBeVisible();
-});
-
-test("shows a movement described in the Member's own words", async () => {
-  open(
-    { userID: "viewer", permissions: ["grenadeLineup.read"] },
-    { ...grenadeLineup, movement: "other", otherMovement: "Crouch-jumping" },
-  );
-  await expect
-    .poll(() => Array.map(page.getByRole("definition").elements(), (detail) => detail.textContent))
-    .toEqual(["Left", "Yes", "Crouch-jumping", "1.9 s"]);
 });

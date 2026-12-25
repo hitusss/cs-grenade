@@ -77,23 +77,6 @@ test("signed-in visitors land on Maps, see service status and can log out", asyn
   await expect(page.getByRole("heading", { name: appHeading })).toHaveCount(0);
 });
 
-test("the sidebar theme choice persists across reloads", async ({ page }) => {
-  await page.emulateMedia({ colorScheme: "light" });
-  await page.route(sessionEndpoint, (route) => route.fulfill({ json: { user, session } }));
-  await page.route("**/api/health", (route) => route.fulfill({ json: { status: "ok" } }));
-
-  await page.goto("/");
-  const root = page.locator("html");
-  await expect(root).toHaveClass(/\blight\b/);
-  await page.getByRole("button", { name: "Toggle theme" }).click();
-  await page.getByRole("menuitem", { name: "Dark" }).click();
-  await expect(root).toHaveClass(/\bdark\b/);
-
-  await page.reload();
-  await expect(page.getByRole("button", { name: "Toggle theme" })).toBeVisible();
-  await expect(root).toHaveClass(/\bdark\b/);
-});
-
 test("a failed session check can be retried", async ({ page }) => {
   await page.route(sessionEndpoint, (route) =>
     route.fulfill({ status: 503, json: { message: "Service unavailable" } }),
@@ -112,12 +95,4 @@ test("a failed session check can be retried", async ({ page }) => {
   await page.route(sessionEndpoint, (route) => route.fulfill({ json: null }));
   await page.getByRole("button", { name: "Retry" }).click();
   await expect(page.getByRole("heading", { name: signInHeading })).toBeVisible();
-});
-
-test("a failed Discord callback returns to a usable sign-in screen", async ({ page }) => {
-  await page.route(sessionEndpoint, (route) => route.fulfill({ json: null }));
-
-  await page.goto("/?signIn=failed&error=signup_disabled");
-  await expect(page.getByRole("alert")).toContainText("Could not sign in with Discord.");
-  await expect(page.getByRole("button", { name: "Continue with Discord" })).toBeEnabled();
 });

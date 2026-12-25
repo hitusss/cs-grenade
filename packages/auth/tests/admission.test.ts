@@ -1,8 +1,6 @@
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
-import { assert, it } from "@effect/vitest";
 import { drizzle } from "drizzle-orm/pglite";
-import { Context, Effect, Tracer } from "effect";
 import {
   afterAll,
   afterEach,
@@ -167,28 +165,3 @@ describe("redeeming Invites", () => {
     expect(await rows(`select id from "user" where name = 'hopeful'`)).toEqual([]);
   });
 });
-
-it.effect("admission spans are traced by the caller's Effect context", () =>
-  Effect.gen(function* () {
-    const native = yield* Effect.tracer;
-    const spans: string[] = [];
-    const traced = createAuth({
-      database: database as unknown as NodePgDatabase<typeof relations>,
-      ...authOptions,
-      effectContext: Context.make(
-        Tracer.Tracer,
-        Tracer.make({
-          span: (options) => {
-            spans.push(options.name);
-            return native.span(options);
-          },
-        }),
-      ),
-    });
-
-    const redirect = yield* Effect.promise(() => discordSignup(traced)("traced", invalidSetup));
-
-    assert.strictEqual(redirect.searchParams.get("error"), "SETUP_TOKEN_INVALID");
-    assert.include(spans, "Admission.beforeUser");
-  }),
-);

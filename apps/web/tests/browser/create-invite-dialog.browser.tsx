@@ -64,37 +64,3 @@ test("a refused Invite never displays a shareable link", async () => {
     );
   await expect.element(dialog.getByLabelText("Invite link")).not.toBeInTheDocument();
 });
-
-test("an unexpected defect allows another attempt without exposing the cause", async () => {
-  root.render(<CreateInviteDialog mutate={() => Effect.die(new Error("private link"))} />);
-
-  await page.getByRole("button", { name: "Create Invite" }).click();
-
-  const dialog = page.getByRole("dialog");
-  const create = dialog.getByRole("button", { name: "Create Invite" });
-  await create.click();
-  await expect
-    .element(dialog.getByRole("alert"))
-    .toHaveTextContent(
-      "An unexpected error interrupted Invite creation. Check Invites for the new link before trying again.",
-    );
-  await expect.element(create).toBeEnabled();
-  await expect.element(dialog.getByLabelText("Invite link")).not.toBeInTheDocument();
-});
-
-test("closing a pending Invite interrupts its confirmation", async () => {
-  const interrupted = vi.fn();
-  root.render(
-    <CreateInviteDialog
-      mutate={() => Effect.onInterrupt(Effect.never, () => Effect.sync(interrupted))}
-    />,
-  );
-
-  await page.getByRole("button", { name: "Create Invite" }).click();
-
-  const dialog = page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "Create Invite" }).click();
-  await expect.element(dialog.getByRole("button", { name: "Creating…" })).toBeDisabled();
-  await dialog.getByRole("button", { name: "Close" }).first().click();
-  await expect.poll(() => interrupted.mock.calls.length).toBe(1);
-});

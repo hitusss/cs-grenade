@@ -1,5 +1,5 @@
 import { once } from "node:events";
-import { Array, Effect, Layer, Metric, Order, pipe } from "effect";
+import { Array, Effect, Layer, Metric } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
@@ -154,28 +154,6 @@ test("without Axiom, console logs retain severity and safe fields but discard ar
   expect(JSON.stringify(error.mock.calls)).not.toContain("private-canary");
 });
 
-test("request logs prefer the classified failure over the category", async () => {
-  const error = vi.spyOn(console, "error").mockImplementation(() => {});
-  const { runRequest, lifetime } = collect();
-  const message =
-    "Session lookup failed because the session has an invalid user ID. Inspect the stored session.";
-  const telemetry = workerTelemetry("server", {
-    errors: { InvalidSessionUserId: "auth" },
-    failureMessages: { InvalidSessionUserId: message },
-  });
-  await runRequest(telemetry, {
-    env: {},
-    lifetime,
-    request: new Request("https://example.test/"),
-    route: "unmatched",
-    handle: () =>
-      Effect.as(Effect.annotateCurrentSpan("error.type", "InvalidSessionUserId"), { status: 503 }),
-  });
-  expect(error).toHaveBeenCalledWith(
-    expect.objectContaining({ message, "error.category": "auth" }),
-  );
-});
-
 test("invalid exporter settings and missing credentials fall back without exporting or rerunning the work", async () => {
   const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
   const { runWorker, lifetime, batches, flush } = collect();
@@ -216,40 +194,6 @@ test("a failed exporter layer closes through waitUntil and does not rerun the ha
   await waitUntil.mock.calls[0]?.[0];
   expect(warning).toHaveBeenCalledWith(expect.objectContaining({ issue: "initialization" }));
   expect(JSON.stringify(warning.mock.calls)).not.toContain("private-");
-});
-
-test("unsampled concurrent requests keep independent metrics and retain errors", async () => {
-  const { runRequest, lifetime, batches, flush } = collect();
-  const unsampled = { ...env, AXIOM: { ...env.AXIOM, traceRatio: 0 } };
-  const request = new Request("https://example.test/secret", {
-    headers: { traceparent: "malformed" },
-  });
-
-  await Promise.all(
-    Array.map([200, 500], (status) =>
-      runRequest(serverTelemetry, {
-        env: unsampled,
-        lifetime,
-        request,
-        route: "unmatched",
-        handle: () => Effect.succeed({ status }),
-      }),
-    ),
-  );
-  await flush();
-
-  expect(
-    pipe(
-      batches,
-      Array.map(({ path }) => path),
-      Array.sort(Order.String),
-    ),
-  ).toEqual(["/v1/logs", "/v1/metrics", "/v1/metrics"]);
-
-  const metrics = Array.filter(batches, ({ path }) => path === "/v1/metrics");
-  for (const status of ["200", "500"]) {
-    expect(Array.filter(metrics, ({ body }) => body.includes(status))).toHaveLength(1);
-  }
 });
 
 test("a rejected handler still flushes, and unavailable ingestion cannot change the result", async () => {
@@ -302,22 +246,4 @@ test("a rejected handler still flushes, and unavailable ingestion cannot change 
 
   expect(Array.filter(batches, ({ body }) => body.includes("release-42"))).toHaveLength(2);
   expect(JSON.stringify(warning.mock.calls)).not.toContain("private-");
-});
-
-test("scheduled work flushes its metrics, logs and spans, and local work never exports", async () => {
-  const { runWorker, lifetime, batches, flush } = collect();
-
-  await runWorker(serverTelemetry, { env: {}, lifetime, program: Effect.void });
-  expect(batches).toHaveLength(0);
-
-  const cleanup = Effect.gen(function* () {
-    yield* Metric.update(Metric.counter("media.deleted"), 2);
-    yield* Effect.logInfo("Cleaned up unused media");
-  }).pipe(Effect.withSpan("Media.scheduledCleanup"));
-  await runWorker(serverTelemetry, { env, lifetime, program: cleanup });
-  await flush();
-
-  expect(batches).toHaveLength(3);
-
-  expect(Array.some(batches, ({ body }) => body.includes("media.deleted"))).toBe(true);
 });

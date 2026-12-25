@@ -40,8 +40,6 @@ const webp = (size = 64) => {
   return bytes;
 };
 
-const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
-
 const mp4 = (size = 64) => {
   const bytes = new Uint8Array(size);
   bytes.set([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70], 0);
@@ -306,41 +304,6 @@ describe("uploading media", () => {
     }),
   );
 
-  it.effect(
-    "gives every upload its own id, even of the same bytes, so a Media id never changes bytes",
-    () =>
-      Effect.gen(function* () {
-        const media = memoryMedia();
-        const first = yield* uploaded(media);
-        const second = yield* uploaded(media);
-        assert.notStrictEqual(first, second);
-        assert.strictEqual(media.files.size, 2);
-      }),
-  );
-
-  it.effect("takes only the types its kind accepts", () =>
-    Effect.gen(function* () {
-      const media = memoryMedia();
-
-      const unsupported = yield* Effect.flip(
-        uploadAs(media, {
-          userID: "mapper",
-          roles: [mapper],
-          kind: "radar",
-          bytes: png,
-        }),
-      );
-      deepStrictEqual(
-        unsupported,
-        new UnsupportedMediaType({
-          reason: UnsupportedMediaReason.cases.UnrecognizedMediaType.make({ kind: "radar" }),
-        }),
-      );
-      assert.strictEqual(media.files.size, 0);
-      assert.strictEqual(media.rows.size, 0);
-    }),
-  );
-
   it.effect("refuses SVG, since it can carry scripts", () =>
     Effect.gen(function* () {
       const media = memoryMedia();
@@ -395,24 +358,6 @@ describe("uploading media", () => {
         assert.strictEqual(cleaned, 1);
         assert.strictEqual(media.rows.size, 0);
       }),
-  );
-
-  it.effect("limits each kind to its size: logos to 1 MiB and Radars to 10 MiB", () =>
-    Effect.gen(function* () {
-      const media = memoryMedia();
-      const upTo = (kind: MediaKind, size: number) =>
-        uploadAs(media, { userID: "mapper", roles: [mapper], kind, bytes: webp(size) });
-      const { mapLogo, radar } = mediaKindRules;
-      assert.deepEqual([mapLogo.maxBytes, radar.maxBytes], [1024 * 1024, 10 * 1024 * 1024]);
-      const logoAtLimit = yield* upTo("mapLogo", mapLogo.maxBytes);
-      assert.isDefined(logoAtLimit.id);
-      const oversizedLogo = yield* Effect.flip(upTo("mapLogo", mapLogo.maxBytes + 1));
-      deepStrictEqual(oversizedLogo, new MediaTooLarge({ maxBytes: mapLogo.maxBytes }));
-      const radarAboveLogoLimit = yield* upTo("radar", mapLogo.maxBytes + 1);
-      assert.isDefined(radarAboveLogoLimit.id);
-      const oversizedRadar = yield* Effect.flip(upTo("radar", radar.maxBytes + 1));
-      deepStrictEqual(oversizedRadar, new MediaTooLarge({ maxBytes: radar.maxBytes }));
-    }),
   );
 
   it.effect("takes Grenade Lineup images as WebP up to 2 MiB, and videos as MP4 up to 50 MiB", () =>

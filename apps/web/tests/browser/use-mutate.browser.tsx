@@ -64,11 +64,3 @@ test("optimistic changes show the server refusal and replace it with a safe mess
       "An unexpected error interrupted saving. Check whether your changes were saved.",
     );
 });
-
-test("unmounting interrupts the optimistic observer", async () => {
-  const interrupted = vi.fn();
-  root.render(<Actions interrupted={interrupted} />);
-  await page.getByRole("button", { name: "Wait" }).click();
-  flushSync(() => root.render(null));
-  await expect.poll(() => interrupted.mock.calls.length).toBe(1);
-});

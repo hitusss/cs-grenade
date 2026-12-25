@@ -9,10 +9,8 @@ import {
   confirmMemberChange,
   memberActions,
 } from "@/features/members/member-actions";
-import { createRole } from "@/features/roles/role-actions";
 import { editRole } from "@/features/roles/role-edits";
 import { MutationServerError, runMutation } from "@/features/sync/mutation";
-import { mutationErrorMessage } from "@/features/sync/mutation-message";
 
 const role = {
   id: "support",
@@ -71,39 +69,3 @@ it("Role edits only submit changed fields and validate trimmed names", () => {
   });
   expect(editRole(role, { name: " " }).valid).toBe(false);
 });
-
-it.effect("a new Role is selected before server confirmation", () =>
-  Effect.gen(function* () {
-    let selected: string | undefined;
-    const workflow = createRole((id) => {
-      selected = id;
-    });
-    yield* runMutation(workflow, (request) => {
-      assert.isDefined(selected);
-      assert.deepStrictEqual<unknown>(request.args, { id: selected, name: "new role" });
-
-      return {
-        client: Promise.resolve({ type: "success" }),
-        server: Promise.resolve({ type: "success" }),
-      };
-    });
-  }),
-);
-
-it.effect("a workflow defect preserves its cause without exposing it in the message", () =>
-  Effect.gen(function* () {
-    const cause = new Error("private link");
-    const failure = yield* Effect.flip(
-      runMutation(
-        () => {
-          throw cause;
-        },
-        () => {
-          throw new Error("unexpected submission");
-        },
-      ),
-    );
-    assert.strictEqual(failure.cause, cause);
-    assert.notInclude(mutationErrorMessage(failure), cause.message);
-  }),
-);

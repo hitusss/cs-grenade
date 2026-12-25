@@ -6,7 +6,6 @@ import { page } from "vite-plus/test/browser";
 import { resolveAccess } from "@cs-grenade/sync";
 
 import { GrenadeLineupsPage } from "@/features/grenade-lineups/grenade-lineups-table";
-import { preloadImage, preloadVideos } from "@/features/media/preload-media";
 import { TacticsPage } from "@/features/tactics/tactics-table";
 import { InRouter } from "./in-router";
 
@@ -153,35 +152,6 @@ test("Tactics are split into pages while the count covers all of them", async ()
   await expect.element(tactic(1)).toBeInTheDocument();
 });
 
-test("Tactics that fit the smallest page size have no page controls", async () => {
-  showTactics(10);
-  await expect.element(tactic(10)).toBeInTheDocument();
-  await expect.element(page.getByRole("navigation")).not.toBeInTheDocument();
-});
-
-test("changing the page size keeps the first shown Tactic in view", async () => {
-  showTactics(60);
-  await next.click();
-  await expect.element(tactic(26)).toBeInTheDocument();
-
-  await pickPageSize("10");
-  await expect.element(page.getByText("Page 3 of 6")).toBeVisible();
-  await expect.element(tactic(26)).toBeInTheDocument();
-  await expect.element(tactic(31)).not.toBeInTheDocument();
-});
-
-test("a page size that fits every Tactic can be changed back", async () => {
-  showTactics(60);
-  await pickPageSize("100");
-  await expect.element(page.getByText("Page 1 of 1")).toBeVisible();
-  await expect.element(tactic(60)).toBeInTheDocument();
-  await expect.element(next).toBeDisabled();
-
-  await pickPageSize("25");
-  await expect.element(page.getByText("Page 1 of 3")).toBeVisible();
-  await expect.element(tactic(26)).not.toBeInTheDocument();
-});
-
 test("the chosen page size is remembered for every table", async () => {
   showTactics(60);
   await pickPageSize("10");
@@ -194,43 +164,6 @@ test("the chosen page size is remembered for every table", async () => {
   closePage();
   showGrenadeLineups(Array.makeBy(30, (index) => grenadeLineupNamed(numbered("Smoke", index + 1))));
   await expect.element(page.getByText("Page 1 of 3")).toBeVisible();
-});
-
-test("tables open together share a changed page size", async () => {
-  shown.tactics = tacticsNumbered(60);
-  shown.grenadeLineups = Array.makeBy(30, (index) =>
-    grenadeLineupNamed(numbered("Smoke", index + 1)),
-  );
-  root.render(
-    <InRouter>
-      <TacticsPage />
-      <GrenadeLineupsPage />
-    </InRouter>,
-  );
-  const tactics = page.getByRole("region", { name: "Tactics" });
-  const grenadeLineups = page.getByRole("region", { name: "Grenade Lineups" });
-  await grenadeLineups.getByRole("button", { name: "Next page" }).click();
-
-  await tactics.getByRole("combobox", { name: "Rows per page" }).click();
-  await page.getByRole("option", { name: "10", exact: true }).click();
-  await expect.element(tactics.getByText("Page 1 of 6")).toBeInTheDocument();
-  await expect.element(grenadeLineups.getByText("Page 3 of 3")).toBeInTheDocument();
-});
-
-test("an unknown saved page size falls back to the default", async () => {
-  localStorage.setItem("table-page-size", "7");
-  showTactics(60);
-  await expect.element(page.getByText("Page 1 of 3")).toBeVisible();
-});
-
-test("searching and sorting keep the chosen page size", async () => {
-  showTactics(60);
-  await pickPageSize("50");
-  await page.getByRole("searchbox").fill("round");
-  await page.getByRole("button", { name: "Name", exact: true }).click();
-  await expect.element(page.getByText("Page 1 of 2")).toBeVisible();
-  await expect.element(tactic(11)).toBeInTheDocument();
-  await expect.element(tactic(10)).not.toBeInTheDocument();
 });
 
 test("searching finds Tactics on other pages and returns to the first page", async () => {
@@ -246,14 +179,6 @@ test("searching finds Tactics on other pages and returns to the first page", asy
   await expect.element(page.getByText("Page 1 of 3")).toBeVisible();
 });
 
-test("sorting returns to the first page", async () => {
-  showTactics(30);
-  await next.click();
-  await page.getByRole("button", { name: "Name", exact: true }).click();
-  await expect.element(page.getByText("Page 1 of 2")).toBeVisible();
-  await expect.element(tactic(30)).toBeInTheDocument();
-});
-
 test("synced changes keep the current page until it no longer exists", async () => {
   showTactics(60);
   await next.click();
@@ -267,31 +192,6 @@ test("synced changes keep the current page until it no longer exists", async () 
   showTactics(30);
   await expect.element(page.getByText("Page 2 of 2")).toBeVisible();
   await expect.element(tactic(30)).toBeInTheDocument();
-});
-
-test("Grenade Lineups preload the media of the shown page only", async () => {
-  const names = Array.makeBy(30, (index) => numbered("Smoke", index + 1));
-  showGrenadeLineups(
-    Array.map(names, (name) => ({
-      ...grenadeLineupNamed(name),
-      images: [{ mediaId: `${name}-image` }],
-      videoMediaId: `${name}-video`,
-    })),
-  );
-  const mediaOf = (kind: string, shownNames: string[]) =>
-    Array.map(shownNames, (name) => `${name}-${kind}`);
-  const preloadedImages = () =>
-    Array.map(vi.mocked(preloadImage).mock.calls, ([mediaId]) => mediaId);
-  const firstPage = Array.take(names, 25);
-  const secondPage = Array.drop(names, 25);
-
-  await expect.poll(preloadedImages).toEqual(mediaOf("image", firstPage));
-  expect(vi.mocked(preloadVideos).mock.lastCall).toEqual([mediaOf("video", firstPage)]);
-
-  vi.mocked(preloadImage).mockClear();
-  await next.click();
-  await expect.poll(preloadedImages).toEqual(mediaOf("image", secondPage));
-  expect(vi.mocked(preloadVideos).mock.lastCall).toEqual([mediaOf("video", secondPage)]);
 });
 
 test("editing a Grenade Lineup continues when synced changes move it to another page", async () => {

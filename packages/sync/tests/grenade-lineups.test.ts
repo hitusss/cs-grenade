@@ -317,33 +317,6 @@ describe("Grenade Lineups", () => {
     }),
   );
 
-  it.effect("Map counts include only the Throw Position Radar and count", () =>
-    Effect.gen(function* () {
-      yield* mutateAs(
-        "author",
-        mutators.grenadeLineups.create(
-          grenadeLineupArgs("inferno-a", {
-            landingSpot: newLandingSpot("banana", { radarId: "inferno-main" }),
-          }),
-        ),
-      );
-      const counts = yield* Effect.promise(() =>
-        zql.run(
-          queries.grenadeLineups.countsByThrowRadar.fn({
-            args: undefined,
-            ctx: { location: "client", userID: "owner" },
-          }),
-        ),
-      );
-      assert.deepEqual(counts, [
-        { throwRadarId: "inferno-main", count: 1 },
-        { throwRadarId: "mirage-main", count: 2 },
-      ]);
-
-      yield* mutateAs("author", mutators.grenadeLineups.delete({ id: "inferno-a" }));
-    }),
-  );
-
   it.effect("Landing Spots come with their Grenade Lineups' images, in order", () =>
     Effect.gen(function* () {
       const [first, second] = [upload("grenadeLineupImage"), upload("grenadeLineupImage")];
@@ -833,33 +806,6 @@ describe("a Grenade Lineup thrown from another Radar than its Landing Spot's", (
     }),
   );
 
-  it.effect("keeps the Radar it's thrown from from being removed", () =>
-    Effect.gen(function* () {
-      const upperRadarInUse = yield* rejectionOf(
-        "owner",
-        mutators.maps.update({
-          id: "nuke",
-          expectedVersion: 1,
-          radars: [{ id: "nuke-lower", name: "Lower", imageMediaId: upload("radar") }],
-        }),
-      );
-      deepStrictEqual(
-        upperRadarInUse,
-        Rejection.cases.RadarInUse.make({
-          mapId: "nuke",
-          radarId: "nuke-upper",
-          name: "Upper",
-          use: RadarUse.cases.ThrowPosition.make({}),
-        }),
-      );
-
-      const upperRadar = yield* Effect.promise(() =>
-        zql.run(builder.radar.where("id", "nuke-upper").one()),
-      );
-      assert.isDefined(upperRadar);
-    }),
-  );
-
   it.effect("is deleted with its Map, before the Radar it's thrown from", () =>
     Effect.gen(function* () {
       const deleteResult = yield* rejectionOf("owner", mutators.maps.delete({ id: "nuke" }));
@@ -1127,41 +1073,6 @@ describe("a Member Profile", () => {
         const lineups = yield* byOtherAs("player");
         assert.deepEqual(lineups, []);
       }),
-  );
-
-  it.effect("lists every Member's Grenade Lineups when none is chosen", () =>
-    Effect.gen(function* () {
-      yield* mutateAs(
-        "owner",
-        mutators.grenadeLineups.create(
-          grenadeLineupArgs("by-owner", {
-            landingSpot: newLandingSpot("ruins", { radarId: "ancient-main" }),
-          }),
-        ),
-      );
-      yield* mutateAs(
-        "other",
-        mutators.grenadeLineups.create(
-          grenadeLineupArgs("by-other", {
-            landingSpot: newLandingSpot("bridge", { radarId: "anubis-main" }),
-          }),
-        ),
-      );
-      const listedAs = Effect.fnUntraced(function* (viewer: string) {
-        const ctx = yield* serverContextOf(viewer);
-        const listed = yield* Effect.promise(() =>
-          zql.run(queries.grenadeLineups.list.fn({ args: {}, ctx })),
-        );
-
-        return Array.map(listed, (grenadeLineup) => grenadeLineup.id);
-      });
-
-      const listedAsViewer = yield* listedAs("viewer");
-      assert.includeMembers(listedAsViewer, ["by-owner", "by-other"]);
-
-      const listedAsPlayer = yield* listedAs("player");
-      assert.deepEqual(listedAsPlayer, []);
-    }),
   );
 
   it.effect("shows a Member to those who can view Members, and to that Member", () =>

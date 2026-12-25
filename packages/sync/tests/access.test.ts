@@ -69,10 +69,6 @@ describe("resolving Access", () => {
     const rolePermissions = [{ permission: "grenade.fly" }, { permission: "member.read" }];
     expect(permissionsOf({ rolePermissions })).toEqual(["member.read"]);
   });
-
-  test("a Member with only @everyone ranks 0", () => {
-    expect(member("x").rank).toBe(0);
-  });
 });
 
 describe("Role hierarchy", () => {

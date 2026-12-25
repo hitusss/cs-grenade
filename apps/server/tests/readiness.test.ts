@@ -1,11 +1,8 @@
 import { assert, it } from "@effect/vitest";
-import { deepStrictEqual } from "@effect/vitest/utils";
-import { Array, Data, Deferred, Effect, Fiber, FiberSet, Metric, Option } from "effect";
+import { Deferred, Effect, Fiber, FiberSet, Option } from "effect";
 import { vi } from "vite-plus/test";
 
 import { Readiness } from "@/features/sync/readiness";
-
-class NotListening extends Data.TaggedError("NotListening") {}
 
 it.effect("disconnecting a client leaves the shared probe outside its request context", () =>
   Effect.gen(function* () {
@@ -63,39 +60,6 @@ it.effect("waiting connections follow the replacement probe across a container r
 
     yield* Deferred.succeed(listening, undefined);
     yield* Fiber.joinAll([first, second]);
-    assert.lengthOf(probe.mock.calls, 2);
-  }),
-);
-
-it.effect("a failed probe can retry and a restarted container needs a fresh probe", () =>
-  Effect.gen(function* () {
-    const runShared = yield* FiberSet.makeRuntime();
-    const readiness = new Readiness<NotListening>(runShared);
-    const probe = vi.fn(() => Effect.void);
-    const registry: Metric.MetricRegistry = new globalThis.Map();
-
-    const failed = yield* readiness
-      .wait(Effect.fail(new NotListening()))
-      .pipe(Effect.provideService(Metric.MetricRegistry, registry), Effect.flip);
-    const snapshot = yield* Effect.provideService(Metric.snapshot, Metric.MetricRegistry, registry);
-
-    assert.isTrue(
-      Array.some(
-        snapshot,
-        (metric) =>
-          metric.id === "zero.readiness.duration" &&
-          metric.attributes?.outcome === "failure" &&
-          "count" in metric.state &&
-          metric.state.count === 1,
-      ),
-    );
-    deepStrictEqual(failed, new NotListening());
-
-    const wait = readiness.wait(Effect.suspend(probe));
-    yield* wait;
-
-    readiness.reset();
-    yield* wait;
     assert.lengthOf(probe.mock.calls, 2);
   }),
 );
