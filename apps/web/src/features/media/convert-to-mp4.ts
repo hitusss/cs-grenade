@@ -54,7 +54,7 @@ export class VideoOutputMissing extends Schema.TaggedError<
 
 export const acceptedVideos = "video/mp4";
 
-export const maxVideoHeight = 1080;
+const maxVideoHeight = 1080;
 
 type Mediabunny = typeof import("mediabunny");
 
@@ -192,7 +192,7 @@ export const videoConversionMessage = (error: VideoConversionError) =>
     VideoTooLarge: ({ maxBytes }: VideoTooLarge) =>
       `This video is larger than ${formatBytes(maxBytes)} after conversion. Trim or shorten it.`,
     VideoEncodingUnavailable: () =>
-      "This browser can't convert the video to H.264. Try another browser, such as Chrome.",
+      "This browser can't convert this video. Try another browser, such as Chrome.",
     VideoConversionFailed: () =>
       "The MP4 converter could not finish encoding the video. Try another file.",
   });

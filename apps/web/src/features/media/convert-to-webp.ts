@@ -134,7 +134,7 @@ export const imageConversionMessage = (error: ImageConversionError) =>
   Match.valueTags(error, {
     UnsupportedImage: () => "This image format isn't supported. Choose a JPEG, PNG or WebP image.",
     ImageTooLarge: ({ maxBytes }: ImageTooLarge) =>
-      `This image is larger than ${formatBytes(maxBytes)} after conversion to WebP. Choose a smaller image.`,
+      `This image is larger than ${formatBytes(maxBytes)} after conversion. Choose a smaller image.`,
     CanvasUnavailable: () => "Image conversion requires a 2D canvas. Try another browser.",
     ImageReadFailed: () => "Could not read the image file. Select the file again.",
     ImageDecodeFailed: () => "The browser could not decode this image. Choose a different image.",

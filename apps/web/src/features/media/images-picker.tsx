@@ -10,9 +10,6 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { mediaKindRules } from "@cs-grenade/contracts/media";
-import { formatBytes } from "@cs-grenade/utils";
-
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
@@ -231,8 +228,7 @@ export function ImagesPicker({
         }}
       />
       <span className="text-[0.625rem] text-muted-foreground">
-        Up to {maxImages} JPEG, PNG or WebP images, each up to{" "}
-        {formatBytes(mediaKindRules[kind].maxBytes)} as WebP.
+        Up to {maxImages} images. JPEG, PNG or WebP.
       </span>
       <FieldError
         errors={Array.map(errors, (error) => ({ message: selectionErrorMessage(error) }))}

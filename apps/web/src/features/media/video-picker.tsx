@@ -2,7 +2,6 @@ import { Option } from "effect";
 import { FilmIcon, LoaderCircleIcon } from "lucide-react";
 import { useRef } from "react";
 
-import { mediaKindRules } from "@cs-grenade/contracts/media";
 import { formatBytes } from "@cs-grenade/utils";
 
 import { Button } from "@/components/ui/button";
@@ -11,7 +10,6 @@ import { cn } from "@/lib/utils";
 import {
   acceptedVideos,
   convertToMp4,
-  maxVideoHeight,
   videoConversionMessage,
   VideoConversionError,
 } from "./convert-to-mp4";
@@ -111,8 +109,8 @@ export function VideoPicker({
       </div>
       <span className="text-[0.625rem] text-muted-foreground">
         {Option.isSome(pickedVideo)
-          ? `MP4, ${formatBytes(pickedVideo.value.bytes.byteLength)}`
-          : `One MP4, up to ${formatBytes(mediaKindRules.grenadeLineupVideo.maxBytes)} once converted to H.264 and AAC, at most ${maxVideoHeight}p.`}
+          ? formatBytes(pickedVideo.value.bytes.byteLength)
+          : "MP4 video."}
       </span>
       {Option.isSome(failureMessage) && <FieldError>{failureMessage.value}</FieldError>}
     </div>

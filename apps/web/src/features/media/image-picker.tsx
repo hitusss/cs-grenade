@@ -4,7 +4,6 @@ import { Option } from "effect";
 import { ImageIcon, LoaderCircleIcon } from "lucide-react";
 import { useId, useRef } from "react";
 
-import { mediaKindRules } from "@cs-grenade/contracts/media";
 import { formatBytes } from "@cs-grenade/utils";
 
 import { Button } from "@/components/ui/button";
@@ -109,8 +108,8 @@ export function ImagePicker({
           </Button>
           <span className="text-[0.625rem] text-muted-foreground">
             {Option.isSome(pickedImage)
-              ? `WebP, ${formatBytes(pickedImage.value.bytes.byteLength)}`
-              : `JPEG, PNG or WebP. Up to ${formatBytes(mediaKindRules[kind].maxBytes)} as WebP.`}
+              ? formatBytes(pickedImage.value.bytes.byteLength)
+              : "JPEG, PNG or WebP."}
           </span>
         </div>
       </div>
