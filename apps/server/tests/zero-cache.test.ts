@@ -1,6 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
-import { Array, ConfigProvider, Effect, Fiber, FiberSet } from "effect";
+import { Array, ConfigProvider, Effect, Fiber, FiberSet, Record } from "effect";
 import { TestClock } from "effect/testing";
 import { afterEach, beforeEach, vi } from "vite-plus/test";
 
@@ -62,20 +62,33 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const config = ConfigProvider.fromUnknown({
+const settings = {
   ZERO_UPSTREAM_DB: "postgres://db.test/zero",
   ZERO_ADMIN_PASSWORD: "password",
   ZERO_API_KEY: "key",
   ZERO_QUERY_URL: "https://web.test/api/sync/query",
   ZERO_MUTATE_URL: "https://web.test/api/sync/mutate",
-});
+};
+
+const axiom = {
+  AXIOM: {
+    stage: "prod",
+    traceRatio: 0.1,
+    logs: { name: "app-logs", url: "https://axiom.test/v1/logs" },
+    traces: { name: "app-traces", url: "https://axiom.test/v1/traces" },
+    metrics: { name: "app-metrics", url: "https://axiom.test/v1/metrics" },
+  },
+  AXIOM_INGEST_TOKEN: "ingest-only",
+};
 
 const fixture = Effect.fnUntraced(function* ({
   failures,
   stopped = true,
+  telemetry = {},
 }: {
   readonly failures: number;
   readonly stopped?: boolean;
+  readonly telemetry?: object;
 }) {
   const fetch = vi.fn(async () => new Response(null, { status: 204 }));
   const images: globalThis.Record<string, string> = { ZeroImage: "registry.test/zero" };
@@ -104,6 +117,7 @@ const fixture = Effect.fnUntraced(function* ({
     getTcpPort: () => ({ fetch }),
   };
 
+  const config = ConfigProvider.fromUnknown({ ...settings, ...telemetry });
   const run = yield* FiberSet.makeRuntime();
   const cache = new ZeroCacheProxy((work) =>
     run(Effect.provideService(work, ConfigProvider.ConfigProvider, config)),
@@ -124,6 +138,52 @@ it.effect("allocation failures retry startup before forwarding the connection on
     assert.strictEqual(response.status, 204);
     assert.lengthOf(container.start.mock.calls, 3);
     assert.lengthOf(fetch.mock.calls, 2);
+  }),
+);
+
+const startedEnv = Effect.fnUntraced(function* (telemetry: object) {
+  const { connect, container } = yield* fixture({ failures: 0, telemetry });
+  yield* connect();
+
+  return container.start.mock.calls[0]?.[0]?.env ?? {};
+});
+
+const exporterSettings = (env: globalThis.Record<string, string>) =>
+  Record.filter(env, (_, key) => key.startsWith("OTEL_"));
+
+it.effect("zero-cache exports only its metrics to the stage's Axiom dataset", () =>
+  Effect.gen(function* () {
+    const env = yield* startedEnv(axiom);
+
+    deepStrictEqual(exporterSettings(env), {
+      OTEL_SERVICE_NAME: "zero-cache-container",
+      OTEL_RESOURCE_ATTRIBUTES: "deployment.environment.name=prod,cloud.provider=cloudflare",
+      OTEL_NODE_RESOURCE_DETECTORS: "env",
+      OTEL_LOGS_EXPORTER: "none",
+      OTEL_TRACES_EXPORTER: "none",
+      OTEL_METRICS_EXPORTER: "otlp",
+      OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: "https://axiom.test/v1/metrics",
+      OTEL_EXPORTER_OTLP_METRICS_PROTOCOL: "http/protobuf",
+      OTEL_EXPORTER_OTLP_METRICS_HEADERS:
+        "authorization=Bearer%20ingest-only,x-axiom-metrics-dataset=app-metrics",
+      OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE: "delta",
+      OTEL_METRIC_EXPORT_INTERVAL: "60000",
+    });
+  }),
+);
+
+it.effect("zero-cache starts without exporting when Axiom settings are missing or invalid", () =>
+  Effect.gen(function* () {
+    for (const telemetry of [
+      {},
+      { AXIOM: axiom.AXIOM },
+      { ...axiom, AXIOM_INGEST_TOKEN: "" },
+      { ...axiom, AXIOM: { ...axiom.AXIOM, traceRatio: 2 } },
+    ]) {
+      const env = yield* startedEnv(telemetry);
+      assert.strictEqual(env["ZERO_APP_ID"], "zero");
+      assert.isEmpty(exporterSettings(env));
+    }
   }),
 );
 

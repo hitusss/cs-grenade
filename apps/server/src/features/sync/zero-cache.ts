@@ -21,6 +21,7 @@ import {
   requestFields,
   runRequest,
   runWorker,
+  telemetryKeys,
   workerTelemetry,
   type TelemetryBindings,
 } from "@cs-grenade/observability";
@@ -29,6 +30,7 @@ import { zeroPublication } from "@cs-grenade/sync/publication";
 import { Readiness, type RunShared } from "./readiness.ts";
 import { relaySocket } from "./socket-relay.ts";
 import { zeroCache } from "./telemetry-names.ts";
+import { zeroTelemetryEnv } from "./zero-telemetry.ts";
 
 const zeroPort = 4848;
 const idleTimeoutMs = 15 * 60_000;
@@ -110,7 +112,9 @@ const telemetry = workerTelemetry("zero-cache", {
 
 export class ZeroCache extends DurableObject<ZeroCacheBindings> {
   private readonly connections = new ZeroCacheProxy((work) => {
-    const provider = ConfigProvider.fromUnknown(Struct.pick(this.env, containerKeys));
+    const provider = ConfigProvider.fromUnknown(
+      Struct.pick(this.env, [...containerKeys, ...telemetryKeys]),
+    );
     this.ctx.waitUntil(
       runWorker(telemetry, {
         env: this.env,
@@ -399,6 +403,7 @@ export class ZeroCacheProxy {
       }
 
       const config = yield* containerConfig;
+      const telemetryEnv = yield* zeroTelemetryEnv;
       const image = yield* getImage(container);
       yield* Effect.logInfo(messages.starting);
       yield* Effect.try({
@@ -408,6 +413,7 @@ export class ZeroCacheProxy {
             instance: "standard-2",
             enableInternet: true,
             env: {
+              ...telemetryEnv,
               ZERO_UPSTREAM_DB: Redacted.value(config.ZERO_UPSTREAM_DB),
               ZERO_ADMIN_PASSWORD: Redacted.value(config.ZERO_ADMIN_PASSWORD),
               ZERO_QUERY_URL: config.ZERO_QUERY_URL.href,
@@ -428,6 +434,8 @@ export class ZeroCacheProxy {
               // Zero waits 20 seconds by default for the previous container to reclaim its slot.
               ZERO_UPSTREAM_PG_RESUME_ORPHANED_SLOT_GRACE_PERIOD_MS: "0",
               ZERO_NUM_SYNC_WORKERS: "1",
+              // This is Zero's usage reporting to Rocicorp, not our Axiom export.
+              ZERO_ENABLE_TELEMETRY: "false",
             },
           }),
         catch: (cause) =>

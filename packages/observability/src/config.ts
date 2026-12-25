@@ -19,8 +19,9 @@ const Settings = Schema.Struct({
 
 export interface TelemetryBindings extends Schema.Codec.Encoded<typeof Settings> {}
 
-const settings = Config.schema(Settings);
-const keys = Struct.keys(Settings.fields);
+export const telemetrySettings = Config.schema(Settings);
+
+export const telemetryKeys = Struct.keys(Settings.fields);
 
 export const telemetryConfig = (bindings: TelemetryBindings) =>
-  settings.parse(ConfigProvider.fromUnknown(Struct.pick(bindings, keys)));
+  telemetrySettings.parse(ConfigProvider.fromUnknown(Struct.pick(bindings, telemetryKeys)));
