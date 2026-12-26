@@ -1,12 +1,13 @@
 import { Array, Schema } from "effect";
 
+import { ClientChosenId } from "./client-chosen-id.ts";
 import { MediaId } from "./media.ts";
 
 export const maxMapNameLength = 50;
 export const maxRadarNameLength = 50;
 export const maxRadarsPerMap = 4;
 
-export const MapId = Schema.NonEmptyString.pipe(Schema.brand("MapId"));
+export const MapId = ClientChosenId.pipe(Schema.brand("MapId"));
 export type MapId = typeof MapId.Type;
 
 export const MapName = Schema.String.check(
@@ -24,10 +25,7 @@ export const RadarFraction = Schema.Finite.check(Schema.isBetween({ minimum: 0, 
 export const RadarPoint = Schema.Struct({ x: RadarFraction, y: RadarFraction });
 export type RadarPoint = typeof RadarPoint.Type;
 
-export const RadarId = Schema.String.pipe(
-  Schema.check(Schema.isNonEmpty()),
-  Schema.brand("RadarId"),
-);
+export const RadarId = ClientChosenId.pipe(Schema.brand("RadarId"));
 export type RadarId = typeof RadarId.Type;
 
 export const RadarDraft = Schema.Struct({

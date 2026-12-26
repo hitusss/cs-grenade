@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 
+import { ClientChosenId } from "./client-chosen-id.ts";
 import { Drawings } from "./drawing.ts";
 import { GrenadeLineupId } from "./grenade-lineups.ts";
 import { MapId } from "./maps.ts";
@@ -9,7 +10,7 @@ export const maxTacticNameLength = 100;
 export const maxTacticDescriptionLength = 20_000;
 export const maxTacticGrenadeLineups = 256;
 
-export const TacticId = Schema.NonEmptyString.pipe(Schema.brand("TacticId"));
+export const TacticId = ClientChosenId.pipe(Schema.brand("TacticId"));
 
 export const TacticName = Schema.NonEmptyString.check(
   Schema.isTrimmed(),

@@ -1,5 +1,6 @@
 import { assert, it, afterAll, beforeAll, describe } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
+import { InputValidationError } from "@rocicorp/zero";
 import { Array, Effect, Schema } from "effect";
 import { TestClock } from "effect/testing";
 
@@ -219,6 +220,16 @@ describe("server mutations", () => {
         const reorderDenied = yield* rejectionOf("mod", mutators.roles.reorder({ order: [id] }));
         deepStrictEqual(reorderDenied, Rejection.cases.CannotReorderRoles.make({}));
       }
+    }),
+  );
+
+  it.effect("the server refuses a new Role with an overlong ID", () =>
+    Effect.gen(function* () {
+      const id = "a".repeat(2_680);
+      const error = yield* Effect.flip(
+        mutateAs("owner", mutators.roles.create({ id, name: "Overlong" })),
+      );
+      assert.instanceOf(error, InputValidationError);
     }),
   );
 

@@ -1,5 +1,6 @@
 import { Array, Schema } from "effect";
 
+import { ClientChosenId } from "./client-chosen-id.ts";
 import { Grenade } from "./grenades.ts";
 import { RadarId, RadarPoint } from "./maps.ts";
 import { MediaId } from "./media.ts";
@@ -53,13 +54,10 @@ export const AirTime = Schema.Finite.check(
   Schema.isLessThanOrEqualTo(maxAirTime),
 );
 
-export const GrenadeLineupId = Schema.NonEmptyString.pipe(Schema.brand("GrenadeLineupId"));
+export const GrenadeLineupId = ClientChosenId.pipe(Schema.brand("GrenadeLineupId"));
 export type GrenadeLineupId = typeof GrenadeLineupId.Type;
 
-export const LandingSpotId = Schema.String.pipe(
-  Schema.check(Schema.isNonEmpty()),
-  Schema.brand("LandingSpotId"),
-);
+export const LandingSpotId = ClientChosenId.pipe(Schema.brand("LandingSpotId"));
 export type LandingSpotId = typeof LandingSpotId.Type;
 
 export const ThrowPosition = Schema.Struct({ radarId: RadarId, ...RadarPoint.fields });

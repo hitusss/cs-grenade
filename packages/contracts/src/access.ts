@@ -1,5 +1,7 @@
 import { Array, Schema } from "effect";
 
+import { ClientChosenId } from "./client-chosen-id.ts";
+
 const memberPermissions = ["member.read", "member.update", "member.delete"] as const;
 
 const rolePermissions = ["role.read", "role.create", "role.update", "role.delete"] as const;
@@ -35,7 +37,7 @@ export const permissions = [
 export const Permission = Schema.Literals(permissions);
 export type Permission = typeof Permission.Type;
 
-export const RoleId = Schema.String.pipe(Schema.check(Schema.isNonEmpty()), Schema.brand("RoleId"));
+export const RoleId = ClientChosenId.pipe(Schema.brand("RoleId"));
 export type RoleId = typeof RoleId.Type;
 
 export const RoleName = Schema.String.check(Schema.isTrimmed(), Schema.isBetweenLength(1, 100));
