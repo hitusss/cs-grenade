@@ -5,58 +5,11 @@ import { TestClock } from "effect/testing";
 import { afterEach, beforeEach, vi } from "vite-plus/test";
 
 import { ZeroCacheProxy } from "@/features/sync/zero-cache";
+import { FakeSocket, socketPairs, stubWebSockets, UpgradeResponse } from "./fake-web-sockets.ts";
 
 vi.mock("cloudflare:workers", () => ({ DurableObject: class {} }));
 
-class FakeSocket extends EventTarget {
-  binaryType = "blob";
-  readyState: number = WebSocket.OPEN;
-  readonly accept = vi.fn();
-  readonly send = vi.fn();
-  readonly close = vi.fn();
-
-  receive(data: unknown) {
-    this.dispatchEvent(new MessageEvent("message", { data }));
-  }
-
-  end({ code, reason }: { readonly code: number; readonly reason: string }) {
-    this.readyState = WebSocket.CLOSED;
-    this.dispatchEvent(Object.assign(new Event("close"), { code, reason }));
-  }
-}
-
-const pairs: Array<{ readonly client: FakeSocket; readonly downstream: FakeSocket }> = [];
-
-// Node's Response accepts neither status 101 nor a WebSocket.
-class UpgradeResponse extends Response {
-  constructor(
-    body: null,
-    {
-      status = 200,
-      webSocket = null,
-      headers = {},
-    }: Pick<ResponseInit, "status" | "headers"> & { readonly webSocket?: FakeSocket | null },
-  ) {
-    super(body, { headers });
-    Object.defineProperties(this, { status: { value: status }, webSocket: { value: webSocket } });
-  }
-}
-
-beforeEach(() => {
-  pairs.length = 0;
-  vi.stubGlobal("Response", UpgradeResponse);
-  vi.stubGlobal(
-    "WebSocketPair",
-    class {
-      readonly 0 = new FakeSocket();
-      readonly 1 = new FakeSocket();
-
-      constructor() {
-        pairs.push({ client: this[0], downstream: this[1] });
-      }
-    },
-  );
-});
+beforeEach(stubWebSockets);
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -275,7 +228,7 @@ const openSocket = Effect.fnUntraced(function* ({
   fetch.mockResolvedValueOnce(upgrade);
 
   const response = yield* connect();
-  const { client, downstream } = yield* Effect.fromOption(Array.last(pairs));
+  const { client, downstream } = yield* Effect.fromOption(Array.last(socketPairs));
 
   return { response, upstream, client, downstream };
 });

@@ -23,7 +23,8 @@
                 "effect/crypto",
                 "effect/FileSystem",
                 "effect/Path",
-                "@effect/vitest"
+                "@effect/vitest",
+                "@effect/sql-pg"
               ]
             }
           }

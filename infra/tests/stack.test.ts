@@ -12,6 +12,7 @@ import { vi, afterAll as onFinish } from "vite-plus/test";
 
 import Stack from "../alchemy.run.ts";
 import { localAxiom } from "./axiom.ts";
+import { signInToStack } from "./sign-in-to-stack.ts";
 
 vi.mock(import("../src/observability.ts"), async (load) => {
   const actual = await load();
@@ -114,14 +115,27 @@ const setupStatus = Schema.decodeUnknownEffect(
 
 afterAll(Effect.provide(destroy(Stack), stackServices));
 
-const openWebSocket = (url: string) =>
+const openWebSocket = (url: string, { cookie }: { readonly cookie: string }) =>
   Effect.callback<void, WebSocketConnectionFailed>((resume) => {
-    const socket = new WebSocket(url, { headers: { Origin: appUrl } });
+    const socket = new WebSocket(url, { headers: { Origin: appUrl, Cookie: cookie } });
     socket.addEventListener("open", () => {
       socket.close();
       resume(Effect.void);
     });
     socket.addEventListener("error", () =>
+      resume(Effect.fail(new WebSocketConnectionFailed({ path: new URL(url).pathname }))),
+    );
+
+    return Effect.sync(() => socket.close());
+  });
+
+const readSignedOutRefusal = (url: string) =>
+  Effect.callback<string, WebSocketConnectionFailed>((resume) => {
+    const socket = new WebSocket(url, { headers: { Origin: appUrl } });
+    socket.addEventListener("message", ({ data }) =>
+      resume(Effect.succeed(globalThis.String(data))),
+    );
+    socket.addEventListener("close", () =>
       resume(Effect.fail(new WebSocketConnectionFailed({ path: new URL(url).pathname }))),
     );
 
@@ -281,7 +295,7 @@ test(
 );
 
 test(
-  "the Server lets only the Zero handshake through to zero-cache",
+  "the Server lets only a signed-in Zero handshake through to zero-cache",
   Effect.gen(function* () {
     const { url } = yield* stack;
     const plain = yield* request(`${url}/api/sync/v57/connect`);
@@ -299,7 +313,11 @@ test(
     assert.strictEqual(stats.status, 404);
 
     const socketUrl = `${url.replace(/^http/, "ws")}/api/sync/v57/connect`;
-    yield* Effect.timeout(openWebSocket(socketUrl), "150 seconds");
+    const refusal = yield* Effect.timeout(readSignedOutRefusal(socketUrl), "10 seconds");
+    assert.include(refusal, '"Unauthorized"');
+
+    const cookie = yield* signInToStack(stage);
+    yield* Effect.timeout(openWebSocket(socketUrl, { cookie }), "150 seconds");
 
     const startup = () =>
       Array.findFirst(

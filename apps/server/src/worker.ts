@@ -1,10 +1,12 @@
 import type { ZeroCache, ZeroCacheBindings } from "@/features/sync/zero-cache";
 
-import { ConfigProvider, Context, Effect, Option } from "effect";
+import { ConfigProvider, Context, Effect, Layer, Option } from "effect";
 import { HttpMiddleware, HttpRouter, HttpServerResponse } from "effect/http";
 
+import { Database } from "@cs-grenade/db";
 import { requestFields, runRequest, runWorker, traceparent } from "@cs-grenade/observability";
 
+import { Auth } from "@/features/auth/auth";
 import { scheduledCleanup } from "@/features/media/clean-up";
 import { MediaStore, mediaStoreFromBucket } from "@/features/media/media-store";
 import { routeToZeroCache } from "@/features/sync/zero-route";
@@ -23,6 +25,8 @@ interface ServerBindings extends ZeroCacheBindings, ConfigBindings {
 }
 
 const app = HttpRouter.toWebHandler(ServerRoutes, { disableLogger: true });
+
+const ConnectionServices = Layer.merge(AppOrigin.layer, Layer.provide(Auth.layer, Database.layer));
 
 const configOf = (env: ServerBindings) => requestConfig(env, env.HYPERDRIVE.connectionString);
 
@@ -50,10 +54,11 @@ export default {
           if (Option.isSome(zeroRoute)) {
             yield* Effect.annotateCurrentSpan(requestFields.route, "/api/sync/:version/connect");
             return yield* zeroRoute.value.pipe(
-              Effect.provide(AppOrigin.layer),
+              Effect.provide(ConnectionServices),
               Effect.provideService(ConfigProvider.ConfigProvider, configOf(env)),
-              Effect.catchTag(["ConfigError", "SyncForwardFailed"], (failure) =>
-                Effect.map(unavailableResponse(failure), HttpServerResponse.toWeb),
+              Effect.catchTag(
+                ["ConfigError", "AuthError", "InvalidSessionUserId", "SyncForwardFailed"],
+                (failure) => Effect.map(unavailableResponse(failure), HttpServerResponse.toWeb),
               ),
             );
           } else {

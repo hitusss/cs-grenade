@@ -2,6 +2,7 @@ import { describe, assert, it } from "@effect/vitest";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Array, Effect, Layer, Option, Redacted } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
+import { afterEach, beforeEach, vi } from "vite-plus/test";
 
 import { UserId } from "@cs-grenade/contracts/auth";
 import { Database } from "@cs-grenade/db";
@@ -13,6 +14,8 @@ import { MemberAccess } from "@/features/access/member-access";
 import { Auth } from "@/features/auth/auth";
 import { syncMutate, syncQuery } from "@/features/sync/handlers";
 import { routeToZeroCache } from "@/features/sync/zero-route";
+import { errorMessageSchema } from "../node_modules/@rocicorp/zero/out/zero-protocol/src/error.js";
+import { socketPairs, stubWebSockets } from "./fake-web-sockets.ts";
 
 const zeroApiKey = "test-zero-api-key";
 
@@ -137,26 +140,56 @@ describe("Zero mutate endpoint", () => {
 });
 
 describe("Zero connections", () => {
-  const connect = (origin: string) =>
-    new globalThis.Request("http://server.test/api/sync/v57/connect", {
-      headers: { upgrade: "websocket", origin },
-    });
-  const zeroCache = {
-    getByName: () => ({ fetch: () => Promise.resolve(new Response("connected")) }),
-  };
-  const forward = Effect.fnUntraced(function* (origin: string, cache = zeroCache) {
-    const zeroRoute = routeToZeroCache(connect(origin), { zeroCache: cache });
-    const route = yield* Effect.fromOption(zeroRoute);
+  beforeEach(stubWebSockets);
 
-    return yield* Effect.provideService(route, AppOrigin, new URL("http://server.test"));
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const connect = Effect.fnUntraced(function* ({
+    origin = "http://server.test",
+    userID = Option.some("user-1"),
+  }: {
+    readonly origin?: string;
+    readonly userID?: Option.Option<string>;
+  } = {}) {
+    const getByName = vi.fn(() => ({ fetch: () => Promise.resolve(new Response("connected")) }));
+    const request = new globalThis.Request("http://server.test/api/sync/v57/connect", {
+      headers: { upgrade: "websocket", origin, "sec-websocket-protocol": "zero-client" },
+    });
+    const route = yield* Effect.fromOption(routeToZeroCache(request, { zeroCache: { getByName } }));
+    const response = yield* route.pipe(
+      Effect.provideService(AppOrigin, new URL("http://server.test")),
+      Effect.provide(signedInAs(userID)),
+    );
+
+    return { response, getByName };
   });
 
   it.effect("come only from the app's own origin", () =>
     Effect.gen(function* () {
-      const sibling = yield* forward("http://evil.server.test");
-      assert.strictEqual(sibling.status, 403);
-      const app = yield* forward("http://server.test");
-      assert.strictEqual(app.status, 200);
+      const sibling = yield* connect({ origin: "http://evil.server.test" });
+      assert.strictEqual(sibling.response.status, 403);
+      const app = yield* connect();
+      assert.strictEqual(app.response.status, 200);
+    }),
+  );
+
+  it.effect("tell a signed-out client to sign in again without reaching zero-cache", () =>
+    Effect.gen(function* () {
+      const { response, getByName } = yield* connect({ userID: Option.none() });
+      assert.isEmpty(getByName.mock.calls);
+      assert.strictEqual(response.status, 101);
+      assert.strictEqual(response.headers.get("sec-websocket-protocol"), "zero-client");
+
+      const { downstream } = yield* Effect.fromOption(Array.last(socketPairs));
+      const sent = Array.map(downstream.send.mock.calls, ([message]) =>
+        errorMessageSchema.parse(JSON.parse(message)),
+      );
+      assert.lengthOf(sent, 1);
+      assert.strictEqual(sent[0]?.[1].kind, "Unauthorized");
+      assert.strictEqual(sent[0]?.[1].origin, "server");
+      assert.strictEqual(downstream.close.mock.calls[0]?.[0], 3000);
     }),
   );
 });
