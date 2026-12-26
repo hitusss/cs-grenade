@@ -1,29 +1,21 @@
 import type { AnyRelations } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { AuthTransaction } from "./auth-transaction.ts";
-import type { AuthOperation } from "./telemetry-names.ts";
 
-import { zeroDrizzle } from "@rocicorp/zero/server/adapters/drizzle";
 import { eq } from "drizzle-orm";
 import { Array, Effect, Layer } from "effect";
 
 import { everyoneRoleId, everyoneRoleName, everyoneRoleRank } from "@cs-grenade/contracts/access";
 import { instance, invite, memberRole, role } from "@cs-grenade/db/schema";
-import { database, observeDependency } from "@cs-grenade/observability/dependency";
-import { findUsableInvite, schema } from "@cs-grenade/sync";
 
+import { admissionQuery } from "./admission-query.ts";
 import {
   AdmissionPersistenceError,
   AdmissionReader,
   AdmissionWriter,
 } from "./admission-repository.ts";
+import { findInviteBySecret } from "./find-invite-by-secret.ts";
 import { authOperation } from "./telemetry-names.ts";
-
-const query = <A>(operation: AuthOperation, run: () => Promise<A>) =>
-  Effect.tryPromise({
-    try: run,
-    catch: (cause) => new AdmissionPersistenceError({ operation, cause }),
-  }).pipe(observeDependency(database, { operation }), Effect.withSpan(operation));
 
 export const layerAdmissionReader = <Relations extends AnyRelations>(
   db: NodePgDatabase<Relations> | AuthTransaction<Relations>,
@@ -32,15 +24,15 @@ export const layerAdmissionReader = <Relations extends AnyRelations>(
     AdmissionReader,
     AdmissionReader.of({
       hasOwner: Effect.gen(function* () {
-        const rows = yield* query("AdmissionReader.lookupOwner", () =>
+        const rows = yield* admissionQuery("AdmissionReader.lookupOwner", () =>
           db.select({ id: instance.id }).from(instance).limit(1),
         );
 
         return Array.isArrayNonEmpty(rows);
       }).pipe(Effect.withSpan(authOperation("AdmissionReader.hasOwner"))),
-      findInvite: Effect.fn(authOperation("AdmissionReader.findInvite"))(function* (id, now) {
+      findInvite: Effect.fn(authOperation("AdmissionReader.findInvite"))(function* (secret, now) {
         return yield* Effect.mapError(
-          findUsableInvite(zeroDrizzle(schema, db), { inviteId: id, now }),
+          findInviteBySecret(db, { secret, now }),
           (cause) =>
             new AdmissionPersistenceError({ operation: "AdmissionReader.findInvite", cause }),
         );
@@ -56,7 +48,7 @@ export const layerAdmissionWriter = <Relations extends AnyRelations>(
     AdmissionWriter.of({
       claimOwnership: Effect.fn(authOperation("AdmissionWriter.claimOwnership"))(
         function* (userId) {
-          const claimed = yield* query("AdmissionWriter.insertOwner", () =>
+          const claimed = yield* admissionQuery("AdmissionWriter.insertOwner", () =>
             tx
               .insert(instance)
               .values({ id: "instance", ownerId: userId })
@@ -67,7 +59,7 @@ export const layerAdmissionWriter = <Relations extends AnyRelations>(
             return false;
           }
 
-          yield* query("AdmissionWriter.createEveryone", () =>
+          yield* admissionQuery("AdmissionWriter.createEveryone", () =>
             tx
               .insert(role)
               .values({ id: everyoneRoleId, name: everyoneRoleName, rank: everyoneRoleRank })
@@ -79,7 +71,7 @@ export const layerAdmissionWriter = <Relations extends AnyRelations>(
       ),
       consumeInvite: Effect.fn(authOperation("AdmissionWriter.consumeInvite"))(
         function* (userId, usable) {
-          const deleted = yield* query("AdmissionWriter.deleteInvite", () =>
+          const deleted = yield* admissionQuery("AdmissionWriter.deleteInvite", () =>
             tx.delete(invite).where(eq(invite.id, usable.id)).returning({ id: invite.id }),
           );
           if (Array.isArrayEmpty(deleted)) {
@@ -87,7 +79,7 @@ export const layerAdmissionWriter = <Relations extends AnyRelations>(
           }
 
           if (Array.isReadonlyArrayNonEmpty(usable.roleIds)) {
-            yield* query("AdmissionWriter.grantRoles", () =>
+            yield* admissionQuery("AdmissionWriter.grantRoles", () =>
               tx
                 .insert(memberRole)
                 .values(Array.map(usable.roleIds, (roleId) => ({ userId, roleId }))),

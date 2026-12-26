@@ -1,14 +1,25 @@
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiError, HttpApiGroup } from "effect/http-api";
 
-export const inviteIdBytes = 16;
-const inviteIdMinLength = Math.ceil((inviteIdBytes * 8) / 6);
+import { ClientChosenId } from "./client-chosen-id.ts";
 
-export const InviteId = Schema.String.pipe(
-  Schema.check(Schema.isPattern(new RegExp(`^[A-Za-z0-9_-]{${inviteIdMinLength},64}$`))),
-  Schema.brand("InviteId"),
-);
+export const InviteId = ClientChosenId.pipe(Schema.brand("InviteId"));
 export type InviteId = typeof InviteId.Type;
+
+export const inviteSecretBytes = 16;
+const inviteSecretMinLength = Math.ceil((inviteSecretBytes * 8) / 6);
+
+export const InviteSecret = Schema.String.pipe(
+  Schema.check(Schema.isPattern(new RegExp(`^[A-Za-z0-9_-]{${inviteSecretMinLength},64}$`))),
+  Schema.brand("InviteSecret"),
+);
+export type InviteSecret = typeof InviteSecret.Type;
+
+export const InviteSecretHash = Schema.String.pipe(
+  Schema.check(Schema.isPattern(/^[0-9a-f]{64}$/)),
+  Schema.brand("InviteSecretHash"),
+);
+export type InviteSecretHash = typeof InviteSecretHash.Type;
 
 export const inviteLifetimes = ["30m", "1h", "6h", "12h", "1d", "7d", "never"] as const;
 export const InviteLifetime = Schema.Literals(inviteLifetimes);
@@ -41,8 +52,8 @@ export class InviteNotFound extends Schema.TaggedError<
 >()("InviteNotFound", {}, { httpApiStatus: 404 }) {}
 
 export const Invites = HttpApiGroup.make("invites").add(
-  HttpApiEndpoint.get("preview", "/invites/:inviteId", {
-    params: { inviteId: Schema.String },
+  HttpApiEndpoint.get("preview", "/invites/:secret", {
+    params: { secret: Schema.String },
     success: InvitePreview,
     error: [InviteNotFound, HttpApiError.ServiceUnavailableNoContent],
   }),

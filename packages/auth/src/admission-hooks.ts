@@ -37,7 +37,7 @@ const forbidden = (error: AdmissionError) =>
 const admissionFailures = {
   InviteRequired: () => forbidden(AdmissionError.cases.INVITE_REQUIRED.make({})),
   MalformedAdmission: () => forbidden(AdmissionError.cases.ADMISSION_INVALID.make({})),
-  InvalidInviteId: () => forbidden(AdmissionError.cases.INVITE_INVALID.make({})),
+  InvalidInviteSecret: () => forbidden(AdmissionError.cases.INVITE_INVALID.make({})),
   InviteUnavailable: () => forbidden(AdmissionError.cases.INVITE_INVALID.make({})),
   InvalidSetupToken: () => forbidden(AdmissionError.cases.SETUP_TOKEN_INVALID.make({})),
 };

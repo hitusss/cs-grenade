@@ -7,7 +7,7 @@ export const UserId = Schema.NonEmptyString.pipe(
 export type UserId = typeof UserId.Type;
 
 export const Admission = Schema.Union([
-  Schema.Struct({ kind: Schema.tag("invite"), inviteId: Schema.String }),
+  Schema.Struct({ kind: Schema.tag("invite"), secret: Schema.String }),
   Schema.Struct({ kind: Schema.tag("setup"), token: Schema.String }),
 ]).pipe(Schema.toTaggedUnion("kind"));
 export type Admission = typeof Admission.Type;

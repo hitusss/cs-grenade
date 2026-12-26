@@ -5,8 +5,8 @@ import { Effect } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { Base64Url } from "effect/encoding";
 
-import { InviteId, inviteIdBytes } from "@cs-grenade/contracts/invites";
-import { mutators } from "@cs-grenade/sync";
+import { InviteId, InviteSecret, inviteSecretBytes } from "@cs-grenade/contracts/invites";
+import { hashInviteSecret, mutators } from "@cs-grenade/sync";
 
 export const createInvite = Effect.fn("Invites.create")(function* (
   submit: SubmitMutation,
@@ -16,12 +16,15 @@ export const createInvite = Effect.fn("Invites.create")(function* (
   }: { readonly lifetime: InviteLifetime; readonly roleIds: ReadonlyArray<string> },
 ) {
   const random = yield* SecureRandom.SecureRandom;
-  const bytes = yield* random.randomBytes(inviteIdBytes);
-  const id = InviteId.make(Base64Url.encode(bytes));
+  const uuid = yield* random.uuidV4();
+  const bytes = yield* random.randomBytes(inviteSecretBytes);
+  const id = InviteId.make(uuid);
+  const secret = InviteSecret.make(Base64Url.encode(bytes));
+  const secretHash = yield* hashInviteSecret(secret);
 
-  yield* submit(mutators.invites.create({ id, lifetime, roleIds: [...roleIds] }));
+  yield* submit(mutators.invites.create({ id, secretHash, lifetime, roleIds: [...roleIds] }));
 
-  return id;
+  return secret;
 }, Effect.provide(SecureRandom.layerWebCrypto));
 
 export const revokeInvite =

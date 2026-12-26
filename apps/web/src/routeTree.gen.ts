@@ -15,7 +15,7 @@ import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppGrenadeLineupsRouteImport } from './routes/_app/grenade-lineups'
 import { Route as AppMapsRouteRouteImport } from './routes/_app/maps/route'
 import { Route as AppTacticsRouteImport } from './routes/_app/tactics'
-import { Route as InviteInviteIdRouteImport } from './routes/invite/$inviteId'
+import { Route as InviteSecretRouteImport } from './routes/invite/$secret'
 import { Route as AppMapsIndexRouteImport } from './routes/_app/maps/index'
 import { Route as AppMapsMapIdRouteImport } from './routes/_app/maps/$mapId'
 import { Route as AppMembersMemberIdRouteImport } from './routes/_app/members/$memberId'
@@ -55,9 +55,9 @@ const AppTacticsRoute = AppTacticsRouteImport.update({
   path: '/tactics',
   getParentRoute: () => AppRoute,
 } as any)
-const InviteInviteIdRoute = InviteInviteIdRouteImport.update({
-  id: '/invite/$inviteId',
-  path: '/invite/$inviteId',
+const InviteSecretRoute = InviteSecretRouteImport.update({
+  id: '/invite/$secret',
+  path: '/invite/$secret',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppMapsIndexRoute = AppMapsIndexRouteImport.update({
@@ -112,7 +112,7 @@ export interface FileRoutesByFullPath {
   '/maps': typeof AppMapsRouteRouteWithChildren
   '/grenade-lineups': typeof AppGrenadeLineupsRoute
   '/tactics': typeof AppTacticsRouteWithChildren
-  '/invite/$inviteId': typeof InviteInviteIdRoute
+  '/invite/$secret': typeof InviteSecretRoute
   '/maps/$mapId': typeof AppMapsMapIdRoute
   '/members/$memberId': typeof AppMembersMemberIdRoute
   '/settings/invites': typeof AppSettingsInvitesRoute
@@ -126,7 +126,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/setup': typeof SetupRoute
   '/grenade-lineups': typeof AppGrenadeLineupsRoute
-  '/invite/$inviteId': typeof InviteInviteIdRoute
+  '/invite/$secret': typeof InviteSecretRoute
   '/': typeof AppIndexRoute
   '/maps/$mapId': typeof AppMapsMapIdRoute
   '/members/$memberId': typeof AppMembersMemberIdRoute
@@ -145,7 +145,7 @@ export interface FileRoutesById {
   '/_app/maps': typeof AppMapsRouteRouteWithChildren
   '/_app/grenade-lineups': typeof AppGrenadeLineupsRoute
   '/_app/tactics': typeof AppTacticsRouteWithChildren
-  '/invite/$inviteId': typeof InviteInviteIdRoute
+  '/invite/$secret': typeof InviteSecretRoute
   '/_app/': typeof AppIndexRoute
   '/_app/maps/$mapId': typeof AppMapsMapIdRoute
   '/_app/members/$memberId': typeof AppMembersMemberIdRoute
@@ -165,7 +165,7 @@ export interface FileRouteTypes {
     | '/maps'
     | '/grenade-lineups'
     | '/tactics'
-    | '/invite/$inviteId'
+    | '/invite/$secret'
     | '/maps/$mapId'
     | '/members/$memberId'
     | '/settings/invites'
@@ -179,7 +179,7 @@ export interface FileRouteTypes {
   to:
     | '/setup'
     | '/grenade-lineups'
-    | '/invite/$inviteId'
+    | '/invite/$secret'
     | '/'
     | '/maps/$mapId'
     | '/members/$memberId'
@@ -197,7 +197,7 @@ export interface FileRouteTypes {
     | '/_app/maps'
     | '/_app/grenade-lineups'
     | '/_app/tactics'
-    | '/invite/$inviteId'
+    | '/invite/$secret'
     | '/_app/'
     | '/_app/maps/$mapId'
     | '/_app/members/$memberId'
@@ -213,7 +213,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   SetupRoute: typeof SetupRoute
-  InviteInviteIdRoute: typeof InviteInviteIdRoute
+  InviteSecretRoute: typeof InviteSecretRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -260,11 +260,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppTacticsRouteImport
       parentRoute: typeof AppRoute
     }
-    '/invite/$inviteId': {
-      id: '/invite/$inviteId'
-      path: '/invite/$inviteId'
-      fullPath: '/invite/$inviteId'
-      preLoaderRoute: typeof InviteInviteIdRouteImport
+    '/invite/$secret': {
+      id: '/invite/$secret'
+      path: '/invite/$secret'
+      fullPath: '/invite/$secret'
+      preLoaderRoute: typeof InviteSecretRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/maps/': {
@@ -390,7 +390,7 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   SetupRoute: SetupRoute,
-  InviteInviteIdRoute: InviteInviteIdRoute,
+  InviteSecretRoute: InviteSecretRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

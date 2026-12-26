@@ -1,5 +1,5 @@
 import type { UserId } from "@cs-grenade/contracts/auth";
-import type { InviteId } from "@cs-grenade/contracts/invites";
+import type { InviteSecret } from "@cs-grenade/contracts/invites";
 import type { UsableInvite } from "@cs-grenade/sync";
 
 import { Context, type Effect, type Option, Schema } from "effect";
@@ -14,7 +14,7 @@ export class AdmissionReader extends Context.Service<
   {
     readonly hasOwner: Effect.Effect<boolean, AdmissionPersistenceError>;
     readonly findInvite: (
-      id: InviteId,
+      secret: InviteSecret,
       now: number,
     ) => Effect.Effect<Option.Option<UsableInvite>, AdmissionPersistenceError>;
   }

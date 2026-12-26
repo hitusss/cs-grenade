@@ -102,11 +102,10 @@ test("simultaneous redemptions admit one Member and grant the Invite's Roles onc
   await pool.query(`insert into "user" (id, name, email) values ('owner', 'Owner', 'owner@test');
     insert into instance (id, owner_id) values ('instance', 'owner');
     insert into role (id, name, rank) values ('players', 'Players', 1);
-    insert into invite (id, created_by_id) values ('single-use-concurrent-invite', 'owner');
+    insert into invite (id, secret_hash, created_by_id)
+      values ('single-use-concurrent-invite', encode(sha256('secret-of-concurrent-invite'), 'hex'), 'owner');
     insert into invite_role (invite_id, role_id) values ('single-use-concurrent-invite', 'players')`);
-  const winner = await race(
-    Admission.cases.invite.make({ inviteId: "single-use-concurrent-invite" }),
-  );
+  const winner = await race(Admission.cases.invite.make({ secret: "secret-of-concurrent-invite" }));
   expect((await pool.query("select id from invite")).rows).toEqual([]);
   expect((await pool.query("select * from invite_role")).rows).toEqual([]);
   expect(

@@ -3,7 +3,7 @@ import { Array, Effect, Match, Schema } from "effect";
 import { PlusIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { InviteId, inviteLifetimes, type InviteLifetime } from "@cs-grenade/contracts/invites";
+import { inviteLifetimes, type InviteLifetime, InviteSecret } from "@cs-grenade/contracts/invites";
 import { canGiveRoleByInvite, permissionsOf, queries } from "@cs-grenade/sync";
 
 import { CopyButton } from "@/components/copy-button";
@@ -55,7 +55,7 @@ const Creation = Schema.TaggedUnion({
   Draft: {},
   Pending: {},
   Failed: { error: MutationError },
-  Created: { id: InviteId },
+  Created: { secret: InviteSecret },
 });
 type Creation = typeof Creation.Type;
 const draft = Creation.cases.Draft.make({});
@@ -68,17 +68,17 @@ const creationErrorMessage = (failure: MutationError) =>
     MutationClientError: mutationErrorMessage,
     MutationServerError: mutationErrorMessage,
     MutationSubmissionError: () =>
-      "An unexpected error interrupted sending the Invite. Check Invites for the new link before trying again.",
+      "An unexpected error interrupted sending the Invite. Check Invites for the new Invite, revoke it if it is there, then create another.",
     MutationDefect: () =>
-      "An unexpected error interrupted Invite creation. Check Invites for the new link before trying again.",
+      "An unexpected error interrupted Invite creation. Check Invites for the new Invite, revoke it if it is there, then create another.",
     MutationSyncError: ({ phase }) =>
       phase === "client"
-        ? "An unexpected error interrupted Invite creation on this device. Check Invites for the new link before trying again."
-        : "An unexpected error interrupted Invite creation on the server. Check Invites for the new link before trying again.",
+        ? "An unexpected error interrupted Invite creation on this device. Check Invites for the new Invite, revoke it if it is there, then create another."
+        : "An unexpected error interrupted Invite creation on the server. Check Invites for the new Invite, revoke it if it is there, then create another.",
     MutationTransportError: ({ phase }) =>
       phase === "client"
-        ? "This device could not confirm Invite creation. Check Invites for the new link before trying again."
-        : "The server could not confirm Invite creation. Check Invites for the new link before trying again.",
+        ? "This device could not confirm Invite creation. Check Invites for the new Invite, revoke it if it is there, then create another."
+        : "The server could not confirm Invite creation. Check Invites for the new Invite, revoke it if it is there, then create another.",
   });
 
 export function CreateInviteDialog({ mutate }: { mutate: SubmitMutation }) {
@@ -130,7 +130,7 @@ export function CreateInviteDialog({ mutate }: { mutate: SubmitMutation }) {
     Effect.runFork(
       createInvite(mutate, { lifetime, roleIds }).pipe(
         Effect.catchDefect(mutationDefect),
-        Effect.map((id) => Creation.cases.Created.make({ id })),
+        Effect.map((secret) => Creation.cases.Created.make({ secret })),
         Effect.catchTags({
           MutationSubmissionError: creationFailed,
           MutationDefect: creationFailed,
@@ -157,7 +157,7 @@ export function CreateInviteDialog({ mutate }: { mutate: SubmitMutation }) {
           <DialogDescription>
             {!created
               ? "Anyone with the link can join once. It stops working after it’s used."
-              : "Send this link to the person you want to invite. It works once."}
+              : "Send this link to the person you want to invite. It works once, and you can’t see it again after closing this."}
           </DialogDescription>
         </DialogHeader>
         {!created ? (
@@ -210,10 +210,10 @@ export function CreateInviteDialog({ mutate }: { mutate: SubmitMutation }) {
               <Input
                 id={linkId}
                 readOnly
-                value={inviteLink(creation.id)}
+                value={inviteLink(creation.secret)}
                 onFocus={(e) => e.target.select()}
               />
-              <CopyButton text={inviteLink(creation.id)} label="Copy Invite link" />
+              <CopyButton text={inviteLink(creation.secret)} label="Copy Invite link" />
             </div>
           </div>
         )}

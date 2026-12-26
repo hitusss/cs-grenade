@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { assert, it, afterAll, beforeAll, describe } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
 import { InputValidationError } from "@rocicorp/zero";
@@ -6,7 +7,7 @@ import { TestClock } from "effect/testing";
 
 import { type Permission, RoleId } from "@cs-grenade/contracts/access";
 import { UserId } from "@cs-grenade/contracts/auth";
-import { InviteId } from "@cs-grenade/contracts/invites";
+import { InviteId, type InviteLifetime, InviteSecretHash } from "@cs-grenade/contracts/invites";
 
 import { loadAccess } from "../src/access/load.ts";
 import { SyncOperationError } from "../src/errors.ts";
@@ -18,6 +19,19 @@ import { Rejection } from "../src/rejection.ts";
 import { makeZero } from "./zero.ts";
 
 const { client, zql, mutateAs, rejectionOf } = makeZero();
+
+const secretHashOf = (inviteId: string) =>
+  InviteSecretHash.make(createHash("sha256").update(`secret of ${inviteId}`).digest("hex"));
+
+const createInvite = ({
+  id,
+  lifetime = "1d",
+  roleIds = [],
+}: {
+  readonly id: string;
+  readonly lifetime?: InviteLifetime;
+  readonly roleIds?: ReadonlyArray<string>;
+}) => mutators.invites.create({ id, secretHash: secretHashOf(id), lifetime, roleIds });
 
 const sql = (query: string) => client.exec(query);
 
@@ -50,14 +64,7 @@ beforeAll(() =>
       permissions: ["member.update", "invite.create", "invite.read"],
     });
     yield* memberWith("viewer", { roleID: "viewers", permissions: ["member.read", "invite.read"] });
-    yield* mutateAs(
-      "mod",
-      mutators.invites.create({
-        id: "AAAAAAAAAAAAAAAAAAAAAA",
-        lifetime: "1d",
-        roleIds: ["viewers"],
-      }),
-    );
+    yield* mutateAs("mod", createInvite({ id: "AAAAAAAAAAAAAAAAAAAAAA", roleIds: ["viewers"] }));
   }),
 );
 
@@ -68,7 +75,7 @@ describe("server mutations", () => {
     Effect.gen(function* () {
       const now = 1_700_000_000_000;
       const id = "DDDDDDDDDDDDDDDDDDDDDD";
-      const request = mutators.invites.create({ id, lifetime: "1d", roleIds: [] });
+      const request = createInvite({ id });
       yield* TestClock.setTime(now);
       yield* mutateAs("owner", request);
       const { rows } = yield* Effect.promise(() =>
@@ -111,14 +118,7 @@ describe("server mutations", () => {
             "Members.grantedRole",
           );
           yield* invalidGrant(
-            mutateAs(
-              "owner",
-              mutators.invites.create({
-                id: "EEEEEEEEEEEEEEEEEEEEEE",
-                lifetime: "1d",
-                roleIds: ["viewers"],
-              }),
-            ),
+            mutateAs("owner", createInvite({ id: "EEEEEEEEEEEEEEEEEEEEEE", roleIds: ["viewers"] })),
             "Invites.roles",
           );
           yield* invalidGrant(
@@ -182,7 +182,7 @@ describe("server mutations", () => {
     Effect.gen(function* () {
       const inviteId = "FFFFFFFFFFFFFFFFFFFFFF";
       const inviteWith = (roleIds: ReadonlyArray<string>) =>
-        mutators.invites.create({ id: inviteId, lifetime: "1d", roleIds });
+        createInvite({ id: inviteId, roleIds });
 
       const missingRole = yield* rejectionOf("mod", inviteWith(["viewers", "missing"]));
       deepStrictEqual(
@@ -197,10 +197,7 @@ describe("server mutations", () => {
       );
 
       const existingId = "AAAAAAAAAAAAAAAAAAAAAA";
-      const duplicateInvite = yield* rejectionOf(
-        "mod",
-        mutators.invites.create({ id: existingId, lifetime: "1d", roleIds: [] }),
-      );
+      const duplicateInvite = yield* rejectionOf("mod", createInvite({ id: existingId }));
       deepStrictEqual(
         duplicateInvite,
         Rejection.cases.DuplicateInvite.make({ inviteId: existingId }),
@@ -235,7 +232,7 @@ describe("server mutations", () => {
 
   it.effect("a Role taken away no longer counts for the Member's next change", () =>
     Effect.gen(function* () {
-      const invite = (id: string) => mutators.invites.create({ id, lifetime: "1d", roleIds: [] });
+      const invite = (id: string) => createInvite({ id });
       const beforeRemoval = yield* rejectionOf("mod", invite("BBBBBBBBBBBBBBBBBBBBBB"));
       assert.isUndefined(beforeRemoval);
 
@@ -283,9 +280,9 @@ describe("optimistic mutations", () => {
       yield* Effect.promise(() =>
         sql(`
           insert into "user" (id, name, email) values ('inviter', 'Inviter', 'inviter@test');
-          insert into invite (id, created_by_id) values
-            ('FFFFFFFFFFFFFFFFFFFFFF', 'inviter'), ('GGGGGGGGGGGGGGGGGGGGGG', 'inviter'),
-            ('HHHHHHHHHHHHHHHHHHHHHH', 'admin');
+          insert into invite (id, secret_hash, created_by_id) values
+            ('FFFFFFFFFFFFFFFFFFFFFF', 'f', 'inviter'), ('GGGGGGGGGGGGGGGGGGGGGG', 'g', 'inviter'),
+            ('HHHHHHHHHHHHHHHHHHHHHH', 'h', 'admin');
         `),
       );
       yield* Effect.promise(() =>
@@ -327,6 +324,20 @@ describe("server queries", () => {
       );
     }
   };
+
+  it.effect("the Invites list never includes the hash of an Invite's secret", () =>
+    Effect.gen(function* () {
+      const userID = UserId.make("viewer");
+      const access = yield* loadAccess(zql, userID);
+      const ctx = { location: "server", userID, access } as const;
+      const invites = yield* Effect.promise(() =>
+        zql.run(queries.invites.list.fn({ args: undefined, ctx })),
+      );
+      const listed = JSON.stringify(invites);
+      assert.include(listed, "AAAAAAAAAAAAAAAAAAAAAA");
+      assert.notInclude(listed, secretHashOf("AAAAAAAAAAAAAAAAAAAAAA"));
+    }),
+  );
 
   it.effect("lists show a Member the Permissions of their own Roles only, without View Roles", () =>
     Effect.gen(function* () {

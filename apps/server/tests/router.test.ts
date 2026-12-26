@@ -12,7 +12,7 @@ const app = HttpRouter.toWebHandler(
 afterAll(() => app.dispose());
 
 describe("Server HTTP", () => {
-  test("an invalid Invite ID returns 404 before opening a database connection", async () => {
+  test("a malformed Invite link returns 404 before opening a database connection", async () => {
     const response = await app.handler(
       new globalThis.Request("https://server.test/api/invites/short"),
     );

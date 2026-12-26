@@ -3,7 +3,12 @@ import type { SyncContext } from "../context.ts";
 import { Array, Option, Clock, Effect, Schema } from "effect";
 
 import { RoleId } from "@cs-grenade/contracts/access";
-import { InviteId, inviteExpiresAt, InviteLifetime } from "@cs-grenade/contracts/invites";
+import {
+  InviteId,
+  inviteExpiresAt,
+  InviteLifetime,
+  InviteSecretHash,
+} from "@cs-grenade/contracts/invites";
 
 import { can, canGiveRoleByInvite } from "../access/access.ts";
 import { GrantedRole, roleGrant } from "../access/stored-role.ts";
@@ -12,9 +17,11 @@ import { defineWorkflow } from "../define.ts";
 import { rejectExistingId } from "../reject-existing-id.ts";
 import { Rejection } from "../rejection.ts";
 import { zql } from "../schema.ts";
+import { storeInvite } from "./store-invite.ts";
 
 const CreateInvite = Schema.Struct({
   id: InviteId,
+  secretHash: InviteSecretHash,
   lifetime: InviteLifetime,
   roleIds: Schema.Array(RoleId),
 });
@@ -82,14 +89,13 @@ export const inviteMutators = {
 
       const now = yield* Clock.currentTimeMillis;
 
-      yield* operation("Invites.insert", () =>
-        tx.mutate.invite.insert({
-          id: args.id,
-          createdById: ctx.userID,
-          expiresAt: inviteExpiresAt(args.lifetime, now),
-          createdAt: now,
-        }),
-      );
+      yield* storeInvite(tx, {
+        id: args.id,
+        secretHash: args.secretHash,
+        createdById: ctx.userID,
+        expiresAt: inviteExpiresAt(args.lifetime, now),
+        createdAt: now,
+      });
       for (const roleId of roleIds) {
         yield* operation("Invites.insertRole", () =>
           tx.mutate.inviteRole.insert({ inviteId: args.id, roleId }),

@@ -4,7 +4,9 @@ const admissionOperations = [
   "Admission.check",
   "Admission.claim",
   "Admission.decode",
+  "Admission.findInviteBySecret",
   "Admission.getOAuthState",
+  "Admission.lookupInviteSecret",
   "Admission.requireInvite",
 ] as const;
 

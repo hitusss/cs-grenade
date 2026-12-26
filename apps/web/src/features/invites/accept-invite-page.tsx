@@ -17,14 +17,14 @@ import { useNow } from "@/hooks/use-now";
 import { formatRelativeOrDate } from "@/lib/format-time";
 
 export function AcceptInvitePage({
-  inviteId,
+  secret,
   error,
 }: {
-  inviteId: string;
+  secret: string;
   error: JoinError | undefined;
 }) {
   const { sessionCheck } = useSessionCheck();
-  const preview = useApi((api) => api.invites.preview({ params: { inviteId } }), [inviteId]);
+  const preview = useApi((api) => api.invites.preview({ params: { secret } }), [secret]);
   const now = useNow();
   const openApp = (
     <Link to="/" search={{ signIn: undefined }} className={buttonVariants({ size: "lg" })}>
@@ -74,8 +74,8 @@ export function AcceptInvitePage({
           }
         />
         <JoinWithDiscord
-          admission={Admission.cases.invite.make({ inviteId })}
-          failureUrl={`/invite/${encodeURIComponent(inviteId)}`}
+          admission={Admission.cases.invite.make({ secret })}
+          failureUrl={`/invite/${encodeURIComponent(secret)}`}
         >
           Accept Invite with Discord
         </JoinWithDiscord>

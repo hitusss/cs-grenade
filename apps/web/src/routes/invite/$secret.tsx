@@ -8,19 +8,19 @@ const InviteSearch = Schema.Struct({
   error: Schema.optional(Schema.String),
 });
 
-export const Route = createFileRoute("/invite/$inviteId")({
+export const Route = createFileRoute("/invite/$secret")({
   validateSearch: Schema.toStandardSchemaV1(InviteSearch),
   head: () => ({ meta: [{ name: "referrer", content: "no-referrer" }] }),
   component: Invite,
 });
 
 function Invite() {
-  const { inviteId } = Route.useParams();
+  const { secret } = Route.useParams();
   const { error } = Route.useSearch();
 
   return (
     <AcceptInvitePage
-      inviteId={inviteId}
+      secret={secret}
       error={error === undefined ? undefined : joinErrorFromCode(error)}
     />
   );

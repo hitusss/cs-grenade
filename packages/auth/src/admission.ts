@@ -1,7 +1,7 @@
 import { Clock, Data, Effect, Option, Predicate, Schema } from "effect";
 
 import { Admission, AdmissionState, UserId } from "@cs-grenade/contracts/auth";
-import { InviteId } from "@cs-grenade/contracts/invites";
+import { type InviteId, InviteSecret } from "@cs-grenade/contracts/invites";
 
 import { AdmissionReader, AdmissionWriter } from "./admission-repository.ts";
 import { secretsMatch } from "./secrets.ts";
@@ -11,13 +11,9 @@ export class InviteRequired extends Data.TaggedError("InviteRequired") {}
 
 export class MalformedAdmission extends Data.TaggedError("MalformedAdmission") {}
 
-export class InvalidInviteId extends Data.TaggedError("InvalidInviteId")<{
-  readonly inviteId: string;
-}> {}
+export class InvalidInviteSecret extends Data.TaggedError("InvalidInviteSecret") {}
 
-export class InviteUnavailable extends Data.TaggedError("InviteUnavailable")<{
-  readonly inviteId: InviteId;
-}> {}
+export class InviteUnavailable extends Data.TaggedError("InviteUnavailable") {}
 
 export class InviteAlreadyConsumed extends Data.TaggedError("InviteAlreadyConsumed")<{
   readonly inviteId: InviteId;
@@ -55,26 +51,26 @@ export const decodeAdmission = Effect.fn(authOperation("Admission.decode"))(func
   if (Admission.guards.setup(admission)) {
     return admission;
   } else {
-    const inviteId = yield* Effect.catchTag(
-      Schema.decodeEffect(InviteId)(admission.inviteId),
+    const secret = yield* Effect.catchTag(
+      Schema.decodeEffect(InviteSecret)(admission.secret),
       "SchemaError",
-      () => Effect.fail(new InvalidInviteId({ inviteId: admission.inviteId })),
+      () => Effect.fail(new InvalidInviteSecret()),
     );
 
-    return { kind: admission.kind, inviteId };
+    return { kind: admission.kind, secret };
   }
 });
 
 type ValidatedAdmission = Effect.Success<ReturnType<typeof decodeAdmission>>;
 
 const requireInvite = Effect.fn(authOperation("Admission.requireInvite"))(function* (
-  inviteId: InviteId,
+  secret: InviteSecret,
 ) {
   const reader = yield* AdmissionReader;
   const now = yield* Clock.currentTimeMillis;
-  const invite = yield* reader.findInvite(inviteId, now);
+  const invite = yield* reader.findInvite(secret, now);
   if (Option.isNone(invite)) {
-    return yield* new InviteUnavailable({ inviteId });
+    return yield* new InviteUnavailable();
   }
 
   return invite.value;
@@ -99,7 +95,7 @@ export const admissionPolicy = (ownerSetupToken: string) => {
         return yield* new SetupClaimed();
       }
     } else {
-      yield* requireInvite(admission.inviteId);
+      yield* requireInvite(admission.secret);
     }
   });
 
@@ -122,10 +118,10 @@ export const admissionPolicy = (ownerSetupToken: string) => {
         return yield* new OwnershipClaimConflict({ userId });
       }
     } else {
-      const usable = yield* requireInvite(admission.inviteId);
+      const usable = yield* requireInvite(admission.secret);
       const consumed = yield* writer.consumeInvite(userId, usable);
       if (!consumed) {
-        return yield* new InviteAlreadyConsumed({ inviteId: admission.inviteId, userId });
+        return yield* new InviteAlreadyConsumed({ inviteId: usable.id, userId });
       }
     }
   });

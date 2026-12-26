@@ -39,7 +39,9 @@ export {
 export { Grenade, grenades } from "./grenades.ts";
 export {
   InviteId,
-  inviteIdBytes,
+  InviteSecret,
+  inviteSecretBytes,
+  InviteSecretHash,
   InviteLifetime,
   inviteExpiresAt,
   inviteLifetimes,

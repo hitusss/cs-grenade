@@ -10,6 +10,7 @@ import * as authSchema from "@cs-grenade/db/schema/auth";
 import { admissionHooks } from "./admission-hooks.ts";
 import { trackAuthTransactions } from "./auth-transaction.ts";
 
+export { findInviteBySecret } from "./find-invite-by-secret.ts";
 export { secretsMatch } from "./secrets.ts";
 export { authOperations } from "./telemetry-names.ts";
 

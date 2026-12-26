@@ -1,5 +1,6 @@
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
+import { createHash } from "node:crypto";
 import { drizzle } from "drizzle-orm/pglite";
 import {
   afterAll,
@@ -50,7 +51,8 @@ afterAll(() => client.close());
 const setup = Admission.cases.setup.make({ token: authOptions.ownerSetupToken });
 const invalidSetup = Admission.cases.setup.make({ token: "wrong" });
 
-const inviteOf = (inviteId: string) => Admission.cases.invite.make({ inviteId });
+const secretOf = (inviteId: string) => `secret-of-${inviteId}`;
+const inviteOf = (secret: string) => Admission.cases.invite.make({ secret });
 
 describe("claiming Ownership", () => {
   test("an incomplete Setup request is not reported as a missing Invite", async () => {
@@ -104,7 +106,11 @@ describe("redeeming Invites", () => {
     id: string,
     { createdById, roleIds }: { readonly createdById: string; readonly roleIds: readonly string[] },
   ) => {
-    await client.query(`insert into invite (id, created_by_id) values ($1, $2)`, [id, createdById]);
+    await client.query(`insert into invite (id, secret_hash, created_by_id) values ($1, $2, $3)`, [
+      id,
+      createHash("sha256").update(secretOf(id)).digest("hex"),
+      createdById,
+    ]);
     for (const roleId of roleIds) {
       await client.query(`insert into invite_role (invite_id, role_id) values ($1, $2)`, [
         id,
@@ -113,7 +119,7 @@ describe("redeeming Invites", () => {
     }
   };
 
-  test("a malformed Invite ID is refused before signup", async () => {
+  test("a malformed Invite link is refused before signup", async () => {
     const redirect = await joinAs("malformed", inviteOf("too-short"));
     expect(redirect.searchParams.get("error")).toBe("INVITE_INVALID");
     expect(await rows(`select id from "user" where name = 'malformed'`)).toEqual([]);
@@ -125,7 +131,7 @@ describe("redeeming Invites", () => {
       roleIds: ["players"],
     });
     await failAccountInsertFor("unlucky");
-    const redirect = await joinAs("unlucky", inviteOf("survives-failed-insert"));
+    const redirect = await joinAs("unlucky", inviteOf(secretOf("survives-failed-insert")));
     expect(redirect.searchParams.get("error")).toBe("unable_to_create_user");
     expect(await rows(`select id from invite where id = 'survives-failed-insert'`)).toHaveLength(1);
     expect(
@@ -136,13 +142,25 @@ describe("redeeming Invites", () => {
 
   test("an Invite admits once and grants its Roles", async () => {
     await createInvite("single-use-invite-from-mod", { createdById: "mod", roleIds: ["players"] });
-    expect((await joinAs("pat", inviteOf("single-use-invite-from-mod"))).pathname).toBe("/");
+    expect((await joinAs("pat", inviteOf(secretOf("single-use-invite-from-mod")))).pathname).toBe(
+      "/",
+    );
     expect(
       await rows(`select mr.role_id from member_role mr join "user" u on u.id = mr.user_id
         where u.name = 'pat'`),
     ).toEqual([{ role_id: "players" }]);
-    const again = await joinAs("sam", inviteOf("single-use-invite-from-mod"));
+    const again = await joinAs("sam", inviteOf(secretOf("single-use-invite-from-mod")));
     expect(again.searchParams.get("error")).toBe("INVITE_INVALID");
+  });
+
+  test("the ID shown in the Invites list does not let anyone join", async () => {
+    await createInvite("listed-invite-seen-by-members", {
+      createdById: "mod",
+      roleIds: ["players"],
+    });
+    const redirect = await joinAs("snoop", inviteOf("listed-invite-seen-by-members"));
+    expect(redirect.searchParams.get("error")).toBe("INVITE_INVALID");
+    expect(await rows(`select id from "user" where name = 'snoop'`)).toEqual([]);
   });
 
   test("removing a Member deletes their Invites", async () => {
@@ -150,7 +168,7 @@ describe("redeeming Invites", () => {
       insert into member_role (user_id, role_id) values ('gone', 'mods')`);
     await createInvite("invite-from-removed-member", { createdById: "gone", roleIds: [] });
     await client.exec(`delete from "user" where id = 'gone'`);
-    const redirect = await joinAs("late", inviteOf("invite-from-removed-member"));
+    const redirect = await joinAs("late", inviteOf(secretOf("invite-from-removed-member")));
     expect(redirect.searchParams.get("error")).toBe("INVITE_INVALID");
   });
 
@@ -159,7 +177,7 @@ describe("redeeming Invites", () => {
     await client.exec(
       `delete from role_permission where role_id = 'mods' and permission = 'member.update'`,
     );
-    const redirect = await joinAs("hopeful", inviteOf("invite-before-demotion"));
+    const redirect = await joinAs("hopeful", inviteOf(secretOf("invite-before-demotion")));
     expect(redirect.searchParams.get("error")).toBe("INVITE_INVALID");
     expect(await rows(`select id from invite where id = 'invite-before-demotion'`)).toHaveLength(1);
     expect(await rows(`select id from "user" where name = 'hopeful'`)).toEqual([]);

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 const sessionEndpoint = "**/api/auth/get-session";
-const inviteId = "AbCdEfGhIjKlMnOpQrStUv";
+const secret = "AbCdEfGhIjKlMnOpQrStUv";
 const discordUrl = "https://discord.com/oauth2/authorize";
 
 const signedOut = (page: Page) =>
@@ -48,7 +48,7 @@ const captureSignIn = async (page: Page) => {
 test.describe("Invite page", () => {
   test("a valid Invite asks Discord for a new account carrying the Invite", async ({ page }) => {
     await signedOut(page);
-    const inviteEndpoint = `**/api/invites/${inviteId}`;
+    const inviteEndpoint = `**/api/invites/${secret}`;
     await page.route(inviteEndpoint, async (route) => {
       await expect(page.getByRole("status")).toHaveText("Checking your Invite…");
       await route.fulfill({ json: { expiresAt: null } });
@@ -56,7 +56,7 @@ test.describe("Invite page", () => {
     const signIn = await captureSignIn(page);
 
     const inviteChecked = page.waitForResponse(inviteEndpoint);
-    await page.goto(`/invite/${inviteId}`);
+    await page.goto(`/invite/${secret}`);
     await inviteChecked;
     await expect(page.getByRole("heading", { name: "You’re invited to CS-Grenade" })).toBeVisible();
     await page.getByRole("button", { name: "Accept Invite with Discord" }).click();
@@ -64,20 +64,20 @@ test.describe("Invite page", () => {
     expect(await signIn.body).toMatchObject({
       provider: "discord",
       callbackURL: "/",
-      errorCallbackURL: `/invite/${inviteId}`,
+      errorCallbackURL: `/invite/${secret}`,
       requestSignUp: true,
-      additionalData: { admission: { kind: "invite", inviteId } },
+      additionalData: { admission: { kind: "invite", secret } },
     });
     await expect(page).toHaveURL(discordUrl);
   });
 
   test("a used, revoked or expired Invite can't be accepted", async ({ page }) => {
     await signedOut(page);
-    await page.route(`**/api/invites/${inviteId}`, (route) =>
+    await page.route(`**/api/invites/${secret}`, (route) =>
       route.fulfill({ status: 404, json: { _tag: "InviteNotFound" } }),
     );
 
-    await page.goto(`/invite/${inviteId}`);
+    await page.goto(`/invite/${secret}`);
     await expect(page.getByRole("heading", { name: "Could not verify this Invite" })).toBeVisible();
     await expect(page.getByText(/expired, been revoked or already been used/)).toBeVisible();
     await expect(page.getByRole("button", { name: /Accept Invite/ })).toHaveCount(0);
@@ -85,8 +85,8 @@ test.describe("Invite page", () => {
 
   test("a service outage does not imply the Invite is invalid", async ({ page }) => {
     await signedOut(page);
-    await page.route(`**/api/invites/${inviteId}`, (route) => route.fulfill({ status: 503 }));
-    await page.goto(`/invite/${inviteId}`);
+    await page.route(`**/api/invites/${secret}`, (route) => route.fulfill({ status: 503 }));
+    await page.goto(`/invite/${secret}`);
     await expect(
       page.getByText("The Invite service is unavailable. Reload the page later."),
     ).toBeVisible();
@@ -94,11 +94,11 @@ test.describe("Invite page", () => {
 
   test("signed-in Members are told they already joined", async ({ page }) => {
     await signedIn(page);
-    await page.route(`**/api/invites/${inviteId}`, (route) =>
+    await page.route(`**/api/invites/${secret}`, (route) =>
       route.fulfill({ json: { expiresAt: null } }),
     );
 
-    await page.goto(`/invite/${inviteId}`);
+    await page.goto(`/invite/${secret}`);
     await expect(page.getByRole("heading", { name: "You’re already a Member" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Open CS-Grenade" })).toBeVisible();
   });

@@ -4,10 +4,11 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
-import { Rejection, resolveAccess } from "@cs-grenade/sync";
+import { InviteSecret } from "@cs-grenade/contracts/invites";
+import { hashInviteSecret, Rejection, resolveAccess } from "@cs-grenade/sync";
 
 import { CreateInviteDialog } from "@/features/invites/create-invite-dialog";
-import { MutationServerError } from "@/features/sync/mutation";
+import { MutationServerError, type SubmitMutation } from "@/features/sync/mutation";
 
 import "@/styles.css";
 
@@ -44,6 +45,29 @@ test("after an Invite is created, opening the dialog again creates a new one", a
 
   expect(mutate).toHaveBeenCalledTimes(2);
   expect(links.size).toBe(2);
+});
+
+test("the server receives only the hash of the secret in the Invite link", async () => {
+  let sent = "";
+  const mutate: SubmitMutation = (request) => {
+    sent = JSON.stringify(request.args);
+
+    return Effect.void;
+  };
+  root.render(<CreateInviteDialog mutate={mutate} />);
+
+  await page.getByRole("button", { name: "Create Invite" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Create Invite" }).click();
+  const link = page.getByRole("textbox", { name: "Invite link" });
+  await expect.element(link).toHaveValue(expect.stringContaining("/invite/"));
+
+  const input = link.element();
+  const url = input instanceof HTMLInputElement ? input.value : "";
+  const secret = InviteSecret.make(url.slice(url.lastIndexOf("/") + 1));
+  const secretHash = await Effect.runPromise(hashInviteSecret(secret));
+
+  expect(sent).toContain(secretHash);
+  expect(sent).not.toContain(secret);
 });
 
 test("a refused Invite never displays a shareable link", async () => {

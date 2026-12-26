@@ -247,7 +247,7 @@ test(
         );
       yield* axiom.waitFor(
         () =>
-          Array.some(exports(), ({ body }) => body.includes("/api/invites/:inviteId")) &&
+          Array.some(exports(), ({ body }) => body.includes("/api/invites/:secret")) &&
           Array.some(exports(), ({ body }) => body.includes("/api/*")),
       );
       if (signal === "traces") {

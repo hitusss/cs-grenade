@@ -66,6 +66,7 @@ export const invite = pgTable(
     createdById: text("created_by_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    secretHash: text("secret_hash").notNull().unique(),
     expiresAt: timestamp("expires_at", { withTimezone: true }),
     ...timestamps,
   },

@@ -5,7 +5,6 @@ import { MailIcon, TrashIcon } from "lucide-react";
 import { can, queries } from "@cs-grenade/sync";
 
 import { ContentState, LoadingState } from "@/components/content-state";
-import { CopyButton } from "@/components/copy-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useAccess } from "@/features/access/access-provider";
@@ -17,7 +16,22 @@ import { useNow } from "@/hooks/use-now";
 import { formatRelativeOrDate } from "@/lib/format-time";
 import { CreateInviteDialog } from "./create-invite-dialog";
 import { revokeInvite } from "./invite-actions";
-import { inviteLink } from "./invite-link";
+
+interface InviteCreation {
+  readonly createdAt: number | null;
+  readonly createdBy: { readonly name: string } | undefined;
+}
+
+const creationLabelOf = (
+  { createdAt, createdBy }: InviteCreation,
+  now: Option.Option<number>,
+): string => {
+  const creator = createdBy?.name ?? "a Member";
+
+  return createdAt === null
+    ? `Created by ${creator}`
+    : `Created ${formatRelativeOrDate(createdAt, now)} by ${creator}`;
+};
 
 export function InvitesPage() {
   const access = useAccess();
@@ -32,7 +46,7 @@ export function InvitesPage() {
   return (
     <SettingsPage
       title="Invites"
-      description="Only people with an Invite can join. Each Invite link works once."
+      description="Only people with an Invite can join. Each Invite link works once and is shown only when it’s created."
       allowed={canCreate || can(access, "invite.read")}
       status={status}
       actions={canCreate && <CreateInviteDialog mutate={mutateConfirmed} />}
@@ -54,20 +68,19 @@ export function InvitesPage() {
                 expiresAt === null
                   ? "Never expires"
                   : `Expires ${formatRelativeOrDate(expiresAt, now)}`;
+              const creationLabel = creationLabelOf(invite, now);
               const revocable =
                 invite.createdById === access.userID || can(access, "invite.delete");
 
               return (
                 <li
                   key={invite.id}
-                  aria-label={`Invite ${invite.id.slice(0, 6)}`}
+                  aria-label={`Invite: ${creationLabel}`}
                   className="flex flex-wrap items-center gap-3 p-3"
                 >
                   <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                    <code className="truncate text-xs">{inviteLink(invite.id)}</code>
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                      <span>Created by {invite.createdBy?.name}</span>
-                      <span aria-hidden>·</span>
+                    <span className="truncate text-sm">{creationLabel}</span>
+                    <div className="text-xs text-muted-foreground">
                       {expired ? (
                         <Badge variant="destructive">Expired</Badge>
                       ) : (
@@ -82,7 +95,6 @@ export function InvitesPage() {
                       </div>
                     )}
                   </div>
-                  {!expired && <CopyButton text={inviteLink(invite.id)} label="Copy Invite link" />}
                   {revocable && (
                     <Button
                       variant="destructive"

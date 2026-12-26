@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "f0033d6f-5972-46a8-aad0-6f2870b43638",
+  "prevIds": [
+    "abf40824-5f72-4372-84a2-86c191986342"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "invite",
+        "secret_hash"
+      ],
+      "writes": [
+        "s|col|public.invite.secret_hash",
+        "n|col|public.invite.secret_hash",
+        "e|col|public.invite.secret_hash"
+      ],
+      "reads": [
+        "n|tbl|public.invite",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "invite"
+      ],
+      "writes": [
+        "s|uq|public.invite.invite_secret_hash_key",
+        "n|uq|public.invite.invite_secret_hash_key",
+        "e|uq|public.invite.invite_secret_hash_key",
+        "n|con|public.invite.invite_secret_hash_key",
+        "n|rel|public.invite_secret_hash_key"
+      ],
+      "reads": [
+        "n|tbl|public.invite",
+        "n|sch|public",
+        "n|col|public.invite.secret_hash"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "invite",
+        "name": "secret_hash",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "invite",
+        "name": "invite_secret_hash_key",
+        "nameExplicit": false,
+        "columns": [
+          "secret_hash"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

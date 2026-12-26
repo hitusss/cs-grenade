@@ -30,6 +30,7 @@ export { MutationRejected, SyncOperationError } from "./errors.ts";
 
 export { canChangeGrenadeLineup } from "./grenade-lineups/can-change.ts";
 
+export { hashInviteSecret } from "./invites/hash-secret.ts";
 export { findUsableInvite, type UsableInvite } from "./invites/usable.ts";
 
 export {
