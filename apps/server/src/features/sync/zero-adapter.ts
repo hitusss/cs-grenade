@@ -24,6 +24,7 @@ import {
 
 import { MemberAccess } from "@/features/access/member-access";
 import { observeOperation } from "@/operation-telemetry";
+import { applyQueryLimits, RequestedQuery } from "./query-limits.ts";
 import { batchOperations, fields, messages, metrics, operations } from "./telemetry-names.ts";
 
 export class SyncError extends Schema.TaggedError<SyncError, { readonly brand: unique symbol }>()(
@@ -129,23 +130,35 @@ const tryZero = <A extends QueryResponse | MutateResponse>(
   );
 };
 
+const decodeQueryBatch = Schema.decodeUnknownSync(
+  Schema.Tuple([Schema.Literal("transform"), Schema.Array(RequestedQuery)]),
+);
+
 export const queryBatch = Effect.fn(operations.query)(function* (request: Request, userID: UserId) {
   const members = yield* MemberAccess;
   const access = yield* members.load(userID);
   const ctx: ServerSyncContext = { location: "server", userID, access };
 
-  return yield* tryZero("query", () =>
-    handleQueryRequest({
+  return yield* tryZero("query", async () => {
+    const [kind, requested] = decodeQueryBatch(await request.json());
+    const { accepted, refused } = applyQueryLimits(requested);
+
+    const response = await handleQueryRequest({
       handler: (name, args) => {
         const query: AnyCustomQuery = mustGetQuery(queries, name);
         return query.fn({ args, ctx });
       },
       schema,
       logLevel: "error",
-      request,
+      query: new URL(request.url).searchParams,
+      body: [kind, accepted],
       userID,
-    }),
-  );
+    });
+
+    return "queries" in response
+      ? { ...response, queries: [...response.queries, ...refused] }
+      : response;
+  });
 });
 
 export const mutateBatch = Effect.fn(operations.mutate)(function* (

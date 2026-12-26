@@ -1,6 +1,6 @@
 import { describe, assert, it } from "@effect/vitest";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { Array, Effect, Layer, Option, Redacted } from "effect";
+import { Array, Effect, Layer, Option, pipe, Redacted, Schema } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { afterEach, beforeEach, vi } from "vite-plus/test";
 
@@ -31,10 +31,24 @@ const syncRequest = (
     }),
   );
 
-const queryRequest = (queries: ReadonlyArray<{ id: string; name: string }>) =>
+const queryRequest = (
+  queries: ReadonlyArray<{
+    readonly id: string;
+    readonly name: string;
+    readonly args?: ReadonlyArray<unknown>;
+  }>,
+) =>
   syncRequest("query", {
-    body: ["transform", Array.map(queries, (query) => ({ ...query, args: [] }))],
+    body: ["transform", Array.map(queries, (query) => ({ args: [], ...query }))],
   });
+
+const decodeQueryResults = Schema.decodeUnknownEffect(
+  Schema.Struct({
+    queries: Schema.Array(
+      Schema.Struct({ id: Schema.String, error: Schema.optionalKey(Schema.String) }),
+    ),
+  }),
+);
 
 const signedInAs = (userID: Option.Option<string>) =>
   Layer.succeed(
@@ -103,6 +117,47 @@ describe("Zero query endpoint", () => {
           { error: "app", id: "q1", name: "lineups.all", message: "Query not found: lineups.all" },
         ],
       });
+    }),
+  );
+
+  const refusedIds = Effect.fnUntraced(function* (request: HttpServerRequest.HttpServerRequest) {
+    const response = yield* respond(syncQuery, { request, userID: Option.some("user-1") });
+    assert.strictEqual(response.status, 200);
+    const body = yield* Effect.tryPromise(() => response.json());
+    const { queries } = yield* decodeQueryResults(body);
+
+    return pipe(
+      queries,
+      Array.filter(({ error }) => error !== undefined),
+      Array.map(({ id }) => id),
+    );
+  });
+
+  it.effect("refuses an oversized query and still answers the others", () =>
+    Effect.gen(function* () {
+      const junk = "x".repeat(1000);
+      const longId = `long-id-${junk}`;
+      const refused = yield* refusedIds(
+        queryRequest([
+          { id: "instance", name: "access.instance" },
+          { id: "map", name: "maps.byId", args: [{ id: "m".repeat(64) }] },
+          { id: "junk-argument", name: "access.instance", args: [junk] },
+          { id: "extra-key", name: "maps.byId", args: [{ id: "mirage", junk }] },
+          { id: "extra-argument", name: "maps.byId", args: [{ id: "mirage" }, junk] },
+          { id: longId, name: "access.instance" },
+        ]),
+      );
+
+      assert.sameMembers(refused, ["junk-argument", "extra-key", "extra-argument", longId]);
+    }),
+  );
+
+  it.effect("refuses only the queries beyond the limit of one batch", () =>
+    Effect.gen(function* () {
+      const queries = Array.makeBy(1002, (index) => ({ id: `q${index}`, name: "access.instance" }));
+      const refused = yield* refusedIds(queryRequest(queries));
+
+      assert.sameMembers(refused, ["q1000", "q1001"]);
     }),
   );
 });
