@@ -15,7 +15,7 @@ import { runMutation } from "../src/run-mutation.ts";
 import { schema } from "../src/schema.ts";
 import { makeMediaFixtures } from "./media.ts";
 
-interface Request {
+export interface Request {
   readonly mutator: { readonly mutatorName: string };
   readonly args: ReadonlyJSONValue | undefined;
 }

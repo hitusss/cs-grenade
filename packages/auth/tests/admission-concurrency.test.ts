@@ -1,8 +1,10 @@
-import { Array, pipe } from "effect";
+import { zeroDrizzle } from "@rocicorp/zero/server/adapters/drizzle";
+import { Array, Effect, pipe } from "effect";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 
-import { Admission } from "@cs-grenade/contracts/auth";
-import { postgresForSuite } from "@cs-grenade/db/testing";
+import { Admission, UserId } from "@cs-grenade/contracts/auth";
+import { postgresForSuite, waitForBlockedTransaction } from "@cs-grenade/db/testing";
+import { mutators, runMutationWithFreshAccess, schema } from "@cs-grenade/sync";
 
 import { createAuth } from "../src/index.ts";
 import { authOptions, discordIdOf, discordSignup, mockDiscord } from "./discord-signup.ts";
@@ -115,4 +117,38 @@ test("simultaneous redemptions admit one Member and grant the Invite's Roles onc
       )
     ).rows,
   ).toEqual([{ name: winner, role_id: "players" }]);
+});
+
+test("an Invite stops working when its creator loses the Role that allowed it during signup", async () => {
+  const pool = database().$client;
+  await pool.query(`insert into "user" (id, name, email)
+      values ('owner', 'Owner', 'owner@test'), ('mod', 'Mod', 'mod@test');
+    insert into instance (id, owner_id) values ('instance', 'owner');
+    insert into role (id, name, rank) values ('mods', 'Mods', 1);
+    insert into role_permission (role_id, permission) values ('mods', 'invite.create');
+    insert into member_role (user_id, role_id) values ('mod', 'mods');
+    insert into invite (id, secret_hash, created_by_id)
+      values ('invite-of-demoted-mod', encode(sha256('secret-of-demoted-mod-invite'), 'hex'), 'mod')`);
+  const joinAs = discordSignup(createAuth({ ...authOptions, database: database() }));
+  const demotion = mutators.members.removeRole({ userId: "mod", roleId: "mods" });
+  const { signup } = await zeroDrizzle(schema, database()).transaction(async (tx) => {
+    await Effect.runPromise(
+      runMutationWithFreshAccess(tx, {
+        userID: UserId.make("owner"),
+        name: demotion.mutator.mutatorName,
+        args: demotion.args,
+      }),
+    );
+    const signup = joinAs(
+      "alex",
+      Admission.cases.invite.make({ secret: "secret-of-demoted-mod-invite" }),
+    );
+    await waitForBlockedTransaction(pool);
+
+    return { signup };
+  });
+  const redirect = await signup;
+
+  expect(redirect.searchParams.get("error")).toBe("INVITE_INVALID");
+  expect((await pool.query(`select id from "user" where name = 'alex'`)).rows).toEqual([]);
 });

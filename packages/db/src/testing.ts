@@ -1,3 +1,5 @@
+import type { Pool } from "pg";
+
 import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:net";
@@ -8,7 +10,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Data, Effect, Schedule } from "effect";
 import { SecureRandom } from "effect/crypto";
-import { beforeAll } from "vite-plus/test";
+import { beforeAll, expect } from "vite-plus/test";
 
 import { pgliteTemplateVariable } from "./pglite-template.ts";
 import { relations } from "./relations.ts";
@@ -123,3 +125,15 @@ export function postgresForSuite() {
 
   return () => database;
 }
+
+export const waitForBlockedTransaction = async (pool: Pool) => {
+  const countBlocked = async () => {
+    const { rowCount } = await pool.query(
+      "select pid from pg_stat_activity where wait_event_type = 'Lock'",
+    );
+
+    return rowCount;
+  };
+
+  await expect.poll(countBlocked, { timeout: 3000 }).toBe(1);
+};

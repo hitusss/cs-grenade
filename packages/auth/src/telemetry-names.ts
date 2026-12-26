@@ -13,6 +13,7 @@ const admissionOperations = [
 const readerOperations = [
   "AdmissionReader.findInvite",
   "AdmissionReader.hasOwner",
+  "AdmissionReader.lockRanks",
   "AdmissionReader.lookupOwner",
 ] as const;
 

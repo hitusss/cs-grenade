@@ -31,6 +31,10 @@ export const layerAdmissionReader = <Relations extends AnyRelations>(
         return Array.isArrayNonEmpty(rows);
       }).pipe(Effect.withSpan(authOperation("AdmissionReader.hasOwner"))),
       findInvite: Effect.fn(authOperation("AdmissionReader.findInvite"))(function* (secret, now) {
+        yield* admissionQuery("AdmissionReader.lockRanks", () =>
+          db.select({ id: instance.id }).from(instance).for("share"),
+        );
+
         return yield* Effect.mapError(
           findInviteBySecret(db, { secret, now }),
           (cause) =>
