@@ -48,6 +48,18 @@ describe("auth factory", () => {
     });
   });
 
+  test("changing a name or avatar is not available", async () => {
+    const response = await auth.handler(
+      new globalThis.Request(`${baseURL}/api/auth/update-user`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Origin: baseURL },
+        body: JSON.stringify({ name: "Impostor", image: "https://tracker.example.test/a.png" }),
+      }),
+    );
+
+    expect(response.status).toBe(404);
+  });
+
   test("configures only Discord, where signing in never creates an account by itself", async () => {
     const context = await auth.$context;
 

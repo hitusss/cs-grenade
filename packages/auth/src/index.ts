@@ -46,6 +46,7 @@ export function createAuth<Relations extends AnyRelations>(options: AuthOptions<
         disableImplicitSignUp: true,
       },
     },
+    disabledPaths: ["/update-user"],
     account: { accountLinking: { enabled: false } },
     databaseHooks: admissionHooks({
       database: options.database,
