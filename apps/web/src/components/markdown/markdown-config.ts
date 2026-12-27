@@ -18,6 +18,8 @@ import {
 } from "@lexical/markdown";
 import { HeadingNode, QuoteNode } from "@lexical/rich-text";
 
+import { limitIndentation } from "./limit-indentation";
+
 export const markdownTransformers: Transformer[] = [
   HEADING,
   QUOTE,
@@ -69,7 +71,7 @@ export const markdownConfig = ({
   theme,
   editable,
   nodes: [HeadingNode, QuoteNode, ListNode, ListItemNode, LinkNode],
-  editorState: () => $convertFromMarkdownString(markdown, markdownTransformers),
+  editorState: () => $convertFromMarkdownString(limitIndentation(markdown), markdownTransformers),
   onError: (error) => {
     throw error;
   },

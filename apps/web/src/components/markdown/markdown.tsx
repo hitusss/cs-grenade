@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
 
-import { lazyRouteComponent } from "@tanstack/react-router";
+import { CatchBoundary, lazyRouteComponent } from "@tanstack/react-router";
 import { Suspense } from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
@@ -23,8 +23,13 @@ export function MarkdownEditor(props: ComponentProps<typeof LexicalEditor>) {
 
 export function MarkdownView(props: ComponentProps<typeof LexicalView>) {
   return (
-    <Suspense fallback={<Skeleton className="h-16 w-full" />}>
-      <LexicalView {...props} />
-    </Suspense>
+    <CatchBoundary
+      getResetKey={() => props.markdown}
+      errorComponent={() => <p className="wrap-anywhere whitespace-pre-wrap">{props.markdown}</p>}
+    >
+      <Suspense fallback={<Skeleton className="h-16 w-full" />}>
+        <LexicalView {...props} />
+      </Suspense>
+    </CatchBoundary>
   );
 }
