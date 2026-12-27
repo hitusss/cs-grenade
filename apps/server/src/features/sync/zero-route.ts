@@ -2,7 +2,8 @@ import { Data, Effect, Option, Schema } from "effect";
 
 import { AppOrigin } from "@/config";
 import { Auth } from "@/features/auth/auth";
-import { refuseSignedOut } from "./signed-out-socket.ts";
+import { setConnectingUser } from "./connecting-user.ts";
+import { refuseSignedOut } from "./refused-socket.ts";
 import { operations } from "./telemetry-names.ts";
 
 class SyncMethodNotAllowed extends Data.TaggedError("SyncMethodNotAllowed") {}
@@ -53,6 +54,7 @@ const forward = Effect.fn(operations.forward)(
     }
 
     const headers = new Headers(request.headers);
+    setConnectingUser(headers, userID.value);
     if (traceparent) {
       headers.set("traceparent", traceparent);
     }

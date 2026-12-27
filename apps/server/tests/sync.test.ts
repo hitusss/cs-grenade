@@ -12,6 +12,7 @@ import { resolveAccess } from "@cs-grenade/sync";
 import { AppOrigin, ZeroApiKey } from "@/config";
 import { MemberAccess } from "@/features/access/member-access";
 import { Auth } from "@/features/auth/auth";
+import { connectingUserOf, setConnectingUser } from "@/features/sync/connecting-user";
 import { syncMutate, syncQuery } from "@/features/sync/handlers";
 import { routeToZeroCache } from "@/features/sync/zero-route";
 import { errorMessageSchema } from "../node_modules/@rocicorp/zero/out/zero-protocol/src/error.js";
@@ -208,17 +209,26 @@ describe("Zero connections", () => {
     readonly origin?: string;
     readonly userID?: Option.Option<string>;
   } = {}) {
-    const getByName = vi.fn(() => ({ fetch: () => Promise.resolve(new Response("connected")) }));
+    const fetch = vi.fn(
+      async (_request: globalThis.Request, _init: RequestInit) => new Response("connected"),
+    );
+    const getByName = vi.fn(() => ({ fetch }));
     const request = new globalThis.Request("http://server.test/api/sync/v57/connect", {
-      headers: { upgrade: "websocket", origin, "sec-websocket-protocol": "zero-client" },
+      headers: {
+        upgrade: "websocket",
+        origin,
+        "sec-websocket-protocol": "zero-client",
+      },
     });
+    setConnectingUser(request.headers, UserId.make("someone-else"));
+
     const route = yield* Effect.fromOption(routeToZeroCache(request, { zeroCache: { getByName } }));
     const response = yield* route.pipe(
       Effect.provideService(AppOrigin, new URL("http://server.test")),
       Effect.provide(signedInAs(userID)),
     );
 
-    return { response, getByName };
+    return { response, getByName, fetch };
   });
 
   it.effect("come only from the app's own origin", () =>
@@ -227,6 +237,15 @@ describe("Zero connections", () => {
       assert.strictEqual(sibling.response.status, 403);
       const app = yield* connect();
       assert.strictEqual(app.response.status, 200);
+    }),
+  );
+
+  it.effect("are counted for the signed-in person, whatever the client claims", () =>
+    Effect.gen(function* () {
+      const { fetch } = yield* connect();
+      const [request, init] = yield* Effect.fromOption(Array.head(fetch.mock.calls));
+      const forwarded = new globalThis.Request(request, init);
+      assert.deepStrictEqual(connectingUserOf(forwarded), Option.some(UserId.make("user-1")));
     }),
   );
 

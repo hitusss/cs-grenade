@@ -27,7 +27,10 @@ import {
 } from "@cs-grenade/observability";
 import { zeroPublication } from "@cs-grenade/sync/publication";
 
+import { connectingUserOf } from "./connecting-user.ts";
+import { ConnectionLimits, type ConnectionSlot } from "./connection-limits.ts";
 import { Readiness, type RunShared } from "./readiness.ts";
+import { refuseTooManyConnections } from "./refused-socket.ts";
 import { relaySocket } from "./socket-relay.ts";
 import { zeroCache } from "./telemetry-names.ts";
 import { zeroTelemetryEnv } from "./zero-telemetry.ts";
@@ -38,6 +41,7 @@ const idleTimeoutRenewal = "5 minutes";
 const authRecheckSeconds = 30;
 
 const ZeroCacheFailure = Schema.TaggedUnion({
+  UserMissing: {},
   ContainerMissing: {},
   ImageMissing: {},
   InspectionFailed: { cause: Schema.Defect() },
@@ -76,6 +80,8 @@ const starts = Metric.counter(zeroCache.metrics.starts, { incremental: true });
 const { operations, messages } = zeroCache;
 
 const failureMessages = {
+  UserMissing:
+    "Sync connection failed because the request names no signed-in user. Check that the Server forwards the user ID to zero-cache.",
   ContainerMissing:
     "Sync connection failed because zero-cache has no container. Check the container binding.",
   ImageMissing:
@@ -227,6 +233,7 @@ export class ZeroCacheProxy {
   private readonly readiness: Readiness<StartupError>;
   private startup = Option.none<Deferred.Deferred<void, StartupError>>();
   private runsDeployedImage = false;
+  private readonly limits = new ConnectionLimits();
   private openSockets = 0;
   private allClosed = Deferred.makeUnsafe<void>();
 
@@ -264,6 +271,31 @@ export class ZeroCacheProxy {
   readonly connect = Effect.fn(operations.proxy)(
     { self: this },
     function* (request: Request, container: CacheContainer | undefined) {
+      const userID = connectingUserOf(request);
+      if (Option.isNone(userID)) {
+        return yield* new ZeroCacheError({ reason: ZeroCacheFailure.cases.UserMissing.make({}) });
+      }
+
+      const slot = this.limits.reserve(userID.value);
+      if (Option.isNone(slot)) {
+        return refuseTooManyConnections(request);
+      }
+
+      return yield* this.open(request, { container, slot: slot.value }).pipe(
+        Effect.onError(() => Effect.sync(slot.value.release)),
+      );
+    },
+  );
+
+  private readonly open = Effect.fnUntraced(
+    { self: this },
+    function* (
+      request: globalThis.Request,
+      {
+        container,
+        slot,
+      }: { readonly container: CacheContainer | undefined; readonly slot: ConnectionSlot },
+    ) {
       if (container === undefined) {
         return yield* new ZeroCacheError({
           reason: ZeroCacheFailure.cases.ContainerMissing.make({}),
@@ -285,11 +317,19 @@ export class ZeroCacheProxy {
       });
 
       return Option.match(Option.fromNullishOr(response.webSocket), {
-        onNone: () => response,
+        onNone: () => {
+          slot.release();
+
+          return response;
+        },
         onSome: (upstream) => {
           this.socketOpened(container);
 
-          return relaySocket(response, { upstream, onClosed: () => this.socketClosed(container) });
+          return relaySocket(response, {
+            upstream,
+            slot,
+            onClosed: () => this.socketClosed(container),
+          });
         },
       });
     },

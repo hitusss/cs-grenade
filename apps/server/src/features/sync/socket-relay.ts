@@ -1,6 +1,9 @@
 /// <reference types="@cloudflare/workers-types" />
 
+import type { ConnectionSlot } from "./connection-limits.ts";
+
 const connectionLost = 1011;
+const policyViolation = 1008;
 
 const close = (socket: WebSocket, { code, reason }: Pick<CloseEvent, "code" | "reason">) => {
   if (code === 1005) {
@@ -13,10 +16,19 @@ const close = (socket: WebSocket, { code, reason }: Pick<CloseEvent, "code" | "r
   }
 };
 
-const forward = ({ from, to }: { readonly from: WebSocket; readonly to: WebSocket }) => {
+const forward = ({
+  from,
+  to,
+  onSent,
+}: {
+  readonly from: WebSocket;
+  readonly to: WebSocket;
+  readonly onSent?: () => void;
+}) => {
   from.addEventListener("message", ({ data }) => {
     if (to.readyState === WebSocket.OPEN) {
       to.send(data);
+      onSent?.();
     }
   });
   from.addEventListener("close", (event) => close(to, event));
@@ -25,14 +37,37 @@ const forward = ({ from, to }: { readonly from: WebSocket; readonly to: WebSocke
 
 export const relaySocket = (
   upgrade: Response,
-  { upstream, onClosed }: { readonly upstream: WebSocket; readonly onClosed: () => void },
+  {
+    upstream,
+    slot,
+    onClosed,
+  }: {
+    readonly upstream: WebSocket;
+    readonly slot: ConnectionSlot;
+    readonly onClosed: () => void;
+  },
 ) => {
   const { 0: client, 1: downstream } = new WebSocketPair();
   const ended = new AbortController();
   ended.signal.addEventListener("abort", onClosed, { once: true });
 
-  forward({ from: downstream, to: upstream });
+  const closeWhenQueueIsFull = () => {
+    if (slot.isQueueFull()) {
+      for (const socket of [downstream, upstream]) {
+        socket.close(
+          policyViolation,
+          "Sync stopped because too much data is waiting. Reload CS-Grenade.",
+        );
+      }
+    }
+  };
+
+  forward({ from: downstream, to: upstream, onSent: closeWhenQueueIsFull });
   forward({ from: upstream, to: downstream });
+
+  slot.attach(upstream);
+  upstream.addEventListener("close", slot.release);
+  upstream.addEventListener("error", slot.release);
 
   for (const socket of [downstream, upstream]) {
     socket.addEventListener("close", () => ended.abort());

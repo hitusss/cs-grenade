@@ -2,6 +2,7 @@ import { vi } from "vite-plus/test";
 
 export class FakeSocket extends EventTarget {
   binaryType = "blob";
+  bufferedAmount = 0;
   readyState: number = WebSocket.OPEN;
   readonly accept = vi.fn();
   readonly send = vi.fn();
