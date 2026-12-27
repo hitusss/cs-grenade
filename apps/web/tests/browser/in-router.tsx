@@ -13,6 +13,8 @@ const router = createRouter({
   history: createMemoryHistory(),
 });
 
+export const routerPath = () => router.state.location.pathname;
+
 export function InRouter({ children }: { children: ReactNode }) {
   return (
     <Shown value={children}>

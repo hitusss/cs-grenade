@@ -4,14 +4,14 @@ import { useQuery } from "@rocicorp/zero/react";
 import { useNavigate } from "@tanstack/react-router";
 import { Array, Effect, Exit, Option, Schema, pipe } from "effect";
 import { CrosshairIcon, MapIcon, PencilIcon, TrashIcon, WaypointsIcon, XIcon } from "lucide-react";
-import { useId, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import {
   maxTacticDescriptionLength,
   maxTacticGrenadeLineups,
   maxTacticNameLength,
 } from "@cs-grenade/contracts/tactics";
-import { can, mutators, queries, Rejection, rejectionMessage, versionOf } from "@cs-grenade/sync";
+import { can, mutators, queries, versionOf } from "@cs-grenade/sync";
 
 import { ContentState, LoadFailure, LoadingState } from "@/components/content-state";
 import { MarkdownEditor, MarkdownView } from "@/components/markdown/markdown";
@@ -57,6 +57,7 @@ import {
   submitting,
 } from "@/lib/submit-status";
 import { saveTactic } from "./save-tactic";
+import { newTarget, saveConflictOf, SaveTarget } from "./save-target";
 import { TacticBoard } from "./tactic-board";
 import { type CurrentTactic, TacticDraft } from "./tactic-draft";
 
@@ -67,7 +68,7 @@ export function NewTactic() {
     return <RestrictedPage title="Add Tactic" action="add Tactics" />;
   }
 
-  return <TacticPage />;
+  return <TacticPage initial={creating} />;
 }
 
 export function TacticDetails({ tacticId }: { tacticId: string }) {
@@ -85,32 +86,33 @@ export function TacticDetails({ tacticId }: { tacticId: string }) {
     return <LoadingState label={`Deleting ${deletion.name}…`} />;
   }
 
-  if (!entry) {
-    return (
-      <EmptyResult details={details} loadingLabel="Loading Tactic…" subject="this Tactic">
-        <ContentState
-          icon={WaypointsIcon}
-          heading="h1"
-          title="Tactic not found"
-          hint="It may have been deleted. Return to Tactics and choose another Tactic."
-        />
-      </EmptyResult>
-    );
-  }
-
   return (
     <>
       <SubmitFailure status={status} />
       <TacticPage
-        current={{
-          ...entry,
-          side: entry.side ?? "any",
-          version: versionOf(entry),
-          grenadeLineupIds: Array.map(entry.links, (link) => link.grenadeLineupId),
-        }}
-        onDelete={() =>
+        initial={viewing}
+        current={
+          entry && {
+            ...entry,
+            side: entry.side ?? "any",
+            version: versionOf(entry),
+            grenadeLineupIds: Array.map(entry.links, (link) => link.grenadeLineupId),
+          }
+        }
+        deleted={!entry && EmptyReason.$is("Missing")(emptyReasonOf(details))}
+        unavailable={
+          <EmptyResult details={details} loadingLabel="Loading Tactic…" subject="this Tactic">
+            <ContentState
+              icon={WaypointsIcon}
+              heading="h1"
+              title="Tactic not found"
+              hint="It may have been deleted. Return to Tactics and choose another Tactic."
+            />
+          </EmptyResult>
+        }
+        onDelete={(name) =>
           void confirmDelete({
-            name: entry.name,
+            name,
             mutation: mutateConfirmed(mutators.tactics.delete({ id: tacticId })),
             onDeleted: () => void navigate({ to: "/tactics", replace: true }),
           })
@@ -125,7 +127,7 @@ const TacticEditing = Schema.TaggedUnion({
   Editing: {
     draft: TacticDraft,
     nameTouched: Schema.Boolean,
-    expectedVersion: Schema.Option(Schema.Int),
+    target: SaveTarget,
     saveStatus: SubmitStatus,
   },
 });
@@ -134,39 +136,51 @@ type EditingTactic = typeof TacticEditing.cases.Editing.Type;
 
 const viewing = TacticEditing.cases.Viewing.make({});
 
-const editing = (draft: TacticDraft, expectedVersion: Option.Option<number>) =>
+const editing = (draft: TacticDraft, target: SaveTarget) =>
   TacticEditing.cases.Editing.make({
     draft,
     nameTouched: false,
-    expectedVersion,
+    target,
     saveStatus: submitIdle,
   });
 
-function TacticPage({ current, onDelete }: { current?: CurrentTactic; onDelete?: () => void }) {
+const creating = editing(
+  {
+    name: "",
+    mapId: "",
+    side: "any",
+    description: "",
+    drawings: [],
+    grenadeLineupIds: [],
+  },
+  newTarget,
+);
+
+function TacticPage({
+  initial,
+  current,
+  deleted = false,
+  unavailable = null,
+  onDelete,
+}: {
+  initial: TacticEditing;
+  current?: CurrentTactic | undefined;
+  deleted?: boolean;
+  unavailable?: ReactNode;
+  onDelete?: (name: string) => void;
+}) {
   const access = useAccess();
   const navigate = useNavigate();
   const back = () => void navigate({ to: "/tactics" });
   const nameId = useId();
-  const [editState, setEditState] = useState<TacticEditing>(() =>
-    current
-      ? viewing
-      : editing(
-          {
-            name: "",
-            mapId: "",
-            side: "any",
-            description: "",
-            drawings: [],
-            grenadeLineupIds: [],
-          },
-          Option.none(),
-        ),
-  );
+  const [editState, setEditState] = useState(initial);
+  const saveAttempt = useRef<AbortController | null>(null);
+  useEffect(() => () => saveAttempt.current?.abort(), []);
+
   const draft = TacticEditing.guards.Editing(editState) ? editState.draft : undefined;
   const saveStatus = TacticEditing.guards.Editing(editState) ? editState.saveStatus : submitIdle;
-  const expectedVersion = TacticEditing.guards.Editing(editState)
-    ? editState.expectedVersion
-    : Option.none<number>();
+  const target = TacticEditing.guards.Editing(editState) ? editState.target : newTarget;
+  const isNew = SaveTarget.guards.New(target);
   const updateEditing = (update: (state: EditingTactic) => TacticEditing) =>
     setEditState((previous) =>
       TacticEditing.guards.Editing(previous) ? update(previous) : previous,
@@ -178,19 +192,17 @@ function TacticPage({ current, onDelete }: { current?: CurrentTactic; onDelete?:
   const [ids, setIds] = useState<string[]>([]);
   const [guide, setGuide] = useState<string>();
   const saving = SubmitStatus.guards.Submitting(saveStatus);
-  const conflict =
-    current !== undefined &&
-    Option.exists(expectedVersion, (version) => version !== current.version)
-      ? Option.some(rejectionMessage(Rejection.cases.StaleTactic.make({ tacticId: current.id })))
-      : Option.none();
-  const conflictFailure = conflictFailureOf({ saveStatus, conflict });
-  const changedWhileEditing = Option.isSome(conflictFailure);
-  const shownStatus = Option.getOrElse(conflictFailure, () => saveStatus);
   const { mutateConfirmed } = useMutate();
   const [maps, mapDetails] = useQuery(queries.maps.list());
 
   const tactic = draft ?? current;
   const tacticMap = Array.findFirst(maps, (item) => item.id === tactic?.mapId);
+  const canSaveAsNew = can(access, "tactic.create") && Option.isSome(tacticMap);
+  const conflict = saveConflictOf(target, { current, deleted, canSaveAsNew });
+  const conflictFailure = conflictFailureOf({ saveStatus, conflict });
+  const savesAsNew = Option.isSome(conflictFailure) && deleted && canSaveAsNew;
+  const saveBlocked = Option.isSome(conflictFailure) && !savesAsNew;
+  const shownStatus = Option.getOrElse(conflictFailure, () => saveStatus);
   const [landingSpots, spotDetails] = useQuery(
     Option.isSome(tacticMap) &&
       queries.grenadeLineups.landingSpotsOfMap({ mapId: tacticMap.value.id }),
@@ -233,32 +245,43 @@ function TacticPage({ current, onDelete }: { current?: CurrentTactic; onDelete?:
   usePreloadGrenadeLineupMedia(draft ? undefined : shownLineups);
 
   if (!tactic) {
-    return null;
+    return unavailable;
   }
 
   const mentions = { links: grenadeLineupLinks, options, onChange: setIds, onOpen: setGuide };
 
   async function save() {
-    if (!draft || Option.isNone(tacticMap) || saving || changedWhileEditing) {
+    if (!draft || Option.isNone(tacticMap) || saving || saveBlocked) {
       return;
     }
 
-    setSaveStatus(submitting);
+    const controller = new AbortController();
+    saveAttempt.current = controller;
+    const nextTarget = savesAsNew ? newTarget : target;
+    updateEditing((state) => ({ ...state, target: nextTarget, saveStatus: submitting }));
     const result: Exit.Exit<string | SubmitStatus> = await Effect.runPromiseExit(
       saveTactic(
         {
-          existingId: Option.fromUndefinedOr(current?.id),
+          existingId: SaveTarget.match(nextTarget, {
+            New: () => Option.none(),
+            Existing: ({ tacticId }) => Option.some(tacticId),
+          }),
           mapId: tacticMap.value.id,
           draft,
         },
         (tactic) =>
-          Option.match(expectedVersion, {
-            onNone: () => mutateConfirmed(mutators.tactics.create(tactic)),
-            onSome: (version) =>
-              mutateConfirmed(mutators.tactics.update({ ...tactic, expectedVersion: version })),
+          SaveTarget.match(nextTarget, {
+            New: () => mutateConfirmed(mutators.tactics.create(tactic)),
+            Existing: ({ expectedVersion }) =>
+              mutateConfirmed(mutators.tactics.update({ ...tactic, expectedVersion })),
           }),
       ).pipe(Effect.catchTags(mutationFailureHandlers)),
+      { signal: controller.signal },
     );
+
+    if (controller.signal.aborted) {
+      return;
+    }
 
     if (Exit.isFailure(result)) {
       setSaveStatus(
@@ -267,7 +290,7 @@ function TacticPage({ current, onDelete }: { current?: CurrentTactic; onDelete?:
         ),
       );
     } else if (typeof result.value === "string") {
-      if (current) {
+      if (SaveTarget.guards.Existing(nextTarget)) {
         setEditState(viewing);
       } else {
         void navigate({
@@ -296,7 +319,10 @@ function TacticPage({ current, onDelete }: { current?: CurrentTactic; onDelete?:
     setEditState(
       editing(
         { ...current, drawings: nextDrawings, grenadeLineupIds: nextGrenadeLineupIds },
-        Option.some(current.version),
+        SaveTarget.cases.Existing.make({
+          tacticId: current.id,
+          expectedVersion: current.version,
+        }),
       ),
     );
   }
@@ -329,10 +355,10 @@ function TacticPage({ current, onDelete }: { current?: CurrentTactic; onDelete?:
     ? (drawings: Drawings) => updateDraft((previous) => ({ ...previous, drawings }))
     : undefined;
   const cancel = () => {
-    if (current) {
-      setEditState(viewing);
-    } else {
+    if (isNew) {
       back();
+    } else {
+      setEditState(viewing);
     }
   };
 
@@ -345,15 +371,11 @@ function TacticPage({ current, onDelete }: { current?: CurrentTactic; onDelete?:
           </Button>
           <Button
             disabled={
-              saving ||
-              changedWhileEditing ||
-              Option.isNone(tacticMap) ||
-              nameMissing ||
-              descriptionTooLong
+              saving || saveBlocked || Option.isNone(tacticMap) || nameMissing || descriptionTooLong
             }
             onClick={() => void save()}
           >
-            Save Tactic
+            {savesAsNew ? "Save as new Tactic" : "Save Tactic"}
           </Button>
         </>
       ) : (
@@ -384,7 +406,7 @@ function TacticPage({ current, onDelete }: { current?: CurrentTactic; onDelete?:
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                   <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction variant="destructive" onClick={onDelete}>
+                  <AlertDialogAction variant="destructive" onClick={() => onDelete?.(tactic.name)}>
                     Delete Tactic
                   </AlertDialogAction>
                 </AlertDialogFooter>
@@ -428,7 +450,7 @@ function TacticPage({ current, onDelete }: { current?: CurrentTactic; onDelete?:
                 <MapPicker
                   maps={mapChoices(maps)}
                   value={draft.mapId}
-                  disabled={!!current || hasMapContent}
+                  disabled={!isNew || hasMapContent}
                   onChange={(mapId) => updateDraft((previous) => ({ ...previous, mapId }))}
                 />
                 <SidePicker
@@ -436,7 +458,7 @@ function TacticPage({ current, onDelete }: { current?: CurrentTactic; onDelete?:
                   onChange={(side) => updateDraft((previous) => ({ ...previous, side }))}
                 />
               </div>
-              {!current && hasMapContent && (
+              {isNew && hasMapContent && (
                 <p className="text-xs text-muted-foreground">
                   Remove drawings and linked Grenade Lineups to change the Map.
                 </p>

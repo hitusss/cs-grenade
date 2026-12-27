@@ -7,11 +7,11 @@ import { page } from "vite-plus/test/browser";
 import { resolveAccess } from "@cs-grenade/sync";
 
 import { NewTactic, TacticDetails } from "@/features/tactics/tactics";
-import { InRouter } from "./in-router";
+import { InRouter, routerPath } from "./in-router";
 
 import "@/styles.css";
 
-const maps = [{ id: "mirage", name: "Mirage", radars: [] }];
+const mirage = { id: "mirage", name: "Mirage", radars: [] };
 
 const landingSpots = [
   {
@@ -53,6 +53,7 @@ const zero = vi.hoisted(() => {
   let tactic: unknown;
 
   return {
+    maps: [] as unknown[],
     get tactic() {
       return tactic;
     },
@@ -70,6 +71,7 @@ const zero = vi.hoisted(() => {
 });
 
 beforeEach(() => {
+  zero.maps = [mirage];
   zero.tactic = tactic;
   mutate.mockClear();
 });
@@ -88,11 +90,14 @@ vi.mock("@rocicorp/zero/react", () => ({
     }
 
     const results: globalThis.Record<string, unknown> = {
-      "maps.list": maps,
+      "maps.list": zero.maps,
       "tactics.byId": shownTactic,
     };
 
-    return [results[request.query.queryName] ?? landingSpots, { type: "complete" }];
+    return [
+      request.query.queryName in results ? results[request.query.queryName] : landingSpots,
+      { type: "complete" },
+    ];
   },
 }));
 
@@ -260,6 +265,129 @@ test("a Member's own Tactic save never warns while the server confirms it", asyn
     await Effect.runPromise(Deferred.succeed(confirmation, { type: "success" }));
     await expect.element(page.getByRole("button", { name: "Edit Tactic" })).toBeVisible();
     await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
+  } finally {
+    root.unmount();
+    container.remove();
+  }
+});
+
+test("a new Tactic saved after the Member leaves does not bring them back", async () => {
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+  const confirmation = Deferred.makeUnsafe<{ type: string }>();
+  mutate.mockReturnValueOnce({
+    client: Promise.resolve({ type: "success" }),
+    server: Effect.runPromise(Deferred.await(confirmation)),
+  });
+
+  try {
+    root.render(
+      <InRouter>
+        <NewTactic />
+      </InRouter>,
+    );
+    const startPath = routerPath();
+    await page.getByRole("textbox", { name: "Tactic name" }).fill("First round");
+    await page.getByRole("combobox", { name: "Map" }).click();
+    await page.getByRole("option", { name: "Mirage" }).click();
+    await page.getByRole("button", { name: "Save Tactic" }).click();
+    await expect.poll(() => mutate.mock.calls.length).toBe(1);
+
+    root.render(<InRouter>Another page</InRouter>);
+    await expect.element(page.getByText("Another page")).toBeVisible();
+    await Effect.runPromise(Deferred.succeed(confirmation, { type: "success" }));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(routerPath()).toBe(startPath);
+  } finally {
+    root.unmount();
+    container.remove();
+  }
+});
+
+test("a Tactic deleted while it is edited keeps the draft and can be saved as a new Tactic", async () => {
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+  mutate.mockReturnValueOnce({
+    client: Promise.resolve({ type: "success" }),
+    server: Promise.resolve({
+      type: "error",
+      error: {
+        type: "app",
+        message: "",
+        details: { _tag: "CannotCreateTactic", tacticId: "round" },
+      },
+    }),
+  });
+
+  try {
+    root.render(
+      <InRouter>
+        <TacticDetails tacticId={tactic.id} />
+      </InRouter>,
+    );
+    await page.getByRole("button", { name: "Edit Tactic" }).click();
+    const name = page.getByRole("textbox", { name: "Tactic name" });
+    await name.fill("My name");
+
+    zero.tactic = undefined;
+    await expect
+      .element(page.getByRole("alert"))
+      .toHaveTextContent(
+        "This Tactic was deleted after you started editing it. Save your draft as a new Tactic to keep it.",
+      );
+    await expect.element(name).toHaveValue("My name");
+
+    await page.getByRole("button", { name: "Save as new Tactic" }).click();
+    await expect
+      .element(page.getByRole("alert"))
+      .toHaveTextContent(
+        "Your Roles do not grant Permission to add Tactics. Check your Roles with the Owner before trying again.",
+      );
+    await expect.element(name).toHaveValue("My name");
+
+    await page.getByRole("button", { name: "Save Tactic" }).click();
+    await expect.poll(routerPath).toMatch(/^\/tactics\/(?!first$).+/);
+    expect(mutate).toHaveBeenCalledTimes(2);
+    expect(mutate).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        args: expect.objectContaining({ name: "My name", grenadeLineupIds: ["window"] }),
+      }),
+    );
+    expect(mutate).not.toHaveBeenCalledWith(
+      expect.objectContaining({ args: expect.objectContaining({ id: tactic.id }) }),
+    );
+  } finally {
+    root.unmount();
+    container.remove();
+  }
+});
+
+test("a draft whose Map was deleted too can be copied, and cancelling shows the Tactic is gone", async () => {
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+
+  try {
+    root.render(
+      <InRouter>
+        <TacticDetails tacticId={tactic.id} />
+      </InRouter>,
+    );
+    await page.getByRole("button", { name: "Edit Tactic" }).click();
+    const name = page.getByRole("textbox", { name: "Tactic name" });
+    await name.fill("My name");
+
+    zero.maps = [];
+    zero.tactic = undefined;
+    await expect
+      .element(page.getByRole("alert"))
+      .toHaveTextContent(
+        "This Tactic was deleted after you started editing it. Copy anything you want to keep, then cancel.",
+      );
+    await expect.element(name).toHaveValue("My name");
+    await expect.element(page.getByRole("button", { name: "Save Tactic" })).toBeDisabled();
+
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect.element(page.getByRole("heading", { name: "Tactic not found" })).toBeVisible();
   } finally {
     root.unmount();
     container.remove();
