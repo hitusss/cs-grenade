@@ -28,13 +28,19 @@ const MediaServices = Layer.provide(
   Database.layer,
 );
 
+const uploadContentType = "application/octet-stream";
+
 export const upload = Effect.fn(operations.uploadRequest)(function* (
   request: HttpServerRequest.HttpServerRequest,
-  media: { readonly kind: MediaKind; readonly bytes: Uint8Array },
+  kind: MediaKind,
 ) {
+  if (request.headers["content-type"] !== uploadContentType) {
+    return yield* new UnsupportedMediaType({});
+  }
+
   const userID = yield* signedInUser(request);
 
-  return yield* uploadMedia(userID, media).pipe(
+  return yield* uploadMedia(userID, { kind, request }).pipe(
     Effect.provide(SecureRandom.layerWebCrypto),
     Effect.catchTags({
       UnrecognizedMediaType: ({ kind }) =>
@@ -49,6 +55,7 @@ export const upload = Effect.fn(operations.uploadRequest)(function* (
             reason: UnsupportedMediaReason.cases.MediaTypeNotAllowed.make({ kind, contentType }),
           }),
         ),
+      HttpServerError: Effect.die,
     }),
   );
 });
@@ -85,8 +92,8 @@ const infrastructureFailures = [
 
 export const MediaHandlers = HttpApiBuilder.group(ServerApi, "media", (handlers) =>
   handlers
-    .handle("upload", ({ query, payload, request }) =>
-      upload(request, { kind: query.kind, bytes: payload }).pipe(
+    .handleRaw("upload", ({ query, request }) =>
+      upload(request, query.kind).pipe(
         Effect.provide(MediaServices),
         Effect.catchTag(infrastructureFailures, unavailable),
       ),

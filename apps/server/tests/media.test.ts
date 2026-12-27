@@ -31,6 +31,7 @@ import {
 } from "@/features/media/media-store";
 import { RangeRequest, servedRange } from "@/http/byte-range";
 import { operations } from "@/telemetry-names";
+import { streamedBody } from "./streamed-body.ts";
 
 const webp = (size = 64) => {
   const bytes = new Uint8Array(size);
@@ -61,6 +62,20 @@ const viewer: RoleGrant = { id: "viewers", rank: 1, permissions: ["map.read"] };
 const author: RoleGrant = { id: "authors", rank: 1, permissions: ["grenadeLineup.create"] };
 
 const request = HttpServerRequest.fromWeb(new globalThis.Request("http://server.test/api/media"));
+
+const uploadRequest = (init: RequestInit) => {
+  const request = new globalThis.Request("http://server.test/api/media", {
+    method: "POST",
+    ...init,
+  });
+  if (!request.headers.has("content-type")) {
+    request.headers.set("content-type", "application/octet-stream");
+  }
+
+  return HttpServerRequest.fromWeb(request);
+};
+
+const uploadOf = (bytes: Uint8Array) => uploadRequest({ body: Uint8Array.from(bytes) });
 
 interface RangeHeaders {
   readonly range: string;
@@ -251,10 +266,10 @@ interface UploadInput {
 }
 
 const uploadAs = (media: MemoryMedia, { userID, roles = [], kind, bytes }: Actor & UploadInput) =>
-  Effect.provide(upload(request, { kind, bytes }), as(media, { userID, roles }));
+  Effect.provide(upload(uploadOf(bytes), kind), as(media, { userID, roles }));
 
 const uploaded = (media: MemoryMedia, kind: MediaKind = "mapLogo") =>
-  upload(request, { kind, bytes: webp() }).pipe(
+  upload(uploadOf(webp()), kind).pipe(
     Effect.provide(as(media, { userID: "mapper", roles: [mapper] })),
     Effect.map(({ id }) => id),
   );
@@ -341,7 +356,7 @@ describe("uploading media", () => {
           put: () => Promise.reject(new Error("R2 is down")),
         });
 
-        const exit = yield* upload(request, { kind: "mapLogo", bytes: webp() }).pipe(
+        const exit = yield* upload(uploadOf(webp()), "mapLogo").pipe(
           Effect.provide(
             as({ ...media, store: failingStore }, { userID: "mapper", roles: [mapper] }),
           ),
@@ -425,6 +440,59 @@ describe("uploading media", () => {
   );
 });
 
+describe("an upload's file", () => {
+  const mebibyte = 1024 * 1024;
+  const send = (init: RequestInit, actor: Actor) =>
+    Effect.flip(Effect.provide(upload(uploadRequest(init), "mapLogo"), as(memoryMedia(), actor)));
+
+  it.effect("is not read before the session and Permission are checked", () =>
+    Effect.gen(function* () {
+      const { init, sent } = streamedBody({ chunk: webp(mebibyte), chunks: 100 });
+
+      const signedOut = yield* send(init, { userID: undefined });
+      deepStrictEqual(signedOut, new SignInRequired());
+      assert.strictEqual(sent(), 0);
+
+      const other = streamedBody({ chunk: webp(mebibyte), chunks: 100 });
+      const denied = yield* send(other.init, { userID: "player" });
+      deepStrictEqual(denied, new UploadNotAllowed());
+      assert.strictEqual(other.sent(), 0);
+    }),
+  );
+
+  it.effect("is not read when its declared size is over the limit", () =>
+    Effect.gen(function* () {
+      const { init, sent } = streamedBody({ chunk: webp(mebibyte), chunks: 100 });
+      const headers = { "content-length": `${100 * mebibyte}` };
+
+      const refused = yield* send({ ...init, headers }, { userID: "mapper", roles: [mapper] });
+      deepStrictEqual(refused, new MediaTooLarge({ maxBytes: mebibyte }));
+      assert.strictEqual(sent(), 0);
+    }),
+  );
+
+  it.effect("is read only up to the limit when its size is unknown or understated", () =>
+    Effect.gen(function* () {
+      for (const headers of [{}, { "content-length": "1000" }]) {
+        const { init, sent } = streamedBody({ chunk: webp(mebibyte), chunks: 100 });
+        const refused = yield* send({ ...init, headers }, { userID: "mapper", roles: [mapper] });
+        deepStrictEqual(refused, new MediaTooLarge({ maxBytes: mebibyte }));
+        assert.isAtMost(sent(), 2);
+      }
+    }),
+  );
+
+  it.effect("is refused with a content type that a page on another site could send", () =>
+    Effect.gen(function* () {
+      const refused = yield* send(
+        { body: webp(), headers: { "content-type": "text/plain" } },
+        { userID: "mapper", roles: [mapper] },
+      );
+      deepStrictEqual(refused, new UnsupportedMediaType({}));
+    }),
+  );
+});
+
 describe("downloading media", () => {
   const downloadAs = (
     media: MemoryMedia,
@@ -481,7 +549,7 @@ describe("downloading parts of media", () => {
   const video = Effect.gen(function* () {
     const media = memoryMedia();
     const { id } = yield* Effect.provide(
-      upload(request, { kind: "grenadeLineupVideo", bytes: rangeVideo() }),
+      upload(uploadOf(rangeVideo()), "grenadeLineupVideo"),
       as(media, { userID: "author", roles: [author] }),
     );
 

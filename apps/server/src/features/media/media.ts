@@ -1,4 +1,5 @@
 import type { UserId } from "@cs-grenade/contracts/auth";
+import type { HttpServerRequest } from "effect/http";
 
 import { Array, Data, Effect, Option } from "effect";
 import { SecureRandom } from "effect/crypto";
@@ -15,6 +16,7 @@ import {
 import { can } from "@cs-grenade/sync";
 
 import { MemberAccess } from "@/features/access/member-access";
+import { readBody } from "@/http/read-body";
 import { MediaRecords } from "./media-records.ts";
 import { MediaStore, mediaKey } from "./media-store.ts";
 import { fields, operations } from "./telemetry-names.ts";
@@ -30,12 +32,12 @@ class MediaTypeNotAllowed extends Data.TaggedError("MediaTypeNotAllowed")<{
 
 export const uploadMedia = Effect.fn(operations.upload)(function* (
   userID: UserId,
-  { kind, bytes }: { readonly kind: MediaKind; readonly bytes: Uint8Array },
+  {
+    kind,
+    request,
+  }: { readonly kind: MediaKind; readonly request: HttpServerRequest.HttpServerRequest },
 ) {
-  yield* Effect.annotateCurrentSpan({
-    [fields.mediaKind]: kind,
-    [fields.mediaBytes]: bytes.byteLength,
-  });
+  yield* Effect.annotateCurrentSpan(fields.mediaKind, kind);
 
   const rules = mediaKindRules[kind];
   const members = yield* MemberAccess;
@@ -45,9 +47,10 @@ export const uploadMedia = Effect.fn(operations.upload)(function* (
     return yield* new UploadNotAllowed();
   }
 
-  if (bytes.byteLength > rules.maxBytes) {
-    return yield* new MediaTooLarge({ maxBytes: rules.maxBytes });
-  }
+  const bytes = yield* Effect.catchTag(readBody(request, rules), "BodyTooLarge", ({ maxBytes }) =>
+    Effect.fail(new MediaTooLarge({ maxBytes })),
+  );
+  yield* Effect.annotateCurrentSpan(fields.mediaBytes, bytes.byteLength);
 
   const contentType = storedTypeOf(bytes);
   if (Option.isNone(contentType)) {
