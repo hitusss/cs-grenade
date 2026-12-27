@@ -39,9 +39,9 @@ export const zeroCache = {
   },
   messages: {
     starting: "Starting zero-cache",
-    stoppingOutdated: "Stopping zero-cache because a newer image is deployed",
+    stoppingOutdated: "Stopping zero-cache because its image or settings are outdated",
     outdatedNotStopped:
-      "Zero-cache may still run an older image because it could not be checked or stopped. Check the container status.",
+      "Zero-cache may still run an older image or older settings because it could not be checked or stopped. Check the container status.",
     allocationFailed:
       "Zero-cache stopped before the idle timeout could be set. Check the container logs.",
     idleTimeoutNotRenewed:

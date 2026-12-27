@@ -38,6 +38,8 @@ const axiom = {
   AXIOM_INGEST_TOKEN: "ingest-only",
 };
 
+const deployedImage = "registry.test/zero";
+
 const fixture = Effect.fnUntraced(function* ({
   failures,
   stopped = true,
@@ -48,20 +50,20 @@ const fixture = Effect.fnUntraced(function* ({
   readonly telemetry?: object;
 }) {
   const fetch = vi.fn(async () => new Response(null, { status: 204 }));
-  const images: globalThis.Record<string, string> = { ZeroImage: "registry.test/zero" };
+  const images: globalThis.Record<string, string> = { ZeroImage: deployedImage };
+  let started: ContainerInfo = { image: deployedImage, labels: {} };
   const container = {
     images,
     running: false,
-    start: vi.fn((_options?: ContainerStartupOptions) => {
+    start: vi.fn((options?: ContainerStartupOptions) => {
       if (container.running) {
         throw new Error("already running");
       }
 
       container.running = true;
+      started = { image: options?.image ?? "", labels: options?.labels ?? {} };
     }),
-    inspect: vi.fn(async (): Promise<Pick<ContainerInfo, "image"> | null> => ({
-      image: "registry.test/zero",
-    })),
+    inspect: vi.fn(async (): Promise<ContainerInfo | null> => started),
     destroy: vi.fn(async () => {
       container.running = false;
     }),
@@ -74,19 +76,23 @@ const fixture = Effect.fnUntraced(function* ({
     getTcpPort: () => ({ fetch }),
   };
 
-  const config = ConfigProvider.fromUnknown({ ...settings, ...telemetry });
   const run = yield* FiberSet.makeRuntime();
-  const cache = new ZeroCacheProxy((work) =>
-    run(Effect.provideService(work, ConfigProvider.ConfigProvider, config)),
-  );
-  const connect = (userID = "user-1") => {
-    const request = new globalThis.Request("https://web.test/api/sync/v1/connect");
-    setConnectingUser(request.headers, UserId.make(userID));
+  const deploy = (changedSettings: Partial<typeof settings> = {}) => {
+    const config = ConfigProvider.fromUnknown({ ...settings, ...telemetry, ...changedSettings });
+    const cache = new ZeroCacheProxy((work) =>
+      run(Effect.provideService(work, ConfigProvider.ConfigProvider, config)),
+    );
+    const connect = (userID = "user-1") => {
+      const request = new globalThis.Request("https://web.test/api/sync/v1/connect");
+      setConnectingUser(request.headers, UserId.make(userID));
 
-    return cache.connect(request, container);
+      return cache.connect(request, container);
+    };
+
+    return { cache, connect };
   };
 
-  return { cache, container, connect, fetch };
+  return { ...deploy(), deploy, container, fetch };
 });
 
 it.effect("allocation failures retry startup before forwarding the connection once", () =>
@@ -152,26 +158,73 @@ it.effect("a Zero upgrade restarts the running container once for all waiting ta
   Effect.gen(function* () {
     const { connect, container } = yield* fixture({ failures: 0 });
     container.running = true;
-    container.inspect.mockResolvedValue({ image: "registry.test/older-zero" });
+    container.inspect.mockResolvedValue({ image: "registry.test/older-zero", labels: {} });
 
     yield* Effect.all([connect(), connect(), connect()], { concurrency: "unbounded" });
     yield* connect();
     assert.lengthOf(container.destroy.mock.calls, 1);
     assert.lengthOf(container.start.mock.calls, 1);
-    assert.strictEqual(container.start.mock.calls[0]?.[0]?.image, "registry.test/zero");
+    assert.strictEqual(container.start.mock.calls[0]?.[0]?.image, deployedImage);
   }),
 );
 
-it.effect("a deploy without a Zero upgrade keeps the running container", () =>
+it.effect("a deploy that changes neither the image nor the settings keeps the container", () =>
+  Effect.gen(function* () {
+    const { connect, container, deploy } = yield* fixture({ failures: 0 });
+    yield* connect();
+
+    const redeployed = deploy();
+    yield* redeployed.connect();
+    yield* redeployed.connect();
+    assert.lengthOf(container.inspect.mock.calls, 1);
+    assert.isEmpty(container.destroy.mock.calls);
+    assert.lengthOf(container.start.mock.calls, 1);
+  }),
+);
+
+it.effect("a changed admin password restarts the running container once for all waiting tabs", () =>
+  Effect.gen(function* () {
+    const { connect, container, deploy } = yield* fixture({ failures: 0 });
+    yield* connect();
+
+    const redeployed = deploy({ ZERO_ADMIN_PASSWORD: "rotated" });
+    yield* Effect.all([redeployed.connect(), redeployed.connect()], { concurrency: "unbounded" });
+    yield* redeployed.connect();
+    assert.lengthOf(container.destroy.mock.calls, 1);
+    assert.lengthOf(container.start.mock.calls, 2);
+    assert.strictEqual(container.start.mock.calls[1]?.[0]?.env?.["ZERO_ADMIN_PASSWORD"], "rotated");
+  }),
+);
+
+it.effect("a running container with unknown settings is restarted", () =>
   Effect.gen(function* () {
     const { connect, container } = yield* fixture({ failures: 0 });
     container.running = true;
 
     yield* connect();
+    assert.lengthOf(container.destroy.mock.calls, 1);
+    assert.lengthOf(container.start.mock.calls, 1);
+  }),
+);
+
+it.effect("the labels on a container reveal none of its settings", () =>
+  Effect.gen(function* () {
+    const { connect, container } = yield* fixture({ failures: 0 });
     yield* connect();
-    assert.lengthOf(container.inspect.mock.calls, 1);
+
+    const labels = container.start.mock.calls[0]?.[0]?.labels ?? {};
+    assert.match(labels["settings"] ?? "", /^[0-9a-f]{64}$/);
+  }),
+);
+
+it.effect("tabs still reach a running container when the deployed settings are invalid", () =>
+  Effect.gen(function* () {
+    const { connect, container, deploy } = yield* fixture({ failures: 0 });
+    yield* connect();
+
+    const response = yield* deploy({ ZERO_QUERY_URL: "not a URL" }).connect();
+    assert.strictEqual(response.status, 204);
     assert.isEmpty(container.destroy.mock.calls);
-    assert.isEmpty(container.start.mock.calls);
   }),
 );
 
@@ -179,8 +232,8 @@ it.effect("a container that is still starting is checked again on the next conne
   Effect.gen(function* () {
     const { connect, container } = yield* fixture({ failures: 0 });
     container.running = true;
-    container.inspect.mockResolvedValueOnce({ image: "" });
-    container.inspect.mockResolvedValueOnce({ image: "registry.test/older-zero" });
+    container.inspect.mockResolvedValueOnce({ image: "", labels: {} });
+    container.inspect.mockResolvedValueOnce({ image: "registry.test/older-zero", labels: {} });
 
     yield* connect();
     assert.isEmpty(container.destroy.mock.calls);
@@ -196,7 +249,7 @@ it.effect("tabs still connect when the running image cannot be checked or stoppe
     const { connect, container } = yield* fixture({ failures: 0 });
     container.running = true;
     container.inspect.mockRejectedValueOnce(new Error("inspect"));
-    container.inspect.mockResolvedValue({ image: "registry.test/older-zero" });
+    container.inspect.mockResolvedValue({ image: "registry.test/older-zero", labels: {} });
     container.destroy.mockRejectedValue(new Error("destroy"));
 
     for (const _ of ["inspection fails", "stopping fails"]) {

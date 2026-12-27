@@ -2,15 +2,13 @@
 
 import { DurableObject } from "cloudflare:workers";
 import {
-  Config,
+  type Config,
   ConfigProvider,
   Deferred,
   Effect,
   Metric,
   Option,
-  pipe,
   Record,
-  Redacted,
   Schedule,
   Schema,
   String,
@@ -25,20 +23,19 @@ import {
   workerTelemetry,
   type TelemetryBindings,
 } from "@cs-grenade/observability";
-import { zeroPublication } from "@cs-grenade/sync/publication";
 
 import { connectingUserOf } from "./connecting-user.ts";
 import { ConnectionLimits, type ConnectionSlot } from "./connection-limits.ts";
+import { containerEnv, containerKeys, settingsHashOf } from "./container-env.ts";
 import { Readiness, type RunShared } from "./readiness.ts";
 import { refuseTooManyConnections } from "./refused-socket.ts";
 import { relaySocket } from "./socket-relay.ts";
 import { zeroCache } from "./telemetry-names.ts";
-import { zeroTelemetryEnv } from "./zero-telemetry.ts";
 
 const zeroPort = 4848;
+const settingsLabel = "settings";
 const idleTimeoutMs = 15 * 60_000;
 const idleTimeoutRenewal = "5 minutes";
-const authRecheckSeconds = 30;
 
 const ZeroCacheFailure = Schema.TaggedUnion({
   UserMissing: {},
@@ -61,17 +58,6 @@ export class ZeroCacheError extends Schema.TaggedError<
 >()("ZeroCacheError", {
   reason: ZeroCacheFailure,
 }) {}
-
-const containerSettings = Schema.Struct({
-  ZERO_UPSTREAM_DB: Schema.Redacted(Schema.String),
-  ZERO_ADMIN_PASSWORD: Schema.Redacted(Schema.String),
-  ZERO_API_KEY: Schema.Redacted(Schema.String),
-  ZERO_QUERY_URL: Schema.URLFromString,
-  ZERO_MUTATE_URL: Schema.URLFromString,
-});
-
-const containerKeys = Struct.keys(containerSettings.fields);
-const containerConfig = Config.schema(containerSettings);
 
 export interface ZeroCacheBindings
   extends TelemetryBindings, globalThis.Record<(typeof containerKeys)[number], string> {}
@@ -160,7 +146,7 @@ interface CacheContainer extends Pick<
   Container,
   "images" | "running" | "start" | "destroy" | "setInactivityTimeout"
 > {
-  inspect(): Promise<Pick<ContainerInfo, "image"> | null>;
+  inspect(): Promise<ContainerInfo | null>;
   getTcpPort(port: number): Pick<Fetcher, "fetch">;
 }
 
@@ -188,19 +174,15 @@ const getImage = (container: CacheContainer) =>
     ),
   );
 
-const getRunningImage = (container: CacheContainer) =>
+const inspectStarted = (container: CacheContainer) =>
   Effect.tryPromise({
     try: () => container.inspect(),
     catch: (cause) =>
       new ZeroCacheError({ reason: ZeroCacheFailure.cases.InspectionFailed.make({ cause }) }),
   }).pipe(
     Effect.map((info) =>
-      pipe(
-        Option.fromNullishOr(info),
-        Option.map(({ image }) => image),
-        // Cloudflare reports an empty image while the container is starting.
-        Option.filter(String.isNonEmpty),
-      ),
+      // Cloudflare reports an empty image while the container is starting.
+      Option.filter(Option.fromNullishOr(info), ({ image }) => String.isNonEmpty(image)),
     ),
   );
 
@@ -232,7 +214,7 @@ const deadline = Effect.timeoutOrElse({
 export class ZeroCacheProxy {
   private readonly readiness: Readiness<StartupError>;
   private startup = Option.none<Deferred.Deferred<void, StartupError>>();
-  private runsDeployedImage = false;
+  private isUpToDate = false;
   private readonly limits = new ConnectionLimits();
   private openSockets = 0;
   private allClosed = Deferred.makeUnsafe<void>();
@@ -368,7 +350,7 @@ export class ZeroCacheProxy {
         return yield* Deferred.await(this.startup.value);
       }
 
-      if (running && this.runsDeployedImage) {
+      if (running && this.isUpToDate) {
         return;
       }
 
@@ -404,7 +386,7 @@ export class ZeroCacheProxy {
     },
   );
 
-  // A deploy restarts the Durable Object but leaves its container on the old image.
+  // A deploy restarts the Durable Object but leaves its container on the old image and settings.
   private readonly stopOutdated = Effect.fn(operations.stopOutdated)(
     { self: this },
     function* (container: CacheContainer) {
@@ -413,14 +395,16 @@ export class ZeroCacheProxy {
         return;
       }
 
-      const deployedImage = yield* getImage(container);
-      const runningImage = yield* getRunningImage(container);
-      if (Option.isNone(runningImage)) {
+      const started = yield* inspectStarted(container);
+      if (Option.isNone(started)) {
         return;
       }
 
-      if (runningImage.value === deployedImage) {
-        this.runsDeployedImage = true;
+      const { image, labels } = started.value;
+      const deployedImage = yield* getImage(container);
+      const env = yield* containerEnv;
+      if (image === deployedImage && labels[settingsLabel] === settingsHashOf(env)) {
+        this.isUpToDate = true;
         return;
       }
 
@@ -431,7 +415,9 @@ export class ZeroCacheProxy {
           new ZeroCacheError({ reason: ZeroCacheFailure.cases.StopFailed.make({ cause }) }),
       });
     },
-    Effect.catchTag("ZeroCacheError", () => Effect.logWarning(messages.outdatedNotStopped)),
+    Effect.catchTag(["ZeroCacheError", "ConfigError"], () =>
+      Effect.logWarning(messages.outdatedNotStopped),
+    ),
   );
 
   private readonly startContainer = Effect.fn(operations.startContainer)(
@@ -442,8 +428,7 @@ export class ZeroCacheProxy {
         return;
       }
 
-      const config = yield* containerConfig;
-      const telemetryEnv = yield* zeroTelemetryEnv;
+      const env = yield* containerEnv;
       const image = yield* getImage(container);
       yield* Effect.logInfo(messages.starting);
       yield* Effect.try({
@@ -452,36 +437,13 @@ export class ZeroCacheProxy {
             image,
             instance: "standard-2",
             enableInternet: true,
-            env: {
-              ...telemetryEnv,
-              ZERO_UPSTREAM_DB: Redacted.value(config.ZERO_UPSTREAM_DB),
-              ZERO_ADMIN_PASSWORD: Redacted.value(config.ZERO_ADMIN_PASSWORD),
-              ZERO_QUERY_URL: config.ZERO_QUERY_URL.href,
-              ZERO_MUTATE_URL: config.ZERO_MUTATE_URL.href,
-              ZERO_QUERY_API_KEY: Redacted.value(config.ZERO_API_KEY),
-              ZERO_MUTATE_API_KEY: Redacted.value(config.ZERO_API_KEY),
-              ZERO_QUERY_FORWARD_COOKIES: "true",
-              ZERO_MUTATE_FORWARD_COOKIES: "true",
-              ZERO_AUTH_REQUIRE_SERVER_USER_ID: "true",
-              ZERO_AUTH_RETRANSFORM_INTERVAL_SECONDS: globalThis.String(authRecheckSeconds),
-              ZERO_AUTH_REVALIDATE_INTERVAL_SECONDS: globalThis.String(authRecheckSeconds),
-              ZERO_ALLOW_LEGACY_QUERIES: "false",
-              ZERO_ENABLE_CRUD_MUTATIONS: "false",
-              ZERO_APP_ID: "zero",
-              ZERO_APP_PUBLICATIONS: zeroPublication,
-              // The container disk is ephemeral; the replica is rebuilt on start.
-              ZERO_REPLICA_FILE: "/tmp/zero.db",
-              // Zero waits 20 seconds by default for the previous container to reclaim its slot.
-              ZERO_UPSTREAM_PG_RESUME_ORPHANED_SLOT_GRACE_PERIOD_MS: "0",
-              ZERO_NUM_SYNC_WORKERS: "1",
-              // This is Zero's usage reporting to Rocicorp, not our Axiom export.
-              ZERO_ENABLE_TELEMETRY: "false",
-            },
+            env,
+            labels: { [settingsLabel]: settingsHashOf(env) },
           }),
         catch: (cause) =>
           new ZeroCacheError({ reason: ZeroCacheFailure.cases.StartFailed.make({ cause }) }),
       });
-      this.runsDeployedImage = true;
+      this.isUpToDate = true;
       yield* Metric.update(starts, 1);
       yield* setIdleTimeout(container).pipe(
         Effect.tapError(() =>
