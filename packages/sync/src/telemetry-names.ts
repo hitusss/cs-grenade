@@ -10,6 +10,7 @@ import { tacticsOperations } from "./tactics/telemetry-names.ts";
 
 const sharedOperations = [
   "Sync.existingId",
+  "Sync.lockRow",
   "Sync.lockVersion",
   "Sync.rejectExistingId",
   "Sync.rejectStaleVersion",

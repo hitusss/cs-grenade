@@ -15,6 +15,7 @@ import { MediaId } from "@cs-grenade/contracts/media";
 import { can } from "../access/access.ts";
 import { operation, query } from "../database.ts";
 import { defineWorkflow } from "../define.ts";
+import { lockRow } from "../lock-row.ts";
 import { attachMedia, detachMedia, replaceMedia } from "../media/attach.ts";
 import { rejectExistingId } from "../reject-existing-id.ts";
 import { rejectStaleVersion } from "../reject-stale-version.ts";
@@ -317,6 +318,7 @@ export const grenadeLineupMutators = {
   delete: defineWorkflow("GrenadeLineups.delete", {
     schema: DeleteGrenadeLineup,
     body: function* ({ tx, ctx, args }) {
+      yield* lockRow(tx, { table: "grenadeLineup", id: args.id });
       const storedGrenadeLineup = yield* query("GrenadeLineups.lookup", {
         schema: Schema.OptionFromUndefinedOr(StoredGrenadeLineup),
         run: () => tx.run(zql.grenadeLineup.where("id", args.id).one()),

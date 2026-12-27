@@ -14,6 +14,7 @@ export const mapsOperations = [
   "Maps.insertRadar",
   "Maps.landingSpots",
   "Maps.loadRadars",
+  "Maps.lockGrenadeLineups",
   "Maps.lookup",
   "Maps.names",
   "Maps.radarGrenadeLineup",

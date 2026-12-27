@@ -7,6 +7,7 @@ import { Option, Effect, Schema } from "effect";
 import { MediaKind } from "@cs-grenade/contracts/media";
 
 import { operation, query } from "../database.ts";
+import { lockRow } from "../lock-row.ts";
 import { Rejection } from "../rejection.ts";
 import { zql } from "../schema.ts";
 import { syncOperation } from "../telemetry-names.ts";
@@ -30,6 +31,7 @@ export const attachMedia = Effect.fn(syncOperation("Media.attach"))(function* (
     return;
   }
 
+  yield* lockRow(tx, { table: "media", id: mediaId });
   const upload = yield* query("Media.upload", {
     schema: Schema.OptionFromUndefinedOr(Upload),
     run: () => tx.run(zql.media.where("id", mediaId).where("uploadedById", ctx.userID).one()),

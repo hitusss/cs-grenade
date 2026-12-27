@@ -6,10 +6,20 @@ import type { SyncSchema } from "../schema.ts";
 import { Array, Option, Effect, Schema } from "effect";
 
 import { can } from "../access/access.ts";
-import { query } from "../database.ts";
+import { operation, query } from "../database.ts";
 import { canChangeGrenadeLineup } from "../grenade-lineups/can-change.ts";
+import { lockRow } from "../lock-row.ts";
 import { Rejection } from "../rejection.ts";
 import { syncOperation } from "../telemetry-names.ts";
+
+const lockGrenadeLineupsSql = `
+  select g.id
+  from grenade_lineup g
+  join landing_spot s on s.id = g.landing_spot_id
+  join radar r on r.id = s.radar_id
+  where r.map_id = $1
+  order by g.id
+  for update of g`;
 
 // PostgreSQL runs the cascades after this statement. Explicitly delete the Grenade Lineups
 // because their Throw Positions reference Radars through a non-cascading foreign key.
@@ -57,6 +67,11 @@ export const deleteMapOnServer = Effect.fn(syncOperation("Maps.deleteOnServer"))
   if (tx.location !== "server") {
     return yield* Effect.fail(Rejection.cases.ServerTransactionRequired.make({ mapId: id }));
   }
+
+  yield* lockRow(tx, { table: "map", id });
+  yield* operation("Maps.lockGrenadeLineups", () =>
+    tx.dbTransaction.query(lockGrenadeLineupsSql, [id]),
+  );
 
   const canDeleteOwn = canChangeGrenadeLineup(access, {
     grenadeLineup: { createdById: access.userID },

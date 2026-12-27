@@ -1,12 +1,14 @@
 import type { AnyRelations } from "drizzle-orm";
 import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 
-import { and, eq, gt, inArray, isNull, lt } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, lt, notExists } from "drizzle-orm";
 import { Array, Context, Effect, Layer, Option, Schema } from "effect";
 
 import { UserId } from "@cs-grenade/contracts/auth";
 import { MediaId, MediaKind } from "@cs-grenade/contracts/media";
 import { Database } from "@cs-grenade/db";
+import { grenadeLineup, grenadeLineupImage } from "@cs-grenade/db/schema/grenade-lineups";
+import { map, radar } from "@cs-grenade/db/schema/maps";
 import { media, mediaDeletion } from "@cs-grenade/db/schema/media";
 
 import { observeOperation } from "@/operation-telemetry";
@@ -124,28 +126,35 @@ export const mediaRecordsFromDatabase = <
     forgetUnused: Effect.fn(operations.forgetUnused)(function* (before, limit) {
       return yield* query(operations.forgetUnused, () =>
         database.transaction(async (tx) => {
-          const unused = and(isNull(media.attachedAt), lt(media.createdAt, before));
-          const candidates = tx
+          const isUnreferenced = and(
+            notExists(tx.select().from(map).where(eq(map.logoMediaId, media.id))),
+            notExists(tx.select().from(radar).where(eq(radar.imageMediaId, media.id))),
+            notExists(
+              tx.select().from(grenadeLineup).where(eq(grenadeLineup.videoMediaId, media.id)),
+            ),
+            notExists(
+              tx.select().from(grenadeLineupImage).where(eq(grenadeLineupImage.mediaId, media.id)),
+            ),
+          );
+
+          const unused = await tx
             .select({ id: media.id })
             .from(media)
-            .where(unused)
+            .where(and(isNull(media.attachedAt), lt(media.createdAt, before), isUnreferenced))
             .orderBy(media.createdAt)
             .limit(limit)
             .for("update", { skipLocked: true });
-
-          const removed = await tx
-            .delete(media)
-            .where(and(unused, inArray(media.id, candidates)))
-            .returning({ id: media.id });
-          if (Array.isReadonlyArrayEmpty(removed)) {
+          if (Array.isReadonlyArrayEmpty(unused)) {
             return [];
           }
 
-          const deletions = await decodeDeletionsInTransaction(removed);
+          const deletions = await decodeDeletionsInTransaction(unused);
+          const ids = Array.map(deletions, ({ id }) => id);
 
+          await tx.delete(media).where(inArray(media.id, ids));
           await tx.insert(mediaDeletion).values([...deletions]);
 
-          return Array.map(deletions, ({ id }) => id);
+          return ids;
         }),
       );
     }, observeOperation.forgetUnused),
