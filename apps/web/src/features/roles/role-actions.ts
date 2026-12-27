@@ -24,9 +24,12 @@ export const reorderRoles =
     submit(mutators.roles.reorder({ order: [...order] }));
 
 export const updateRole =
-  (id: string, changes: RoleChanges): MutationWorkflow =>
+  (
+    id: string,
+    { changes, onSaved }: { readonly changes: RoleChanges; readonly onSaved: () => void },
+  ): MutationWorkflow =>
   (submit) =>
-    submit(mutators.roles.update({ id, ...changes }));
+    submit(mutators.roles.update({ id, ...changes })).pipe(Effect.tap(() => Effect.sync(onSaved)));
 
 export const deleteRole =
   (id: string): MutationWorkflow =>

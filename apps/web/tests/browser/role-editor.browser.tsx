@@ -1,8 +1,9 @@
 import type { Permission } from "@cs-grenade/contracts/access";
 import type { Access } from "@cs-grenade/sync";
-import type { RoleChanges } from "@/features/roles/role-edits";
+import type { RoleChanges, RoleEdits } from "@/features/roles/role-edits";
 
 import { Array } from "effect";
+import { type ComponentProps, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
@@ -28,6 +29,12 @@ const owner: Access = {
   permissions: new globalThis.Set(permissions),
 };
 
+function EditableRole(props: Omit<ComponentProps<typeof RoleEditor>, "edits" | "onEdit">) {
+  const [edits, setEdits] = useState<RoleEdits>({});
+
+  return <RoleEditor {...props} edits={edits} onEdit={setEdits} />;
+}
+
 const renderEditor = (granted: ReadonlyArray<Permission>) => {
   const onSave = vi.fn((_changes: RoleChanges) => {});
   const role = {
@@ -38,7 +45,7 @@ const renderEditor = (granted: ReadonlyArray<Permission>) => {
     updatedAt: null,
     rolePermissions: Array.map(granted, (permission) => ({ roleId: "players", permission })),
   };
-  root.render(<RoleEditor role={role} access={owner} onSave={onSave} onDelete={() => {}} />);
+  root.render(<EditableRole role={role} access={owner} onSave={onSave} onDelete={() => {}} />);
 
   return onSave;
 };

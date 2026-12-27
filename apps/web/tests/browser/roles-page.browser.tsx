@@ -1,0 +1,137 @@
+import type { MutatorResult, MutatorResultDetails } from "@rocicorp/zero";
+
+import { Option } from "effect";
+import { useState } from "react";
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import { page } from "vite-plus/test/browser";
+
+import { Rejection, resolveAccess } from "@cs-grenade/sync";
+
+import { RolesPage } from "@/features/roles/roles-page";
+
+import "@/styles.css";
+
+const roleNamed = (id: string, name: string, rank: number) => ({
+  id,
+  name,
+  color: null,
+  rank,
+  updatedAt: null,
+  rolePermissions: [],
+});
+
+const zero = vi.hoisted(() => ({
+  roles: [] as unknown[],
+  mutate: vi.fn<() => MutatorResult>(),
+}));
+
+vi.mock("@rocicorp/zero/react", () => ({
+  useZero: () => zero,
+  useQuery: () => [zero.roles, { type: "complete" }],
+}));
+
+vi.mock("@/features/access/access-provider", () => ({
+  useAccess: () => resolveAccess({ userID: "owner", ownerID: Option.some("owner"), roles: [] }),
+}));
+
+const root = createRoot(document.body.appendChild(document.createElement("div")));
+
+function Roles() {
+  const [selectedId, setSelectedId] = useState<string | undefined>("players");
+
+  return <RolesPage selectedId={selectedId} onSelect={setSelectedId} />;
+}
+
+const showPlayersNamed = (name: string) => {
+  zero.roles = [roleNamed("players", name, 2), roleNamed("coaches", "Coaches", 1)];
+  root.render(<Roles />);
+};
+
+const saveOptimistically = async (name: string) => {
+  let settle = (_details: MutatorResultDetails) => {};
+  const server = new Promise<MutatorResultDetails>((resolve) => {
+    settle = resolve;
+  });
+  zero.mutate.mockReturnValueOnce({
+    client: Promise.resolve({ type: "success" }),
+    server,
+  });
+  await roleName.fill(name);
+  await page.getByRole("button", { name: "Save changes" }).click();
+  showPlayersNamed(name);
+  await expect.element(unsavedChanges).not.toBeInTheDocument();
+
+  return {
+    confirm: () => settle({ type: "success" }),
+    refuse: async () => {
+      settle({
+        type: "error",
+        error: {
+          type: "app",
+          message: "",
+          details: Rejection.cases.MissingRole.make({ roleId: "players" }),
+        },
+      });
+      await expect
+        .element(page.getByRole("alert"))
+        .toHaveTextContent(
+          "That Role no longer exists. Refresh the list and choose an existing Role.",
+        );
+      showPlayersNamed("Players");
+    },
+  };
+};
+
+const roleName = page.getByRole("textbox", { name: "Role name" });
+const unsavedChanges = page.getByRole("region", { name: "Unsaved changes" });
+
+beforeEach(() => showPlayersNamed("Players"));
+afterEach(() => flushSync(() => root.render(null)));
+
+test("a refused save keeps the Role edits so they can be saved again", async () => {
+  const save = await saveOptimistically("Starters");
+  await save.refuse();
+
+  await expect.element(roleName).toHaveValue("Starters");
+  await expect.element(unsavedChanges).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Save changes" })).toBeEnabled();
+});
+
+test("a save refused after choosing another Role keeps the edits of the first Role", async () => {
+  const save = await saveOptimistically("Starters");
+  await page.getByRole("button", { name: "Coaches", exact: true }).click();
+  await save.refuse();
+  await expect.element(roleName).toHaveValue("Coaches");
+  await expect.element(unsavedChanges).not.toBeInTheDocument();
+
+  await page.getByRole("button", { name: "Players", exact: true }).click();
+  await expect.element(roleName).toHaveValue("Starters");
+  await expect.element(unsavedChanges).toBeVisible();
+});
+
+test("a confirmed save lets later changes by other Members show", async () => {
+  const save = await saveOptimistically("Starters");
+  save.confirm();
+
+  await vi.waitFor(async () => {
+    showPlayersNamed("Main team");
+    await expect.element(roleName, { timeout: 100 }).toHaveValue("Main team");
+  });
+  await expect.element(unsavedChanges).not.toBeInTheDocument();
+});
+
+test("Role edits made while an earlier save is confirmed stay unsaved", async () => {
+  const save = await saveOptimistically("Starters");
+  const viewMaps = page.getByRole("switch", { name: "View Maps", exact: true });
+  await viewMaps.click();
+  save.confirm();
+
+  await vi.waitFor(async () => {
+    showPlayersNamed("Main team");
+    await expect.element(roleName, { timeout: 100 }).toHaveValue("Main team");
+  });
+  await expect.element(viewMaps).toBeChecked();
+  await expect.element(unsavedChanges).toBeVisible();
+});

@@ -1,6 +1,6 @@
 import { Array, Option } from "effect";
 import { TrashIcon, TriangleAlertIcon } from "lucide-react";
-import { useId, useState } from "react";
+import { useId } from "react";
 
 import { everyoneRoleId, type Permission } from "@cs-grenade/contracts/access";
 import {
@@ -52,22 +52,25 @@ const swatches = [
 export function RoleEditor({
   role,
   access,
+  edits,
+  onEdit,
   onSave,
   onDelete,
 }: {
   role: Role & { readonly rolePermissions: ReadonlyArray<RolePermission> };
   access: Access;
+  edits: RoleEdits;
+  onEdit: (change: (current: RoleEdits) => RoleEdits) => void;
   onSave: (changes: RoleChanges) => void;
   onDelete: () => void;
 }) {
   const nameId = useId();
-  const [edits, setEdits] = useState<RoleEdits>({});
   const { draft, changes, dirty, valid } = editRole(role, edits);
   const isEveryone = role.id === everyoneRoleId;
   const editable = canEditRole(access, role);
 
   const toggle = (permission: Permission, on: boolean) =>
-    setEdits((current) => {
+    onEdit((current) => {
       const nextPermissions = Array.filter(
         current.permissions ?? draft.permissions,
         (held) => held !== permission,
@@ -121,7 +124,10 @@ export function RoleEditor({
               maxLength={100}
               disabled={!editable}
               aria-invalid={!valid}
-              onChange={(event) => setEdits({ ...edits, name: event.target.value })}
+              onChange={(event) => {
+                const name = event.target.value;
+                onEdit((current) => ({ ...current, name }));
+              }}
             />
             {!valid && <FieldError>The Role name is missing. Enter a name.</FieldError>}
           </Field>
@@ -131,14 +137,14 @@ export function RoleEditor({
               <Swatch
                 color={null}
                 selected={Option.isNone(draft.color)}
-                onSelect={() => setEdits({ ...edits, color: Option.none() })}
+                onSelect={() => onEdit((current) => ({ ...current, color: Option.none() }))}
               />
               {Array.map(swatches, (color) => (
                 <Swatch
                   key={color}
                   color={color}
                   selected={Option.contains(draft.color, color)}
-                  onSelect={() => setEdits({ ...edits, color: Option.some(color) })}
+                  onSelect={() => onEdit((current) => ({ ...current, color: Option.some(color) }))}
                 />
               ))}
               <label className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -147,9 +153,10 @@ export function RoleEditor({
                   aria-label="Custom color"
                   className="size-7 cursor-pointer rounded-md border border-border bg-transparent disabled:cursor-not-allowed"
                   value={Option.getOrElse(draft.color, () => defaultRoleColor)}
-                  onChange={(event) =>
-                    setEdits({ ...edits, color: Option.some(event.target.value.toLowerCase()) })
-                  }
+                  onChange={(event) => {
+                    const color = Option.some(event.target.value.toLowerCase());
+                    onEdit((current) => ({ ...current, color }));
+                  }}
                 />
                 Custom
               </label>
@@ -198,16 +205,10 @@ export function RoleEditor({
             Careful — you have unsaved changes!
           </span>
           <div className="flex gap-2">
-            <Button variant="ghost" onClick={() => setEdits({})}>
+            <Button variant="ghost" onClick={() => onEdit(() => ({}))}>
               Reset
             </Button>
-            <Button
-              disabled={!editable || !valid}
-              onClick={() => {
-                onSave(changes);
-                setEdits({});
-              }}
-            >
+            <Button disabled={!editable || !valid} onClick={() => onSave(changes)}>
               Save changes
             </Button>
           </div>

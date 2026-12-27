@@ -13,6 +13,7 @@ import { useMutate } from "@/features/sync/use-mutate";
 import { createRole, deleteRole, reorderRoles, updateRole } from "./role-actions";
 import { RoleEditor } from "./role-editor";
 import { RoleList } from "./role-list";
+import { useRoleEdits } from "./use-role-edits";
 
 export function RolesPage({
   selectedId,
@@ -24,6 +25,7 @@ export function RolesPage({
   const access = useAccess();
   const [roles, details] = useQuery(queries.roles.list());
   const { optimistic, status } = useMutate();
+  const { editsOf, changeEdits, clearSaved } = useRoleEdits();
   const canCreate = can(access, "role.create");
   const emptyHint = canCreate
     ? "Create a Role to give Members Permissions."
@@ -66,7 +68,17 @@ export function RolesPage({
               key={selected.id}
               role={selected}
               access={access}
-              onSave={(changes) => optimistic(updateRole(selected.id, changes))}
+              edits={editsOf(selected.id)}
+              onEdit={(change) => changeEdits(selected.id, change)}
+              onSave={(changes) => {
+                const saved = editsOf(selected.id);
+                optimistic(
+                  updateRole(selected.id, {
+                    changes,
+                    onSaved: () => clearSaved(selected.id, saved),
+                  }),
+                );
+              }}
               onDelete={() => {
                 optimistic(deleteRole(selected.id));
                 onSelect(undefined);

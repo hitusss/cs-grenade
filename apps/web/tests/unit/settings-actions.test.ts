@@ -9,7 +9,7 @@ import {
   confirmMemberChange,
   memberActions,
 } from "@/features/members/member-actions";
-import { editRole } from "@/features/roles/role-edits";
+import { editRole, editsAfterSave } from "@/features/roles/role-edits";
 import { MutationServerError, runMutation } from "@/features/sync/mutation";
 
 const role = {
@@ -68,4 +68,19 @@ it("Role edits only submit changed fields and validate trimmed names", () => {
     color: "#ffffff",
   });
   expect(editRole(role, { name: " " }).valid).toBe(false);
+});
+
+it("a confirmed save clears only the Role edits it contained", () => {
+  const saved = {
+    name: "Coach",
+    color: Option.some("#ffffff"),
+    permissions: ["map.read", "tactic.read"],
+  } as const;
+
+  expect(editsAfterSave(saved, saved)).toEqual({});
+  expect(editsAfterSave({ ...saved, permissions: ["tactic.read", "map.read"] }, saved)).toEqual({});
+  expect(editsAfterSave({ ...saved, name: "Analyst" }, saved)).toEqual({ name: "Analyst" });
+  expect(editsAfterSave({ color: Option.none() }, { name: "Coach" })).toEqual({
+    color: Option.none(),
+  });
 });
