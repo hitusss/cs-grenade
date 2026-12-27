@@ -1,4 +1,5 @@
 import { useQuery } from "@rocicorp/zero/react";
+import { useForm } from "@tanstack/react-form";
 import { Array, Effect, Match, Schema } from "effect";
 import { PlusIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
@@ -19,8 +20,15 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  Field,
+  FieldContent,
+  FieldGroup,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+} from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -50,6 +58,13 @@ const lifetimeItems = Array.map(inviteLifetimes, (value) => ({
   value,
   label: lifetimeLabels[value],
 }));
+
+interface InviteFields {
+  readonly lifetime: InviteLifetime;
+  readonly roleIds: ReadonlyArray<string>;
+}
+
+const emptyInviteFields: InviteFields = { lifetime: "7d", roleIds: [] };
 
 const Creation = Schema.TaggedUnion({
   Draft: {},
@@ -87,33 +102,26 @@ export function CreateInviteDialog({ mutate }: { mutate: SubmitMutation }) {
   const access = useAccess();
   const [roles] = useQuery(queries.roles.list());
   const [open, setOpen] = useState(false);
-  const [lifetime, setLifetime] = useState<InviteLifetime>("7d");
-  const [roleIds, setRoleIds] = useState<ReadonlyArray<string>>([]);
   const [creation, setCreation] = useState<Creation>(draft);
   const created = Creation.guards.Created(creation);
   const pending = Creation.guards.Pending(creation);
   const createLabel = pending ? "Creating…" : "Create Invite";
-  const expiryId = useId();
-  const linkId = useId();
+  const id = useId();
+  const expiryId = `${id}-expiry`;
+  const linkId = `${id}-link`;
+  const form = useForm({
+    defaultValues: emptyInviteFields,
+    onSubmit: ({ value }) => create(value),
+  });
 
   const grantable = Array.filter(roles, (role) =>
     canGiveRoleByInvite(access, { ...role, permissions: permissionsOf(role) }),
   );
 
-  const toggleRole = (roleId: string, checked: boolean) =>
-    setRoleIds((current) =>
-      checked ? [...current, roleId] : Array.filter(current, (id) => id !== roleId),
-    );
-
-  const resetDraft = () => {
-    setLifetime("7d");
-    setRoleIds([]);
-    setCreation(draft);
-  };
-
   const openFresh = (next: boolean) => {
     if (next) {
-      resetDraft();
+      form.reset();
+      setCreation(draft);
     } else {
       attempt.current?.abort();
     }
@@ -121,14 +129,14 @@ export function CreateInviteDialog({ mutate }: { mutate: SubmitMutation }) {
     setOpen(next);
   };
 
-  const create = () => {
+  const create = (fields: InviteFields) => {
     attempt.current?.abort();
     const controller = new AbortController();
     attempt.current = controller;
     setCreation(Creation.cases.Pending.make({}));
 
     Effect.runFork(
-      createInvite(mutate, { lifetime, roleIds }).pipe(
+      createInvite(mutate, fields).pipe(
         Effect.catchDefect(mutationDefect),
         Effect.map((secret) => Creation.cases.Created.make({ secret })),
         Effect.catchTags({
@@ -161,76 +169,113 @@ export function CreateInviteDialog({ mutate }: { mutate: SubmitMutation }) {
           </DialogDescription>
         </DialogHeader>
         {!created ? (
-          <div className="flex flex-col gap-4">
-            <div className="flex flex-col gap-2">
-              <Label htmlFor={expiryId}>Expire after</Label>
-              <Select
-                disabled={pending}
-                items={lifetimeItems}
-                value={lifetime}
-                onValueChange={(value) => {
-                  if (value !== null) {
-                    setLifetime(value);
-                  }
-                }}
-              >
-                <SelectTrigger id={expiryId} className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {Array.map(lifetimeItems, (item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                      {item.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            {Array.isReadonlyArrayNonEmpty(grantable) && (
-              <fieldset className="flex flex-col gap-2">
-                <legend className="mb-2 text-xs font-medium">Roles given on joining</legend>
-                {Array.map(grantable, (role) => (
-                  <label key={role.id} className="flex items-center gap-2 text-sm">
-                    <Checkbox
+          <form
+            noValidate
+            className="flex flex-col gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!pending) {
+                void form.handleSubmit();
+              }
+            }}
+          >
+            <FieldGroup>
+              <form.Field name="lifetime">
+                {(field) => (
+                  <Field data-disabled={pending}>
+                    <FieldLabel htmlFor={expiryId}>Expire after</FieldLabel>
+                    <Select
                       disabled={pending}
-                      checked={Array.contains(roleIds, role.id)}
-                      onCheckedChange={(checked) => toggleRole(role.id, checked)}
-                    />
-                    <RoleDot color={role.color} />
-                    {role.name}
-                  </label>
-                ))}
-              </fieldset>
+                      items={lifetimeItems}
+                      value={field.state.value}
+                      onValueChange={(value) => {
+                        if (value !== null) {
+                          field.handleChange(value);
+                        }
+                      }}
+                    >
+                      <SelectTrigger id={expiryId} className="w-full" onBlur={field.handleBlur}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {Array.map(lifetimeItems, (item) => (
+                          <SelectItem key={item.value} value={item.value}>
+                            {item.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                )}
+              </form.Field>
+              {Array.isReadonlyArrayNonEmpty(grantable) && (
+                <form.Field name="roleIds">
+                  {(field) => (
+                    <FieldSet>
+                      <FieldLegend variant="label">Roles given on joining</FieldLegend>
+                      <FieldGroup data-slot="checkbox-group">
+                        {Array.map(grantable, (role) => {
+                          const roleFieldId = `${id}-role-${role.id}`;
+                          return (
+                            <Field key={role.id} orientation="horizontal" data-disabled={pending}>
+                              <Checkbox
+                                id={roleFieldId}
+                                disabled={pending}
+                                checked={Array.contains(field.state.value, role.id)}
+                                onBlur={field.handleBlur}
+                                onCheckedChange={(checked) =>
+                                  field.handleChange((current) =>
+                                    checked
+                                      ? [...current, role.id]
+                                      : Array.filter(current, (roleId) => roleId !== role.id),
+                                  )
+                                }
+                              />
+                              <FieldContent>
+                                <FieldLabel htmlFor={roleFieldId} className="items-center">
+                                  <RoleDot color={role.color} />
+                                  {role.name}
+                                </FieldLabel>
+                              </FieldContent>
+                            </Field>
+                          );
+                        })}
+                      </FieldGroup>
+                    </FieldSet>
+                  )}
+                </form.Field>
+              )}
+            </FieldGroup>
+            {Creation.guards.Failed(creation) && (
+              <SubmitFailure status={submitFailed(creationErrorMessage(creation.error))} />
             )}
-          </div>
+            <DialogFooter>
+              <Button type="submit" disabled={pending}>
+                {createLabel}
+              </Button>
+            </DialogFooter>
+          </form>
         ) : (
-          <div className="flex flex-col gap-2">
-            <Label htmlFor={linkId}>Invite link</Label>
-            <div className="flex gap-2">
-              <Input
-                id={linkId}
-                readOnly
-                value={inviteLink(creation.secret)}
-                onFocus={(e) => e.target.select()}
-              />
-              <CopyButton text={inviteLink(creation.secret)} label="Copy Invite link" />
-            </div>
-          </div>
+          <>
+            <Field>
+              <FieldLabel htmlFor={linkId}>Invite link</FieldLabel>
+              <div className="flex gap-2">
+                <Input
+                  id={linkId}
+                  readOnly
+                  value={inviteLink(creation.secret)}
+                  onFocus={(e) => e.target.select()}
+                />
+                <CopyButton text={inviteLink(creation.secret)} label="Copy Invite link" />
+              </div>
+            </Field>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setOpen(false)}>
+                Done
+              </Button>
+            </DialogFooter>
+          </>
         )}
-        {Creation.guards.Failed(creation) && (
-          <SubmitFailure status={submitFailed(creationErrorMessage(creation.error))} />
-        )}
-        <DialogFooter>
-          {!created ? (
-            <Button disabled={pending} onClick={create}>
-              {createLabel}
-            </Button>
-          ) : (
-            <Button variant="outline" onClick={() => setOpen(false)}>
-              Done
-            </Button>
-          )}
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

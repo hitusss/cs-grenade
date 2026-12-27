@@ -1,16 +1,13 @@
 import type { Drawings } from "@cs-grenade/contracts/drawing";
 
 import { useQuery } from "@rocicorp/zero/react";
+import { useForm, useStore } from "@tanstack/react-form";
 import { useNavigate } from "@tanstack/react-router";
 import { Array, Effect, Exit, Option, Schema, pipe } from "effect";
 import { CrosshairIcon, MapIcon, PencilIcon, TrashIcon, WaypointsIcon, XIcon } from "lucide-react";
 import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 
-import {
-  maxTacticDescriptionLength,
-  maxTacticGrenadeLineups,
-  maxTacticNameLength,
-} from "@cs-grenade/contracts/tactics";
+import { maxTacticGrenadeLineups, maxTacticNameLength } from "@cs-grenade/contracts/tactics";
 import { can, mutators, queries, versionOf } from "@cs-grenade/sync";
 
 import { ContentState, LoadFailure, LoadingState } from "@/components/content-state";
@@ -49,6 +46,7 @@ import { EmptyResult } from "@/features/sync/empty-result";
 import { mutationFailureHandlers } from "@/features/sync/mutation-message";
 import { useMutate } from "@/features/sync/use-mutate";
 import { Deletion, usePendingDelete } from "@/features/sync/use-pending-delete";
+import { invalidOf } from "@/lib/form";
 import {
   conflictFailureOf,
   SubmitStatus,
@@ -59,7 +57,16 @@ import {
 import { saveTactic } from "./save-tactic";
 import { newTarget, saveConflictOf, SaveTarget } from "./save-target";
 import { TacticBoard } from "./tactic-board";
-import { type CurrentTactic, TacticDraft } from "./tactic-draft";
+import {
+  type CurrentTactic,
+  DraftTacticDescription,
+  DraftTacticName,
+  emptyTacticDraft,
+  type TacticDraft,
+} from "./tactic-draft";
+
+const nameValidator = Schema.toStandardSchemaV1(DraftTacticName);
+const descriptionValidator = Schema.toStandardSchemaV1(DraftTacticDescription);
 
 export function NewTactic() {
   const access = useAccess();
@@ -125,8 +132,6 @@ export function TacticDetails({ tacticId }: { tacticId: string }) {
 const TacticEditing = Schema.TaggedUnion({
   Viewing: {},
   Editing: {
-    draft: TacticDraft,
-    nameTouched: Schema.Boolean,
     target: SaveTarget,
     saveStatus: SubmitStatus,
   },
@@ -136,25 +141,10 @@ type EditingTactic = typeof TacticEditing.cases.Editing.Type;
 
 const viewing = TacticEditing.cases.Viewing.make({});
 
-const editing = (draft: TacticDraft, target: SaveTarget) =>
-  TacticEditing.cases.Editing.make({
-    draft,
-    nameTouched: false,
-    target,
-    saveStatus: submitIdle,
-  });
+const editing = (target: SaveTarget) =>
+  TacticEditing.cases.Editing.make({ target, saveStatus: submitIdle });
 
-const creating = editing(
-  {
-    name: "",
-    mapId: "",
-    side: "any",
-    description: "",
-    drawings: [],
-    grenadeLineupIds: [],
-  },
-  newTarget,
-);
+const creating = editing(newTarget);
 
 function TacticPage({
   initial,
@@ -172,12 +162,19 @@ function TacticPage({
   const access = useAccess();
   const navigate = useNavigate();
   const back = () => void navigate({ to: "/tactics" });
-  const nameId = useId();
+  const id = useId();
+  const formId = `${id}-form`;
+  const nameId = `${id}-name`;
   const [editState, setEditState] = useState(initial);
   const saveAttempt = useRef<AbortController | null>(null);
   useEffect(() => () => saveAttempt.current?.abort(), []);
 
-  const draft = TacticEditing.guards.Editing(editState) ? editState.draft : undefined;
+  const form = useForm({
+    defaultValues: emptyTacticDraft,
+    onSubmit: ({ value }) => save(value),
+  });
+  const values = useStore(form.store, (state) => state.values);
+  const draft = TacticEditing.guards.Editing(editState) ? values : undefined;
   const saveStatus = TacticEditing.guards.Editing(editState) ? editState.saveStatus : submitIdle;
   const target = TacticEditing.guards.Editing(editState) ? editState.target : newTarget;
   const isNew = SaveTarget.guards.New(target);
@@ -185,8 +182,6 @@ function TacticPage({
     setEditState((previous) =>
       TacticEditing.guards.Editing(previous) ? update(previous) : previous,
     );
-  const updateDraft = (update: (draft: TacticDraft) => TacticDraft) =>
-    updateEditing((state) => ({ ...state, draft: update(state.draft) }));
   const setSaveStatus = (next: SubmitStatus) =>
     updateEditing((state) => ({ ...state, saveStatus: next }));
   const [ids, setIds] = useState<string[]>([]);
@@ -250,8 +245,8 @@ function TacticPage({
 
   const mentions = { links: grenadeLineupLinks, options, onChange: setIds, onOpen: setGuide };
 
-  async function save() {
-    if (!draft || Option.isNone(tacticMap) || saving || saveBlocked) {
+  async function save(draft: TacticDraft) {
+    if (Option.isNone(tacticMap) || saving || saveBlocked) {
       return;
     }
 
@@ -316,9 +311,19 @@ function TacticPage({
       Array.some(options, (item) => item.id === id),
     );
 
+    form.reset(
+      {
+        name: current.name,
+        mapId: current.mapId,
+        side: current.side,
+        description: current.description,
+        drawings: nextDrawings,
+        grenadeLineupIds: nextGrenadeLineupIds,
+      },
+      { keepDefaultValues: true },
+    );
     setEditState(
       editing(
-        { ...current, drawings: nextDrawings, grenadeLineupIds: nextGrenadeLineupIds },
         SaveTarget.cases.Existing.make({
           tacticId: current.id,
           expectedVersion: current.version,
@@ -345,15 +350,14 @@ function TacticPage({
       <ContentState icon={MapIcon} title={noMapTitle} />
     );
   const spotsReason = emptyReasonOf(spotDetails);
-  const nameMissing = draft !== undefined && draft.name.trim() === "";
-  const nameInvalid =
-    nameMissing && TacticEditing.guards.Editing(editState) && editState.nameTouched;
-  const descriptionTooLong =
-    draft !== undefined && draft.description.length > maxTacticDescriptionLength;
   const boardMode = draft ? "edit" : "view";
   const updateDrawings = draft
-    ? (drawings: Drawings) => updateDraft((previous) => ({ ...previous, drawings }))
+    ? (drawings: Drawings) => form.setFieldValue("drawings", drawings)
     : undefined;
+  const unlink = (grenadeLineupId: string) =>
+    form.setFieldValue("grenadeLineupIds", (previous) =>
+      Array.filter(previous, (id) => id !== grenadeLineupId),
+    );
   const cancel = () => {
     if (isNew) {
       back();
@@ -370,10 +374,9 @@ function TacticPage({
             Cancel
           </Button>
           <Button
-            disabled={
-              saving || saveBlocked || Option.isNone(tacticMap) || nameMissing || descriptionTooLong
-            }
-            onClick={() => void save()}
+            type="submit"
+            form={formId}
+            disabled={saving || saveBlocked || Option.isNone(tacticMap)}
           >
             {savesAsNew ? "Save as new Tactic" : "Save Tactic"}
           </Button>
@@ -423,69 +426,90 @@ function TacticPage({
       <div inert={saving} className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="flex min-w-0 flex-col gap-4 wrap-anywhere">
           {draft ? (
-            <>
-              <Field data-invalid={nameInvalid}>
-                <FieldLabel htmlFor={nameId} className="text-sm font-semibold">
-                  Tactic name
-                </FieldLabel>
-                <Input
-                  id={nameId}
-                  placeholder="Tactic name"
-                  className="h-10"
-                  value={draft.name}
-                  maxLength={maxTacticNameLength}
-                  aria-invalid={nameInvalid}
-                  onBlur={() => updateEditing((state) => ({ ...state, nameTouched: true }))}
-                  onChange={(event) =>
-                    updateEditing((state) => ({
-                      ...state,
-                      nameTouched: true,
-                      draft: { ...state.draft, name: event.target.value },
-                    }))
-                  }
-                />
-                {nameInvalid && <FieldError>The Tactic name is missing. Enter a name.</FieldError>}
-              </Field>
+            <form
+              id={formId}
+              noValidate
+              className="flex min-w-0 flex-col gap-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void form.handleSubmit();
+              }}
+            >
+              <form.Field
+                name="name"
+                validators={{ onMount: nameValidator, onChange: nameValidator }}
+              >
+                {(field) => {
+                  const invalid = invalidOf(field.state.meta);
+                  return (
+                    <Field data-invalid={invalid}>
+                      <FieldLabel htmlFor={nameId} className="text-sm font-semibold">
+                        Tactic name
+                      </FieldLabel>
+                      <Input
+                        id={nameId}
+                        placeholder="Tactic name"
+                        className="h-10"
+                        value={field.state.value}
+                        maxLength={maxTacticNameLength}
+                        aria-invalid={invalid}
+                        onBlur={field.handleBlur}
+                        onChange={(event) => field.handleChange(event.target.value)}
+                      />
+                      {invalid && <FieldError errors={field.state.meta.errors} />}
+                    </Field>
+                  );
+                }}
+              </form.Field>
               <div className="flex flex-wrap items-end gap-3">
-                <MapPicker
-                  maps={mapChoices(maps)}
-                  value={draft.mapId}
-                  disabled={!isNew || hasMapContent}
-                  onChange={(mapId) => updateDraft((previous) => ({ ...previous, mapId }))}
-                />
-                <SidePicker
-                  value={draft.side}
-                  onChange={(side) => updateDraft((previous) => ({ ...previous, side }))}
-                />
+                <form.Field name="mapId">
+                  {(field) => (
+                    <MapPicker
+                      maps={mapChoices(maps)}
+                      value={field.state.value}
+                      disabled={!isNew || hasMapContent}
+                      onChange={field.handleChange}
+                    />
+                  )}
+                </form.Field>
+                <form.Field name="side">
+                  {(field) => (
+                    <SidePicker value={field.state.value} onChange={field.handleChange} />
+                  )}
+                </form.Field>
               </div>
               {isNew && hasMapContent && (
-                <p className="text-xs text-muted-foreground">
-                  Remove drawings and linked Grenade Lineups to change the Map.
-                </p>
-              )}
-              <Field data-invalid={descriptionTooLong}>
-                <MarkdownEditor
-                  className="[&_[contenteditable]]:min-h-96"
-                  label="Tactic description"
-                  defaultValue={draft.description}
-                  placeholder="Describe the round…"
-                  mentions={mentions}
-                  invalid={descriptionTooLong}
-                  onChange={(description) =>
-                    updateDraft((previous) => ({ ...previous, description }))
-                  }
-                />
                 <FieldDescription>
-                  Type @ to mention a Grenade Lineup by name and show it on the Radar.
+                  Remove drawings and linked Grenade Lineups to change the Map.
                 </FieldDescription>
-                {descriptionTooLong && (
-                  <FieldError>
-                    Shorten the description to at most{" "}
-                    {maxTacticDescriptionLength.toLocaleString("en")} characters.
-                  </FieldError>
-                )}
-              </Field>
-            </>
+              )}
+              <form.Field
+                name="description"
+                validators={{ onMount: descriptionValidator, onChange: descriptionValidator }}
+              >
+                {(field) => {
+                  const invalid = invalidOf(field.state.meta);
+                  return (
+                    <Field data-invalid={invalid}>
+                      <MarkdownEditor
+                        className="[&_[contenteditable]]:min-h-96"
+                        label="Tactic description"
+                        defaultValue={field.state.value}
+                        placeholder="Describe the round…"
+                        mentions={mentions}
+                        invalid={invalid}
+                        onChange={field.handleChange}
+                        onBlur={field.handleBlur}
+                      />
+                      <FieldDescription>
+                        Type @ to mention a Grenade Lineup by name and show it on the Radar.
+                      </FieldDescription>
+                      {invalid && <FieldError errors={field.state.meta.errors} />}
+                    </Field>
+                  );
+                }}
+              </form.Field>
+            </form>
           ) : (
             <>
               <h1 className="text-xl font-bold wrap-anywhere">{tactic.name}</h1>
@@ -502,10 +526,7 @@ function TacticPage({
                 <GrenadeLineupPicker
                   options={Array.filter(options, (item) => !linked.has(item.id))}
                   onAdd={(id) =>
-                    updateDraft((previous) => ({
-                      ...previous,
-                      grenadeLineupIds: [...previous.grenadeLineupIds, id],
-                    }))
+                    form.setFieldValue("grenadeLineupIds", (previous) => [...previous, id])
                   }
                   disabled={draft.grenadeLineupIds.length >= maxTacticGrenadeLineups}
                 />
@@ -526,15 +547,7 @@ function TacticPage({
                         variant="ghost"
                         size="icon"
                         aria-label={`Remove ${item.name}`}
-                        onClick={() =>
-                          updateDraft((previous) => ({
-                            ...previous,
-                            grenadeLineupIds: Array.filter(
-                              previous.grenadeLineupIds,
-                              (id) => id !== item.id,
-                            ),
-                          }))
-                        }
+                        onClick={() => unlink(item.id)}
                       >
                         <XIcon />
                       </Button>
@@ -575,12 +588,7 @@ function TacticPage({
             grenadeLineupId={guide}
             onClose={closeGuide}
             onEdit={editor.edit}
-            onDeleted={() => {
-              updateDraft((previous) => ({
-                ...previous,
-                grenadeLineupIds: Array.filter(previous.grenadeLineupIds, (id) => id !== guide),
-              }));
-            }}
+            onDeleted={() => unlink(guide)}
           />
         ))}
     </section>

@@ -1,13 +1,14 @@
 import { sides, type Side } from "@cs-grenade/contracts/sides";
 
 import { SegmentedControl } from "@/components/segmented-control";
+import { Field, FieldTitle } from "@/components/ui/field";
 import { sideNames } from "./labels";
 import { SideIcon } from "./side-icon";
 
 export function SidePicker({ value, onChange }: { value: Side; onChange: (side: Side) => void }) {
   return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-sm font-semibold">Side</span>
+    <Field className="w-auto gap-1.5">
+      <FieldTitle className="text-sm font-semibold">Side</FieldTitle>
       <SegmentedControl<Side>
         label="Side"
         options={sides}
@@ -17,6 +18,6 @@ export function SidePicker({ value, onChange }: { value: Side; onChange: (side: 
         appearance="icons"
         render={(side) => <SideIcon side={side} className="size-7" />}
       />
-    </div>
+    </Field>
   );
 }

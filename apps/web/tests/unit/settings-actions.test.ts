@@ -1,6 +1,6 @@
 import { assert, expect, it } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
-import { Effect, Option } from "effect";
+import { Effect, Option, Schema } from "effect";
 
 import { mutators, Rejection, resolveAccess } from "@cs-grenade/sync";
 
@@ -9,7 +9,7 @@ import {
   confirmMemberChange,
   memberActions,
 } from "@/features/members/member-actions";
-import { editRole, editsAfterSave } from "@/features/roles/role-edits";
+import { EditedRoleName, editRole, editsAfterSave } from "@/features/roles/role-edits";
 import { MutationServerError, runMutation } from "@/features/sync/mutation";
 
 const role = {
@@ -67,7 +67,7 @@ it("Role edits only submit changed fields and validate trimmed names", () => {
   expect(editRole(role, { name: " Support ", color: Option.some("#ffffff") }).changes).toEqual({
     color: "#ffffff",
   });
-  expect(editRole(role, { name: " " }).valid).toBe(false);
+  expect(Schema.is(EditedRoleName)(" ")).toBe(false);
 });
 
 it("a confirmed save clears only the Role edits it contained", () => {

@@ -393,3 +393,61 @@ test("a draft whose Map was deleted too can be copied, and cancelling shows the 
     container.remove();
   }
 });
+
+test("saving a Tactic without a name says what is missing and sends nothing", async () => {
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+
+  try {
+    root.render(
+      <InRouter>
+        <TacticDetails tacticId={tactic.id} />
+      </InRouter>,
+    );
+    await page.getByRole("button", { name: "Edit Tactic" }).click();
+    const name = page.getByRole("textbox", { name: "Tactic name" });
+    const save = page.getByRole("button", { name: "Save Tactic" });
+    await name.fill(" ");
+    await save.click();
+    await expect
+      .element(page.getByRole("alert"))
+      .toHaveTextContent("The Tactic name is missing. Enter a name.");
+    expect(mutate).not.toHaveBeenCalled();
+
+    await name.fill("Second round");
+    await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
+    await save.click();
+    await expect.poll(() => mutate.mock.calls.length).toBe(1);
+    expect(mutate).toHaveBeenCalledWith(
+      expect.objectContaining({ args: expect.objectContaining({ name: "Second round" }) }),
+    );
+  } finally {
+    root.unmount();
+    container.remove();
+  }
+});
+
+test("a new Tactic saved without a name says the name is missing", async () => {
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+
+  try {
+    root.render(
+      <InRouter>
+        <NewTactic />
+      </InRouter>,
+    );
+    await page.getByRole("combobox", { name: "Map" }).click();
+    await page.getByRole("option", { name: "Mirage" }).click();
+    await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
+
+    await page.getByRole("button", { name: "Save Tactic" }).click();
+    await expect
+      .element(page.getByRole("alert"))
+      .toHaveTextContent("The Tactic name is missing. Enter a name.");
+    expect(mutate).not.toHaveBeenCalled();
+  } finally {
+    root.unmount();
+    container.remove();
+  }
+});

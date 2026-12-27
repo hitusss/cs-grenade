@@ -3,15 +3,20 @@ import type { Role, RolePermission } from "@cs-grenade/sync";
 
 import { Array, Equal, Option, Schema, Struct } from "effect";
 
-import { RoleName } from "@cs-grenade/contracts/access";
-
 interface Draft {
   readonly name: string;
   readonly color: Option.Option<string>;
   readonly permissions: ReadonlyArray<Permission>;
 }
 
-export type RoleEdits = Partial<Draft>;
+export type RoleEdits = { readonly [Field in keyof Draft]?: Draft[Field] | undefined };
+
+export const EditedRoleName = Schema.UndefinedOr(Schema.String).check(
+  Schema.makeFilter(
+    (name: string | undefined) =>
+      name === undefined || name.trim() !== "" || "The Role name is missing. Enter a name.",
+  ),
+);
 
 export interface RoleChanges {
   readonly name?: string;
@@ -41,10 +46,9 @@ export function editRole(
 ) {
   const saved = Array.map(role.rolePermissions, ({ permission }) => permission);
   const draft: Draft = {
-    name: role.name,
-    color: Option.fromNullishOr(role.color),
-    permissions: saved,
-    ...edits,
+    name: edits.name ?? role.name,
+    color: edits.color ?? Option.fromNullishOr(role.color),
+    permissions: edits.permissions ?? saved,
   };
   const nextName = draft.name.trim();
   const changes: RoleChanges = {
@@ -59,6 +63,5 @@ export function editRole(
     draft,
     changes,
     dirty: Array.isReadonlyArrayNonEmpty(Struct.keys(changes)),
-    valid: Schema.is(RoleName)(nextName),
   };
 }

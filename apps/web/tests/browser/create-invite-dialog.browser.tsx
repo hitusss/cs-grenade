@@ -12,7 +12,9 @@ import { MutationServerError, type SubmitMutation } from "@/features/sync/mutati
 
 import "@/styles.css";
 
-vi.mock("@rocicorp/zero/react", () => ({ useQuery: () => [[]] }));
+const synced = vi.hoisted(() => ({ roles: [] as unknown[] }));
+
+vi.mock("@rocicorp/zero/react", () => ({ useQuery: () => [synced.roles] }));
 
 vi.mock("@/features/access/access-provider", () => ({
   useAccess: () => resolveAccess({ userID: "owner", ownerID: Option.some("owner"), roles: [] }),
@@ -20,7 +22,10 @@ vi.mock("@/features/access/access-provider", () => ({
 
 const container = document.body.appendChild(document.createElement("div"));
 const root = createRoot(container);
-afterEach(() => flushSync(() => root.render(null)));
+afterEach(() => {
+  synced.roles = [];
+  flushSync(() => root.render(null));
+});
 
 test("after an Invite is created, opening the dialog again creates a new one", async () => {
   const mutate = vi.fn(() => Effect.void);
@@ -87,4 +92,37 @@ test("a refused Invite never displays a shareable link", async () => {
       "Your Roles do not grant Permission to create Invites. Ask the Owner to review your Permissions.",
     );
   await expect.element(dialog.getByLabelText("Invite link")).not.toBeInTheDocument();
+});
+
+test("an Invite carries the chosen Roles and expiry, and reopening the dialog clears them", async () => {
+  synced.roles = [
+    { id: "players", name: "Players", color: null, rank: 2, updatedAt: null, rolePermissions: [] },
+    { id: "coaches", name: "Coaches", color: null, rank: 1, updatedAt: null, rolePermissions: [] },
+  ];
+  const sent: unknown[] = [];
+  const mutate: SubmitMutation = (request) => {
+    sent.push(request.args);
+
+    return Effect.void;
+  };
+  root.render(<CreateInviteDialog mutate={mutate} />);
+  await page.getByRole("button", { name: "Create Invite" }).click();
+
+  const dialog = page.getByRole("dialog");
+  const players = dialog.getByRole("checkbox", { name: "Players" });
+  const coaches = dialog.getByRole("checkbox", { name: "Coaches" });
+  await players.click();
+  await coaches.click();
+  await players.click();
+  await dialog.getByRole("combobox", { name: "Expire after" }).click();
+  await page.getByRole("option", { name: "1 hour" }).click();
+  await dialog.getByRole("button", { name: "Create Invite" }).click();
+  await dialog.getByRole("button", { name: "Done" }).click();
+  expect(sent).toEqual([expect.objectContaining({ lifetime: "1h", roleIds: ["coaches"] })]);
+
+  await page.getByRole("button", { name: "Create Invite" }).click();
+  await expect.element(coaches).not.toBeChecked();
+  await expect
+    .element(dialog.getByRole("combobox", { name: "Expire after" }).getByText("7 days"))
+    .toBeVisible();
 });

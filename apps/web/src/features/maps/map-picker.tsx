@@ -3,6 +3,7 @@ import type { Map as GameMap } from "@cs-grenade/sync";
 import { Array } from "effect";
 import { MapIcon } from "lucide-react";
 
+import { Field, FieldTitle } from "@/components/ui/field";
 import {
   Select,
   SelectContent,
@@ -37,8 +38,8 @@ export function MapPicker({
   );
 
   return (
-    <div className="flex w-full min-w-0 flex-col gap-1.5 sm:w-48">
-      <span className="text-sm font-semibold">Map</span>
+    <Field className="min-w-0 gap-1.5 sm:w-48">
+      <FieldTitle className="text-sm font-semibold">Map</FieldTitle>
       <Select
         disabled={disabled}
         value={value || (allowAll ? "" : null)}
@@ -66,6 +67,6 @@ export function MapPicker({
           ))}
         </SelectContent>
       </Select>
-    </div>
+    </Field>
   );
 }

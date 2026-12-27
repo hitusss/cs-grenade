@@ -1,6 +1,7 @@
 import { grenades, type Grenade } from "@cs-grenade/contracts/grenades";
 
 import { SegmentedControl } from "@/components/segmented-control";
+import { Field, FieldTitle } from "@/components/ui/field";
 import { GrenadeIcon } from "./grenade-icon";
 import { grenadeLabels } from "./labels";
 
@@ -19,14 +20,14 @@ type GrenadePickerProps =
 
 export function GrenadePicker(props: GrenadePickerProps) {
   return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-sm font-semibold">Grenade</span>
+    <Field className="w-auto gap-1.5">
+      <FieldTitle className="text-sm font-semibold">Grenade</FieldTitle>
       {props.allowAll ? (
         <GrenadeControl options={allGrenadeChoices} value={props.value} onChange={props.onChange} />
       ) : (
         <GrenadeControl options={grenades} value={props.value} onChange={props.onChange} />
       )}
-    </div>
+    </Field>
   );
 }
 

@@ -135,3 +135,35 @@ test("Role edits made while an earlier save is confirmed stay unsaved", async ()
   await expect.element(viewMaps).toBeChecked();
   await expect.element(unsavedChanges).toBeVisible();
 });
+
+test("a missing name on one Role says so and never blocks saving another Role", async () => {
+  const save = page.getByRole("button", { name: "Save changes" });
+  await roleName.fill(" ");
+  await expect
+    .element(page.getByRole("alert"))
+    .toHaveTextContent("The Role name is missing. Enter a name.");
+  await expect.element(save).toBeDisabled();
+
+  await page.getByRole("button", { name: "Coaches", exact: true }).click();
+  await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
+  await roleName.fill("Head coaches");
+  zero.mutate.mockClear();
+  zero.mutate.mockReturnValueOnce({
+    client: Promise.resolve({ type: "success" }),
+    server: Promise.resolve({ type: "success" }),
+  });
+  await save.click();
+  await expect.poll(() => zero.mutate.mock.calls.length).toBe(1);
+  expect(zero.mutate).toHaveBeenCalledWith(
+    expect.objectContaining({ args: { id: "coaches", name: "Head coaches" } }),
+  );
+
+  await page.getByRole("button", { name: "Players", exact: true }).click();
+  await expect.element(page.getByRole("alert")).toBeVisible();
+  await expect.element(save).toBeDisabled();
+
+  await page.getByRole("button", { name: "Reset" }).click();
+  await expect.element(roleName).toHaveValue("Players");
+  await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
+  await expect.element(unsavedChanges).not.toBeInTheDocument();
+});
