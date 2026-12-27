@@ -8,6 +8,7 @@ import {
   canChangePermissions,
   canDeleteRole,
   canEditRole,
+  permissionsImplying,
   type Access,
   type Role,
   type RolePermission,
@@ -29,9 +30,11 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
-import { permissionGroups } from "./permission-catalog";
+import { permissionGroups, permissionLabelOf, type PermissionInfo } from "./permission-catalog";
 import { defaultRoleColor } from "./role-badge";
 import { editRole, type RoleChanges, type RoleEdits } from "./role-edits";
+
+const listFormat = new Intl.ListFormat("en");
 
 const swatches = [
   "#1abc9c",
@@ -167,27 +170,18 @@ export function RoleEditor({
               {group.title} permissions
             </h3>
             <ul className="flex flex-col divide-y divide-border">
-              {Array.map(group.permissions, (info) => {
-                const on = Array.contains(draft.permissions, info.permission);
-                const changeable =
-                  editable &&
-                  canChangePermissions(access, { before: [], after: [info.permission] });
-
-                return (
-                  <li key={info.permission} className="flex items-start gap-4 py-3">
-                    <div className="flex flex-1 flex-col gap-0.5">
-                      <span className="text-sm font-medium">{info.label}</span>
-                      <span className="text-xs text-muted-foreground">{info.description}</span>
-                    </div>
-                    <Switch
-                      aria-label={info.label}
-                      checked={on}
-                      disabled={!changeable}
-                      onCheckedChange={(checked) => toggle(info.permission, checked)}
-                    />
-                  </li>
-                );
-              })}
+              {Array.map(group.permissions, ({ permission, ...info }) => (
+                <PermissionItem
+                  key={permission}
+                  info={info}
+                  on={Array.contains(draft.permissions, permission)}
+                  impliedBy={permissionsImplying(permission, draft.permissions)}
+                  changeable={
+                    editable && canChangePermissions(access, { before: [], after: [permission] })
+                  }
+                  onToggle={(on) => toggle(permission, on)}
+                />
+              ))}
             </ul>
           </div>
         ))}
@@ -220,6 +214,44 @@ export function RoleEditor({
         </div>
       )}
     </div>
+  );
+}
+
+function PermissionItem({
+  info,
+  on,
+  impliedBy,
+  changeable,
+  onToggle,
+}: {
+  info: PermissionInfo;
+  on: boolean;
+  impliedBy: ReadonlyArray<Permission>;
+  changeable: boolean;
+  onToggle: (on: boolean) => void;
+}) {
+  const reasonId = useId();
+  const isImplied = Array.isReadonlyArrayNonEmpty(impliedBy);
+
+  return (
+    <li className="flex items-start gap-4 py-3">
+      <div className="flex flex-1 flex-col gap-0.5">
+        <span className="text-sm font-medium">{info.label}</span>
+        <span className="text-xs text-muted-foreground">{info.description}</span>
+        {isImplied && (
+          <span id={reasonId} className="text-xs font-medium">
+            Always on with {listFormat.format(Array.map(impliedBy, permissionLabelOf))}.
+          </span>
+        )}
+      </div>
+      <Switch
+        aria-label={info.label}
+        aria-describedby={isImplied ? reasonId : undefined}
+        checked={on || isImplied}
+        disabled={!changeable || isImplied}
+        onCheckedChange={onToggle}
+      />
+    </li>
   );
 }
 

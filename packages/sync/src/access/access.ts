@@ -69,6 +69,19 @@ export const effectivePermissions = (granted: Iterable<Permission>): ReadonlySet
   );
 };
 
+export const permissionsImplying = (
+  permission: Permission,
+  granted: ReadonlyArray<Permission>,
+): ReadonlyArray<Permission> => {
+  if (Array.contains(granted, "administrator")) {
+    return permission === "administrator" ? [] : ["administrator"];
+  }
+
+  return Array.filter(effectivePermissions(granted), (held) =>
+    Array.contains(implied[held] ?? [], permission),
+  );
+};
+
 export const rankOf = (roles: Iterable<RoleRank>): number =>
   Array.reduce(roles, 0, (rank, role) => Math.max(rank, role.rank));
 

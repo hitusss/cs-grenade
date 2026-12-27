@@ -11,6 +11,7 @@ import {
   canDeleteRole,
   canEditRole,
   canRemoveMember,
+  permissionsImplying,
   permissionsOf,
   resolveAccess,
   type RoleGrant,
@@ -63,6 +64,22 @@ describe("resolving Access", () => {
       "grenadeLineup.read",
       "map.read",
     ]);
+  });
+
+  test("a Permission names the ones that directly imply it, whether granted or implied", () => {
+    expect(permissionsImplying("map.read", ["tactic.read"])).toEqual(["grenadeLineup.read"]);
+    expect(permissionsImplying("map.read", ["map.update", "map.delete"])).toEqual([
+      "map.update",
+      "map.delete",
+    ]);
+    expect(permissionsImplying("map.read", ["map.read"])).toEqual([]);
+  });
+
+  test("Administrator implies every Permission but itself", () => {
+    expect(permissionsImplying("map.read", ["administrator", "map.update"])).toEqual([
+      "administrator",
+    ]);
+    expect(permissionsImplying("administrator", ["administrator"])).toEqual([]);
   });
 
   test("stored Permissions this version doesn't know are dropped when read", () => {

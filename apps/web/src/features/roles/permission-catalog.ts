@@ -2,7 +2,7 @@ import { Array, Order, Record, pipe } from "effect";
 
 import { permissions, type Permission } from "@cs-grenade/contracts/access";
 
-interface PermissionInfo {
+export interface PermissionInfo {
   readonly label: string;
   readonly description: string;
 }
@@ -47,7 +47,8 @@ const info = {
   ...group("Invites", {
     "invite.read": {
       label: "View Invites",
-      description: "See every Invite, not only their own.",
+      description:
+        "See every Invite, not only their own, with the Member who created it and the Roles it gives.",
     },
     "invite.create": {
       label: "Create Invites",
@@ -115,6 +116,8 @@ const info = {
     },
   }),
 };
+
+export const permissionLabelOf = (permission: Permission) => info[permission].label;
 
 export const permissionGroups = pipe(
   permissions,

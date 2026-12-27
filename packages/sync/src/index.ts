@@ -9,6 +9,7 @@ export {
   canEditRole,
   canRemoveMember,
   effectivePermissions,
+  permissionsImplying,
   memberRankOf,
   outranksMember,
   outranksRole,
