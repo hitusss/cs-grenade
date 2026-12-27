@@ -44,6 +44,7 @@ const zero = vi.hoisted(() => {
     answer: undefined as undefined | ((result: Result) => void),
     owner: true,
     complete: true,
+    retry: undefined as undefined | (() => void),
   };
 });
 
@@ -61,7 +62,11 @@ vi.mock("@rocicorp/zero/react", () => ({
       "grenadeLineups.landingSpotsOfMap": [],
     };
 
-    return [results[request.query.queryName], { type: zero.complete ? "complete" : "unknown" }];
+    const details = zero.retry
+      ? { type: "error", retry: zero.retry }
+      : { type: zero.complete ? "complete" : "unknown" };
+
+    return [results[request.query.queryName], details];
   },
   useZero: () => ({
     mutate: () => {
@@ -109,6 +114,7 @@ afterEach(() => {
   navigate.mockReset();
   zero.owner = true;
   zero.complete = true;
+  zero.retry = undefined;
 });
 
 test("Maps distinguish loading, missing data and denied access", async () => {
@@ -130,6 +136,30 @@ test("Maps distinguish loading, missing data and denied access", async () => {
       ),
     )
     .toBeVisible();
+});
+
+test("a Map that fails to load says why and can be tried again", async () => {
+  const retry = vi.fn();
+  zero.map = undefined;
+  zero.retry = retry;
+  root.render(<MapPage mapId="nuke" view={{}} onViewChange={() => {}} />);
+
+  await expect
+    .element(page.getByRole("alert"))
+    .toHaveTextContent(
+      "Could not load this Map because the server could not answer the request. Try again.",
+    );
+  await page.getByRole("button", { name: "Try again" }).click();
+  expect(retry).toHaveBeenCalledOnce();
+});
+
+test("a Map already on this device stays visible when refreshing it fails", async () => {
+  zero.map = nuke;
+  zero.retry = () => {};
+  root.render(<MapPage mapId="nuke" view={{}} onViewChange={() => {}} />);
+
+  await expect.element(page.getByRole("heading", { name: "Nuke" })).toBeVisible();
+  expect(page.getByRole("alert").elements()).toHaveLength(0);
 });
 
 const deleteNuke = async () => {

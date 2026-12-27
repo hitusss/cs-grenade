@@ -4,13 +4,14 @@ import { CrownIcon, UserIcon } from "lucide-react";
 
 import { can, queries } from "@cs-grenade/sync";
 
-import { ContentState, LoadingState } from "@/components/content-state";
+import { ContentState } from "@/components/content-state";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAccess, useOwnerID } from "@/features/access/access-provider";
 import { GrenadeLineupsTable } from "@/features/grenade-lineups/grenade-lineups-table";
 import { assignedRoles } from "@/features/roles/assigned-roles";
 import { RoleBadge } from "@/features/roles/role-badge";
+import { EmptyResult } from "@/features/sync/empty-result";
 import { TacticsTable } from "@/features/tactics/tactics-table";
 import { formatDate } from "@/lib/format-time";
 import { MemberAvatar } from "./member-avatar";
@@ -21,15 +22,19 @@ export function MemberProfilePage({ memberId }: { memberId: string }) {
   const [member, details] = useQuery(queries.members.byId({ id: memberId }));
 
   if (member === undefined) {
-    return details.type === "complete" ? (
-      <ContentState
-        icon={UserIcon}
-        heading="h1"
-        title="Member not found"
-        hint="They may have been removed, or you don’t have permission to view Members. Check the Member link with the Owner."
-      />
-    ) : (
-      <LoadingState label="Loading Member Profile…" />
+    return (
+      <EmptyResult
+        details={details}
+        loadingLabel="Loading Member Profile…"
+        subject="this Member Profile"
+      >
+        <ContentState
+          icon={UserIcon}
+          heading="h1"
+          title="Member not found"
+          hint="They may have been removed, or you don’t have permission to view Members. Check the Member link with the Owner."
+        />
+      </EmptyResult>
     );
   }
 

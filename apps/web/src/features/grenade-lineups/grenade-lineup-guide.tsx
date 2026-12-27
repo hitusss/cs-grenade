@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { canChangeGrenadeLineup, mutators, queries, versionOf } from "@cs-grenade/sync";
 
+import { LoadFailure } from "@/components/content-state";
 import { MarkdownView } from "@/components/markdown/markdown";
 import { SubmitFailure } from "@/components/submit-failure";
 import {
@@ -35,6 +36,7 @@ import { ImageGallery, VideoPlayer } from "@/features/media/media-gallery";
 import { MediaTab, MediaTabsList, type MediaTabValue } from "@/features/media/media-tabs";
 import { AddedBy } from "@/features/members/added-by";
 import { sideNames } from "@/features/sides/labels";
+import { EmptyReason, emptyReasonOf } from "@/features/sync/empty-reason";
 import { useMutate } from "@/features/sync/use-mutate";
 import { Deletion, usePendingDelete } from "@/features/sync/use-pending-delete";
 import { grenadeLineupFieldsOf, type GrenadeLineupEdit } from "./grenade-lineup-form";
@@ -71,20 +73,34 @@ function GuideContent({ grenadeLineupId, onClose, onEdit, onDeleted, showMapLink
   const [grenadeLineup, details] = useQuery(queries.grenadeLineups.byId({ id: grenadeLineupId }));
   const { mutateConfirmed, status } = useMutate();
   const { deletion, confirmDelete } = usePendingDelete(grenadeLineupId);
-  const notFound = details.type === "complete" && Deletion.guards.Idle(deletion);
   const [pickedTab, setPickedTab] = useState<MediaTabValue>();
 
   if (grenadeLineup === undefined) {
-    return (
-      <DialogHeader>
-        <DialogTitle>{notFound ? "Grenade Lineup not found" : "Loading…"}</DialogTitle>
-        <DialogDescription>
-          {notFound
-            ? "It may have been deleted. Close this guide and choose another Grenade Lineup."
-            : ""}
-        </DialogDescription>
-      </DialogHeader>
-    );
+    const reason = Deletion.guards.Deleting(deletion)
+      ? EmptyReason.Loading()
+      : emptyReasonOf(details);
+
+    return EmptyReason.$match(reason, {
+      Loading: () => (
+        <DialogHeader>
+          <DialogTitle>Loading…</DialogTitle>
+        </DialogHeader>
+      ),
+      Missing: () => (
+        <DialogHeader>
+          <DialogTitle>Grenade Lineup not found</DialogTitle>
+          <DialogDescription>
+            It may have been deleted. Close this guide and choose another Grenade Lineup.
+          </DialogDescription>
+        </DialogHeader>
+      ),
+      Failed: ({ retry }) => (
+        <DialogHeader>
+          <DialogTitle>Grenade Lineup unavailable</DialogTitle>
+          <LoadFailure subject="this Grenade Lineup" onRetry={retry} />
+        </DialogHeader>
+      ),
+    });
   }
 
   const landingSpot = grenadeLineup.landingSpot;

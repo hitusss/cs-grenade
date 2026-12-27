@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { queries } from "@cs-grenade/sync";
 
+import { LoadFailure } from "@/components/content-state";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -16,6 +17,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { MapName } from "@/features/maps/map-name";
 import { viewedRadarOf } from "@/features/maps/viewed-radar";
+import { EmptyReason, emptyReasonOf } from "@/features/sync/empty-reason";
 import { defaultFilter } from "./grenade-lineup-filter";
 import { useGrenadeLineupEditor } from "./use-grenade-lineup-editor";
 
@@ -38,11 +40,13 @@ export function AddGrenadeLineup() {
   });
 
   if (Array.isReadonlyArrayEmpty(maps)) {
-    return (
-      mapDetails.type === "complete" && (
+    return EmptyReason.$match(emptyReasonOf(mapDetails), {
+      Loading: () => null,
+      Missing: () => (
         <p className="text-sm text-muted-foreground">Add a Map before adding a Grenade Lineup.</p>
-      )
-    );
+      ),
+      Failed: ({ retry }) => <LoadFailure subject="Maps" onRetry={retry} />,
+    });
   }
 
   return (

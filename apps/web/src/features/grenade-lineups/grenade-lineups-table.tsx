@@ -11,7 +11,7 @@ import { useMemo, useState } from "react";
 import { type Side } from "@cs-grenade/contracts/sides";
 import { can, canChangeGrenadeLineup, queries } from "@cs-grenade/sync";
 
-import { ContentState, LoadingState } from "@/components/content-state";
+import { ContentState } from "@/components/content-state";
 import {
   activeColumnFilters,
   DataTable,
@@ -35,6 +35,7 @@ import { sideNames } from "@/features/sides/labels";
 import { matchesSide, sideFilterValue } from "@/features/sides/side-filter";
 import { SideIcon } from "@/features/sides/side-icon";
 import { SidePicker } from "@/features/sides/side-picker";
+import { EmptyResult } from "@/features/sync/empty-result";
 import { AddGrenadeLineup } from "./add-grenade-lineup";
 import { GrenadeLineupGuide } from "./grenade-lineup-guide";
 import { useGrenadeLineupEditor } from "./use-grenade-lineup-editor";
@@ -257,7 +258,7 @@ export function GrenadeLineupsTable({
       }),
     [search, mapId, side, grenade],
   );
-  const loading = Array.isReadonlyArrayEmpty(available) && details.type !== "complete";
+  const hasCount = Array.isReadonlyArrayNonEmpty(available) || details.type === "complete";
   const table = useTable({
     features: dataTableFeatures,
     data: available,
@@ -286,7 +287,7 @@ export function GrenadeLineupsTable({
         <Heading id="grenade-lineups" className="mr-auto text-lg font-semibold">
           Grenade Lineups
         </Heading>
-        {!loading && (
+        {hasCount && (
           <span role="status" className="text-sm tabular-nums text-muted-foreground">
             {table.getRowModel().rows.length} of {available.length}
           </span>
@@ -294,16 +295,19 @@ export function GrenadeLineupsTable({
         {canAdd && <AddGrenadeLineup />}
       </div>
       {Array.match(available, {
-        onEmpty: () =>
-          loading ? (
-            <LoadingState label="Loading Grenade Lineups…" />
-          ) : (
+        onEmpty: () => (
+          <EmptyResult
+            details={details}
+            loadingLabel="Loading Grenade Lineups…"
+            subject="Grenade Lineups"
+          >
             <ContentState
               icon={CrosshairIcon}
               title="No Grenade Lineups yet"
               hint={profile?.emptyHint ?? emptyHint}
             />
-          ),
+          </EmptyResult>
+        ),
         onNonEmpty: () => (
           <>
             <div className="flex flex-wrap items-end gap-3">

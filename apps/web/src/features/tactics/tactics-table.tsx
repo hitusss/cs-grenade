@@ -10,7 +10,7 @@ import { useMemo, useState } from "react";
 
 import { can, queries } from "@cs-grenade/sync";
 
-import { ContentState, LoadingState } from "@/components/content-state";
+import { ContentState } from "@/components/content-state";
 import {
   activeColumnFilters,
   DataTable,
@@ -29,6 +29,7 @@ import { sideNames } from "@/features/sides/labels";
 import { matchesSide, sideFilterValue } from "@/features/sides/side-filter";
 import { SideIcon } from "@/features/sides/side-icon";
 import { SidePicker } from "@/features/sides/side-picker";
+import { EmptyResult } from "@/features/sync/empty-result";
 
 export function TacticsPage() {
   const access = useAccess();
@@ -129,7 +130,7 @@ export function TacticsTable({ profile }: { profile?: { memberId: string; emptyH
       }),
     [search, mapId, side],
   );
-  const loading = Array.isReadonlyArrayEmpty(available) && details.type !== "complete";
+  const hasCount = Array.isReadonlyArrayNonEmpty(available) || details.type === "complete";
   const table = useTable({
     features: dataTableFeatures,
     data: available,
@@ -152,7 +153,7 @@ export function TacticsTable({ profile }: { profile?: { memberId: string; emptyH
         <Heading id="tactics" className="mr-auto text-lg font-semibold">
           Tactics
         </Heading>
-        {!loading && (
+        {hasCount && (
           <span role="status" className="text-sm tabular-nums text-muted-foreground">
             {table.getRowModel().rows.length} of {available.length}
           </span>
@@ -165,16 +166,15 @@ export function TacticsTable({ profile }: { profile?: { memberId: string; emptyH
         )}
       </div>
       {Array.match(available, {
-        onEmpty: () =>
-          loading ? (
-            <LoadingState label="Loading Tactics…" />
-          ) : (
+        onEmpty: () => (
+          <EmptyResult details={details} loadingLabel="Loading Tactics…" subject="Tactics">
             <ContentState
               icon={WaypointsIcon}
               title="No Tactics yet"
               hint={profile?.emptyHint ?? emptyHint}
             />
-          ),
+          </EmptyResult>
+        ),
         onNonEmpty: () => (
           <>
             <div className="flex flex-wrap items-end gap-3">

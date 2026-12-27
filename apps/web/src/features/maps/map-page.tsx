@@ -33,6 +33,7 @@ import { GrenadeLineupOverlays } from "@/features/grenade-lineups/grenade-lineup
 import { useGrenadeLineupEditor } from "@/features/grenade-lineups/use-grenade-lineup-editor";
 import { usePreloadGrenadeLineupMedia } from "@/features/preloading/use-preload-grenade-lineup-media";
 import { RestrictedPage } from "@/features/shell/restricted-page";
+import { EmptyResult } from "@/features/sync/empty-result";
 import { useMutate } from "@/features/sync/use-mutate";
 import { Deletion, usePendingDelete } from "@/features/sync/use-pending-delete";
 import { useWidth } from "@/hooks/use-width";
@@ -96,15 +97,15 @@ export function MapPage({
   }
 
   if (map === undefined) {
-    return details.type === "complete" ? (
-      <ContentState
-        icon={MapIcon}
-        heading="h1"
-        title="Map not found"
-        hint="It may have been deleted. Return to Maps and choose another Map."
-      />
-    ) : (
-      <LoadingState label="Loading Map…" />
+    return (
+      <EmptyResult details={details} loadingLabel="Loading Map…" subject="this Map">
+        <ContentState
+          icon={MapIcon}
+          heading="h1"
+          title="Map not found"
+          hint="It may have been deleted. Return to Maps and choose another Map."
+        />
+      </EmptyResult>
     );
   }
 

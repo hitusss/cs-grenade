@@ -6,7 +6,7 @@ import { useState } from "react";
 
 import { can, queries, type Role } from "@cs-grenade/sync";
 
-import { ContentState, LoadingState } from "@/components/content-state";
+import { ContentState } from "@/components/content-state";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -29,6 +29,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useAccess, useOwnerID } from "@/features/access/access-provider";
 import { RoleBadge, RoleDot } from "@/features/roles/role-badge";
 import { SettingsPage } from "@/features/shell/settings-page";
+import { EmptyResult } from "@/features/sync/empty-result";
 import { useMutate } from "@/features/sync/use-mutate";
 import { formatDate } from "@/lib/format-time";
 import { confirmMemberChange, memberActions, Confirmation } from "./member-actions";
@@ -60,16 +61,15 @@ export function MembersPage() {
       status={status}
     >
       {Array.match(members, {
-        onEmpty: () =>
-          details.type === "complete" ? (
+        onEmpty: () => (
+          <EmptyResult details={details} loadingLabel="Loading Members…" subject="Members">
             <ContentState
               icon={UsersIcon}
               title="No Members yet"
               hint="Members show up here when they join."
             />
-          ) : (
-            <LoadingState label="Loading Members…" />
-          ),
+          </EmptyResult>
+        ),
         onNonEmpty: (members) => (
           <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
             {Array.map(members, (member) => {

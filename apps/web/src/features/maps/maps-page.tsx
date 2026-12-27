@@ -7,12 +7,13 @@ import { MapIcon, PlusIcon } from "lucide-react";
 import { MapId } from "@cs-grenade/contracts/maps";
 import { can, mutators, queries } from "@cs-grenade/sync";
 
-import { ContentState, LoadingState } from "@/components/content-state";
+import { ContentState } from "@/components/content-state";
 import { Button } from "@/components/ui/button";
 import { useAccess } from "@/features/access/access-provider";
 import { grenadeLineupCount } from "@/features/grenade-lineups/labels";
 import { useGrenadeLineupCounts } from "@/features/grenade-lineups/use-grenade-lineup-counts";
 import { RestrictedPage } from "@/features/shell/restricted-page";
+import { EmptyResult } from "@/features/sync/empty-result";
 import { useMutate } from "@/features/sync/use-mutate";
 import { emptyMapFields } from "./map-form";
 import { MapFormDialog } from "./map-form-dialog";
@@ -67,12 +68,11 @@ export function MapsPage() {
         )}
       </div>
       {Array.match(maps, {
-        onEmpty: () =>
-          details.type === "complete" ? (
+        onEmpty: () => (
+          <EmptyResult details={details} loadingLabel="Loading Maps…" subject="Maps">
             <ContentState icon={MapIcon} title="No Maps yet" hint={emptyHint} />
-          ) : (
-            <LoadingState label="Loading Maps…" />
-          ),
+          </EmptyResult>
+        ),
         onNonEmpty: () => (
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-3">
             {Array.map(maps, (map) => (

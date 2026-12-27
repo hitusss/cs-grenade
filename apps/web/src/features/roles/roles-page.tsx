@@ -4,10 +4,11 @@ import { PlusIcon, ShieldIcon } from "lucide-react";
 
 import { can, canEditRole, queries } from "@cs-grenade/sync";
 
-import { ContentState, LoadingState } from "@/components/content-state";
+import { ContentState } from "@/components/content-state";
 import { Button } from "@/components/ui/button";
 import { useAccess } from "@/features/access/access-provider";
 import { SettingsPage } from "@/features/shell/settings-page";
+import { EmptyResult } from "@/features/sync/empty-result";
 import { useMutate } from "@/features/sync/use-mutate";
 import { createRole, deleteRole, reorderRoles, updateRole } from "./role-actions";
 import { RoleEditor } from "./role-editor";
@@ -47,12 +48,11 @@ export function RolesPage({
       }
     >
       {Option.match(selectedRole, {
-        onNone: () =>
-          details.type === "complete" ? (
+        onNone: () => (
+          <EmptyResult details={details} loadingLabel="Loading Roles…" subject="Roles">
             <ContentState icon={ShieldIcon} title="No Roles yet" hint={emptyHint} />
-          ) : (
-            <LoadingState label="Loading Roles…" />
-          ),
+          </EmptyResult>
+        ),
         onSome: (selected) => (
           <div className="grid gap-6 md:grid-cols-[14rem_minmax(0,1fr)]">
             <RoleList

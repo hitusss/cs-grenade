@@ -13,7 +13,7 @@ import {
 } from "@cs-grenade/contracts/tactics";
 import { can, mutators, queries, Rejection, rejectionMessage, versionOf } from "@cs-grenade/sync";
 
-import { ContentState, LoadingState } from "@/components/content-state";
+import { ContentState, LoadFailure, LoadingState } from "@/components/content-state";
 import { MarkdownEditor, MarkdownView } from "@/components/markdown/markdown";
 import { SubmitFailure } from "@/components/submit-failure";
 import {
@@ -44,6 +44,8 @@ import { usePreloadGrenadeLineupMedia } from "@/features/preloading/use-preload-
 import { RestrictedPage } from "@/features/shell/restricted-page";
 import { sideLabels, sideNames } from "@/features/sides/labels";
 import { SidePicker } from "@/features/sides/side-picker";
+import { EmptyReason, emptyReasonOf } from "@/features/sync/empty-reason";
+import { EmptyResult } from "@/features/sync/empty-result";
 import { mutationFailureHandlers } from "@/features/sync/mutation-message";
 import { useMutate } from "@/features/sync/use-mutate";
 import { Deletion, usePendingDelete } from "@/features/sync/use-pending-delete";
@@ -84,15 +86,15 @@ export function TacticDetails({ tacticId }: { tacticId: string }) {
   }
 
   if (!entry) {
-    return details.type === "complete" ? (
-      <ContentState
-        icon={WaypointsIcon}
-        heading="h1"
-        title="Tactic not found"
-        hint="It may have been deleted. Return to Tactics and choose another Tactic."
-      />
-    ) : (
-      <LoadingState label="Loading Tactic…" />
+    return (
+      <EmptyResult details={details} loadingLabel="Loading Tactic…" subject="this Tactic">
+        <ContentState
+          icon={WaypointsIcon}
+          heading="h1"
+          title="Tactic not found"
+          hint="It may have been deleted. Return to Tactics and choose another Tactic."
+        />
+      </EmptyResult>
     );
   }
 
@@ -309,11 +311,14 @@ function TacticPage({ current, onDelete }: { current?: CurrentTactic; onDelete?:
     ? "Map not found. Return to Tactics and choose another Tactic."
     : mapPrompt;
   const missingMap =
-    mapDetails.type !== "complete" && (noMaps || tactic.mapId) ? (
-      <LoadingState label="Loading Map…" />
+    noMaps || tactic.mapId ? (
+      <EmptyResult details={mapDetails} loadingLabel="Loading Map…" subject="the Map">
+        <ContentState icon={MapIcon} title={noMapTitle} />
+      </EmptyResult>
     ) : (
       <ContentState icon={MapIcon} title={noMapTitle} />
     );
+  const spotsReason = emptyReasonOf(spotDetails);
   const nameMissing = draft !== undefined && draft.name.trim() === "";
   const nameInvalid =
     nameMissing && TacticEditing.guards.Editing(editState) && editState.nameTouched;
@@ -536,6 +541,9 @@ function TacticPage({ current, onDelete }: { current?: CurrentTactic; onDelete?:
         )}
       </div>
       <SubmitFailure status={shownStatus} />
+      {EmptyReason.$is("Failed")(spotsReason) && (
+        <LoadFailure subject="this Map’s Grenade Lineups" onRetry={spotsReason.retry} />
+      )}
       {actions}
       {guide &&
         (editor.isOpen ? (

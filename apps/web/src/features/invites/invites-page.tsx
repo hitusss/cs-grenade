@@ -4,13 +4,14 @@ import { MailIcon, TrashIcon } from "lucide-react";
 
 import { can, queries } from "@cs-grenade/sync";
 
-import { ContentState, LoadingState } from "@/components/content-state";
+import { ContentState } from "@/components/content-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useAccess } from "@/features/access/access-provider";
 import { assignedRoles } from "@/features/roles/assigned-roles";
 import { RoleBadge } from "@/features/roles/role-badge";
 import { SettingsPage } from "@/features/shell/settings-page";
+import { EmptyResult } from "@/features/sync/empty-result";
 import { useMutate } from "@/features/sync/use-mutate";
 import { useNow } from "@/hooks/use-now";
 import { formatRelativeOrDate } from "@/lib/format-time";
@@ -52,12 +53,11 @@ export function InvitesPage() {
       actions={canCreate && <CreateInviteDialog mutate={mutateConfirmed} />}
     >
       {Array.match(invites, {
-        onEmpty: () =>
-          details.type === "complete" ? (
+        onEmpty: () => (
+          <EmptyResult details={details} loadingLabel="Loading Invites…" subject="Invites">
             <ContentState icon={MailIcon} title="No Invites waiting to be used." hint={emptyHint} />
-          ) : (
-            <LoadingState label="Loading Invites…" />
-          ),
+          </EmptyResult>
+        ),
         onNonEmpty: (invites) => (
           <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
             {Array.map(invites, (invite) => {
