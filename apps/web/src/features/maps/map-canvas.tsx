@@ -1,10 +1,17 @@
 import type { MapViewProps, PointSelectHandler } from "./map-view";
 import type { RadarsUpperFloorFirst, ViewedRadar } from "./viewed-radar";
 
-import { Array, Option, pipe } from "effect";
+import { Array, Option } from "effect";
 import L from "leaflet";
-import { ChevronDownIcon, ChevronUpIcon, MinusIcon, PlusIcon, ScanIcon } from "lucide-react";
-import { Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import {
+  ChevronDownIcon,
+  ChevronUpIcon,
+  LoaderCircleIcon,
+  MinusIcon,
+  PlusIcon,
+  ScanIcon,
+} from "lucide-react";
+import { Suspense, useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { ImageOverlay, MapContainer } from "react-leaflet";
 
 import { Button } from "@/components/ui/button";
@@ -15,10 +22,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { cachedImageSize, loadImageSize } from "@/features/media/preload-media";
 import { cn } from "@/lib/utils";
-import { boundsOf, radarPointOf, radarSpaceOf, type RadarSpace } from "./radar-space";
+import { boundsOf, radarPointOf, type RadarSpace } from "./radar-space";
 import { RadarSpaceContext } from "./radar-space-context";
+import { RadarImage, useRadarImage } from "./use-radar-image";
 import { radarForView } from "./viewed-radar";
 
 import "leaflet/dist/leaflet.css";
@@ -44,14 +51,15 @@ export default function MapCanvas({
   const [map, setMap] = useState<L.Map | null>(null);
   const [ownRadarId, setOwnRadarId] = useState<string>();
   const selectedRadar = radarForView(radars, shownRadarId ?? ownRadarId);
-  const space = useRadarSpace(selectedRadar);
+  const image = useRadarImage(selectedRadar);
+  const space = RadarImage.$is("Ready")(image) ? Option.some(image.space) : Option.none();
 
   const showRadar = (radarId: string) => {
     setOwnRadarId(radarId);
     onRadarChange?.(radarId);
   };
 
-  const fit = useFitRadar(map, space);
+  const fit = useFitRadar(map, Option.getOrUndefined(space));
   usePick(map, { radar: selectedRadar, space, onPointSelect });
 
   if (Option.isNone(selectedRadar)) {
@@ -97,6 +105,7 @@ export default function MapCanvas({
           </RadarSpaceContext>
         )}
       </MapContainer>
+      <RadarImageStatus name={radar.name} image={image} />
       {radars.length > 1 && <RadarSwitch radars={radars} radar={radar} onChange={showRadar} />}
       <ZoomControls map={map} ready={Option.isSome(space)} onFit={fit} />
     </div>
@@ -140,51 +149,41 @@ function usePick(
   }, [map]);
 }
 
-function useRadarSpace(radar: Option.Option<ViewedRadar>): Option.Option<RadarSpace> {
-  const url = Option.isSome(radar) ? radar.value.imageUrl : undefined;
-  const [loaded, setLoaded] = useState<{ url: string; space: RadarSpace }>();
-  const cachedSpace = useMemo(
-    () =>
-      pipe(Option.fromNullishOr(url), Option.flatMap(cachedImageSize), Option.map(radarSpaceOf)),
-    [url],
-  );
-
-  useEffect(() => {
-    if (url === undefined || Option.isSome(cachedSpace)) {
-      return;
-    }
-
-    let active = true;
-    void loadImageSize(url).then((imageSize) => {
-      if (active && Option.isSome(imageSize)) {
-        setLoaded({ url, space: radarSpaceOf(imageSize.value) });
-      }
-    });
-
-    return () => {
-      active = false;
-    };
-  }, [url, cachedSpace]);
-
-  return useMemo(
-    () =>
-      Option.orElse(cachedSpace, () =>
-        loaded && loaded.url === url ? Option.some(loaded.space) : Option.none(),
-      ),
-    [cachedSpace, loaded, url],
-  );
+function RadarImageStatus({ name, image }: { name: string; image: RadarImage }) {
+  return RadarImage.$match(image, {
+    Ready: () => null,
+    Loading: () => (
+      <p
+        role="status"
+        className="pointer-events-none absolute inset-0 z-1000 flex items-center justify-center gap-2 p-4 text-sm text-neutral-400"
+      >
+        <LoaderCircleIcon className="size-5 shrink-0 motion-safe:animate-spin" />
+        <span className="min-w-0 wrap-anywhere">Loading {name}…</span>
+      </p>
+    ),
+    Failed: ({ retry }) => (
+      <div className="absolute inset-x-0 top-1/2 z-1000 flex -translate-y-1/2 flex-col items-center gap-3 p-4 text-center">
+        <p role="alert" className="max-w-full text-sm wrap-anywhere text-neutral-200">
+          Could not load {name} because its Radar image did not load. Check your connection and try
+          again.
+        </p>
+        <Button variant="secondary" size="sm" onClick={retry}>
+          Try again
+        </Button>
+      </div>
+    ),
+  });
 }
 
-function useFitRadar(map: L.Map | null, radarSpace: Option.Option<RadarSpace>): () => void {
+function useFitRadar(map: L.Map | null, space: RadarSpace | undefined): () => void {
   const fittedShape = useRef<RadarSpace>(undefined);
   const fittedView = useRef<{ zoom: number; center: L.LatLng }>(undefined);
 
   const fit = useCallback(() => {
-    if (map === null || Option.isNone(radarSpace)) {
+    if (map === null || space === undefined) {
       return;
     }
 
-    const space = radarSpace.value;
     const size = map.getSize();
     if (size.x === 0 || size.y === 0) {
       return;
@@ -195,14 +194,13 @@ function useFitRadar(map: L.Map | null, radarSpace: Option.Option<RadarSpace>): 
     });
     fittedShape.current = space;
     fittedView.current = { zoom: map.getZoom(), center: map.getCenter() };
-  }, [map, radarSpace]);
+  }, [map, space]);
 
   useEffect(() => {
-    if (map === null || Option.isNone(radarSpace)) {
+    if (map === null || space === undefined) {
       return;
     }
 
-    const space = radarSpace.value;
     const bounds = L.latLngBounds(boundsOf(space));
 
     const stillFitted = () => {
@@ -249,7 +247,7 @@ function useFitRadar(map: L.Map | null, radarSpace: Option.Option<RadarSpace>): 
     observer.observe(map.getContainer());
 
     return () => observer.disconnect();
-  }, [map, radarSpace, fit]);
+  }, [map, space, fit]);
 
   return fit;
 }

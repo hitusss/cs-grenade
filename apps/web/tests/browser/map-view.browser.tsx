@@ -17,6 +17,9 @@ const radarImage = (color: string) => {
   return canvas.toDataURL("image/png");
 };
 
+let imageNumber = 0;
+const failingImage = () => `/missing-radar-${++imageNumber}.png`;
+
 const radars = [
   { id: "upper", name: "Upper", imageUrl: radarImage("#23314a") },
   { id: "lower", name: "Lower", imageUrl: radarImage("#3a2a4a") },
@@ -31,6 +34,7 @@ beforeAll(async () => {
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   root.unmount();
   root = createRoot(container);
 });
@@ -136,4 +140,71 @@ test("clicking the Radar picks a point as fractions of its size, but not through
   await page.getByRole("button", { name: "Jungle" }).click();
   expect(onSelect).toHaveBeenCalledTimes(1);
   expect(onPointSelect).toHaveBeenCalledTimes(1);
+});
+
+const holdImages = () => {
+  const images: HTMLImageElement[] = [];
+  vi.stubGlobal(
+    "Image",
+    class {
+      constructor() {
+        const image = document.createElement("img");
+        Object.defineProperty(image, "src", { writable: true });
+        images.push(image);
+
+        return image;
+      }
+    },
+  );
+
+  return images;
+};
+
+const finishLoading = (image: HTMLImageElement) => {
+  Object.defineProperties(image, { naturalWidth: { value: 256 }, naturalHeight: { value: 256 } });
+  image.dispatchEvent(new Event("load"));
+};
+
+test("a Radar says it is loading, then that it failed, and shows after trying again", async () => {
+  const images = holdImages();
+  const imageUrl = failingImage();
+  root.render(<MapView className="flex-1" radars={[{ id: "upper", name: "Upper", imageUrl }]} />);
+  await expect.element(page.getByRole("status")).toHaveTextContent("Loading Upper…");
+  await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
+
+  images[0]!.dispatchEvent(new Event("error"));
+  await expect
+    .element(page.getByRole("alert"))
+    .toHaveTextContent(
+      "Could not load Upper because its Radar image did not load. Check your connection and try again.",
+    );
+  await expect.element(page.getByRole("status")).not.toBeInTheDocument();
+
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect.element(page.getByRole("status")).toHaveTextContent("Loading Upper…");
+  await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
+  expect(images).toHaveLength(2);
+
+  finishLoading(images[1]!);
+  await shown("Upper");
+  await expect.element(page.getByRole("status")).not.toBeInTheDocument();
+});
+
+test("a Radar that failed leaves the other Radars usable and loads again when chosen", async () => {
+  const [upper, lower] = radars;
+  const images = holdImages();
+  root.render(
+    <MapView className="flex-1" radars={[{ ...upper!, imageUrl: failingImage() }, lower!]} />,
+  );
+  await expect.element(page.getByRole("status")).toBeVisible();
+  images[0]!.dispatchEvent(new Event("error"));
+  await expect.element(page.getByRole("alert")).toBeVisible();
+
+  await page.getByRole("button", { name: "Show the Radar below" }).click();
+  await shown("Lower");
+  await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
+
+  await page.getByRole("button", { name: "Show the Radar above" }).click();
+  await expect.element(page.getByRole("status")).toHaveTextContent("Loading Upper…");
+  expect(images).toHaveLength(2);
 });
