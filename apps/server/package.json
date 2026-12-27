@@ -12,6 +12,7 @@
     "@cs-grenade/db": "workspace:*",
     "@cs-grenade/observability": "workspace:*",
     "@cs-grenade/sync": "workspace:*",
+    "@cs-grenade/utils": "workspace:*",
     "@rocicorp/zero": "catalog:",
     "drizzle-orm": "catalog:",
     "effect": "catalog:"

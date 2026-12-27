@@ -31,6 +31,8 @@ export function SetupPage({
               onNone: () => "The Setup check stopped unexpectedly. Reload the page.",
               onSome: (failure) =>
                 Match.valueTags(failure, {
+                  TooManyRequests: () =>
+                    "Could not check Setup because too many requests came from your network. Wait a minute, then reload the page.",
                   ServiceUnavailable: () =>
                     "The Setup service is unavailable. Reload the page later.",
                   HttpClientError: () =>

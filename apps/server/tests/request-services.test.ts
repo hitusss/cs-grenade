@@ -1,10 +1,11 @@
 import { assert, it } from "@effect/vitest";
-import { Config, ConfigProvider, Context, Effect, Tracer } from "effect";
+import { Config, ConfigProvider, Context, Effect, Layer, Tracer } from "effect";
 import { HttpRouter } from "effect/http";
 import { afterAll, describe, expect, test, vi } from "vite-plus/test";
 
 import { requestConfig } from "@/config";
 import { ServerRoutes } from "@/http/router";
+import { unlimitedRequests } from "./api-rate-limiter.ts";
 import { unusedMediaStore } from "./unused-media-store.ts";
 
 const pools = vi.hoisted(() => ({ created: 0, ended: 0 }));
@@ -31,7 +32,7 @@ vi.mock("pg", async (importOriginal) => {
 });
 
 const app = HttpRouter.toWebHandler(
-  ServerRoutes.pipe(HttpRouter.provideRequest(unusedMediaStore)),
+  ServerRoutes.pipe(HttpRouter.provideRequest(Layer.merge(unusedMediaStore, unlimitedRequests))),
   { disableLogger: true },
 );
 

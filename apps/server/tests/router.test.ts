@@ -1,11 +1,13 @@
+import { Layer } from "effect";
 import { HttpRouter } from "effect/http";
 import { afterAll, describe, expect, test } from "vite-plus/test";
 
 import { ServerRoutes } from "@/http/router";
+import { unlimitedRequests } from "./api-rate-limiter.ts";
 import { unusedMediaStore } from "./unused-media-store.ts";
 
 const app = HttpRouter.toWebHandler(
-  ServerRoutes.pipe(HttpRouter.provideRequest(unusedMediaStore)),
+  ServerRoutes.pipe(HttpRouter.provideRequest(Layer.merge(unusedMediaStore, unlimitedRequests))),
   { disableLogger: true },
 );
 

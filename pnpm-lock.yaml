@@ -358,6 +358,9 @@ importers:
       '@cs-grenade/sync':
         specifier: workspace:*
         version: link:../../packages/sync
+      '@cs-grenade/utils':
+        specifier: workspace:*
+        version: link:../../packages/utils
       '@rocicorp/zero':
         specifier: 'catalog:'
         version: 1.12.0(@opentelemetry/core@2.12.1(@opentelemetry/api@1.9.1))(supports-color@7.2.0)(vite-plus@1.7.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitest/browser-playwright@5.1.0)(@vitest/ui@5.1.0)(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.65.1)(tsx@4.23.15)(typescript@7.0.2)(yaml@2.9.1))
@@ -764,6 +767,10 @@ importers:
         version: 1.7.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitest/browser-playwright@5.1.0)(@vitest/ui@5.1.0)(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.65.1)(tsx@4.23.15)(typescript@7.0.2)(yaml@2.9.1)
 
   packages/utils:
+    dependencies:
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

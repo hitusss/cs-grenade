@@ -1,26 +1,18 @@
-import { Effect, Schema } from "effect";
+import { Effect, Option, Schema } from "effect";
 
 import { BrowserBatch } from "@cs-grenade/contracts/observability";
 import { runWorker, type Lifetime, type TelemetryBindings } from "@cs-grenade/observability";
+import { clientAddressHeader, isWithinRateLimit, type RateLimiter } from "@cs-grenade/utils";
 
 import { record, telemetry } from "./metrics";
 
-interface BrowserRateLimiter {
-  limit(options: { key: string }): Promise<{ success: boolean }>;
-}
-
 export interface BrowserBindings extends TelemetryBindings {
-  BROWSER_LIMIT: BrowserRateLimiter;
+  BROWSER_LIMIT: RateLimiter;
 }
 
 const decode = Schema.decodeUnknownEffect(BrowserBatch, { onExcessProperty: "error" });
 
 const empty = (status: number) => new Response(null, { status });
-
-class RateLimiterUnavailable extends Schema.TaggedError<
-  RateLimiterUnavailable,
-  { readonly brand: unique symbol }
->()("RateLimiterUnavailable", { cause: Schema.Defect() }) {}
 
 class BatchThrottled extends Schema.TaggedError<
   BatchThrottled,
@@ -32,14 +24,10 @@ class BatchUnreadable extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("BatchUnreadable", { cause: Schema.Defect() }) {}
 
-const readBatch = Effect.fnUntraced(function* (request: Request, limiter: BrowserRateLimiter) {
-  const key = request.headers.get("cf-connecting-ip") ?? "unknown";
-  const { success } = yield* Effect.tryPromise({
-    try: () => limiter.limit({ key }),
-    catch: (cause) => new RateLimiterUnavailable({ cause }),
-  });
-
-  if (!success) {
+const readBatch = Effect.fnUntraced(function* (request: Request, limiter: RateLimiter) {
+  const clientAddress = Option.fromNullishOr(request.headers.get(clientAddressHeader));
+  const allowed = yield* isWithinRateLimit(limiter, clientAddress);
+  if (!allowed) {
     return yield* new BatchThrottled();
   }
 

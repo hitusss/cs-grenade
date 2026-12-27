@@ -6,6 +6,7 @@ import { ServerApi } from "@cs-grenade/contracts/api";
 import { databaseMessages } from "@cs-grenade/db";
 import { workerTelemetry } from "@cs-grenade/observability";
 import { syncOperations } from "@cs-grenade/sync";
+import { rateLimitErrors } from "@cs-grenade/utils";
 
 import { accessErrors } from "@/features/access/member-access";
 import { authErrors } from "@/features/auth/auth";
@@ -53,6 +54,7 @@ export const telemetry = workerTelemetry("server", {
     ...mediaRecordsErrors,
     ...mediaStoreErrors,
     ...ownershipErrors,
+    ...rateLimitErrors,
     ...syncErrors,
   },
   expectedErrors,

@@ -49,6 +49,8 @@ export function AcceptInvitePage({
               onSome: (failure) =>
                 Match.valueTags(failure, {
                   InviteNotFound: inviteErrorMessage,
+                  TooManyRequests: () =>
+                    "Could not check the Invite because too many requests came from your network. Wait a minute, then reload the page.",
                   ServiceUnavailable: () =>
                     "The Invite service is unavailable. Reload the page later.",
                   HttpClientError: () =>

@@ -11,6 +11,8 @@ import { workerObservability, type ObservabilityBindings } from "./observability
 
 export const serverId = "Server";
 
+export const apiRequestsPerMinute = 60;
+
 export const ServerWorker = Effect.fn("ServerWorker")(function* (props: {
   telemetry: ObservabilityBindings;
   region: Option.Option<CloudflareRegion>;
@@ -42,6 +44,10 @@ export const ServerWorker = Effect.fn("ServerWorker")(function* (props: {
       ...props.telemetry,
       HYPERDRIVE: props.hyperdrive,
       MEDIA: props.media,
+      API_LIMIT: Cloudflare.Workers.RateLimit("API_LIMIT", {
+        namespaceId: 6102,
+        simple: { limit: apiRequestsPerMinute, period: 60 },
+      }),
       ...props.zeroCacheBindings,
       ...nearDatabase.env,
       APP_ORIGIN: props.appOrigin,

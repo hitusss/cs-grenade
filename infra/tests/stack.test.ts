@@ -11,6 +11,7 @@ import { FetchHttpClient } from "effect/http";
 import { vi, afterAll as onFinish } from "vite-plus/test";
 
 import Stack from "../alchemy.run.ts";
+import { apiRequestsPerMinute } from "../src/server.ts";
 import { localAxiom } from "./axiom.ts";
 import { signInToStack } from "./sign-in-to-stack.ts";
 
@@ -358,4 +359,43 @@ test(
     assert.strictEqual(invite.status, 404);
   }),
   { timeout: 60_000 },
+);
+
+test(
+  "one network can't flood the public API, but can still check its session and leaves other networks unaffected",
+  Effect.gen(function* () {
+    const { url } = yield* stack;
+    const statusOf = Effect.fnUntraced(function* ({
+      path,
+      address,
+    }: {
+      readonly path: string;
+      readonly address: string;
+    }) {
+      const { status } = yield* request(`${url}${path}`, {
+        headers: { "cf-connecting-ip": address },
+      });
+
+      return status;
+    });
+
+    const floodingNetwork = "203.0.113.7";
+    const moreThanTwoMinutesAllow = Array.replicate(
+      { path: "/api/setup", address: floodingNetwork },
+      2 * apiRequestsPerMinute + 1,
+    );
+    const statuses = yield* Effect.forEach(moreThanTwoMinutesAllow, statusOf, { concurrency: 10 });
+    assert.include(statuses, 200);
+    assert.include(statuses, 429);
+
+    const sessionStatus = yield* statusOf({
+      path: "/api/auth/get-session",
+      address: floodingNetwork,
+    });
+    assert.strictEqual(sessionStatus, 200);
+
+    const otherNetworkStatus = yield* statusOf({ path: "/api/setup", address: "198.51.100.7" });
+    assert.strictEqual(otherNetworkStatus, 200);
+  }),
+  { timeout: 30_000 },
 );

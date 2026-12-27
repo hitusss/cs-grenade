@@ -23,7 +23,7 @@ export function DiscordSignInButton({
         AuthRequestFailed: () =>
           "Could not sign in with Discord because the request failed. Check your connection and try again.",
         AuthRequestRejected: () =>
-          "The Discord sign-in request was rejected. Check your Discord account and try again.",
+          "Could not sign in with Discord because the server refused the request. Wait a minute, then try again.",
         MissingDiscordRedirect: () =>
           "Could not open Discord because the sign-in response had no redirect link. Try signing in again.",
       }),

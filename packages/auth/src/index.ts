@@ -48,6 +48,7 @@ export function createAuth<Relations extends AnyRelations>(options: AuthOptions<
       },
     },
     disabledPaths: ["/update-user"],
+    rateLimit: { enabled: false },
     account: { accountLinking: { enabled: false } },
     databaseHooks: admissionHooks({
       database: options.database,

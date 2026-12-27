@@ -5,6 +5,7 @@ import { ServerApi } from "@cs-grenade/contracts/api";
 import { InviteNotFound, InviteSecret } from "@cs-grenade/contracts/invites";
 import { Database } from "@cs-grenade/db";
 
+import { limitRequests } from "@/http/limit-requests";
 import { unavailable } from "@/http/unavailable";
 import { InviteRepository, previewInvite } from "./invites.ts";
 
@@ -21,6 +22,7 @@ export const InviteHandlers = HttpApiBuilder.group(ServerApi, "invites", (handle
     }).pipe(
       Effect.catchTag(["SchemaError", "InviteNotUsable"], () => Effect.fail(new InviteNotFound())),
       Effect.catchTag(["ConfigError", "InviteLookupError", "InvalidInvitePreview"], unavailable),
+      limitRequests,
     ),
   ),
 );

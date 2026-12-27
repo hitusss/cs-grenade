@@ -1,3 +1,4 @@
+import type { RateLimiter } from "@cs-grenade/utils";
 import type { ZeroCache, ZeroCacheBindings } from "@/features/sync/zero-cache";
 
 import { ConfigProvider, Context, Effect, Layer, Option } from "effect";
@@ -10,6 +11,7 @@ import { Auth } from "@/features/auth/auth";
 import { scheduledCleanup } from "@/features/media/clean-up";
 import { MediaStore, mediaStoreFromBucket } from "@/features/media/media-store";
 import { routeToZeroCache } from "@/features/sync/zero-route";
+import { ApiRateLimiter } from "@/http/limit-requests";
 import { ServerRoutes } from "@/http/router";
 import { unavailableResponse } from "@/http/unavailable";
 import { AppOrigin, requestConfig, type ConfigBindings } from "./config.ts";
@@ -20,6 +22,7 @@ export { ZeroCache } from "@/features/sync/zero-cache";
 interface ServerBindings extends ZeroCacheBindings, ConfigBindings {
   HYPERDRIVE: Hyperdrive;
   MEDIA: R2Bucket;
+  API_LIMIT: RateLimiter;
   ZERO_CACHE: DurableObjectNamespace<ZeroCache>;
   ZERO_CACHE_REGION?: DurableObjectLocationHint;
 }
@@ -65,6 +68,7 @@ export default {
             const context = yield* Effect.context<never>();
             const services = context.pipe(
               Context.merge(bindingsOf(env)),
+              Context.add(ApiRateLimiter, env.API_LIMIT),
               Context.add(HttpMiddleware.TracerDisabledWhen, () => true),
             );
 
