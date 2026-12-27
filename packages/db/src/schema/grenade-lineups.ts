@@ -44,7 +44,7 @@ export const grenadeLineup = pgTable(
     id: text("id").primaryKey(),
     landingSpotId: text("landing_spot_id")
       .notNull()
-      .references(() => landingSpot.id, { onDelete: "cascade" }),
+      .references(() => landingSpot.id),
     name: text("name").notNull(),
     grenade: text("grenade").$type<Grenade>().notNull(),
     side: text("side").$type<Side>().notNull(),

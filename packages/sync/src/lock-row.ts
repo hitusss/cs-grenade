@@ -8,7 +8,9 @@ import { operation } from "./database.ts";
 const lockRowSql = {
   media: "select id from media where id = $1 for no key update",
   grenadeLineup: "select id from grenade_lineup where id = $1 for update",
+  landingSpot: "select id from landing_spot where id = $1 for update",
   map: "select id from map where id = $1 for update",
+  radar: "select id from radar where id = $1 for update",
 };
 
 export const lockRow = (

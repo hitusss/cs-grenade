@@ -1,0 +1,44 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "3a0276fc-0081-44a3-9003-10c17e02bcd5",
+  "prevIds": [
+    "f0033d6f-5972-46a8-aad0-6f2870b43638"
+  ],
+  "footprints": [
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "grenade_lineup"
+      ],
+      "writes": [
+        "s|fk|public.grenade_lineup.grenade_lineup_landing_spot_id_landing_spot_id_fkey",
+        "n|fk|public.grenade_lineup.grenade_lineup_landing_spot_id_landing_spot_id_fkey",
+        "e|fk|public.grenade_lineup.grenade_lineup_landing_spot_id_landing_spot_id_fkey",
+        "n|con|public.grenade_lineup.grenade_lineup_landing_spot_id_landing_spot_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.grenade_lineup",
+        "n|sch|public",
+        "n|tbl|public.landing_spot",
+        "n|sch|public",
+        "n|col|public.grenade_lineup.landing_spot_id",
+        "n|col|public.landing_spot.id",
+        "e|uniqueness|public.landing_spot.id"
+      ],
+      "sqlHash": "15938db52d9bfe5c"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"grenade_lineup\",\"grenade_lineup_landing_spot_id_landing_spot_id_fkey\"]",
+      "set": {
+        "onDelete": "NO ACTION"
+      }
+    }
+  ]
+}

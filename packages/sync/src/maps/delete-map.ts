@@ -12,6 +12,8 @@ import { lockRow } from "../lock-row.ts";
 import { Rejection } from "../rejection.ts";
 import { syncOperation } from "../telemetry-names.ts";
 
+const lockRadarsSql = "select id from radar where map_id = $1 order by id for update";
+
 const lockGrenadeLineupsSql = `
   select g.id
   from grenade_lineup g
@@ -22,7 +24,7 @@ const lockGrenadeLineupsSql = `
   for update of g`;
 
 // PostgreSQL runs the cascades after this statement. Explicitly delete the Grenade Lineups
-// because their Throw Positions reference Radars through a non-cascading foreign key.
+// because their foreign keys to Landing Spots and Radars do not cascade.
 const deleteMapSql = `
   with radars as (
     select id, image_media_id from radar where map_id = $1
@@ -69,6 +71,7 @@ export const deleteMapOnServer = Effect.fn(syncOperation("Maps.deleteOnServer"))
   }
 
   yield* lockRow(tx, { table: "map", id });
+  yield* operation("Maps.lockRadars", () => tx.dbTransaction.query(lockRadarsSql, [id]));
   yield* operation("Maps.lockGrenadeLineups", () =>
     tx.dbTransaction.query(lockGrenadeLineupsSql, [id]),
   );

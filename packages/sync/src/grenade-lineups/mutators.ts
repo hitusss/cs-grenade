@@ -130,6 +130,7 @@ const rejectThrowFromAnotherMap = Effect.fn(
 const removeLandingSpotIfUnused = Effect.fn(
   syncOperation("GrenadeLineups.removeLandingSpotIfUnused"),
 )(function* ({ tx }: MediaUse, landingSpotId: LandingSpotId) {
+  yield* lockRow(tx, { table: "landingSpot", id: landingSpotId });
   const remainingGrenadeLineup = yield* query("GrenadeLineups.remaining", {
     schema: Schema.OptionFromUndefinedOr(DeleteGrenadeLineup),
     run: () => tx.run(zql.grenadeLineup.where("landingSpotId", landingSpotId).one()),

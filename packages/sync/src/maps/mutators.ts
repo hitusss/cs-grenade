@@ -23,6 +23,7 @@ import {
   deleteGrenadeLineupKeepingLandingSpot,
   StoredGrenadeLineup,
 } from "../grenade-lineups/mutators.ts";
+import { lockRow } from "../lock-row.ts";
 import { attachMedia, detachMedia, replaceMedia } from "../media/attach.ts";
 import { rejectExistingId } from "../reject-existing-id.ts";
 import { rejectStaleVersion } from "../reject-stale-version.ts";
@@ -153,6 +154,7 @@ const saveRadars = Effect.fn(syncOperation("Maps.saveRadars"))(function* (
 
   for (const radar of current) {
     if (!Array.some(radarsUppermostFirst, (next) => next.id === radar.id)) {
+      yield* lockRow(tx, { table: "radar", id: radar.id });
       const inUse = yield* findRadarUse(tx, radar.id);
       if (Option.isSome<RadarUse>(inUse)) {
         return yield* Effect.fail(
@@ -222,7 +224,7 @@ const contentsOfMap = Effect.fn(syncOperation("Maps.contentsOfMap"))(function* (
   return { radars, landingSpots, grenadeLineups };
 });
 
-// Postgres cascades to the Radars and what's on them, but Zero's client store needs them deleted too.
+// Postgres cascades to the Radars and their Landing Spots, but Zero's client store needs them deleted too.
 const deleteMapContents = Effect.fn(syncOperation("Maps.deleteMapContents"))(function* (
   use: MediaUse,
   contents: Effect.Success<ReturnType<typeof contentsOfMap>>,

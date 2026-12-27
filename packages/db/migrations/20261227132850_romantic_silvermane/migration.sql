@@ -1,0 +1,1 @@
+ALTER TABLE "grenade_lineup" DROP CONSTRAINT "grenade_lineup_landing_spot_id_landing_spot_id_fkey", ADD CONSTRAINT "grenade_lineup_landing_spot_id_landing_spot_id_fkey" FOREIGN KEY ("landing_spot_id") REFERENCES "landing_spot"("id");

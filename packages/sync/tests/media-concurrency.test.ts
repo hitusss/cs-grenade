@@ -7,6 +7,7 @@ import { postgresForSuite } from "@cs-grenade/db/testing";
 import { mutators } from "../src/mutators.ts";
 import { Rejection } from "../src/rejection.ts";
 import { concurrentMutations } from "./concurrent-mutations.ts";
+import { grenadeLineupArgs } from "./grenade-lineup-args.ts";
 
 const database = postgresForSuite();
 const { rejectionOf, rejectionDuring } = concurrentMutations(database);
@@ -32,26 +33,8 @@ beforeEach(async () => {
       values ('window', 'main', 'Window', 0.5, 0.5)`);
 });
 
-const grenadeLineup = (
-  id: string,
-  {
-    videoMediaId,
-    imageMediaIds = [],
-  }: { readonly videoMediaId: string | null; readonly imageMediaIds?: ReadonlyArray<string> },
-) => ({
-  id,
-  landingSpot: LandingSpotChoice.cases.Existing.make({ id: LandingSpotId.make("window") }),
-  name: id,
-  grenade: "smoke" as const,
-  side: "t" as const,
-  throwPosition: { radarId: "main", x: 0.1, y: 0.9 },
-  mouseButton: "left" as const,
-  jumpThrow: false,
-  movement: "standing" as const,
-  otherMovement: null,
-  airTime: null,
-  description: null,
-  media: { videoMediaId, imageMediaIds },
+const windowLandingSpot = LandingSpotChoice.cases.Existing.make({
+  id: LandingSpotId.make("window"),
 });
 
 const createWithVideo = ({
@@ -62,7 +45,9 @@ const createWithVideo = ({
   readonly videoMediaId: string;
 }) => ({
   userID: "owner",
-  request: mutators.grenadeLineups.create(grenadeLineup(id, { videoMediaId })),
+  request: mutators.grenadeLineups.create(
+    grenadeLineupArgs(id, { landingSpot: windowLandingSpot, videoMediaId }),
+  ),
 });
 
 const attachedUploads = async () => {
@@ -92,7 +77,11 @@ test("two Grenade Lineups saved at the same time can't share one video", async (
 const replaceVideoAndAddImage = {
   userID: "owner",
   request: mutators.grenadeLineups.update({
-    ...grenadeLineup("smoke", { videoMediaId: secondVideo, imageMediaIds: [image] }),
+    ...grenadeLineupArgs("smoke", {
+      landingSpot: windowLandingSpot,
+      videoMediaId: secondVideo,
+      imageMediaIds: [image],
+    }),
     expectedVersion: 1,
   }),
 };
