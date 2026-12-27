@@ -5,12 +5,12 @@ import { Array, Effect, Option, Schema } from "effect";
 import { UserId } from "@cs-grenade/contracts/auth";
 import { InviteId } from "@cs-grenade/contracts/invites";
 
-import { can, canGiveRoleByInvite } from "../access/access.ts";
 import { loadAccess, type QueryRunner } from "../access/load.ts";
 import { GrantedRole, roleGrant } from "../access/stored-role.ts";
 import { query } from "../database.ts";
 import { zql } from "../schema.ts";
 import { syncOperation } from "../telemetry-names.ts";
+import { inviteBlock } from "./invite-block.ts";
 
 const StoredInvite = Schema.Struct({
   id: InviteId,
@@ -48,13 +48,8 @@ export const findUsableInvite = Effect.fn(syncOperation("Invites.findUsable"))(f
 
   const invite = storedInvite.value;
   const creator = yield* loadAccess(db, invite.createdById);
-  if (!can(creator, "invite.create")) {
-    return Option.none<UsableInvite>();
-  }
-
   const roles = Array.map(invite.inviteRoles, ({ role }) => roleGrant(role));
-  const givable = Array.every(roles, (role) => canGiveRoleByInvite(creator, role));
-  if (!givable) {
+  if (Option.isSome(inviteBlock(creator, roles))) {
     return Option.none<UsableInvite>();
   }
 

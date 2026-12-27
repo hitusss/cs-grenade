@@ -16,6 +16,7 @@ import {
   resolveAccess,
   type RoleGrant,
 } from "../src/access/access.ts";
+import { InviteBlock, inviteBlock } from "../src/invites/invite-block.ts";
 import { admin, everyone, member, moderator, owner, player } from "./access-fixtures.ts";
 
 const rankOfMember = (userID: string, ...memberRoles: ReadonlyArray<RoleGrant>) => {
@@ -163,6 +164,18 @@ describe("managing Members", () => {
     expect(canGiveRoleByInvite(access, everyone)).toBe(false);
     expect(canGiveRoleByInvite(access, moderator)).toBe(false);
     expect(canGiveRoleByInvite(member("x", { ...player, rank: 5 }), player)).toBe(false);
+  });
+
+  test("an Invite stops working when its creator can't create Invites or give its Roles", () => {
+    const inviter: RoleGrant = { id: "inviter", rank: 2, permissions: ["invite.create"] };
+    const cannotCreate = Option.some(InviteBlock.cases.CannotCreateInvites.make({}));
+    const cannotGive = Option.some(InviteBlock.cases.CannotGiveRoles.make({}));
+    expect(inviteBlock(member("mo", moderator), [])).toEqual(cannotCreate);
+    expect(inviteBlock(member("ivy", inviter), [])).toEqual(Option.none());
+    expect(inviteBlock(member("ivy", inviter), [player])).toEqual(cannotGive);
+    expect(inviteBlock(member("ivy", inviter, moderator), [player])).toEqual(Option.none());
+    expect(inviteBlock(member("ivy", inviter, moderator), [player, admin])).toEqual(cannotGive);
+    expect(inviteBlock(owner, [admin])).toEqual(Option.none());
   });
 
   test("nobody removes the Owner or themselves", () => {

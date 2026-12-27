@@ -17,17 +17,20 @@ import { useNow } from "@/hooks/use-now";
 import { formatRelativeOrDate } from "@/lib/format-time";
 import { CreateInviteDialog } from "./create-invite-dialog";
 import { revokeInvite } from "./invite-actions";
+import { blockedMessageOf, InviteStatus, inviteStatusOf } from "./invite-status";
+import { useInviteCreators } from "./use-invite-creators";
 
 interface InviteCreation {
   readonly createdAt: number | null;
   readonly createdBy: { readonly name: string } | undefined;
 }
 
-const creationLabelOf = (
-  { createdAt, createdBy }: InviteCreation,
-  now: Option.Option<number>,
-): string => {
-  const creator = createdBy?.name ?? "a Member";
+const creatorNameOf = ({ createdBy }: Pick<InviteCreation, "createdBy">) =>
+  createdBy?.name ?? "a Member";
+
+const creationLabelOf = (invite: InviteCreation, now: Option.Option<number>): string => {
+  const { createdAt } = invite;
+  const creator = creatorNameOf(invite);
 
   return createdAt === null
     ? `Created by ${creator}`
@@ -39,6 +42,7 @@ export function InvitesPage() {
   const [invites, details] = useQuery(queries.invites.list());
   const { optimistic, mutateConfirmed, status } = useMutate();
   const now = useNow();
+  const creators = useInviteCreators();
   const canCreate = can(access, "invite.create");
   const emptyHint = canCreate
     ? "Create an Invite to let someone join."
@@ -62,7 +66,8 @@ export function InvitesPage() {
           <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
             {Array.map(invites, (invite) => {
               const { expiresAt } = invite;
-              const expired = expiresAt !== null && Option.exists(now, (now) => expiresAt <= now);
+              const inviteStatus = inviteStatusOf(invite, { now, creators });
+              const expired = InviteStatus.$is("Expired")(inviteStatus);
               const roles = assignedRoles(invite.inviteRoles);
               const expiration =
                 expiresAt === null
@@ -81,11 +86,17 @@ export function InvitesPage() {
                   <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                     <span className="truncate text-sm">{creationLabel}</span>
                     <div className="text-xs text-muted-foreground">
-                      {expired ? (
-                        <Badge variant="destructive">Expired</Badge>
-                      ) : (
-                        <span>{expiration}</span>
-                      )}
+                      {InviteStatus.$match(inviteStatus, {
+                        Open: () => <span>{expiration}</span>,
+                        Expired: () => <Badge variant="destructive">Expired</Badge>,
+                        Blocked: ({ block }) => (
+                          <div className="flex flex-col items-start gap-1.5">
+                            <Badge variant="destructive">Not working</Badge>
+                            <span>{blockedMessageOf(block, creatorNameOf(invite))}</span>
+                            <span>{expiration}</span>
+                          </div>
+                        ),
+                      })}
                     </div>
                     {Array.isReadonlyArrayNonEmpty(roles) && (
                       <div className="flex flex-wrap gap-1.5">
