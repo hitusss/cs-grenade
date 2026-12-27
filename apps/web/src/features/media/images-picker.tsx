@@ -29,6 +29,9 @@ const ImageSelectionError = Schema.TaggedUnion({
 });
 type ImageSelectionError = typeof ImageSelectionError.Type;
 
+const conversionErrorsOf = (errors: ReadonlyArray<ImageSelectionError>) =>
+  Array.filter(errors, (error) => !ImageSelectionError.guards.ImageLimitExceeded(error));
+
 const selectionErrorMessage = (error: ImageSelectionError) =>
   ImageSelectionError.match(error, {
     ConversionFailed: ({ fileName, error }) =>
@@ -127,7 +130,7 @@ export function ImagesPicker({
   };
 
   const pick = (files: ReadonlyArray<File>) => {
-    setErrors(
+    const limitErrors =
       files.length > room
         ? [
             ImageSelectionError.cases.ImageLimitExceeded.make({
@@ -135,8 +138,8 @@ export function ImagesPicker({
               skipped: files.length - room,
             }),
           ]
-        : [],
-    );
+        : [];
+    setErrors((current) => [...(busy ? conversionErrorsOf(current) : []), ...limitErrors]);
     void convertInOrder(Array.take(files, room));
   };
 
