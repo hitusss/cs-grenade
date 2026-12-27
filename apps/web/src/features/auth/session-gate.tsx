@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { LoadingState } from "@/components/content-state";
 import { Button } from "@/components/ui/button";
+import { useForgetSyncedData } from "@/features/sync/use-forget-synced-data";
 import { AuthHeading, AuthLayout } from "./auth-layout";
 import { DiscordSignInButton } from "./discord-sign-in-button";
 import { SessionCheck, useSessionCheck } from "./session-check";
@@ -16,6 +17,7 @@ export function SessionGate({
   signInFailed: boolean;
 }) {
   const { sessionCheck, refetch } = useSessionCheck();
+  useForgetSyncedData({ signedOut: SessionCheck.guards.SignedOut(sessionCheck) });
 
   return SessionCheck.match(sessionCheck, {
     SignedIn: ({ user }) => children(user),

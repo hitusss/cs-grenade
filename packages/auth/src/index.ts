@@ -9,6 +9,7 @@ import * as authSchema from "@cs-grenade/db/schema/auth";
 
 import { admissionHooks } from "./admission-hooks.ts";
 import { trackAuthTransactions } from "./auth-transaction.ts";
+import { clearCacheOnSessionEnd } from "./clear-cache-on-session-end.ts";
 
 export { findInviteBySecret } from "./find-invite-by-secret.ts";
 export { secretsMatch } from "./secrets.ts";
@@ -50,6 +51,7 @@ export function createAuth<Relations extends AnyRelations>(options: AuthOptions<
     disabledPaths: ["/update-user"],
     rateLimit: { enabled: false },
     account: { accountLinking: { enabled: false } },
+    hooks: { after: clearCacheOnSessionEnd },
     databaseHooks: admissionHooks({
       database: options.database,
       currentTransaction,

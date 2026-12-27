@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 const appHeading = /^Maps$/;
 const signInHeading = "Sign in to CS-Grenade";
@@ -51,6 +51,13 @@ test("signed-out visitors can start Discord sign-in without seeing the app", asy
   await expect(page).toHaveURL("https://discord.com/oauth2/authorize");
 });
 
+const syncedDatabaseCount = (page: Page) =>
+  page.evaluate(async (userID) => {
+    const databases = await indexedDB.databases();
+
+    return databases.filter(({ name }) => name?.includes(userID)).length;
+  }, user.id);
+
 test("signed-in visitors land on Maps, see service status and can log out", async ({ page }) => {
   let signedIn = true;
   await page.route(sessionEndpoint, (route) =>
@@ -70,11 +77,14 @@ test("signed-in visitors land on Maps, see service status and can log out", asyn
   await expect(page.getByLabel("API status: ok", { exact: true })).toBeVisible();
   await expect(page.getByLabel(/^Sync status: /)).toBeVisible();
   await expect(page.getByRole("heading", { name: signInHeading })).toHaveCount(0);
+  await expect.poll(() => syncedDatabaseCount(page)).toBeGreaterThan(0);
+
   await page.getByRole("button", { name: /Alex Example/ }).click();
   await expect(page.getByRole("menuitem")).toHaveText(["Profile", "Log out"]);
   await page.getByRole("menuitem", { name: "Log out" }).click();
   await expect(page.getByRole("heading", { name: signInHeading })).toBeVisible();
   await expect(page.getByRole("heading", { name: appHeading })).toHaveCount(0);
+  await expect.poll(() => syncedDatabaseCount(page)).toBe(0);
 });
 
 test("a failed session check can be retried", async ({ page }) => {

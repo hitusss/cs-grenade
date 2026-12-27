@@ -12,6 +12,7 @@ import { AuthHeading, AuthLayout } from "@/features/auth/auth-layout";
 import { joinErrorMessage } from "@/features/auth/join-error";
 import { JoinWithDiscord } from "@/features/auth/join-with-discord";
 import { SessionCheck, useSessionCheck } from "@/features/auth/session-check";
+import { useForgetSyncedData } from "@/features/sync/use-forget-synced-data";
 import { ApiResult, useApi } from "@/hooks/use-api";
 import { useNow } from "@/hooks/use-now";
 import { formatRelativeOrDate } from "@/lib/format-time";
@@ -24,6 +25,7 @@ export function AcceptInvitePage({
   error: JoinError | undefined;
 }) {
   const { sessionCheck } = useSessionCheck();
+  useForgetSyncedData({ signedOut: SessionCheck.guards.SignedOut(sessionCheck) });
   const preview = useApi((api) => api.invites.preview({ params: { secret } }), [secret]);
   const now = useNow();
   const openApp = (
