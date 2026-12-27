@@ -1,5 +1,7 @@
-import { Array, Option } from "effect";
-import { beforeEach, expect, test } from "vite-plus/test";
+import { assert, it } from "@effect/vitest";
+import { deepStrictEqual } from "@effect/vitest/utils";
+import { Array, Effect, Option } from "effect";
+import { beforeEach } from "vite-plus/test";
 
 import { LandingSpotId, LandingSpotChoice } from "@cs-grenade/contracts/grenade-lineups";
 import { postgresForSuite } from "@cs-grenade/db/testing";
@@ -58,21 +60,24 @@ const attachedUploads = async () => {
   return Array.map(rows, ({ id }) => id);
 };
 
-test("two Grenade Lineups saved at the same time can't share one video", async () => {
-  const rejection = await rejectionDuring({
-    ongoing: createWithVideo({ id: "first", videoMediaId: firstVideo }),
-    next: createWithVideo({ id: "second", videoMediaId: firstVideo }),
-  });
+it.effect("two Grenade Lineups saved at the same time can't share one video", () =>
+  Effect.gen(function* () {
+    const rejection = yield* rejectionDuring({
+      ongoing: createWithVideo({ id: "first", videoMediaId: firstVideo }),
+      next: createWithVideo({ id: "second", videoMediaId: firstVideo }),
+    });
 
-  expect(rejection).toEqual(
-    Option.some(
-      Rejection.cases.UploadAlreadyAttached.make({
-        mediaId: firstVideo,
-        expected: "grenadeLineupVideo",
-      }),
-    ),
-  );
-});
+    deepStrictEqual(
+      rejection,
+      Option.some(
+        Rejection.cases.UploadAlreadyAttached.make({
+          mediaId: firstVideo,
+          expected: "grenadeLineupVideo",
+        }),
+      ),
+    );
+  }),
+);
 
 const replaceVideoAndAddImage = {
   userID: "owner",
@@ -86,26 +91,34 @@ const replaceVideoAndAddImage = {
   }),
 };
 
-test("deleting a Grenade Lineup releases the files that a simultaneous save just added", async () => {
-  await rejectionOf(createWithVideo({ id: "smoke", videoMediaId: firstVideo }));
+it.effect("deleting a Grenade Lineup releases the files that a simultaneous save just added", () =>
+  Effect.gen(function* () {
+    yield* rejectionOf(createWithVideo({ id: "smoke", videoMediaId: firstVideo }));
 
-  const rejection = await rejectionDuring({
-    ongoing: replaceVideoAndAddImage,
-    next: { userID: "owner", request: mutators.grenadeLineups.delete({ id: "smoke" }) },
-  });
+    const rejection = yield* rejectionDuring({
+      ongoing: replaceVideoAndAddImage,
+      next: { userID: "owner", request: mutators.grenadeLineups.delete({ id: "smoke" }) },
+    });
 
-  expect(rejection).toEqual(Option.none());
-  expect(await attachedUploads()).toEqual(["logo", "radar"]);
-});
+    assert.isTrue(Option.isNone(rejection));
 
-test("deleting a Map releases the files that a simultaneous save just added", async () => {
-  await rejectionOf(createWithVideo({ id: "smoke", videoMediaId: firstVideo }));
+    const ids = yield* Effect.promise(attachedUploads);
+    assert.deepEqual(ids, ["logo", "radar"]);
+  }),
+);
 
-  const rejection = await rejectionDuring({
-    ongoing: replaceVideoAndAddImage,
-    next: { userID: "owner", request: mutators.maps.delete({ id: "mirage" }) },
-  });
+it.effect("deleting a Map releases the files that a simultaneous save just added", () =>
+  Effect.gen(function* () {
+    yield* rejectionOf(createWithVideo({ id: "smoke", videoMediaId: firstVideo }));
 
-  expect(rejection).toEqual(Option.none());
-  expect(await attachedUploads()).toEqual([]);
-});
+    const rejection = yield* rejectionDuring({
+      ongoing: replaceVideoAndAddImage,
+      next: { userID: "owner", request: mutators.maps.delete({ id: "mirage" }) },
+    });
+
+    assert.isTrue(Option.isNone(rejection));
+
+    const ids = yield* Effect.promise(attachedUploads);
+    assert.deepEqual(ids, []);
+  }),
+);

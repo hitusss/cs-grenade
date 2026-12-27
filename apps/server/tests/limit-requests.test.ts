@@ -3,7 +3,7 @@ import type { RateLimiter } from "@cs-grenade/utils";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
 import { HttpRouter } from "effect/http";
-import { expect, vi } from "vite-plus/test";
+import { vi } from "vite-plus/test";
 
 import { clientAddressHeader } from "@cs-grenade/utils";
 
@@ -11,8 +11,8 @@ import { ServerRoutes } from "@/http/router";
 import { apiRateLimiter } from "./api-rate-limiter.ts";
 import { unusedMediaStore } from "./unused-media-store.ts";
 
-const send = Effect.fnUntraced(function* (path: string, limit: RateLimiter["limit"]) {
-  const services = Layer.merge(unusedMediaStore, apiRateLimiter(limit));
+const send = Effect.fnUntraced(function* (path: string, limiter: RateLimiter) {
+  const services = Layer.merge(unusedMediaStore, apiRateLimiter(limiter));
   const app = yield* Effect.acquireRelease(
     Effect.sync(() =>
       HttpRouter.toWebHandler(ServerRoutes.pipe(HttpRouter.provideRequest(services)), {
@@ -42,7 +42,7 @@ describe("API requests over the limit", () => {
         malformedInvite,
         "/api/setup",
       ]) {
-        const status = yield* send(path, exhausted);
+        const status = yield* send(path, { limit: exhausted });
         assert.strictEqual(status, 429, path);
       }
     }),
@@ -52,11 +52,11 @@ describe("API requests over the limit", () => {
     Effect.gen(function* () {
       const limit = vi.fn(exhausted);
       for (const path of ["/api/sync/query", "/api/media/some-id", "/api/auth/get-session"]) {
-        const status = yield* send(path, limit);
+        const status = yield* send(path, { limit });
         assert.notStrictEqual(status, 429, path);
       }
 
-      expect(limit).not.toHaveBeenCalled();
+      assert.isEmpty(limit.mock.calls);
     }),
   );
 });
@@ -64,15 +64,17 @@ describe("API requests over the limit", () => {
 it.effect("API requests are counted by the sender's network", () =>
   Effect.gen(function* () {
     const limit = vi.fn(() => Promise.resolve({ success: true }));
-    const status = yield* send(malformedInvite, limit);
+    const status = yield* send(malformedInvite, { limit });
     assert.strictEqual(status, 404);
-    expect(limit).toHaveBeenCalledExactlyOnceWith({ key: "2001:db8:0:1::/64" });
+    assert.deepEqual(limit.mock.calls, [[{ key: "2001:db8:0:1::/64" }]]);
   }),
 );
 
 it.effect("API requests still get through when the rate limiter is down", () =>
   Effect.gen(function* () {
-    const status = yield* send(malformedInvite, () => Promise.reject(new Error("offline")));
+    const status = yield* send(malformedInvite, {
+      limit: () => Promise.reject(new Error("offline")),
+    });
     assert.strictEqual(status, 404);
   }),
 );

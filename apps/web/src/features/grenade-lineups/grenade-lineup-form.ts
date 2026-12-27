@@ -155,7 +155,7 @@ export const ValidGrenadeLineupFields = Schema.Struct({
       (media: {
         readonly images: ReadonlyArray<MediaChoice>;
         readonly video: Option.Option<MediaChoice>;
-      }) => showsHowToThrow(media.images.length, Option.isSome(media.video)),
+      }) => showsHowToThrow(media.images, Option.isSome(media.video)),
     ),
   ),
 });

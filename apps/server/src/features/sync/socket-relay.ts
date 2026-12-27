@@ -5,7 +5,7 @@ import type { ConnectionSlot } from "./connection-limits.ts";
 const connectionLost = 1011;
 const policyViolation = 1008;
 
-const close = (socket: WebSocket, { code, reason }: Pick<CloseEvent, "code" | "reason">) => {
+const close = (socket: WebSocket, { code, reason }: CloseEvent) => {
   if (code === 1005) {
     socket.close();
   } else if (code === 1006 || code === 1015) {

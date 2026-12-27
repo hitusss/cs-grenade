@@ -1,5 +1,7 @@
-import { Array, Option } from "effect";
-import { beforeEach, expect, test } from "vite-plus/test";
+import { assert, it } from "@effect/vitest";
+import { deepStrictEqual } from "@effect/vitest/utils";
+import { Array, Effect, Option } from "effect";
+import { beforeEach } from "vite-plus/test";
 
 import { postgresForSuite } from "@cs-grenade/db/testing";
 
@@ -37,34 +39,36 @@ const rolesHighestFirst = async () => {
   return Array.map(rows, ({ id }) => id);
 };
 
-test("creating a Role during a reorder keeps the new Role order", async () => {
-  const rejection = await rejectionDuring({
-    ongoing: reorderTo(["coaches", "captains", "players"]),
-    next: {
-      userID: "owner",
-      request: mutators.roles.create({ id: "analysts", name: "Analysts" }),
-    },
-  });
+it.effect("creating a Role during a reorder keeps the new Role order", () =>
+  Effect.gen(function* () {
+    const rejection = yield* rejectionDuring({
+      ongoing: reorderTo(["coaches", "captains", "players"]),
+      next: {
+        userID: "owner",
+        request: mutators.roles.create({ id: "analysts", name: "Analysts" }),
+      },
+    });
 
-  expect(rejection).toEqual(Option.none());
-  expect(await rolesHighestFirst()).toEqual([
-    "coaches",
-    "captains",
-    "players",
-    "analysts",
-    "everyone",
-  ]);
-});
+    assert.isTrue(Option.isNone(rejection));
 
-test("a Member can't move down a Role that was just placed above theirs", async () => {
-  const rejection = await rejectionDuring({
-    ongoing: reorderTo(["coaches", "captains", "players"]),
-    next: {
-      userID: "captain",
-      request: mutators.roles.reorder({ order: ["captains", "players", "coaches"] }),
-    },
-  });
+    const ids = yield* Effect.promise(rolesHighestFirst);
+    assert.deepEqual(ids, ["coaches", "captains", "players", "analysts", "everyone"]);
+  }),
+);
 
-  expect(rejection).toEqual(Option.some(Rejection.cases.RoleTooHighToMove.make({})));
-  expect(await rolesHighestFirst()).toEqual(["coaches", "captains", "players", "everyone"]);
-});
+it.effect("a Member can't move down a Role that was just placed above theirs", () =>
+  Effect.gen(function* () {
+    const rejection = yield* rejectionDuring({
+      ongoing: reorderTo(["coaches", "captains", "players"]),
+      next: {
+        userID: "captain",
+        request: mutators.roles.reorder({ order: ["captains", "players", "coaches"] }),
+      },
+    });
+
+    deepStrictEqual(rejection, Option.some(Rejection.cases.RoleTooHighToMove.make({})));
+
+    const ids = yield* Effect.promise(rolesHighestFirst);
+    assert.deepEqual(ids, ["coaches", "captains", "players", "everyone"]);
+  }),
+);

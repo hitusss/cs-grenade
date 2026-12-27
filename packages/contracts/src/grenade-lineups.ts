@@ -74,16 +74,16 @@ export const LandingSpotChoice = Schema.TaggedUnion({
 });
 export type LandingSpotChoice = typeof LandingSpotChoice.Type;
 
-export const showsHowToThrow = (imageCount: number, hasVideo: boolean): true | string =>
-  imageCount > 0 || hasVideo || "The Grenade Lineup has no image or video. Add at least one.";
+export const showsHowToThrow = (images: ReadonlyArray<unknown>, hasVideo: boolean): true | string =>
+  Array.isReadonlyArrayNonEmpty(images) ||
+  hasVideo ||
+  "The Grenade Lineup has no image or video. Add at least one.";
 
 export const GrenadeLineupMedia = Schema.Struct({
   imageMediaIds: Schema.Array(MediaId).check(Schema.isMaxLength(maxGrenadeLineupImages)),
   videoMediaId: Schema.NullOr(MediaId),
 }).check(
-  Schema.makeFilter((media) =>
-    showsHowToThrow(media.imageMediaIds.length, media.videoMediaId !== null),
-  ),
+  Schema.makeFilter((media) => showsHowToThrow(media.imageMediaIds, media.videoMediaId !== null)),
   Schema.makeFilter(
     (media) =>
       Array.dedupe(media.imageMediaIds).length === media.imageMediaIds.length ||

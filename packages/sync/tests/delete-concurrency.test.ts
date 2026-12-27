@@ -1,5 +1,7 @@
-import { Array, Option } from "effect";
-import { beforeEach, expect, test } from "vite-plus/test";
+import { assert, it } from "@effect/vitest";
+import { deepStrictEqual } from "@effect/vitest/utils";
+import { Array, Effect, Option } from "effect";
+import { beforeEach } from "vite-plus/test";
 
 import { LandingSpotChoice, LandingSpotId } from "@cs-grenade/contracts/grenade-lineups";
 import { RadarId } from "@cs-grenade/contracts/maps";
@@ -88,106 +90,148 @@ const idsIn = async (table: "grenade_lineup" | "landing_spot" | "tactic") => {
   return Array.map(rows, ({ id }) => id);
 };
 
-test("deleting the last Grenade Lineup on a Landing Spot keeps one that is being saved there", async () => {
-  await rejectionOf(createByMapper);
+it.effect(
+  "deleting the last Grenade Lineup on a Landing Spot keeps one that is being saved there",
+  () =>
+    Effect.gen(function* () {
+      yield* rejectionOf(createByMapper);
 
-  const rejection = await rejectionDuring({
-    ongoing: createByOwnerOn(windowLandingSpot),
-    next: deleteGrenadeLineup({ userID: "mapper", id: "old" }),
-  });
+      const rejection = yield* rejectionDuring({
+        ongoing: createByOwnerOn(windowLandingSpot),
+        next: deleteGrenadeLineup({ userID: "mapper", id: "old" }),
+      });
 
-  expect(rejection).toEqual(Option.none());
-  expect(await idsIn("grenade_lineup")).toEqual(["new"]);
-});
+      assert.isTrue(Option.isNone(rejection));
 
-test("moving the last Grenade Lineup off a Landing Spot keeps one that is being saved there", async () => {
-  await rejectionOf(createByMapper);
+      const ids = yield* Effect.promise(() => idsIn("grenade_lineup"));
+      assert.deepEqual(ids, ["new"]);
+    }),
+);
 
-  const rejection = await rejectionDuring({
-    ongoing: createByOwnerOn(windowLandingSpot),
-    next: {
-      userID: "mapper",
-      request: mutators.grenadeLineups.update({
-        ...grenadeLineupArgs("old", { landingSpot: doorLandingSpot, videoMediaId: mapperVideo }),
-        expectedVersion: 1,
-      }),
-    },
-  });
+it.effect(
+  "moving the last Grenade Lineup off a Landing Spot keeps one that is being saved there",
+  () =>
+    Effect.gen(function* () {
+      yield* rejectionOf(createByMapper);
 
-  expect(rejection).toEqual(Option.none());
-  expect(await idsIn("grenade_lineup")).toEqual(["new", "old"]);
-});
+      const rejection = yield* rejectionDuring({
+        ongoing: createByOwnerOn(windowLandingSpot),
+        next: {
+          userID: "mapper",
+          request: mutators.grenadeLineups.update({
+            ...grenadeLineupArgs("old", {
+              landingSpot: doorLandingSpot,
+              videoMediaId: mapperVideo,
+            }),
+            expectedVersion: 1,
+          }),
+        },
+      });
 
-test("deleting the last two Grenade Lineups at the same time removes their Landing Spot", async () => {
-  await rejectionOf(createByMapper);
-  await rejectionOf(createByOwnerOn(windowLandingSpot));
+      assert.isTrue(Option.isNone(rejection));
 
-  const rejection = await rejectionDuring({
-    ongoing: deleteGrenadeLineup({ userID: "mapper", id: "old" }),
-    next: deleteGrenadeLineup({ userID: "owner", id: "new" }),
-  });
+      const ids = yield* Effect.promise(() => idsIn("grenade_lineup"));
+      assert.deepEqual(ids, ["new", "old"]);
+    }),
+);
 
-  expect(rejection).toEqual(Option.none());
-  expect(await idsIn("landing_spot")).toEqual(["door"]);
-});
+it.effect("deleting the last two Grenade Lineups at the same time removes their Landing Spot", () =>
+  Effect.gen(function* () {
+    yield* rejectionOf(createByMapper);
+    yield* rejectionOf(createByOwnerOn(windowLandingSpot));
 
-test("a Radar can't be removed while a Grenade Lineup is being saved on it", async () => {
-  const rejection = await rejectionDuring({
-    ongoing: createByOwnerOn(newLandingSpotOnRoof),
-    next: {
-      userID: "owner",
-      request: mutators.maps.update({
-        id: "mirage",
-        expectedVersion: 1,
-        radars: [{ id: "main", name: "Main", imageMediaId: mainImage }],
-      }),
-    },
-  });
+    const rejection = yield* rejectionDuring({
+      ongoing: deleteGrenadeLineup({ userID: "mapper", id: "old" }),
+      next: deleteGrenadeLineup({ userID: "owner", id: "new" }),
+    });
 
-  expect(rejection).toEqual(
-    Option.some(
-      Rejection.cases.RadarInUse.make({
-        mapId: "mirage",
-        radarId: "roof",
-        name: "Roof",
-        use: RadarUse.cases.LandingSpot.make({}),
-      }),
-    ),
-  );
-  expect(await idsIn("grenade_lineup")).toEqual(["new"]);
-});
+    assert.isTrue(Option.isNone(rejection));
 
-test("a Map can't be deleted while a Grenade Lineup that the Member may not delete is being saved", async () => {
-  const rejection = await rejectionDuring({
-    ongoing: createByOwnerOn(newLandingSpotOnRoof),
-    next: deleteMapByMapper,
-  });
+    const ids = yield* Effect.promise(() => idsIn("landing_spot"));
+    assert.deepEqual(ids, ["door"]);
+  }),
+);
 
-  expect(rejection).toEqual(
-    Option.some(Rejection.cases.MapHasProtectedLineups.make({ mapId: "mirage", name: "Mirage" })),
-  );
-  expect(await idsIn("grenade_lineup")).toEqual(["new"]);
-});
+it.effect("a Radar can't be removed while a Grenade Lineup is being saved on it", () =>
+  Effect.gen(function* () {
+    const rejection = yield* rejectionDuring({
+      ongoing: createByOwnerOn(newLandingSpotOnRoof),
+      next: {
+        userID: "owner",
+        request: mutators.maps.update({
+          id: "mirage",
+          expectedVersion: 1,
+          radars: [{ id: "main", name: "Main", imageMediaId: mainImage }],
+        }),
+      },
+    });
 
-test("a Map can't be deleted while a Tactic that the Member may not delete is being saved", async () => {
-  const rejection = await rejectionDuring({
-    ongoing: {
-      userID: "owner",
-      request: mutators.tactics.create({
-        id: "execute",
-        name: "Execute",
-        side: "t",
-        mapId: "mirage",
-        description: "",
-        drawings: [],
-        grenadeLineupIds: [],
-      }),
-    },
-    next: deleteMapByMapper,
-  });
+    deepStrictEqual(
+      rejection,
+      Option.some(
+        Rejection.cases.RadarInUse.make({
+          mapId: "mirage",
+          radarId: "roof",
+          name: "Roof",
+          use: RadarUse.cases.LandingSpot.make({}),
+        }),
+      ),
+    );
 
-  expect(rejection).toEqual(
-    Option.some(Rejection.cases.MapHasProtectedTactics.make({ mapId: "mirage", name: "Mirage" })),
-  );
-  expect(await idsIn("tactic")).toEqual(["execute"]);
-});
+    const ids = yield* Effect.promise(() => idsIn("grenade_lineup"));
+    assert.deepEqual(ids, ["new"]);
+  }),
+);
+
+it.effect(
+  "a Map can't be deleted while a Grenade Lineup that the Member may not delete is being saved",
+  () =>
+    Effect.gen(function* () {
+      const rejection = yield* rejectionDuring({
+        ongoing: createByOwnerOn(newLandingSpotOnRoof),
+        next: deleteMapByMapper,
+      });
+
+      deepStrictEqual(
+        rejection,
+        Option.some(
+          Rejection.cases.MapHasProtectedLineups.make({ mapId: "mirage", name: "Mirage" }),
+        ),
+      );
+
+      const ids = yield* Effect.promise(() => idsIn("grenade_lineup"));
+      assert.deepEqual(ids, ["new"]);
+    }),
+);
+
+it.effect(
+  "a Map can't be deleted while a Tactic that the Member may not delete is being saved",
+  () =>
+    Effect.gen(function* () {
+      const rejection = yield* rejectionDuring({
+        ongoing: {
+          userID: "owner",
+          request: mutators.tactics.create({
+            id: "execute",
+            name: "Execute",
+            side: "t",
+            mapId: "mirage",
+            description: "",
+            drawings: [],
+            grenadeLineupIds: [],
+          }),
+        },
+        next: deleteMapByMapper,
+      });
+
+      deepStrictEqual(
+        rejection,
+        Option.some(
+          Rejection.cases.MapHasProtectedTactics.make({ mapId: "mirage", name: "Mirage" }),
+        ),
+      );
+
+      const ids = yield* Effect.promise(() => idsIn("tactic"));
+      assert.deepEqual(ids, ["execute"]);
+    }),
+);

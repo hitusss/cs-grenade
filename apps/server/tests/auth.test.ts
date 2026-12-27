@@ -16,6 +16,7 @@ const send = Effect.fnUntraced(function* (init: RequestInit) {
     return Response.json({ body, hasBody: request.body !== null });
   });
   const request = new globalThis.Request("http://server.test/api/auth/sign-in/social", init);
+
   const response = yield* respondToAuth.pipe(
     Effect.provideService(HttpServerRequest.HttpServerRequest, HttpServerRequest.fromWeb(request)),
     Effect.provideService(Auth, Auth.of({ handler, userID: () => Effect.succeed(Option.none()) })),
@@ -32,6 +33,7 @@ describe("Auth requests", () => {
         headers: { "content-type": "application/json", cookie: "session=1" },
         body: '{"provider":"discord"}',
       });
+
       const received = yield* Effect.promise(() => response.json());
       assert.deepEqual(received, { body: '{"provider":"discord"}', hasBody: true });
 
@@ -54,6 +56,7 @@ describe("Auth requests", () => {
   it.effect("with a body over 64 KiB are refused without reading the rest", () =>
     Effect.gen(function* () {
       const body = streamedBody({ chunk: kibibyte, chunks: 1000 });
+
       const { response, handler } = yield* send(body.init);
       assert.strictEqual(response.status, 413);
       assert.isEmpty(handler.mock.calls);

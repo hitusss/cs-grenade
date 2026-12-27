@@ -109,6 +109,7 @@ describe("Zero query endpoint", () => {
         userID: Option.some("user-1"),
       });
       assert.strictEqual(response.status, 200);
+
       const body = yield* Effect.tryPromise(() => response.json());
       assert.deepEqual(body, {
         kind: "QueryResponse",
@@ -124,6 +125,7 @@ describe("Zero query endpoint", () => {
   const refusedIds = Effect.fnUntraced(function* (request: HttpServerRequest.HttpServerRequest) {
     const response = yield* respond(syncQuery, { request, userID: Option.some("user-1") });
     assert.strictEqual(response.status, 200);
+
     const body = yield* Effect.tryPromise(() => response.json());
     const { queries } = yield* decodeQueryResults(body);
 
@@ -138,6 +140,7 @@ describe("Zero query endpoint", () => {
     Effect.gen(function* () {
       const junk = "x".repeat(1000);
       const longId = `long-id-${junk}`;
+
       const refused = yield* refusedIds(
         queryRequest([
           { id: "instance", name: "access.instance" },
@@ -180,12 +183,14 @@ describe("Zero mutate endpoint", () => {
   it.effect("refuses a signed-in browser that calls it directly, without zero-cache's key", () =>
     Effect.gen(function* () {
       const mutation = { clientGroupID: "cg1", mutations: [], pushVersion: 1 };
+
       for (const apiKey of [null, "guessed-key"]) {
         const response = yield* respond(syncMutate, {
           request: syncRequest("mutate", { body: mutation, apiKey }),
           userID: Option.some("user-1"),
         });
         assert.strictEqual(response.status, 401);
+
         const body = yield* Effect.promise(() => response.text());
         assert.include(body, apiKey === null ? "key is missing" : "key does not match");
         assert.notInclude(body, zeroApiKey);

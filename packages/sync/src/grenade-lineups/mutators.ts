@@ -43,11 +43,13 @@ export const StoredGrenadeLineup = Schema.Struct({
   videoMediaId: Schema.NullOr(MediaId),
 });
 export type StoredGrenadeLineup = typeof StoredGrenadeLineup.Type;
+
 const VersionedGrenadeLineup = Schema.Struct({
   ...StoredGrenadeLineup.fields,
   version: Schema.Int,
 });
 const StoredImage = Schema.Struct({ mediaId: MediaId, sortOrder: Schema.Int });
+
 const RadarMap = Schema.Struct({ mapId: MapId });
 const LandingSpotMap = Schema.Struct({ radar: Schema.OptionFromUndefinedOr(RadarMap) });
 
@@ -163,16 +165,17 @@ const saveImages = Effect.fn(syncOperation("GrenadeLineups.saveImages"))(functio
       yield* detachMedia(use, image.mediaId);
     }
   }
-  for (const [sortOrder, mediaId] of mediaIds.entries()) {
+
+  for (const [nextSortOrder, mediaId] of mediaIds.entries()) {
     const existingImage = Array.findFirst(current, (image) => image.mediaId === mediaId);
     if (Option.isNone(existingImage)) {
       yield* attachMedia(use, { mediaId, kind: "grenadeLineupImage" });
       yield* operation("GrenadeLineups.insertImage", () =>
-        tx.mutate.grenadeLineupImage.insert({ mediaId, grenadeLineupId, sortOrder }),
+        tx.mutate.grenadeLineupImage.insert({ mediaId, grenadeLineupId, sortOrder: nextSortOrder }),
       );
-    } else if (existingImage.value.sortOrder !== sortOrder) {
+    } else if (existingImage.value.sortOrder !== nextSortOrder) {
       yield* operation("GrenadeLineups.updateImage", () =>
-        tx.mutate.grenadeLineupImage.update({ mediaId, sortOrder }),
+        tx.mutate.grenadeLineupImage.update({ mediaId, sortOrder: nextSortOrder }),
       );
     }
   }
@@ -208,6 +211,7 @@ export const deleteGrenadeLineupKeepingLandingSpot = Effect.fn(
   yield* operation("GrenadeLineups.deleteRow", () =>
     use.tx.mutate.grenadeLineup.delete({ id: grenadeLineup.id }),
   );
+
   if (grenadeLineup.videoMediaId !== null) {
     yield* detachMedia(use, grenadeLineup.videoMediaId);
   }

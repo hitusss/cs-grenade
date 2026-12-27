@@ -4,7 +4,8 @@ import { Layer } from "effect";
 
 import { ApiRateLimiter } from "@/http/limit-requests";
 
-export const apiRateLimiter = (limit: RateLimiter["limit"]) =>
-  Layer.succeed(ApiRateLimiter, { limit });
+export const apiRateLimiter = (limiter: RateLimiter) => Layer.succeed(ApiRateLimiter, limiter);
 
-export const unlimitedRequests = apiRateLimiter(() => Promise.resolve({ success: true }));
+export const unlimitedRequests = apiRateLimiter({
+  limit: () => Promise.resolve({ success: true }),
+});

@@ -54,6 +54,7 @@ export const admissionHooks = <Relations extends AnyRelations>(options: {
     function* () {
       const state = yield* currentState();
       const admission = yield* decodeAdmission(state);
+
       const database = Option.getOrElse(options.currentTransaction(), () => options.database);
 
       return yield* Effect.provide(policy.check(admission), layerAdmissionReader(database));
@@ -73,6 +74,7 @@ export const admissionHooks = <Relations extends AnyRelations>(options: {
       }
 
       const admission = yield* decodeAdmission(state);
+
       const transaction = options.currentTransaction();
       if (Option.isNone(transaction)) {
         return yield* new MissingSignupTransaction();

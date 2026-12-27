@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
-import { Array, Clock, Effect, Exit, Fiber, Layer, Option, Order, pipe } from "effect";
+import { Array, Clock, Effect, Fiber, Layer, Option, Order, pipe } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { TestClock } from "effect/testing";
 
@@ -351,18 +351,19 @@ describe("uploading media", () => {
     () =>
       Effect.gen(function* () {
         const media = memoryMedia();
+        const cause = new Error("R2 is down");
         const failingStore = mediaStoreFromBucket({
           ...media.bucket,
-          put: () => Promise.reject(new Error("R2 is down")),
+          put: () => Promise.reject(cause),
         });
 
-        const exit = yield* upload(uploadOf(webp()), "mapLogo").pipe(
+        const error = yield* upload(uploadOf(webp()), "mapLogo").pipe(
           Effect.provide(
             as({ ...media, store: failingStore }, { userID: "mapper", roles: [mapper] }),
           ),
-          Effect.exit,
+          Effect.flip,
         );
-        assert.isTrue(Exit.isFailure(exit));
+        deepStrictEqual(error, new MediaStoreError({ operation: operations.put, cause }));
         assert.strictEqual(media.rows.size, 1);
 
         yield* TestClock.adjust("2 days");
@@ -443,7 +444,10 @@ describe("uploading media", () => {
 describe("an upload's file", () => {
   const mebibyte = 1024 * 1024;
   const send = (init: RequestInit, actor: Actor) =>
-    Effect.flip(Effect.provide(upload(uploadRequest(init), "mapLogo"), as(memoryMedia(), actor)));
+    upload(uploadRequest(init), "mapLogo").pipe(
+      Effect.provide(as(memoryMedia(), actor)),
+      Effect.flip,
+    );
 
   it.effect("is not read before the session and Permission are checked", () =>
     Effect.gen(function* () {

@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import { PgClient } from "@effect/sql-pg";
 import { State } from "alchemy/State";
-import { Effect, Redacted, Schema } from "effect";
+import { DateTime, Effect, Redacted, Schema } from "effect";
 
 const DatabaseMigration = Schema.Struct({
   output: Schema.Struct({
@@ -22,8 +22,10 @@ const token = "stack-test-session-token";
 const storeSession = Effect.gen(function* () {
   const sql = yield* PgClient.PgClient;
   yield* sql`insert into "user" (id, name, email) values ('stack-test', 'Stack Test', 'stack@test')`;
+
+  const now = yield* DateTime.nowAsDate;
   yield* sql`insert into session (id, token, user_id, expires_at)
-    values ('stack-test', ${token}, 'stack-test', now() + interval '1 hour')`;
+    values ('stack-test', ${token}, 'stack-test', ${now}::timestamptz + interval '1 hour')`;
 });
 
 export const signInToStack = Effect.fn("StackTest.signIn")(function* (stage: string) {

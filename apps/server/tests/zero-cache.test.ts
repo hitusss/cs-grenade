@@ -286,7 +286,7 @@ const openSocket = Effect.fnUntraced(function* ({
     headers: { "sec-websocket-protocol": "zero" },
   });
   // The first fetch is the readiness probe.
-  if (fetch.mock.calls.length === 0) {
+  if (Array.isArrayEmpty(fetch.mock.calls)) {
     fetch.mockResolvedValueOnce(new Response(null, { status: 204 }));
   }
   fetch.mockResolvedValueOnce(upgrade);
@@ -333,9 +333,8 @@ it.effect("renewal ends with one full idle timeout after the last tab disconnect
 
 it.effect("a connection carries text, binary messages and close codes both ways", () =>
   Effect.gen(function* () {
-    const { response, upstream, client, downstream } = yield* openSocket(
-      yield* fixture({ failures: 0 }),
-    );
+    const connection = yield* fixture({ failures: 0 });
+    const { response, upstream, client, downstream } = yield* openSocket(connection);
     assert.strictEqual(response.status, 101);
     assert.strictEqual(response.headers.get("sec-websocket-protocol"), "zero");
     assert.isTrue(Object.is(response.webSocket, client));
@@ -357,7 +356,8 @@ it.effect("a connection carries text, binary messages and close codes both ways"
 
 it.effect("a container that disappears closes the tab's connection so it can reconnect", () =>
   Effect.gen(function* () {
-    const { upstream, downstream } = yield* openSocket(yield* fixture({ failures: 0 }));
+    const connection = yield* fixture({ failures: 0 });
+    const { upstream, downstream } = yield* openSocket(connection);
 
     upstream.end({ code: 1006, reason: "" });
     deepStrictEqual(downstream.close.mock.calls, [[1011]]);
