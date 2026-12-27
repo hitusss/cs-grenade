@@ -25,6 +25,7 @@ export const mapsOperations = [
   "Maps.rejectDuplicateRadars",
   "Maps.rejectTakenName",
   "Maps.saveRadars",
+  "Maps.tactics",
   "Maps.update",
   "Maps.updateRadar",
   "Maps.updateRow",

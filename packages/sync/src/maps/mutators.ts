@@ -14,6 +14,7 @@ import {
   type RadarId,
 } from "@cs-grenade/contracts/maps";
 import { MediaId } from "@cs-grenade/contracts/media";
+import { TacticId } from "@cs-grenade/contracts/tactics";
 
 import { can } from "../access/access.ts";
 import { readable } from "../access/guards.ts";
@@ -221,7 +222,12 @@ const contentsOfMap = Effect.fn(syncOperation("Maps.contentsOfMap"))(function* (
       ),
   });
 
-  return { radars, landingSpots, grenadeLineups };
+  const tactics = yield* query("Maps.tactics", {
+    schema: Schema.Array(Schema.Struct({ id: TacticId })),
+    run: () => tx.run(zql.tactic.where("mapId", mapId)),
+  });
+
+  return { radars, landingSpots, grenadeLineups, tactics };
 });
 
 // Postgres cascades to the Radars and their Landing Spots, but Zero's client store needs them deleted too.
@@ -229,6 +235,9 @@ const deleteMapContents = Effect.fn(syncOperation("Maps.deleteMapContents"))(fun
   use: MediaUse,
   contents: Effect.Success<ReturnType<typeof contentsOfMap>>,
 ) {
+  for (const tactic of contents.tactics) {
+    yield* operation("Tactics.deleteRow", () => use.tx.mutate.tactic.delete({ id: tactic.id }));
+  }
   for (const grenadeLineup of contents.grenadeLineups) {
     yield* deleteGrenadeLineupKeepingLandingSpot(use, grenadeLineup);
   }

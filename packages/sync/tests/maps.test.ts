@@ -388,6 +388,19 @@ describe("media of Maps", () => {
           media: { imageMediaIds: [image], videoMediaId: video },
         }),
       );
+      yield* mutateAs(
+        "owner",
+        mutators.tactics.create({
+          id: "train-execute",
+          name: "Execute",
+          side: "t",
+          mapId: "train",
+          description: "",
+          drawings: [],
+          grenadeLineupIds: ["train-smoke"],
+        }),
+      );
+
       yield* Effect.promise(() =>
         zql.transaction(async (tx) => {
           // Zero's client store has no foreign keys, so this keeps Postgres from cascading.
@@ -399,6 +412,7 @@ describe("media of Maps", () => {
           });
         }),
       );
+
       const optimisticMap = yield* Effect.promise(() => mapById("train"));
       assert.isUndefined(optimisticMap);
 
@@ -416,6 +430,11 @@ describe("media of Maps", () => {
         zql.run(builder.grenadeLineup.where("id", "train-smoke")),
       );
       assert.deepEqual(remainingGrenadeLineups, []);
+
+      const remainingTactics = yield* Effect.promise(() =>
+        zql.run(builder.tactic.where("mapId", "train")),
+      );
+      assert.deepEqual(remainingTactics, []);
 
       const remainingImages = yield* Effect.promise(() =>
         zql.run(builder.grenadeLineupImage.where("grenadeLineupId", "train-smoke")),
