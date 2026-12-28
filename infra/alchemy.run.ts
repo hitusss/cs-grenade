@@ -8,6 +8,7 @@ import { Config, Effect, Layer, Option, Redacted } from "effect";
 import { FetchHttpClient } from "effect/http";
 
 import { Database } from "./src/database.ts";
+import { DomainProvider, stageDomain } from "./src/domain.ts";
 import { MediaBucket } from "./src/media.ts";
 import { Observability } from "./src/observability.ts";
 import { RegionProvider, stageRegion } from "./src/region.ts";
@@ -26,6 +27,7 @@ export default Alchemy.Stack(
       Docker.providers(),
       Alchemy.RandomProvider(),
       RegionProvider(),
+      DomainProvider,
     ),
     state: stageState,
   },
@@ -34,8 +36,10 @@ export default Alchemy.Stack(
     const local = yield* isLocalRun;
     const developmentPort = yield* Config.withDefault(Config.Port("WEB_DEV_PORT"), 3000);
 
-    const telemetry = yield* Observability;
     const region = yield* stageRegion;
+    const domain = yield* stageDomain;
+
+    const telemetry = yield* Observability;
     const { hyperdrive, replicationUrl } = yield* Database({
       region: Option.map(region, ({ neonRegion }) => neonRegion),
     });
@@ -46,11 +50,15 @@ export default Alchemy.Stack(
       telemetry,
       server,
       developmentPort,
+      domain,
       workerName: local ? Option.none() : Option.some(`cs-grenade-${stage}`),
     });
     const appOrigin = Output.map(web.url, originOf);
 
-    const zeroCacheBindings = yield* ZeroCacheBindings({ replicationUrl, appOrigin });
+    const zeroCacheBindings = yield* ZeroCacheBindings({
+      replicationUrl,
+      appOrigin,
+    });
     const ownerSetupToken = yield* Alchemy.makeRandom("OwnerSetupToken");
     yield* ServerWorker({
       region: Option.map(region, ({ cloudflareRegion }) => cloudflareRegion),
@@ -64,6 +72,7 @@ export default Alchemy.Stack(
 
     return {
       url: web.url,
+      discordRedirectUrl: Output.map(appOrigin, (app) => `${app}/api/auth/callback/discord`),
       setupUrl: Output.map(
         Output.all(appOrigin, ownerSetupToken),
         ([app, token]) => `${app}/setup?token=${encodeURIComponent(Redacted.value(token))}`,

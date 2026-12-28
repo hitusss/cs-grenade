@@ -4,9 +4,9 @@ import type { NeonRegion } from "@alchemy.run/neon";
 import * as Alchemy from "alchemy";
 import * as Interaction from "alchemy/Interaction";
 import * as Provider from "alchemy/Provider";
-import { State } from "alchemy/State";
-import { Array, Config, ConfigProvider, Effect, Option, pipe, Record, Schema } from "effect";
+import { Array, Config, ConfigProvider, Effect, Option, Record, Schema } from "effect";
 
+import { savedAnswer } from "./saved-answer.ts";
 import { isLocalRun } from "./stage.ts";
 
 export type { NeonRegion };
@@ -84,22 +84,7 @@ export const RegionProvider = () =>
     list: () => Effect.succeed([]),
   });
 
-const savedRow = Schema.Struct({ props: Schema.Struct({ region: Schema.Literals(regionNames) }) });
-
-const savedRegion = Effect.gen(function* () {
-  const { name, stage } = yield* Alchemy.Stack;
-  const store = yield* Effect.serviceOption(State);
-  const openState = yield* Effect.fromOption(store);
-  const state = yield* openState;
-  const row = yield* state.get({ stack: name, stage, fqn: regionId });
-  const saved = yield* pipe(
-    Option.fromUndefinedOr(row),
-    Option.map((values) => Schema.decodeUnknownEffect(savedRow)(values)),
-    Effect.transposeOption,
-  );
-
-  return Option.map(saved, ({ props }) => props.region);
-}).pipe(Effect.orDie);
+const RegionAnswer = Schema.Struct({ region: Schema.Literals(regionNames) });
 
 const askForRegion = Interaction.select({
   message:
@@ -126,9 +111,9 @@ const askForRegion = Interaction.select({
 );
 
 const chosenRegion = Effect.gen(function* () {
-  const saved = yield* savedRegion;
+  const saved = yield* savedAnswer(regionId, RegionAnswer);
   if (Option.isSome(saved)) {
-    return saved.value;
+    return saved.value.region;
   }
 
   const configured = yield* Config.option(Config.Literals(regionNames, "REGION"));

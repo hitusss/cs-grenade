@@ -23,9 +23,12 @@ export const WebSite = Effect.fn("WebSite")(function* (props: {
   server: Cloudflare.Worker;
   developmentPort: number;
   workerName: Option.Option<string>;
+  domain: Option.Option<string>;
 }) {
   return yield* Cloudflare.Website.Vite("Web", {
     ...Option.match(props.workerName, { onNone: () => ({}), onSome: (name) => ({ name }) }),
+    domain: Option.getOrNull(props.domain),
+    workersDev: Option.isNone(props.domain),
     rootDir: join(import.meta.dirname, "../../apps/web"),
     main: "./src/worker.ts",
     dev: { port: props.developmentPort, strictPort: true },
