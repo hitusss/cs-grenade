@@ -1,6 +1,7 @@
 import type { WorkerTelemetry } from "./policy.ts";
 
 import { Context, Effect, Exit, Layer, Logger, Metric, Option, Redacted, Scope } from "effect";
+import { SecureRandom } from "effect/crypto";
 import { FetchHttpClient, type HttpClient } from "effect/http";
 
 import { telemetryConfig, type TelemetryBindings } from "./config.ts";
@@ -72,16 +73,21 @@ const workerContext = Effect.fnUntraced(function* (
     }),
   );
 
-  return yield* Effect.suspend(() => {
+  return yield* Effect.gen(function* () {
+    const random = yield* SecureRandom.SecureRandom;
+    const instanceId = yield* random.uuidV4();
+
     const layer = exporters(telemetry, {
       config,
       token,
       version: Option.fromNullishOr(version?.id),
+      instanceId,
       transport,
     });
 
-    return Layer.buildWithScope(layer, scope);
+    return yield* Layer.buildWithScope(layer, scope);
   }).pipe(
+    Effect.provide(SecureRandom.layerWebCrypto),
     Effect.catchDefect(() =>
       Effect.sync(() => {
         reportExportIssue(telemetry, { stage, signal: "unknown", issue: "initialization" });

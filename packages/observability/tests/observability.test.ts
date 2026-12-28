@@ -1,5 +1,5 @@
 import { once } from "node:events";
-import { Array, Effect, Layer, Metric } from "effect";
+import { Array, Effect, Layer, Metric, pipe } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
@@ -129,6 +129,34 @@ test("Web rejects public trace context; internal hops, Effect functions and erro
   }
 
   expect(Array.some(batches, ({ body }) => body.includes("MediaStore.get"))).toBe(true);
+});
+
+test("requests that finish in the same second export separate metric series", async () => {
+  const { runRequest, lifetime, batches, flush } = collect();
+  const request = new globalThis.Request("https://web.test/setup");
+
+  const visit = () =>
+    runRequest(webTelemetry, {
+      env,
+      lifetime,
+      request,
+      route: "ssr",
+      handle: () => Effect.succeed({ status: 200 }),
+    });
+  await Promise.all([visit(), visit()]);
+  await flush();
+
+  const instanceIds = pipe(
+    batches,
+    Array.filter(({ path }) => path === "/v1/metrics"),
+    Array.map(
+      ({ body }) =>
+        /service\.instance\.id[^0-9a-f]*([0-9a-f-]{36})/.exec(body.toString("latin1"))?.[1],
+    ),
+  );
+
+  expect(instanceIds).toEqual([expect.any(globalThis.String), expect.any(globalThis.String)]);
+  expect(instanceIds[0]).not.toBe(instanceIds[1]);
 });
 
 test("without Axiom, console logs retain severity and safe fields but discard arbitrary data", async () => {

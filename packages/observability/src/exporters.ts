@@ -63,16 +63,24 @@ export const exporters = (
     config,
     token,
     version,
+    instanceId,
     transport,
   }: {
     readonly config: Axiom;
     readonly token: Redacted.Redacted<string>;
     readonly version: Option.Option<string>;
+    readonly instanceId: string;
     readonly transport: Layer.Layer<HttpClient.HttpClient>;
   },
 ) => {
   const stage = Option.some(config.stage);
   const reportedDrops = new globalThis.Set<Signal>();
+
+  const resource = {
+    serviceName: telemetry.service,
+    serviceVersion: Option.getOrUndefined(version),
+    attributes: { "deployment.environment.name": config.stage, "cloud.provider": "cloudflare" },
+  };
 
   const options = (signal: "logs" | "traces" | "metrics") => {
     const { url, name } = config[signal];
@@ -80,11 +88,7 @@ export const exporters = (
 
     return {
       url: url.href,
-      resource: {
-        serviceName: telemetry.service,
-        serviceVersion: Option.getOrUndefined(version),
-        attributes: { "deployment.environment.name": config.stage, "cloud.provider": "cloudflare" },
-      },
+      resource,
       headers: { authorization: `Bearer ${Redacted.value(token)}`, [header]: name },
       exportInterval: Duration.infinity,
       shutdownTimeout: Duration.seconds(2),
@@ -105,6 +109,12 @@ export const exporters = (
     OtlpLogger.layer({ ...options("logs"), mergeWithExisting: false }),
     OtlpMetrics.layer({
       ...options("metrics"),
+      // Axiom rounds metric times to the second, so exports that share a series overwrite each other.
+      // https://axiom.co/docs/query-data/metrics
+      resource: {
+        ...resource,
+        attributes: { ...resource.attributes, "service.instance.id": instanceId },
+      },
       temporality: "delta",
     }),
   ).pipe(
