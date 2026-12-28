@@ -161,7 +161,8 @@ function Harness({ onOpenGrenadeLineup }: { onOpenGrenadeLineup: (id: string) =>
   );
 }
 
-const landingSpot = (name: string) => page.getByRole("button", { name: new RegExp(`^${name}, `) });
+const landingSpot = (name: string) =>
+  page.getByRole("button", { name: new globalThis.RegExp(`^${name}, `) });
 
 const lines = () => container.querySelectorAll("path.stroke-primary").length;
 

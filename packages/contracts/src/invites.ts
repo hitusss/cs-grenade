@@ -11,7 +11,9 @@ export const inviteSecretBytes = 16;
 const inviteSecretMinLength = Math.ceil((inviteSecretBytes * 8) / 6);
 
 export const InviteSecret = Schema.String.pipe(
-  Schema.check(Schema.isPattern(new RegExp(`^[A-Za-z0-9_-]{${inviteSecretMinLength},64}$`))),
+  Schema.check(
+    Schema.isPattern(new globalThis.RegExp(`^[A-Za-z0-9_-]{${inviteSecretMinLength},64}$`)),
+  ),
   Schema.brand("InviteSecret"),
 );
 export type InviteSecret = typeof InviteSecret.Type;

@@ -65,12 +65,12 @@ export async function localAxiom() {
     });
 
   const transport = Layer.succeed(FetchHttpClient.Fetch, async (input, init) => {
-    const url = new URL(input instanceof Request ? input.url : input);
+    const url = new URL(input instanceof globalThis.Request ? input.url : input);
     if (url.origin !== apiBaseUrl || url.pathname.startsWith("/v1/")) {
       return fetch(input, init);
     }
 
-    const request = new Request(input, init);
+    const request = new globalThis.Request(input, init);
     if (request.headers.get("authorization") !== "Bearer deploy-only") {
       return Response.json({}, { status: 403 });
     }

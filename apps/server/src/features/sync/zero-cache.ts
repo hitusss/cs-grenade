@@ -124,7 +124,7 @@ export class ZeroCache extends DurableObject<ZeroCacheBindings> {
     }
   }
 
-  override fetch(request: Request): Promise<Response> {
+  override fetch(request: globalThis.Request): Promise<Response> {
     return runRequest(telemetry, {
       env: this.env,
       lifetime: this.ctx,
@@ -252,7 +252,7 @@ export class ZeroCacheProxy {
 
   readonly connect = Effect.fn(operations.proxy)(
     { self: this },
-    function* (request: Request, container: CacheContainer | undefined) {
+    function* (request: globalThis.Request, container: CacheContainer | undefined) {
       const userID = connectingUserOf(request);
       if (Option.isNone(userID)) {
         return yield* new ZeroCacheError({ reason: ZeroCacheFailure.cases.UserMissing.make({}) });

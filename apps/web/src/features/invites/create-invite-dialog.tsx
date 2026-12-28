@@ -96,6 +96,11 @@ const creationErrorMessage = (failure: MutationError) =>
         : "The server could not confirm Invite creation. Check Invites for the new Invite, revoke it if it is there, then create another.",
   });
 
+const nextRoleIds = (
+  roleIds: ReadonlyArray<string>,
+  { roleId, checked }: { readonly roleId: string; readonly checked: boolean },
+) => (checked ? [...roleIds, roleId] : Array.filter(roleIds, (id) => id !== roleId));
+
 export function CreateInviteDialog({ mutate }: { mutate: SubmitMutation }) {
   const attempt = useRef<AbortController | null>(null);
   useEffect(() => () => attempt.current?.abort(), []);
@@ -225,9 +230,7 @@ export function CreateInviteDialog({ mutate }: { mutate: SubmitMutation }) {
                                 onBlur={field.handleBlur}
                                 onCheckedChange={(checked) =>
                                   field.handleChange((current) =>
-                                    checked
-                                      ? [...current, role.id]
-                                      : Array.filter(current, (roleId) => roleId !== role.id),
+                                    nextRoleIds(current, { roleId: role.id, checked }),
                                   )
                                 }
                               />

@@ -32,7 +32,7 @@ export const authErrors = {
 export class Auth extends Context.Service<
   Auth,
   {
-    readonly handler: (request: Request) => Promise<Response>;
+    readonly handler: (request: globalThis.Request) => Promise<Response>;
     readonly userID: (
       headers: Headers,
     ) => Effect.Effect<Option.Option<UserId>, AuthError | InvalidSessionUserId>;

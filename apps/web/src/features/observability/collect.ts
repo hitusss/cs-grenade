@@ -24,7 +24,7 @@ class BatchUnreadable extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("BatchUnreadable", { cause: Schema.Defect() }) {}
 
-const readBatch = Effect.fnUntraced(function* (request: Request, limiter: RateLimiter) {
+const readBatch = Effect.fnUntraced(function* (request: globalThis.Request, limiter: RateLimiter) {
   const clientAddress = Option.fromNullishOr(request.headers.get(clientAddressHeader));
   const allowed = yield* isWithinRateLimit(limiter, clientAddress);
   if (!allowed) {
@@ -40,7 +40,7 @@ const readBatch = Effect.fnUntraced(function* (request: Request, limiter: RateLi
 });
 
 export async function collectBrowserTelemetry(
-  request: Request,
+  request: globalThis.Request,
   { env, lifetime }: { readonly env: BrowserBindings; readonly lifetime: Lifetime },
 ) {
   if (request.method !== "POST") {

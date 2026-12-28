@@ -7,7 +7,7 @@ const byName = Order.mapInput(
   (map: GameMap) => map.name,
 );
 
-export const mapChoices = (maps: Iterable<GameMap>): ReadonlyMap<string, GameMap> =>
+export const mapChoices = (maps: globalThis.Iterable<GameMap>): ReadonlyMap<string, GameMap> =>
   new globalThis.Map(
     pipe(
       Array.fromIterable(maps),

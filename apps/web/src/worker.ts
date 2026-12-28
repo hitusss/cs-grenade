@@ -10,7 +10,7 @@ import { web } from "@/telemetry-names";
 const { operations } = web;
 
 interface Server {
-  fetch(request: Request): Promise<Response>;
+  fetch(request: globalThis.Request): Promise<Response>;
 }
 
 interface WebBindings extends BrowserBindings {
@@ -35,7 +35,7 @@ const telemetry = workerTelemetry("web", {
   },
 });
 
-const render = Effect.fn(operations.render)(function* (request: Request) {
+const render = Effect.fn(operations.render)(function* (request: globalThis.Request) {
   return yield* Effect.tryPromise({
     try: async () => start.fetch(request),
     catch: (cause) => new RenderFailed({ cause }),
@@ -43,7 +43,7 @@ const render = Effect.fn(operations.render)(function* (request: Request) {
 });
 
 const forward = Effect.fn(operations.forward)(function* (
-  request: Request,
+  request: globalThis.Request,
   { server, parent }: { readonly server: Server; readonly parent: string },
 ) {
   const headers = new Headers(request.headers);
@@ -62,13 +62,13 @@ const forward = Effect.fn(operations.forward)(function* (
   }
 
   return yield* Effect.tryPromise({
-    try: () => server.fetch(new Request(request, { headers })),
+    try: () => server.fetch(new globalThis.Request(request, { headers })),
     catch: (cause) => new ServerUnreachable({ cause }),
   });
 });
 
 export default {
-  fetch(request: Request, env: WebBindings, context: Lifetime) {
+  fetch(request: globalThis.Request, env: WebBindings, context: Lifetime) {
     const path = new URL(request.url).pathname;
     if (path === browserTelemetryPath) {
       return collectBrowserTelemetry(request, { env, lifetime: context });

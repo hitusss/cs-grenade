@@ -16,7 +16,7 @@ async function collect(
   }: { readonly from?: string; readonly success?: boolean | Error } = {},
 ) {
   const body = JSON.stringify(events);
-  const request = new Request(`${origin}/api/telemetry/browser`, {
+  const request = new globalThis.Request(`${origin}/api/telemetry/browser`, {
     method: "POST",
     headers: {
       origin: from,

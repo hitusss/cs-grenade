@@ -40,7 +40,7 @@ const signedInRequest = Effect.fnUntraced(function* () {
 });
 
 const respondToSignedIn = <A, E, R>(
-  handle: (request: Request, userID: UserId) => Effect.Effect<A, E, R>,
+  handle: (request: globalThis.Request, userID: UserId) => Effect.Effect<A, E, R>,
 ) =>
   Effect.gen(function* () {
     const input = yield* Effect.catchTags(signedInRequest(), {

@@ -16,7 +16,8 @@ const discordIds = new globalThis.Map<string, string>();
 
 export const discordIdOf = (name: string) => {
   const id =
-    discordIds.get(name) ?? globalThis.String(1_000_000_000_000_000n + BigInt(discordIds.size));
+    discordIds.get(name) ??
+    globalThis.String(1_000_000_000_000_000n + globalThis.BigInt(discordIds.size));
   discordIds.set(name, id);
 
   return id;
@@ -25,7 +26,7 @@ export const discordIdOf = (name: string) => {
 export const mockDiscord = () => {
   const realFetch = globalThis.fetch;
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-    const request = new Request(input, init);
+    const request = new globalThis.Request(input, init);
     if (request.url.startsWith("https://discord.com/api/oauth2/token")) {
       const code = new URLSearchParams(await request.text()).get("code");
       return Response.json({ access_token: code, token_type: "Bearer", expires_in: 600 });
@@ -60,7 +61,7 @@ export const discordSignup =
   ): Promise<URL> => {
     const { baseURL } = authOptions;
     const signIn = await handler(
-      new Request(`${baseURL}/api/auth/sign-in/social`, {
+      new globalThis.Request(`${baseURL}/api/auth/sign-in/social`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Origin: baseURL },
         body: JSON.stringify({
@@ -82,7 +83,7 @@ export const discordSignup =
       Array.join("; "),
     );
     const callback = await handler(
-      new Request(
+      new globalThis.Request(
         `${baseURL}/api/auth/callback/discord?code=${encodeURIComponent(name)}&state=${state}`,
         {
           headers: { cookie },

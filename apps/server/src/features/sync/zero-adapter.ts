@@ -134,7 +134,10 @@ const decodeQueryBatch = Schema.decodeUnknownSync(
   Schema.Tuple([Schema.Literal("transform"), Schema.Array(RequestedQuery)]),
 );
 
-export const queryBatch = Effect.fn(operations.query)(function* (request: Request, userID: UserId) {
+export const queryBatch = Effect.fn(operations.query)(function* (
+  request: globalThis.Request,
+  userID: UserId,
+) {
   const members = yield* MemberAccess;
   const access = yield* members.load(userID);
   const ctx: ServerSyncContext = { location: "server", userID, access };
@@ -162,7 +165,7 @@ export const queryBatch = Effect.fn(operations.query)(function* (request: Reques
 });
 
 export const mutateBatch = Effect.fn(operations.mutate)(function* (
-  request: Request,
+  request: globalThis.Request,
   userID: UserId,
 ) {
   const database = yield* Database;

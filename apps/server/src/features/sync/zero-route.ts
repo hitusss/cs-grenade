@@ -23,7 +23,7 @@ interface ZeroCacheNamespace {
   getByName(
     name: string,
     options?: { locationHint?: DurableObjectLocationHint },
-  ): { fetch(request: Request, init: RequestInit): Promise<Response> };
+  ): { fetch(request: globalThis.Request, init: RequestInit): Promise<Response> };
 }
 
 interface ForwardOptions {
@@ -33,7 +33,7 @@ interface ForwardOptions {
 }
 
 const forward = Effect.fn(operations.forward)(
-  function* (request: Request, { zeroCache, region, traceparent }: ForwardOptions) {
+  function* (request: globalThis.Request, { zeroCache, region, traceparent }: ForwardOptions) {
     if (request.method !== "GET") {
       return yield* new SyncMethodNotAllowed();
     }
@@ -91,7 +91,7 @@ const forward = Effect.fn(operations.forward)(
   }),
 );
 
-export const routeToZeroCache = (request: Request, options: ForwardOptions) =>
+export const routeToZeroCache = (request: globalThis.Request, options: ForwardOptions) =>
   connectPath.test(new URL(request.url).pathname)
     ? Option.some(forward(request, options))
     : Option.none();

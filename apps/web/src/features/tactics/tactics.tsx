@@ -366,6 +366,8 @@ function TacticPage({
     }
   };
 
+  const saveLabel = savesAsNew ? "Save as new Tactic" : "Save Tactic";
+
   const actions = (
     <footer className="flex flex-wrap justify-end gap-2 empty:hidden">
       {draft ? (
@@ -378,7 +380,7 @@ function TacticPage({
             form={formId}
             disabled={saving || saveBlocked || Option.isNone(tacticMap)}
           >
-            {savesAsNew ? "Save as new Tactic" : "Save Tactic"}
+            {saveLabel}
           </Button>
         </>
       ) : (

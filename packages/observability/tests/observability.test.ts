@@ -31,7 +31,7 @@ const collect = (respond = () => Promise.resolve(new Response(null))) => {
   const batches: { path: string; body: Buffer; headers: Headers }[] = [];
 
   const fetch: typeof globalThis.fetch = async (input, init) => {
-    const request = new Request(input, init);
+    const request = new globalThis.Request(input, init);
 
     batches.push({
       path: new URL(request.url).pathname,
@@ -56,9 +56,12 @@ afterEach(() => {
 test("Web rejects public trace context; internal hops, Effect functions and errors share a trace", async () => {
   const { runRequest, lifetime, batches, flush } = collect();
   const publicId = "a".repeat(32);
-  const request = new Request("https://web.test/api/media/private-canary?token=private-canary", {
-    headers: { traceparent: `00-${publicId}-0123456789abcdef-00`, cookie: "private-canary" },
-  });
+  const request = new globalThis.Request(
+    "https://web.test/api/media/private-canary?token=private-canary",
+    {
+      headers: { traceparent: `00-${publicId}-0123456789abcdef-00`, cookie: "private-canary" },
+    },
+  );
 
   const fail = Effect.fn("MediaStore.get")(function* () {
     yield* Effect.annotateCurrentSpan("db.statement", "private-canary");
@@ -80,7 +83,9 @@ test("Web rejects public trace context; internal hops, Effect functions and erro
       Effect.promise(async () => {
         expect(web.traceId).not.toBe(publicId);
 
-        const forwarded = new Request(request.url, { headers: { traceparent: traceparent(web) } });
+        const forwarded = new globalThis.Request(request.url, {
+          headers: { traceparent: traceparent(web) },
+        });
         const response = await runRequest(serverTelemetry, {
           env,
           lifetime,
@@ -129,7 +134,7 @@ test("Web rejects public trace context; internal hops, Effect functions and erro
 test("without Axiom, console logs retain severity and safe fields but discard arbitrary data", async () => {
   const error = vi.spyOn(console, "error").mockImplementation(() => {});
   const { runRequest, lifetime, batches } = collect();
-  const request = new Request("https://example.test/private-canary");
+  const request = new globalThis.Request("https://example.test/private-canary");
 
   await runRequest(serverTelemetry, {
     env: {},
@@ -205,7 +210,7 @@ test("a rejected handler still flushes, and unavailable ingestion cannot change 
 
     return new Response(null, { status: 403 });
   });
-  const request = new Request("https://web.test/setup?token=private-canary");
+  const request = new globalThis.Request("https://web.test/setup?token=private-canary");
   const monitored = {
     ...env,
     CF_VERSION_METADATA: { id: "release-42" },

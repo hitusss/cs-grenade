@@ -34,7 +34,7 @@ const auth = createAuth({
 describe("auth factory", () => {
   test("email signup is not available", async () => {
     const response = await auth.handler(
-      new Request(`${baseURL}/api/auth/sign-up/email`, {
+      new globalThis.Request(`${baseURL}/api/auth/sign-up/email`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Origin: baseURL },
         body: JSON.stringify({

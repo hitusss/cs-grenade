@@ -62,9 +62,8 @@ vi.mock("@rocicorp/zero/react", () => ({
       "grenadeLineups.landingSpotsOfMap": [],
     };
 
-    const details = zero.retry
-      ? { type: "error", retry: zero.retry }
-      : { type: zero.complete ? "complete" : "unknown" };
+    const loadedType = zero.complete ? "complete" : "unknown";
+    const details = zero.retry ? { type: "error", retry: zero.retry } : { type: loadedType };
 
     return [results[request.query.queryName], details];
   },

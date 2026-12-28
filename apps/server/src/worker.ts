@@ -41,7 +41,7 @@ const bindingsOf = (env: ServerBindings) =>
   );
 
 export default {
-  fetch(request: Request, env: ServerBindings, context: ExecutionContext) {
+  fetch(request: globalThis.Request, env: ServerBindings, context: ExecutionContext) {
     return runRequest(telemetry, {
       env,
       lifetime: context,
