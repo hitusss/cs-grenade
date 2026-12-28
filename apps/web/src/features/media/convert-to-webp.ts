@@ -2,15 +2,16 @@ import type { EncodeOptions } from "@jsquash/webp/meta";
 
 import { Effect, Match, Option, Schema } from "effect";
 
-import { imageTypeOf, mediaKindRules, type MediaKind } from "@cs-grenade/contracts/media";
+import { imageTypeOf, mediaKindRules } from "@cs-grenade/contracts/media";
 import { formatBytes } from "@cs-grenade/utils";
 
 import { observeConversion } from "./conversion-telemetry";
+import { ImageKind, imageFormatsOf } from "./image-formats";
 
 export class UnsupportedImage extends Schema.TaggedError<
   UnsupportedImage,
   { readonly brand: unique symbol }
->()("UnsupportedImage", {}) {}
+>()("UnsupportedImage", { kind: ImageKind }) {}
 
 export class ImageTooLarge extends Schema.TaggedError<
   ImageTooLarge,
@@ -27,8 +28,6 @@ export class CanvasUnavailable extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("CanvasUnavailable", {}) {}
 
-export type ImageKind = Exclude<MediaKind, "grenadeLineupVideo">;
-
 const encodings: globalThis.Record<
   ImageKind,
   { readonly maxSide: Option.Option<number>; readonly options: Partial<EncodeOptions> }
@@ -38,9 +37,7 @@ const encodings: globalThis.Record<
   grenadeLineupImage: { maxSide: Option.none(), options: { quality: 80 } },
 };
 
-export const acceptedImages = "image/png,image/jpeg,image/webp";
-
-class ImageReadFailed extends Schema.TaggedError<
+export class ImageReadFailed extends Schema.TaggedError<
   ImageReadFailed,
   { readonly brand: unique symbol }
 >()("ImageReadFailed", { cause: Schema.Defect() }) {}
@@ -97,7 +94,7 @@ export const convertToWebp = Effect.fn("Media.convertToWebp")(function* (
     catch: (cause) => new ImageReadFailed({ cause }),
   });
   if (Option.isNone(imageTypeOf(new Uint8Array(header)))) {
-    return yield* new UnsupportedImage();
+    return yield* new UnsupportedImage({ kind });
   }
 
   const encoding = encodings[kind];
@@ -132,7 +129,8 @@ export type ImageConversionError = typeof ImageConversionError.Type;
 
 export const imageConversionMessage = (error: ImageConversionError) =>
   Match.valueTags(error, {
-    UnsupportedImage: () => "This image format isn't supported. Choose a JPEG, PNG or WebP image.",
+    UnsupportedImage: ({ kind }: UnsupportedImage) =>
+      `This image format isn't supported. Choose a file in one of these formats: ${imageFormatsOf(kind).label}.`,
     ImageTooLarge: ({ maxBytes }: ImageTooLarge) =>
       `This image is larger than ${formatBytes(maxBytes)} after conversion. Choose a smaller image.`,
     CanvasUnavailable: () => "Image conversion requires a 2D canvas. Try another browser.",

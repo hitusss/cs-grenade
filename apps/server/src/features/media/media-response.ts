@@ -14,6 +14,11 @@ const servingHeaders = {
   "accept-ranges": "bytes",
 };
 
+const svgHeaders = {
+  "content-security-policy":
+    "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:",
+};
+
 export const mediaResponse = (
   media: StoredMedia,
   {
@@ -28,6 +33,7 @@ export const mediaResponse = (
   const range = servedRange(requestedRange, size);
   const headers = {
     ...servingHeaders,
+    ...(contentType === "image/svg+xml" ? svgHeaders : {}),
     "cache-control": "private, max-age=31536000, immutable",
     etag,
   };

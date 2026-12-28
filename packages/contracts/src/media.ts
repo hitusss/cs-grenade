@@ -12,7 +12,7 @@ export const mediaUrl = (id: MediaId): string => `/api/media/${id}`;
 
 const mebibyte = 1024 * 1024;
 
-export const storedTypes = ["image/webp", "video/mp4"] as const;
+export const storedTypes = ["image/webp", "image/svg+xml", "video/mp4"] as const;
 const StoredType = Schema.Literals(storedTypes);
 export type StoredType = typeof StoredType.Type;
 
@@ -35,7 +35,7 @@ export const mediaKindRules: globalThis.Record<MediaKind, MediaKindRules> = {
     read: "map.read",
   },
   radar: {
-    types: ["image/webp"],
+    types: ["image/webp", "image/svg+xml"],
     maxBytes: 10 * mebibyte,
     upload: ["map.create", "map.update"],
     read: "map.read",
@@ -100,8 +100,19 @@ export const imageTypeOf = (bytes: Uint8Array): Option.Option<ImageType> =>
 export const videoTypeOf = (bytes: Uint8Array): Option.Option<VideoType> =>
   pipe(bytes, typeOf, Option.filter(isVideoType));
 
+export const svgHeaderBytes = 4096;
+
+const svgStart = /^\s*<(?:svg[\s:/>]|[?!][\s\S]*<svg[\s:/>])/;
+
+export const isSvg = (bytes: Uint8Array): boolean =>
+  svgStart.test(new TextDecoder().decode(bytes.subarray(0, svgHeaderBytes)));
+
 export const storedTypeOf = (bytes: Uint8Array): Option.Option<StoredType> =>
-  pipe(bytes, typeOf, Option.filter(isStoredType));
+  pipe(
+    typeOf(bytes),
+    Option.filter(isStoredType),
+    Option.orElse(() => (isSvg(bytes) ? Option.some("image/svg+xml" as const) : Option.none())),
+  );
 
 export const UploadedMedia = Schema.Struct({ id: MediaId });
 export type UploadedMedia = typeof UploadedMedia.Type;
@@ -116,9 +127,21 @@ export class MediaTooLarge extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("MediaTooLarge", { maxBytes: Schema.Finite }, { httpApiStatus: 413 }) {}
 
+export const SvgProblem = Schema.TaggedUnion({
+  NotUtf8: {},
+  NotWellFormed: {},
+  NotSvg: {},
+  HasDoctypeDeclarations: {},
+  HasScript: {},
+  HasExternalLink: {},
+  HasNoSize: {},
+});
+export type SvgProblem = typeof SvgProblem.Type;
+
 export const UnsupportedMediaReason = Schema.TaggedUnion({
   UnrecognizedMediaType: { kind: MediaKind },
   MediaTypeNotAllowed: { kind: MediaKind, contentType: StoredType },
+  UnusableSvg: { kind: MediaKind, problem: SvgProblem },
 });
 
 export class UnsupportedMediaType extends Schema.TaggedError<

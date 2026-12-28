@@ -11,7 +11,7 @@ import { Array, Match, pipe } from "effect";
 
 import { formatBytes } from "@cs-grenade/utils";
 
-import { mediaKindRules, UnsupportedMediaReason } from "./media.ts";
+import { mediaKindRules, SvgProblem, UnsupportedMediaReason } from "./media.ts";
 
 export const mediaNames: globalThis.Record<MediaKind, string> = {
   mapLogo: "Map logo",
@@ -22,6 +22,7 @@ export const mediaNames: globalThis.Record<MediaKind, string> = {
 
 const formatNames: globalThis.Record<StoredType, string> = {
   "image/webp": "WebP",
+  "image/svg+xml": "SVG",
   "video/mp4": "MP4",
 };
 
@@ -32,6 +33,21 @@ const acceptedFormats = (kind: MediaKind) =>
     Array.join(" or "),
   );
 
+const svgProblemReason = SvgProblem.match({
+  NotUtf8: () => "it isn't UTF-8 text. Export it again as UTF-8.",
+  NotWellFormed: () => "its file is damaged. Export it again.",
+  NotSvg: () => "its contents aren't a standard SVG image. Export it again as an SVG.",
+  HasDoctypeDeclarations: () =>
+    "its doctype contains custom declarations. Export it as a plain SVG.",
+  HasScript: () => "it contains scripts or embedded web content. Export it without them.",
+  HasExternalLink: () =>
+    "it links to something outside the file. Export it with its images embedded and no other links.",
+  HasNoSize: () => "it has no fixed width and height. Export it with a size in pixels.",
+});
+
+export const svgProblemMessage = (problem: SvgProblem) =>
+  `Could not use this SVG because ${svgProblemReason(problem)}`;
+
 const unsupportedMediaMessage = ({ reason }: UnsupportedMediaType) =>
   reason === undefined
     ? "Could not upload a file because its format isn't supported. Select the file again."
@@ -40,6 +56,8 @@ const unsupportedMediaMessage = ({ reason }: UnsupportedMediaType) =>
           `Could not upload the ${mediaNames[kind]} because its file isn't ${acceptedFormats(kind)}. Select the file again.`,
         MediaTypeNotAllowed: ({ kind, contentType }) =>
           `Could not upload the ${mediaNames[kind]} because its file is ${formatNames[contentType]} instead of ${acceptedFormats(kind)}. Select a different file.`,
+        UnusableSvg: ({ kind, problem }) =>
+          `Could not upload the ${mediaNames[kind]} SVG because ${svgProblemReason(problem)}`,
       });
 
 export type UploadRefusal =

@@ -66,6 +66,7 @@ export {
 export {
   imageTypeOf,
   imageTypes,
+  isSvg,
   Media,
   MediaId,
   MediaKind,
@@ -76,6 +77,8 @@ export {
   mediaUrl,
   storedTypeOf,
   storedTypes,
+  svgHeaderBytes,
+  SvgProblem,
   UnsupportedMediaReason,
   UnsupportedMediaType,
   UploadedMedia,

@@ -1,4 +1,4 @@
-import type { ImageKind } from "./convert-to-webp";
+import type { ImageKind } from "./image-formats";
 
 import { Array, Effect, Exit, Result, Schema } from "effect";
 import {
@@ -13,12 +13,8 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
-import {
-  acceptedImages,
-  convertToWebp,
-  ImageConversionError,
-  imageConversionMessage,
-} from "./convert-to-webp";
+import { convertToWebp, ImageConversionError, imageConversionMessage } from "./convert-to-webp";
+import { acceptedImages } from "./image-formats";
 import { keyOf, picked, type MediaChoice } from "./media-choice";
 import { usePreviewUrl } from "./use-preview-url";
 

@@ -59,7 +59,9 @@ const choose = (...fileNames: ReadonlyArray<string>) =>
     .upload(Array.map(fileNames, (name) => new File(["image"], name, { type: "image/png" })));
 
 const refuse = (fileName: string) =>
-  Effect.runPromise(Deferred.fail(conversionOf(fileName), new UnsupportedImage()));
+  Effect.runPromise(
+    Deferred.fail(conversionOf(fileName), new UnsupportedImage({ kind: "grenadeLineupImage" })),
+  );
 
 const finish = (fileName: string) =>
   Effect.runPromise(Deferred.succeed(conversionOf(fileName), new Uint8Array(1)));

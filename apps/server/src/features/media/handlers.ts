@@ -55,6 +55,12 @@ export const upload = Effect.fn(operations.uploadRequest)(function* (
             reason: UnsupportedMediaReason.cases.MediaTypeNotAllowed.make({ kind, contentType }),
           }),
         ),
+      UnusableSvg: ({ kind, problem }) =>
+        Effect.fail(
+          new UnsupportedMediaType({
+            reason: UnsupportedMediaReason.cases.UnusableSvg.make({ kind, problem }),
+          }),
+        ),
       HttpServerError: Effect.die,
     }),
   );

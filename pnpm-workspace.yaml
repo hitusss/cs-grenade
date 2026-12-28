@@ -54,6 +54,7 @@ catalog:
   "@mediabunny/aac-encoder": ^1.66.7
   web-vitals: ^6.2.3
   "@tanstack/react-table": ^9.3.1
+  saxes: ^6.0.0
 
 overrides:
   vite@*: "catalog:"

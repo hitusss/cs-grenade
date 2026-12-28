@@ -12,7 +12,9 @@ import {
   UploadNotAllowed,
   type MediaKind,
   type StoredType,
+  type SvgProblem,
 } from "@cs-grenade/contracts/media";
+import { svgProblemOf } from "@cs-grenade/contracts/svg-problem";
 import { can } from "@cs-grenade/sync";
 
 import { MemberAccess } from "@/features/access/member-access";
@@ -28,6 +30,11 @@ class UnrecognizedMediaType extends Data.TaggedError("UnrecognizedMediaType")<{
 class MediaTypeNotAllowed extends Data.TaggedError("MediaTypeNotAllowed")<{
   readonly kind: MediaKind;
   readonly contentType: StoredType;
+}> {}
+
+class UnusableSvg extends Data.TaggedError("UnusableSvg")<{
+  readonly kind: MediaKind;
+  readonly problem: SvgProblem;
 }> {}
 
 export const uploadMedia = Effect.fn(operations.upload)(function* (
@@ -59,6 +66,13 @@ export const uploadMedia = Effect.fn(operations.upload)(function* (
 
   if (!Array.contains(rules.types, contentType.value)) {
     return yield* new MediaTypeNotAllowed({ kind, contentType: contentType.value });
+  }
+
+  if (contentType.value === "image/svg+xml") {
+    const problem = svgProblemOf(bytes);
+    if (Option.isSome(problem)) {
+      return yield* new UnusableSvg({ kind, problem: problem.value });
+    }
   }
 
   const random = yield* SecureRandom.SecureRandom;

@@ -19,6 +19,7 @@
     "./media-messages": "./src/media-messages.ts",
     "./ownership": "./src/ownership.ts",
     "./sides": "./src/sides.ts",
+    "./svg-problem": "./src/svg-problem.ts",
     "./too-many-requests": "./src/too-many-requests.ts",
     "./observability": "./src/observability.ts"
   },
@@ -28,7 +29,8 @@
   },
   "dependencies": {
     "@cs-grenade/utils": "workspace:*",
-    "effect": "catalog:"
+    "effect": "catalog:",
+    "saxes": "catalog:"
   },
   "devDependencies": {
     "typescript": "catalog:",

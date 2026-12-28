@@ -12,6 +12,7 @@ import {
   UnsupportedMediaType,
   MediaNotFound,
   mediaKindRules,
+  SvgProblem,
   type MediaId,
   type MediaKind,
 } from "@cs-grenade/contracts/media";
@@ -40,6 +41,11 @@ const webp = (size = 64) => {
 
   return bytes;
 };
+
+const svg = (content = "") =>
+  new TextEncoder().encode(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50">${content}</svg>`,
+  );
 
 const mp4 = (size = 64) => {
   const bytes = new Uint8Array(size);
@@ -319,26 +325,71 @@ describe("uploading media", () => {
     }),
   );
 
-  it.effect("refuses SVG, since it can carry scripts", () =>
+  it.effect("keeps a Radar's SVG as it is, and serves it so that no script in it can run", () =>
     Effect.gen(function* () {
       const media = memoryMedia();
-      const svg = new TextEncoder().encode(
-        '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
+      const mapperServices = as(media, { userID: "mapper", roles: [mapper] });
+      const bytes = svg("<path d='M0 0h9'/>");
+      const { id } = yield* upload(uploadOf(bytes), "radar").pipe(Effect.provide(mapperServices));
+      const downloaded = yield* download(request, id).pipe(Effect.provide(mapperServices));
+      const response = HttpServerResponse.toWeb(downloaded);
+      const served = yield* Effect.promise(() => response.arrayBuffer());
+
+      assert.deepEqual(new Uint8Array(served), bytes);
+      assert.strictEqual(response.headers.get("content-type"), "image/svg+xml");
+      assert.strictEqual(
+        response.headers.get("content-security-policy"),
+        "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:",
+      );
+    }),
+  );
+
+  it.effect("refuses a Radar's SVG that contains a script", () =>
+    Effect.gen(function* () {
+      const media = memoryMedia();
+      const refused = yield* Effect.flip(
+        uploadAs(media, {
+          userID: "mapper",
+          roles: [mapper],
+          kind: "radar",
+          bytes: svg("<script>alert(1)</script>"),
+        }),
       );
 
-      for (const kind of ["mapLogo", "radar", "grenadeLineupImage"] as const) {
+      deepStrictEqual(
+        refused,
+        new UnsupportedMediaType({
+          reason: UnsupportedMediaReason.cases.UnusableSvg.make({
+            kind: "radar",
+            problem: SvgProblem.cases.HasScript.make({}),
+          }),
+        }),
+      );
+      assert.strictEqual(media.files.size, 0);
+      assert.strictEqual(media.rows.size, 0);
+    }),
+  );
+
+  it.effect("refuses SVG for anything but Radars", () =>
+    Effect.gen(function* () {
+      const media = memoryMedia();
+
+      for (const kind of ["mapLogo", "grenadeLineupImage"] as const) {
         const rejected = yield* Effect.flip(
           uploadAs(media, {
             userID: "author",
             roles: [mapper, author],
             kind,
-            bytes: svg,
+            bytes: svg(),
           }),
         );
         deepStrictEqual(
           rejected,
           new UnsupportedMediaType({
-            reason: UnsupportedMediaReason.cases.UnrecognizedMediaType.make({ kind }),
+            reason: UnsupportedMediaReason.cases.MediaTypeNotAllowed.make({
+              kind,
+              contentType: "image/svg+xml",
+            }),
           }),
         );
       }

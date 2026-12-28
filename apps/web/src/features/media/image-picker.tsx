@@ -1,25 +1,21 @@
-import type { ImageKind } from "./convert-to-webp";
-
 import { Option } from "effect";
 import { ImageIcon, LoaderCircleIcon } from "lucide-react";
 import { useId, useRef } from "react";
 
+import { storedTypeOf } from "@cs-grenade/contracts/media";
 import { formatBytes } from "@cs-grenade/utils";
 
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
-import {
-  acceptedImages,
-  imageConversionMessage,
-  ImageConversionError,
-  convertToWebp,
-} from "./convert-to-webp";
+import { imageFormatsOf, type ImageKind } from "./image-formats";
 import { MediaChoice } from "./media-choice";
+import { prepareImage, PrepareImageError } from "./prepare-image";
+import { prepareImageMessage } from "./prepare-image-message";
 import { mediaConversion, useMediaConversion } from "./use-media-conversion";
 import { usePreviewUrl } from "./use-preview-url";
 
-const phases = mediaConversion(ImageConversionError);
+const phases = mediaConversion(PrepareImageError);
 
 export function ImagePicker({
   kind,
@@ -40,11 +36,12 @@ export function ImagePicker({
   onConvertingChange: (converting: boolean) => void;
   className?: string;
 }) {
+  const formats = imageFormatsOf(kind);
   const inputId = useId();
   const input = useRef<HTMLInputElement>(null);
   const { conversion, pick } = useMediaConversion({
     phases,
-    convert: (file) => convertToWebp(file, kind),
+    convert: (file) => prepareImage(file, kind),
     onChange,
     onConvertingChange,
   });
@@ -53,7 +50,7 @@ export function ImagePicker({
   const failureMessage = phases.match(conversion, {
     Idle: () => Option.none<string>(),
     Converting: () => Option.none<string>(),
-    Failed: ({ error }) => Option.some(imageConversionMessage(error)),
+    Failed: ({ error }) => Option.some(prepareImageMessage(error)),
     Interrupted: () => Option.some("Image conversion stopped unexpectedly. Try another file."),
   });
   const preview = Option.match(imageChoice, {
@@ -84,7 +81,7 @@ export function ImagePicker({
             ref={input}
             id={inputId}
             type="file"
-            accept={acceptedImages}
+            accept={formats.accept}
             aria-label={label}
             className="sr-only"
             onChange={(event) => {
@@ -109,7 +106,7 @@ export function ImagePicker({
           <span className="text-[0.625rem] text-muted-foreground">
             {Option.isSome(pickedImage)
               ? formatBytes(pickedImage.value.bytes.byteLength)
-              : "JPEG, PNG or WebP."}
+              : `${formats.label}.`}
           </span>
         </div>
       </div>
@@ -119,6 +116,11 @@ export function ImagePicker({
 }
 
 function ImagePreview({ image }: { image: MediaChoice }) {
-  const url = usePreviewUrl(image, "image/webp");
+  const mimeType = MediaChoice.guards.Picked(image) ? storedTypeOf(image.bytes) : Option.none();
+  const url = usePreviewUrl(
+    image,
+    Option.getOrElse(mimeType, () => "image/webp"),
+  );
+
   return url === undefined ? null : <img src={url} alt="" className="size-full object-contain" />;
 }
