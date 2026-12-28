@@ -1,0 +1,11 @@
+{
+  "$schema": "https://pi.dev/schemas/mcp.schema.json",
+  "mcpServers": {
+    "traits": {
+      "command": "node",
+      "args": ["traits/node_modules/traits/dist/bin.js"],
+      "cwd": ".",
+      "description": "Derive project coding traits from corrections and check files against them"
+    }
+  }
+}
