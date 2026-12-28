@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="12 48 320 320" fill="white" role="img" aria-label="Molotov">
-  <g transform="rotate(12 176 204)">
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="8 40 344 344" fill="white" role="img" aria-label="Molotov">
+  <g transform="rotate(-20 176 204)">
     <path opacity=".60" d="M203 140C190 120 216 108 208 89Q201 73 212 59C220 75 246 72 242 104C253 99 242 86 250 78C263 94 283 102 265 126C272 139 260 156 247 164L259 143Q250 120 221 113Z"/>
     <path d="M79 308L141 209Q149 197 164 190L183 181L221 126Q224 121 230 123Q244 128 250 138Q252 142 249 147L217 204L214 234Q213 245 206 257L148 351C130 375 62 335 79 308Z"/>
   </g>
