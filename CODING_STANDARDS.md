@@ -2,7 +2,7 @@
 
 How TypeScript is written in this repository. Every rule applies to every line you write or change, tests included. Where nearby code differs, follow this document and leave code outside your change as it is.
 
-Generated files, `packages/db/migrations/` and the shadcn files in `apps/web/src/components/ui/` are exempt.
+Generated files and `packages/db/migrations/` are exempt.
 
 ## Modules
 
