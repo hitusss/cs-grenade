@@ -21,11 +21,13 @@ export const metrics = {
   syncOperations: "sync.operations",
   syncBatchFailures: "sync.batch.failures",
   syncFailures: "sync.failures",
+  syncRepeats: "sync.repeats",
 } as const;
 
 export const fields = {
   syncKind: "sync.kind",
   syncFailureCount: "sync.failures.count",
+  syncRepeatCount: "sync.repeats.count",
 } as const;
 
 export const zeroCache = {

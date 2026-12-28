@@ -9,7 +9,7 @@ import {
   type QueryResponse,
 } from "@rocicorp/zero/server";
 import { zeroDrizzle } from "@rocicorp/zero/server/adapters/drizzle";
-import { Array, Effect, Metric, pipe, Schema } from "effect";
+import { Array, Effect, Metric, pipe, Predicate, Schema } from "effect";
 
 import { Database } from "@cs-grenade/db";
 import { requestFields } from "@cs-grenade/observability";
@@ -40,6 +40,7 @@ export const syncErrors = {
 } as const;
 
 const syncFailures = Metric.counter(metrics.syncFailures, { incremental: true });
+const syncRepeats = Metric.counter(metrics.syncRepeats, { incremental: true });
 
 const syncOperations = Metric.counter(metrics.syncOperations, { incremental: true });
 const batchFailures = Metric.counter(metrics.syncBatchFailures, { incremental: true });
@@ -60,6 +61,8 @@ const recordBatchFailure = Effect.fnUntraced(function* (operation: SyncOperation
     yield* Effect.annotateLogs(Effect.logError(messagesForBatchFailure[reason]), attributes);
   }
 });
+
+const isRepeat = (reason: string) => reason === "alreadyProcessed";
 
 const recordSync = Effect.fnUntraced(function* (
   operation: SyncOperation,
@@ -88,17 +91,25 @@ const recordSync = Effect.fnUntraced(function* (
 
   const kind = "mutations" in body ? "MutateResponse" : "QueryResponse";
   const batchResults: ReadonlyArray<(typeof results)[number]> = results;
-  const failures = pipe(
+  const reasons = pipe(
     batchResults,
     Array.filter((result) => "error" in result),
     Array.map((result) => result.error),
   );
+  const repeats = Array.filter(reasons, isRepeat);
+  const failures = Array.filter(reasons, Predicate.not(isRepeat));
   const failuresByReason = Array.groupBy(failures, (reason) => reason);
 
   yield* Metric.update(
     Metric.withAttributes(syncOperations, { [fields.syncKind]: kind }),
     results.length,
   );
+  if (Array.isArrayNonEmpty(repeats)) {
+    yield* Metric.update(
+      Metric.withAttributes(syncRepeats, { [fields.syncKind]: kind }),
+      repeats.length,
+    );
+  }
   for (const [reason, errors] of globalThis.Object.entries(failuresByReason)) {
     yield* Metric.update(
       Metric.withAttributes(syncFailures, {
@@ -111,6 +122,7 @@ const recordSync = Effect.fnUntraced(function* (
   yield* Effect.annotateCurrentSpan({
     [fields.syncKind]: kind,
     [fields.syncFailureCount]: failures.length,
+    [fields.syncRepeatCount]: repeats.length,
   });
 });
 

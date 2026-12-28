@@ -1,12 +1,13 @@
 import { describe, assert, it } from "@effect/vitest";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { Array, Effect, Layer, Option, pipe, Redacted, Schema } from "effect";
+import { Array, Effect, Layer, Metric, Option, pipe, Redacted, Schema } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { afterEach, beforeEach, vi } from "vite-plus/test";
 
 import { UserId } from "@cs-grenade/contracts/auth";
 import { Database } from "@cs-grenade/db";
 import { relations } from "@cs-grenade/db/relations";
+import { postgresForSuite } from "@cs-grenade/db/testing";
 import { resolveAccess } from "@cs-grenade/sync";
 
 import { AppOrigin, ZeroApiKey } from "@/config";
@@ -74,16 +75,18 @@ const respond = <E, R>(
   {
     request,
     userID,
+    database = unusedDatabase,
   }: {
     readonly request: HttpServerRequest.HttpServerRequest;
     readonly userID: Option.Option<string>;
+    readonly database?: Layer.Layer<Database>;
   },
 ) =>
   handler.pipe(
     Effect.provideService(HttpServerRequest.HttpServerRequest, request),
     Effect.provide([
       signedInAs(userID),
-      unusedDatabase,
+      database,
       memberAccess,
       Layer.succeed(ZeroApiKey, Redacted.make(zeroApiKey)),
     ]),
@@ -197,6 +200,71 @@ describe("Zero mutate endpoint", () => {
         assert.notInclude(body, "guessed-key");
       }
     }),
+  );
+});
+
+describe("Zero mutation counts", () => {
+  const database = postgresForSuite();
+
+  it.effect("counts a resent mutation as a repeat and a refused one as a failure", () =>
+    Effect.gen(function* () {
+      yield* Effect.tryPromise(() =>
+        database().$client.query(`
+          CREATE SCHEMA zero_0;
+          CREATE TABLE zero_0.clients (
+            "clientGroupID" text, "clientID" text, "lastMutationID" bigint,
+            PRIMARY KEY ("clientGroupID", "clientID")
+          );
+          CREATE TABLE zero_0.mutations (
+            "clientGroupID" text, "clientID" text, "mutationID" bigint, "result" json
+          );
+          INSERT INTO zero_0.clients VALUES ('cg1', 'reloaded', 5);
+        `),
+      );
+      const mutation = { type: "custom", id: 1, name: "lineups.unknown", args: [], timestamp: 0 };
+      const incoming = HttpServerRequest.fromWeb(
+        new globalThis.Request("http://server.test/api/sync/mutate?schema=zero_0&appID=zero", {
+          method: "POST",
+          headers: { "X-Api-Key": zeroApiKey },
+          body: JSON.stringify({
+            clientGroupID: "cg1",
+            mutations: [
+              { ...mutation, clientID: "reloaded" },
+              { ...mutation, clientID: "current" },
+            ],
+            pushVersion: 1,
+            timestamp: 0,
+            requestID: "request-1",
+          }),
+        }),
+      );
+
+      const response = yield* respond(syncMutate, {
+        request: incoming,
+        userID: Option.some("user-1"),
+        database: Layer.succeed(Database, database()),
+      });
+      assert.strictEqual(response.status, 200);
+
+      const snapshots = yield* Metric.snapshot;
+      const counted = pipe(
+        snapshots,
+        Array.filter(({ id }) => id === "sync.failures" || id === "sync.repeats"),
+        Array.map(({ id, attributes, state }) => ({ id, attributes, state })),
+      );
+      assert.sameDeepMembers(counted, [
+        {
+          id: "sync.repeats",
+          attributes: { "sync.kind": "MutateResponse" },
+          state: { count: 1, incremental: true },
+        },
+        {
+          id: "sync.failures",
+          attributes: { "sync.kind": "MutateResponse", "error.type": "app" },
+          state: { count: 1, incremental: true },
+        },
+      ]);
+    }).pipe(Effect.provideService(Metric.MetricRegistry, new globalThis.Map())),
   );
 });
 
