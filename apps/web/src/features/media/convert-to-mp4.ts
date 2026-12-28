@@ -6,6 +6,7 @@ import { mediaKindRules, videoTypeOf } from "@cs-grenade/contracts/media";
 import { formatBytes } from "@cs-grenade/utils";
 
 import { observeConversion } from "./conversion-telemetry";
+import { videoEncodingOf } from "./video-encoding";
 
 export class UnsupportedVideo extends Schema.TaggedError<
   UnsupportedVideo,
@@ -54,7 +55,7 @@ export class VideoOutputMissing extends Schema.TaggedError<
 
 export const acceptedVideos = "video/mp4";
 
-const maxVideoHeight = 1080;
+const audioBitrate = 128_000;
 
 type Mediabunny = typeof import("mediabunny");
 
@@ -95,9 +96,35 @@ const convertInput = Effect.fnUntraced(function* (
         tracks: "primary",
         video: async (track) => {
           const height = await track.getDisplayHeight();
-          return { codec: "avc", ...(height > maxVideoHeight ? { height: maxVideoHeight } : {}) };
+          const codec = await track.getCodec();
+          const stats = await track.computePacketStats();
+          const encoding = videoEncodingOf({
+            height,
+            isH264: codec === "avc",
+            frameRate: stats.averagePacketRate,
+            bitrate: stats.averageBitrate,
+          });
+          if (encoding.copy) {
+            return { codec: "avc" };
+          }
+
+          return {
+            codec: "avc",
+            ...(encoding.height === undefined ? {} : { height: encoding.height }),
+            frameRate: encoding.frameRate,
+            quality: new mediabunny.Quality({ bitrate: encoding.bitrate }),
+          };
         },
-        audio: { codec: "aac" },
+        audio: async (track) => {
+          if ((await track.getCodec()) === "aac") {
+            const stats = await track.computePacketStats();
+            if (stats.averageBitrate <= audioBitrate) {
+              return { codec: "aac" };
+            }
+          }
+
+          return { codec: "aac", quality: new mediabunny.Quality({ bitrate: audioBitrate }) };
+        },
         tags: {},
         showWarnings: false,
       }),
