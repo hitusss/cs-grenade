@@ -48,7 +48,7 @@ export default defineConfig({
     overrides: [
       {
         files: ["**/*.ts", "**/*.tsx"],
-        excludeFiles: ["**/*.gen.ts", "packages/db/migrations/**", "apps/web/src/components/ui/**"],
+        excludeFiles: ["**/*.gen.ts", "packages/db/migrations/**"],
         rules: {
           "cs-grenade/blank-line-before-return": "error",
           "cs-grenade/no-ambient-time-or-randomness": "error",

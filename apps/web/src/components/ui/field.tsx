@@ -170,7 +170,7 @@ function FieldError({
   errors,
   ...props
 }: React.ComponentProps<"div"> & {
-  errors?: Array<{ message?: string } | undefined>;
+  errors?: globalThis.Array<{ message?: string } | undefined>;
 }) {
   const content = useMemo(() => {
     if (children) {
