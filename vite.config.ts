@@ -40,8 +40,25 @@ export default defineConfig({
   },
   lint: {
     ignorePatterns: [],
-    jsPlugins: [{ name: "vite-plus", specifier: "vite-plus/oxlint-plugin" }],
+    jsPlugins: [
+      { name: "vite-plus", specifier: "vite-plus/oxlint-plugin" },
+      { name: "cs-grenade", specifier: "./tools/oxlint-plugin/src/index.ts" },
+    ],
     rules: { "vite-plus/prefer-vite-plus-imports": "error", curly: "error" },
+    overrides: [
+      {
+        files: ["**/*.ts", "**/*.tsx"],
+        excludeFiles: ["**/*.gen.ts", "packages/db/migrations/**", "apps/web/src/components/ui/**"],
+        rules: {
+          "cs-grenade/blank-line-before-return": "error",
+          "cs-grenade/no-ambient-time-or-randomness": "error",
+          "cs-grenade/no-inline-yield": "error",
+          "cs-grenade/no-nested-ternary": "error",
+          "cs-grenade/no-switch": "error",
+          "cs-grenade/qualify-native-globals": "error",
+        },
+      },
+    ],
     options: { typeAware: true, typeCheck: true },
   },
   run: {

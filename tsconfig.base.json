@@ -21,7 +21,25 @@
       {
         "name": "@effect/language-service",
         "barrelImportPackages": ["effect", "@effect/platform-node"],
-        "diagnosticSeverity": { "preferBarrelImport": "error" }
+        "brandedSchemaClasses": ["TaggedError"],
+        "diagnosticSeverity": {
+          "preferBarrelImport": "error",
+          "catchAllTagDispatchToCatchTag": "error",
+          "catchConditionalRefailToCatchIf": "error",
+          "catchIfTagToCatchTag": "error",
+          "extendsNativeError": "error",
+          "floatingEffectInVitest": "error",
+          "forLoopPushToForEach": "error",
+          "globalErrorInEffectCatch": "error",
+          "globalErrorInEffectFailure": "error",
+          "optionMatchToFromOption": "error",
+          "preferSchemaTypeProperty": "error",
+          "resultMatchToFromResult": "error",
+          "schemaClassMissingBrand": "error",
+          "unknownInEffectCatch": "error",
+          "unnecessaryPipeChain": "error",
+          "unnecessaryTypeofType": "error"
+        }
       }
     ]
   }

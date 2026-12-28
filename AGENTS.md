@@ -17,6 +17,7 @@ Use TypeScript and Effect v4 everywhere, including infrastructure. Before writin
 - **Sync** (`packages/sync`): Rocicorp Zero schema, queries and mutators.
 - **Observability** (`packages/observability`): shared Worker telemetry and OTLP export. Each Worker defines its own telemetry policy.
 - **Shared utilities** (`packages/utils`): helpers that more than one package needs.
+- **Lint rules** (`tools/oxlint-plugin`): project Oxlint rules, enabled in the root `vite.config.ts`. Effect diagnostics are enabled in `tsconfig.base.json`.
 
 ## Where changes belong
 
