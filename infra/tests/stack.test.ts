@@ -32,7 +32,6 @@ const appUrl = `http://localhost:${devPort}`;
 
 const config = ConfigProvider.layerAdd(
   ConfigProvider.fromUnknown({
-    AXIOM_TRACE_RATIO: 1,
     WEB_DEV_PORT: devPort,
     DISCORD_CLIENT_ID: "test-client",
     DISCORD_CLIENT_SECRET: "test-secret",

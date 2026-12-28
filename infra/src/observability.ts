@@ -19,7 +19,7 @@ export const AxiomBindings = Effect.gen(function* () {
   const traceRatio = yield* Config.schema(
     Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 1 })),
     "AXIOM_TRACE_RATIO",
-  ).pipe(Config.withDefault(0.1));
+  ).pipe(Config.withDefault(1));
   const prefix = `cs-grenade-${stage}`;
   const dataset = (signal: "logs" | "traces" | "metrics") =>
     Axiom.Dataset(`Axiom-${signal}`, {
