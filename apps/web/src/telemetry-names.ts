@@ -18,6 +18,7 @@ export const browser = {
     media: "browser.media.resource.duration",
   },
   fields: {
+    page: "browser.page",
     exceptionSource: "browser.exception.source",
     conversionFormat: "media.conversion.format",
     mediaInitiator: "media.initiator",
@@ -26,9 +27,10 @@ export const browser = {
     connectionState: "zero.connection.state",
   },
   messages: {
-    error: "Browser exception: a script or resource failed. Check the browser console.",
+    error: "Browser exception: a script failed. Inspect the reported error type and page.",
     rejection:
-      "Browser exception: a promise was rejected without a handler. Check the browser console.",
-    react: "Browser exception: React caught a route rendering error. Check the browser console.",
+      "Browser exception: a promise was rejected without a handler. Inspect the reported error type and page.",
+    react:
+      "Browser exception: React caught a route rendering error. Inspect the reported error type and page.",
   },
 } as const;

@@ -40,9 +40,12 @@ const connections = Metric.counter(metrics.connection, { incremental: true });
 
 export const record = (event: BrowserEvent) =>
   BrowserEvent.match(event, {
-    LCP: ({ value }) => Metric.update(timings.LCP, value / 1000),
-    INP: ({ value }) => Metric.update(timings.INP, value / 1000),
-    CLS: ({ value }) => Metric.update(layout, value),
+    LCP: ({ page, value }) =>
+      Metric.update(Metric.withAttributes(timings.LCP, { [fields.page]: page }), value / 1000),
+    INP: ({ page, value }) =>
+      Metric.update(Metric.withAttributes(timings.INP, { [fields.page]: page }), value / 1000),
+    CLS: ({ page, value }) =>
+      Metric.update(Metric.withAttributes(layout, { [fields.page]: page }), value),
     sync: ({ phase, durationMs }) =>
       Metric.update(Metric.withAttributes(sync, { [fields.syncPhase]: phase }), durationMs / 1000),
     media: ({ initiator, delivery, durationMs }) =>
@@ -68,9 +71,13 @@ export const record = (event: BrowserEvent) =>
         Metric.withAttributes(mutationFailures, { [requestFields.errorType]: error }),
         1,
       ),
-    exception: ({ kind }) =>
+    exception: ({ kind, name, page }) =>
       Effect.gen(function* () {
-        const attributes = { [fields.exceptionSource]: kind };
+        const attributes = {
+          [fields.exceptionSource]: kind,
+          [requestFields.errorType]: name,
+          [fields.page]: page,
+        };
         yield* Metric.update(Metric.withAttributes(exceptions, attributes), 1);
         yield* Effect.annotateLogs(Effect.logError(messages[kind]), attributes);
       }),

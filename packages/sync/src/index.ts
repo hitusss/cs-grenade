@@ -27,7 +27,7 @@ export type { ServerSyncContext, SyncContext } from "./context.ts";
 
 export { defineMutator, defineQuery } from "./define.ts";
 
-export { MutationRejected, SyncOperationError } from "./errors.ts";
+export { MutationRejected, SyncOperationError, syncOperationErrors } from "./errors.ts";
 
 export { canChangeGrenadeLineup } from "./grenade-lineups/can-change.ts";
 
@@ -40,6 +40,8 @@ export {
   radarsUppermostFirst,
   uppermostRadarSortOrder,
 } from "./maps/radar-order.ts";
+
+export { mutatorNameOf } from "./mutator-name.ts";
 
 export { mutators } from "./mutators.ts";
 

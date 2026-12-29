@@ -9,11 +9,12 @@ import {
   type QueryResponse,
 } from "@rocicorp/zero/server";
 import { zeroDrizzle } from "@rocicorp/zero/server/adapters/drizzle";
-import { Array, Effect, Metric, pipe, Predicate, Schema } from "effect";
+import { Array, Effect, Metric, Option, pipe, Predicate, Schema } from "effect";
 
 import { Database } from "@cs-grenade/db";
 import { requestFields } from "@cs-grenade/observability";
 import { operationField } from "@cs-grenade/observability/dependency";
+import { errorCodeAttributesOf } from "@cs-grenade/observability/error-code";
 import { outcomeField } from "@cs-grenade/observability/outcome";
 import {
   queries,
@@ -24,6 +25,7 @@ import {
 
 import { MemberAccess } from "@/features/access/member-access";
 import { observeOperation } from "@/operation-telemetry";
+import { mutationTelemetry } from "./mutation-telemetry.ts";
 import { applyQueryLimits, RequestedQuery } from "./query-limits.ts";
 import { batchOperations, fields, messages, metrics, operations } from "./telemetry-names.ts";
 
@@ -189,11 +191,28 @@ export const mutateBatch = Effect.fn(operations.mutate)(function* (
     handleMutateRequest({
       dbProvider: zeroDrizzle(schema, database),
       logLevel: "error",
-      logSink: { log: () => runFork(Effect.logError(messages.mutationError)) },
-      handler: (transact) =>
-        transact((tx, name, args) =>
-          runMutation(runMutationWithFreshAccess(tx, { userID, name, args })),
-        ),
+      logSink: {
+        log: (_level: string, _context: unknown, ...details: ReadonlyArray<unknown>) => {
+          const error = Option.getOrUndefined(Array.last(details));
+          runFork(
+            Effect.annotateLogs(
+              Effect.logError(messages.mutationError),
+              errorCodeAttributesOf(error),
+            ),
+          );
+        },
+      },
+      handler: async (transact, { name }) => {
+        const telemetry = mutationTelemetry(name);
+        const response = await transact((tx, mutatorName, args) =>
+          runMutation(
+            telemetry.observe(runMutationWithFreshAccess(tx, { userID, name: mutatorName, args })),
+          ),
+        );
+        await runMutation(telemetry.checkResult(response.result));
+
+        return response;
+      },
       request,
       userID,
     }),

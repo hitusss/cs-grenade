@@ -1,5 +1,6 @@
-import { Effect, Metric } from "effect";
+import { Cause, Effect, Exit, Metric } from "effect";
 
+import { errorCodeAttributesOf } from "./error-code.ts";
 import { observeExit, outcomeField, outcomeOf } from "./outcome.ts";
 
 export const operationField = "operation";
@@ -51,7 +52,13 @@ export const observeDependency =
   <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     observeExit(effect, (exit, elapsedMs) =>
       Effect.gen(function* () {
-        const attributes = { [operationField]: operation, [outcomeField]: outcomeOf(exit) };
+        const failure = Exit.isFailure(exit) ? errorCodeAttributesOf(Cause.squash(exit.cause)) : {};
+        const attributes = {
+          [operationField]: operation,
+          [outcomeField]: outcomeOf(exit),
+          ...failure,
+        };
+        yield* Effect.annotateCurrentSpan(failure);
         yield* Metric.update(
           Metric.withAttributes(dependency.histogram, attributes),
           elapsedMs / 1000,

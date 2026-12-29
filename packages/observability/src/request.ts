@@ -1,4 +1,4 @@
-import { Cause, Effect, Exit, Metric, Option, Predicate, type Tracer } from "effect";
+import { Array, Cause, Effect, Exit, Metric, Option, pipe, Predicate, type Tracer } from "effect";
 import { Headers, HttpTraceContext } from "effect/http";
 
 import { observeExit } from "./outcome.ts";
@@ -72,7 +72,13 @@ const recordRequest = Effect.fnUntraced(function* (
     Exit.isFailure(exit) ? telemetry.errorType(exit.cause) : globalThis.String(status),
   );
   const category = telemetry.errorCategory(failure);
+  const recorded = pipe(
+    Array.fromIterable(span.attributes),
+    Array.filter(([key]) => telemetry.fields.has(key)),
+    globalThis.Object.fromEntries,
+  );
   const details = {
+    ...recorded,
     ...attributes,
     [requestFields.status]: status,
     ...(status >= 500

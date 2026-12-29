@@ -6,7 +6,7 @@ import { collectBrowserTelemetry } from "@/features/observability/collect";
 const origin = "https://web.test";
 const dataset = { name: "test", url: "https://edge.test" };
 const config = { stage: "test", traceRatio: 1, logs: dataset, traces: dataset, metrics: dataset };
-const valid = { type: "exception", kind: "error" };
+const valid = { type: "exception", kind: "error", name: "TypeError", page: "/maps/$mapId" };
 
 async function collect(
   events: unknown,
@@ -54,11 +54,13 @@ test("only complete batches of bounded fields reach exporters", async () => {
     [],
     Array.replicate(valid, 17),
     [valid, { ...valid, message: "private-canary" }],
+    [{ ...valid, name: "private-canary" }],
+    [{ ...valid, page: "/maps/private-canary" }],
     [{ type: "connection", state: "private-canary" }],
     [{ type: "media", initiator: "img", delivery: "cache", durationMs: 2, url: "private-canary" }],
     [{ type: "sync", phase: "private-canary", durationMs: 2 }],
-    [{ type: "CLS", value: -1 }],
-    [{ type: "INP", value: 3_600_001 }],
+    [{ type: "CLS", page: "/", value: -1 }],
+    [{ type: "INP", page: "/", value: 3_600_001 }],
   ]) {
     expect(await collect(batch)).toBe(400);
   }

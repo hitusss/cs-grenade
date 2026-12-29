@@ -23,11 +23,13 @@ import {
   workerTelemetry,
   type TelemetryBindings,
 } from "@cs-grenade/observability";
+import { errorCodeAttributesOf } from "@cs-grenade/observability/error-code";
 
 import { connectingUserOf } from "./connecting-user.ts";
 import { ConnectionLimits, type ConnectionSlot } from "./connection-limits.ts";
 import { containerEnv, containerKeys, settingsHashOf } from "./container-env.ts";
 import { Readiness, type RunShared } from "./readiness.ts";
+import { recordRefusal } from "./refusal-telemetry.ts";
 import { refuseTooManyConnections } from "./refused-socket.ts";
 import { relaySocket } from "./socket-relay.ts";
 import { zeroCache } from "./telemetry-names.ts";
@@ -131,13 +133,22 @@ export class ZeroCache extends DurableObject<ZeroCacheBindings> {
       request,
       route: "/api/sync/:version/connect",
       handle: () =>
-        this.connections
-          .connect(request, this.ctx.container)
-          .pipe(
-            Effect.tapErrorTag("ZeroCacheError", ({ reason }) =>
-              Effect.annotateCurrentSpan(requestFields.errorType, reason._tag),
-            ),
+        Effect.gen({ self: this }, function* () {
+          const { container } = this.ctx;
+          if (container !== undefined) {
+            const coldStart = yield* this.connections.isColdStart(container);
+            yield* Effect.annotateCurrentSpan(zeroCache.fields.coldStart, coldStart);
+          }
+
+          return yield* this.connections.connect(request, container);
+        }).pipe(
+          Effect.tapErrorTag("ZeroCacheError", ({ reason }) =>
+            Effect.annotateCurrentSpan({
+              [requestFields.errorType]: reason._tag,
+              ...errorCodeAttributesOf(reason),
+            }),
           ),
+        ),
     });
   }
 }
@@ -211,9 +222,26 @@ const deadline = Effect.timeoutOrElse({
     Effect.fail(new ZeroCacheError({ reason: ZeroCacheFailure.cases.StartupTimedOut.make({}) })),
 });
 
+const startupResult = Schema.declare(Deferred.isDeferred<void, StartupError>);
+
+const StartupPhase = Schema.TaggedUnion({
+  Idle: {},
+  Preparing: { result: startupResult },
+  Starting: { result: startupResult },
+  WarmingUp: {},
+});
+type StartupPhase = typeof StartupPhase.Type;
+
+const awaitStartup = StartupPhase.match({
+  Idle: () => Effect.void,
+  Preparing: ({ result }) => Deferred.await(result),
+  Starting: ({ result }) => Deferred.await(result),
+  WarmingUp: () => Effect.void,
+});
+
 export class ZeroCacheProxy {
   private readonly readiness: Readiness<StartupError>;
-  private startup = Option.none<Deferred.Deferred<void, StartupError>>();
+  private phase: StartupPhase = StartupPhase.cases.Idle.make({});
   private isUpToDate = false;
   private readonly limits = new ConnectionLimits();
   private openSockets = 0;
@@ -225,6 +253,16 @@ export class ZeroCacheProxy {
     this.runShared = runShared;
     this.readiness = new Readiness(runShared);
   }
+
+  readonly isColdStart = Effect.fnUntraced(
+    { self: this },
+    function* (container: CacheContainer) {
+      const running = yield* isRunning(container);
+
+      return !running || !StartupPhase.guards.Idle(this.phase);
+    },
+    Effect.orElseSucceed(() => false),
+  );
 
   // Cloudflare drops the idle timeout when the Durable Object restarts, even if the container lives on.
   // Its countdown can also run out while a WebSocket is still open.
@@ -260,6 +298,8 @@ export class ZeroCacheProxy {
 
       const slot = this.limits.reserve(userID.value);
       if (Option.isNone(slot)) {
+        yield* recordRefusal("too_many_connections");
+
         return refuseTooManyConnections(request);
       }
 
@@ -286,10 +326,15 @@ export class ZeroCacheProxy {
 
       yield* this.ensureRunning(container);
       yield* this.readiness.wait(
-        Effect.suspend(() =>
-          Option.match(this.startup, { onSome: Deferred.await, onNone: () => Effect.void }),
-        ).pipe(Effect.andThen(waitUntilListening(container)), deadline),
+        Effect.suspend(() => awaitStartup(this.phase)).pipe(
+          Effect.andThen(waitUntilListening(container)),
+          deadline,
+        ),
       );
+      if (StartupPhase.guards.WarmingUp(this.phase)) {
+        this.phase = StartupPhase.cases.Idle.make({});
+      }
+
       const port = yield* getPort(container);
 
       const response = yield* Effect.tryPromise({
@@ -345,9 +390,8 @@ export class ZeroCacheProxy {
     { self: this },
     function* (container: CacheContainer) {
       const running = yield* isRunning(container);
-      yield* Effect.annotateCurrentSpan(zeroCache.fields.coldStart, !running);
-      if (Option.isSome(this.startup)) {
-        return yield* Deferred.await(this.startup.value);
+      if (StartupPhase.guards.Preparing(this.phase) || StartupPhase.guards.Starting(this.phase)) {
+        return yield* Deferred.await(this.phase.result);
       }
 
       if (running && this.isUpToDate) {
@@ -355,7 +399,7 @@ export class ZeroCacheProxy {
       }
 
       const pending = Deferred.makeUnsafe<void, StartupError>();
-      this.startup = Option.some(pending);
+      this.phase = StartupPhase.cases.Preparing.make({ result: pending });
       this.readiness.reset();
       this.runShared(
         this.stopOutdated(container).pipe(
@@ -374,7 +418,9 @@ export class ZeroCacheProxy {
           deadline,
           Effect.ensuring(
             Effect.sync(() => {
-              this.startup = Option.none();
+              this.phase = StartupPhase.guards.Starting(this.phase)
+                ? StartupPhase.cases.WarmingUp.make({})
+                : StartupPhase.cases.Idle.make({});
             }),
           ),
           Deferred.into(pending),
@@ -444,6 +490,9 @@ export class ZeroCacheProxy {
           new ZeroCacheError({ reason: ZeroCacheFailure.cases.StartFailed.make({ cause }) }),
       });
       this.isUpToDate = true;
+      if (StartupPhase.guards.Preparing(this.phase)) {
+        this.phase = StartupPhase.cases.Starting.make({ result: this.phase.result });
+      }
       yield* Metric.update(starts, 1);
       yield* setIdleTimeout(container).pipe(
         Effect.tapError(() =>

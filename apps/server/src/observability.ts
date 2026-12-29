@@ -5,7 +5,7 @@ import { authOperations } from "@cs-grenade/auth";
 import { ServerApi } from "@cs-grenade/contracts/api";
 import { databaseMessages } from "@cs-grenade/db";
 import { workerTelemetry } from "@cs-grenade/observability";
-import { syncOperations } from "@cs-grenade/sync";
+import { MutationRejected, syncOperationErrors, syncOperations } from "@cs-grenade/sync";
 import { rateLimitErrors } from "@cs-grenade/utils";
 
 import { accessErrors } from "@/features/access/member-access";
@@ -17,7 +17,10 @@ import { ownershipErrors } from "@/features/ownership/ownership";
 import { syncErrors } from "@/features/sync/zero-adapter";
 import { failureMessages, fields, messages, metrics, operations } from "./telemetry-names.ts";
 
-const expectedErrors = new globalThis.Set([RangeNotSatisfiable.identifier]);
+const expectedErrors = new globalThis.Set<string>([
+  RangeNotSatisfiable.identifier,
+  MutationRejected.identifier,
+]);
 
 HttpApi.reflect(ServerApi, {
   onGroup: () => {},
@@ -56,6 +59,7 @@ export const telemetry = workerTelemetry("server", {
     ...ownershipErrors,
     ...rateLimitErrors,
     ...syncErrors,
+    ...syncOperationErrors,
   },
   expectedErrors,
 });

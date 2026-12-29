@@ -5,6 +5,7 @@ import * as Output from "alchemy/Output";
 import * as RemovalPolicy from "alchemy/RemovalPolicy";
 import { Array, Config, Effect, pipe, Schema } from "effect";
 
+import { dashboardOf } from "./dashboard.ts";
 import { isLocalRun, isPersistentStage } from "./stage.ts";
 
 export const workerObservability = {
@@ -37,6 +38,12 @@ export const AxiomBindings = Effect.gen(function* () {
         Array.map((name) => [name, { ingest: ["create"] }] as const),
         Object.fromEntries,
       ),
+    ),
+  });
+
+  yield* Axiom.Dashboard("AxiomDashboard", {
+    dashboard: Output.map(Output.all(logs.name, metrics.name), ([logName, metricName]) =>
+      dashboardOf(`CS-Grenade ${stage}`, { logs: logName, metrics: metricName }),
     ),
   });
 

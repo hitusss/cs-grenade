@@ -1,6 +1,17 @@
 import { assert, it } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
-import { Array, ConfigProvider, Effect, Fiber, FiberSet, Option, pipe, Record } from "effect";
+import {
+  Array,
+  ConfigProvider,
+  Deferred,
+  Effect,
+  Fiber,
+  FiberSet,
+  Metric,
+  Option,
+  pipe,
+  Record,
+} from "effect";
 import { TestClock } from "effect/testing";
 import { afterEach, beforeEach, vi } from "vite-plus/test";
 
@@ -384,6 +395,10 @@ it.effect("a signed-in person with too many tabs is refused until one of them cl
     yield* connect();
     const refused = yield* Effect.fromOption(Array.last(socketPairs));
     deepStrictEqual(refusalOf(refused), Option.some("ServerOverloaded"));
+    const snapshots = yield* Metric.snapshot;
+    const refusals = Array.findFirst(snapshots, ({ id }) => id === "sync.connection.refusals");
+    const { attributes } = yield* Effect.fromOption(refusals);
+    deepStrictEqual(attributes, { "sync.refusal.reason": "too_many_connections" });
     assert.strictEqual(refused.downstream.close.mock.calls[0]?.[0], 1013);
     assert.lengthOf(fetch.mock.calls, forwarded);
 
@@ -393,6 +408,27 @@ it.effect("a signed-in person with too many tabs is refused until one of them cl
     tabs[0]?.upstream.end({ code: 1000, reason: "" });
     yield* connect();
     assert.lengthOf(fetch.mock.calls, forwarded + 2);
+  }),
+);
+
+it.effect("connections count as cold starts until zero-cache answers", () =>
+  Effect.gen(function* () {
+    const { cache, connect, container, fetch } = yield* fixture({ failures: 0 });
+    const answer = yield* Deferred.make<Response>();
+    fetch.mockImplementationOnce(() => Effect.runPromise(Deferred.await(answer)));
+    const beforeStart = yield* cache.isColdStart(container);
+    assert.isTrue(beforeStart);
+
+    const pending = yield* Effect.forkScoped(connect());
+    yield* TestClock.adjust(0);
+    assert.isTrue(container.running);
+    const whileStarting = yield* cache.isColdStart(container);
+    assert.isTrue(whileStarting);
+
+    yield* Deferred.succeed(answer, new Response(null, { status: 204 }));
+    yield* Fiber.join(pending);
+    const onceReady = yield* cache.isColdStart(container);
+    assert.isFalse(onceReady);
   }),
 );
 

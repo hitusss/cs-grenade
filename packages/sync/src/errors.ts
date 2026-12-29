@@ -10,6 +10,10 @@ export class SyncOperationError extends Schema.TaggedError<
   cause: Schema.Defect(),
 }) {}
 
+export const syncOperationErrors = {
+  [SyncOperationError.identifier]: "sync",
+} as const;
+
 export class MutationRejected extends Schema.TaggedError<
   MutationRejected,
   { readonly brand: unique symbol }

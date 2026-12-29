@@ -1,9 +1,7 @@
 import { Effect, Schedule, Schema } from "effect";
 import { useEffect, useState } from "react";
 
-import { BrowserEvent } from "@cs-grenade/contracts/observability";
-
-import { recordBrowserEvent } from "@/features/observability/browser";
+import { recordBrowserException } from "@/features/observability/browser";
 import { ApiClient, runtime } from "@/lib/api";
 
 export const ApiStatus = Schema.TaggedUnion({
@@ -26,9 +24,7 @@ export function useApiStatus(): ApiStatus {
       }),
       Effect.map(setStatus),
       Effect.repeat(Schedule.spaced("30 seconds")),
-      Effect.tapDefect(() =>
-        Effect.sync(() => recordBrowserEvent(BrowserEvent.cases.exception.make({ kind: "error" }))),
-      ),
+      Effect.tapDefect((defect) => Effect.sync(() => recordBrowserException("error", defect))),
     );
     runtime.runFork(poll, { signal: abort.signal });
 

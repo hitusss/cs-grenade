@@ -1,6 +1,7 @@
 import { Array, Cause, Option, Predicate, Record } from "effect";
 
 import { durationMsField, operationField, slowDependency } from "./dependency.ts";
+import { errorCodeField } from "./error-code.ts";
 import { outcomeField } from "./outcome.ts";
 
 export const requestDuration = "http.server.request.duration";
@@ -32,6 +33,7 @@ export const requestFields = {
   scheme: "url.scheme",
   errorType: "error.type",
   errorCategory: "error.category",
+  errorCode: errorCodeField,
   durationMs: durationMsField,
   interrupted: "effect.fiber.interrupted",
 } as const;
@@ -62,6 +64,7 @@ export const workerTelemetry = (
   const failureMessages = { ...policy.failureMessages };
   const categories = { ...policy.errors };
   const tags = Record.keys(categories);
+  const expectedErrors = policy.expectedErrors ?? new globalThis.Set<string>();
   const requestSpan = `${service}.fetch`;
   const fields = new globalThis.Set([
     ...Record.values(requestFields),
@@ -83,7 +86,8 @@ export const workerTelemetry = (
     fields,
     operations: new globalThis.Set([requestSpan, ...(policy.operations ?? [])]),
     metrics: new globalThis.Set([requestDuration, ...(policy.metrics ?? [])]),
-    expectedErrors: policy.expectedErrors ?? new globalThis.Set<string>(),
+    expectedErrors,
+    knownErrors: new globalThis.Set([...tags, ...expectedErrors]),
     safeMessage: (value: unknown) =>
       Predicate.isString(value) && messages.has(value) ? value : "Application event",
     failureMessage: (type: unknown, category: ErrorCategory | "internal") => {

@@ -1,21 +1,20 @@
 import { createRouter as createTanStackRouter } from "@tanstack/react-router";
 
-import { BrowserEvent } from "@cs-grenade/contracts/observability";
-
-import { recordBrowserEvent, startBrowserTelemetry } from "@/features/observability/browser";
+import { recordBrowserException, startBrowserTelemetry } from "@/features/observability/browser";
+import { pageTimeline } from "@/features/observability/page-timeline";
 import { routeTree } from "./routeTree.gen";
 
 export function getRouter() {
-  if (import.meta.env.PROD && typeof window !== "undefined") {
-    startBrowserTelemetry();
-  }
   const router = createTanStackRouter({
-    defaultOnCatch: () => recordBrowserEvent(BrowserEvent.cases.exception.make({ kind: "react" })),
+    defaultOnCatch: (error) => recordBrowserException("react", error),
     routeTree,
     scrollRestoration: true,
     defaultPreload: "intent",
     defaultPreloadStaleTime: 0,
   });
+  if (import.meta.env.PROD && typeof window !== "undefined") {
+    startBrowserTelemetry(pageTimeline(router));
+  }
 
   return router;
 }

@@ -7,6 +7,8 @@ import * as media from "./features/media/telemetry-names.ts";
 import * as ownership from "./features/ownership/telemetry-names.ts";
 import * as sync from "./features/sync/telemetry-names.ts";
 
+export { zeroCache } from "./features/sync/telemetry-names.ts";
+
 export const databaseOperations = {
   ...auth.databaseOperations,
   ...access.databaseOperations,

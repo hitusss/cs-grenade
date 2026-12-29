@@ -3,6 +3,7 @@ import { Data, Effect, Option, Schema } from "effect";
 import { AppOrigin } from "@/config";
 import { Auth } from "@/features/auth/auth";
 import { setConnectingUser } from "./connecting-user.ts";
+import { recordRefusal } from "./refusal-telemetry.ts";
 import { refuseSignedOut } from "./refused-socket.ts";
 import { operations } from "./telemetry-names.ts";
 
@@ -50,6 +51,8 @@ const forward = Effect.fn(operations.forward)(
     const auth = yield* Auth;
     const userID = yield* auth.userID(request.headers);
     if (Option.isNone(userID)) {
+      yield* recordRefusal("signed_out");
+
       return refuseSignedOut(request);
     }
 

@@ -1,8 +1,8 @@
 import { describe, assert, it } from "@effect/vitest";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { Array, Effect, Layer, Metric, Option, pipe, Redacted, Schema } from "effect";
+import { Array, Effect, Layer, Logger, Metric, Option, pipe, Redacted, Schema } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
-import { afterEach, beforeEach, vi } from "vite-plus/test";
+import { afterEach, beforeAll, beforeEach, vi } from "vite-plus/test";
 
 import { UserId } from "@cs-grenade/contracts/auth";
 import { Database } from "@cs-grenade/db";
@@ -15,6 +15,7 @@ import { MemberAccess } from "@/features/access/member-access";
 import { Auth } from "@/features/auth/auth";
 import { connectingUserOf, setConnectingUser } from "@/features/sync/connecting-user";
 import { syncMutate, syncQuery } from "@/features/sync/handlers";
+import { messages } from "@/features/sync/telemetry-names";
 import { routeToZeroCache } from "@/features/sync/zero-route";
 import { errorMessageSchema } from "../node_modules/@rocicorp/zero/out/zero-protocol/src/error.js";
 import { socketPairs, stubWebSockets } from "./fake-web-sockets.ts";
@@ -203,68 +204,160 @@ describe("Zero mutate endpoint", () => {
   );
 });
 
-describe("Zero mutation counts", () => {
+describe("Zero mutation telemetry", () => {
   const database = postgresForSuite();
 
-  it.effect("counts a resent mutation as a repeat and a refused one as a failure", () =>
-    Effect.gen(function* () {
-      yield* Effect.tryPromise(() =>
-        database().$client.query(`
-          CREATE SCHEMA zero_0;
-          CREATE TABLE zero_0.clients (
-            "clientGroupID" text, "clientID" text, "lastMutationID" bigint,
-            PRIMARY KEY ("clientGroupID", "clientID")
-          );
-          CREATE TABLE zero_0.mutations (
-            "clientGroupID" text, "clientID" text, "mutationID" bigint, "result" json
-          );
-          INSERT INTO zero_0.clients VALUES ('cg1', 'reloaded', 5);
-        `),
+  beforeAll(async () => {
+    await database().$client.query(`
+      CREATE SCHEMA zero_0;
+      CREATE TABLE zero_0.clients (
+        "clientGroupID" text, "clientID" text, "lastMutationID" bigint,
+        PRIMARY KEY ("clientGroupID", "clientID")
       );
-      const mutation = { type: "custom", id: 1, name: "lineups.unknown", args: [], timestamp: 0 };
-      const incoming = HttpServerRequest.fromWeb(
-        new globalThis.Request("http://server.test/api/sync/mutate?schema=zero_0&appID=zero", {
-          method: "POST",
-          headers: { "X-Api-Key": zeroApiKey },
-          body: JSON.stringify({
-            clientGroupID: "cg1",
-            mutations: [
-              { ...mutation, clientID: "reloaded" },
-              { ...mutation, clientID: "current" },
-            ],
-            pushVersion: 1,
-            timestamp: 0,
-            requestID: "request-1",
-          }),
-        }),
+      CREATE TABLE zero_0.mutations (
+        "clientGroupID" text, "clientID" text, "mutationID" bigint, "result" json
       );
+      INSERT INTO zero_0.clients VALUES ('cg1', 'reloaded', 5);
 
-      const response = yield* respond(syncMutate, {
-        request: incoming,
-        userID: Option.some("user-1"),
-        database: Layer.succeed(Database, database()),
-      });
+      INSERT INTO "user" (id, name, email) VALUES ('owner', 'Owner', 'owner@test');
+      INSERT INTO instance (id, owner_id) VALUES ('instance', 'owner');
+
+      CREATE FUNCTION deadlock() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN RAISE EXCEPTION 'private-canary' USING ERRCODE = '40P01'; END $$;
+      CREATE TRIGGER fail_insert BEFORE INSERT ON role
+        FOR EACH ROW WHEN (NEW.name = 'fails on insert') EXECUTE FUNCTION deadlock();
+      CREATE CONSTRAINT TRIGGER fail_commit AFTER INSERT ON role
+        DEFERRABLE INITIALLY DEFERRED
+        FOR EACH ROW WHEN (NEW.name = 'fails on commit') EXECUTE FUNCTION deadlock();
+    `);
+  });
+
+  const mutateAs = Effect.fnUntraced(
+    function* (
+      userID: string,
+      mutations: ReadonlyArray<{
+        readonly clientID: string;
+        readonly name: string;
+        readonly args: ReadonlyArray<unknown>;
+      }>,
+    ) {
+      const logged: string[] = [];
+      const logs = Logger.layer([
+        Logger.make(({ logLevel, message }) => {
+          logged.push(`${logLevel}: ${globalThis.String(message)}`);
+        }),
+      ]);
+      const response = yield* Effect.provide(
+        respond(syncMutate, {
+          request: HttpServerRequest.fromWeb(
+            new globalThis.Request("http://server.test/api/sync/mutate?schema=zero_0&appID=zero", {
+              method: "POST",
+              headers: { "X-Api-Key": zeroApiKey },
+              body: JSON.stringify({
+                clientGroupID: "cg1",
+                mutations: Array.map(mutations, (mutation) => ({
+                  type: "custom",
+                  id: 1,
+                  timestamp: 0,
+                  ...mutation,
+                })),
+                pushVersion: 1,
+                timestamp: 0,
+                requestID: "request-1",
+              }),
+            }),
+          ),
+          userID: Option.some(userID),
+          database: Layer.succeed(Database, database()),
+        }),
+        logs,
+      );
       assert.strictEqual(response.status, 200);
 
       const snapshots = yield* Metric.snapshot;
-      const counted = pipe(
-        snapshots,
-        Array.filter(({ id }) => id === "sync.failures" || id === "sync.repeats"),
-        Array.map(({ id, attributes, state }) => ({ id, attributes, state })),
-      );
-      assert.sameDeepMembers(counted, [
+      const attributesOf = (metric: string) =>
+        pipe(
+          snapshots,
+          Array.filter(({ id }) => id === metric),
+          Array.map(({ attributes }) => attributes),
+        );
+
+      return { logged, attributesOf };
+    },
+    Effect.provideServiceEffect(
+      Metric.MetricRegistry,
+      Effect.sync(() => new globalThis.Map()),
+    ),
+  );
+
+  const createRole = (name: string) => ({
+    clientID: name,
+    name: "roles.create",
+    args: [{ id: "6f1c1c58-52a5-4c1e-9d0c-5a3d9f1b7e42", name }],
+  });
+
+  it.effect("counts a resent mutation as a repeat and a failed one as a failure", () =>
+    Effect.gen(function* () {
+      const unknown = { name: "private-canary", args: [] };
+      const { attributesOf } = yield* mutateAs("owner", [
+        { ...unknown, clientID: "reloaded" },
+        { ...unknown, clientID: "current" },
+      ]);
+
+      assert.deepEqual(attributesOf("sync.repeats"), [{ "sync.kind": "MutateResponse" }]);
+      assert.deepEqual(attributesOf("sync.failures"), [
+        { "sync.kind": "MutateResponse", "error.type": "app" },
+      ]);
+      assert.deepEqual(attributesOf("sync.mutation.failures"), [
         {
-          id: "sync.repeats",
-          attributes: { "sync.kind": "MutateResponse" },
-          state: { count: 1, incremental: true },
-        },
-        {
-          id: "sync.failures",
-          attributes: { "sync.kind": "MutateResponse", "error.type": "app" },
-          state: { count: 1, incremental: true },
+          "sync.mutation": "unknown",
+          "error.type": "SyncOperationError",
+          operation: "Sync.lookupMutation",
         },
       ]);
-    }).pipe(Effect.provideService(Metric.MetricRegistry, new globalThis.Map())),
+    }),
+  );
+
+  it.effect("a refused mutation is counted by its reason and logs no error", () =>
+    Effect.gen(function* () {
+      const { logged, attributesOf } = yield* mutateAs("stranger", [createRole("refused")]);
+
+      assert.deepEqual(attributesOf("sync.mutation.failures"), [
+        {
+          "sync.mutation": "roles.create",
+          "error.type": "MutationRejected",
+          "sync.rejection": "CannotCreateRole",
+        },
+      ]);
+      assert.isEmpty(logged);
+    }),
+  );
+
+  it.effect("a database error in a mutation is logged once with its operation and code", () =>
+    Effect.gen(function* () {
+      const { logged, attributesOf } = yield* mutateAs("owner", [createRole("fails on insert")]);
+
+      assert.deepEqual(attributesOf("sync.mutation.failures"), [
+        {
+          "sync.mutation": "roles.create",
+          "error.type": "SyncOperationError",
+          operation: "Roles.insert",
+          "error.code": "40P01",
+        },
+      ]);
+      assert.deepEqual(logged, [`Error: ${messages.mutationOperationFailed}`]);
+    }),
+  );
+
+  it.effect("a mutation whose transaction can't commit is logged as a failure", () =>
+    Effect.gen(function* () {
+      const { logged, attributesOf } = yield* mutateAs("owner", [createRole("fails on commit")]);
+
+      assert.deepEqual(attributesOf("sync.mutation.failures"), [
+        { "sync.mutation": "roles.create", "error.type": "TransactionFailed" },
+      ]);
+      assert.deepEqual(logged, [`Error: ${messages.mutationNotCommitted}`]);
+    }),
   );
 });
 

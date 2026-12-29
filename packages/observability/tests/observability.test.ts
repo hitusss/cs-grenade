@@ -1,9 +1,14 @@
 import { once } from "node:events";
-import { Array, Effect, Layer, Metric, pipe } from "effect";
+import { Array, Effect, Layer, Metric, pipe, Schema } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
 import { makeWorkerRuntime, traceparent, workerTelemetry } from "../src/index.ts";
+
+class MediaStoreError extends Schema.TaggedError<
+  MediaStoreError,
+  { readonly brand: unique symbol }
+>()("MediaStoreError", { operation: Schema.String }) {}
 
 const webTelemetry = workerTelemetry("web");
 
@@ -129,6 +134,47 @@ test("Web rejects public trace context; internal hops, Effect functions and erro
   }
 
   expect(Array.some(batches, ({ body }) => body.includes("MediaStore.get"))).toBe(true);
+});
+
+test("a slow request is logged with what it recorded, and a known error keeps its type", async () => {
+  vi.useFakeTimers({ now: 0 });
+  const { runRequest, lifetime, batches, flush } = collect();
+
+  try {
+    await runRequest(serverTelemetry, {
+      env,
+      lifetime,
+      request: new globalThis.Request("https://web.test/"),
+      route: "unmatched",
+      handle: () =>
+        Effect.gen(function* () {
+          yield* Effect.annotateCurrentSpan({ "error.code": "57014", secret: "private-canary" });
+          yield* Effect.exit(
+            Effect.withSpan(
+              Effect.fail(new MediaStoreError({ operation: "private-canary" })),
+              "MediaStore.get",
+            ),
+          );
+          vi.setSystemTime(3000);
+
+          return { status: 200 };
+        }),
+    });
+  } finally {
+    vi.useRealTimers();
+  }
+  await flush();
+
+  const bodyOf = (signal: string) =>
+    pipe(
+      batches,
+      Array.filter(({ path }) => path === `/v1/${signal}`),
+      Array.map(({ body }) => body.toString("latin1")),
+      Array.join(""),
+    );
+  expect(bodyOf("logs")).toContain("57014");
+  expect(bodyOf("traces")).toContain("MediaStoreError");
+  expect(bodyOf("logs") + bodyOf("traces")).not.toContain("private-canary");
 });
 
 test("requests that finish in the same second export separate metric series", async () => {

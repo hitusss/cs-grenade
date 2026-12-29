@@ -16,8 +16,13 @@ const Resource = Schema.fromJsonString(
 );
 type Resource = typeof Resource.Type;
 
+const DashboardCreation = Schema.fromJsonString(
+  Schema.Struct({ dashboard: Schema.Record(Schema.String, Schema.Json) }),
+);
+
 export async function localAxiom() {
   const creations: { path: string; body: Resource }[] = [];
+  const dashboards: globalThis.Record<string, Schema.Json>[] = [];
   const requests: { path: string; headers: IncomingHttpHeaders; body: Buffer }[] = [];
   const received = Effect.runSync(Queue.sliding<void>(1));
   const waitFor = Effect.fn("LocalAxiom.waitFor")(function* (ready: () => boolean) {
@@ -79,6 +84,16 @@ export async function localAxiom() {
       return new Response(null, { status: 204 });
     }
 
+    if (request.method === "POST" && url.pathname === "/v2/dashboards") {
+      const { dashboard } = Schema.decodeSync(DashboardCreation)(await request.text());
+      dashboards.push(dashboard);
+
+      return Response.json({
+        status: "created",
+        dashboard: { dashboard, uid: "dashboard", id: "1", type: "managed", labelIds: [] },
+      });
+    }
+
     if (request.method === "POST") {
       const body = Schema.decodeSync(Resource)(await request.text());
       creations.push({ path: `${url.pathname}/${body.name}`, body });
@@ -104,5 +119,13 @@ export async function localAxiom() {
     Effect.succeed({ apiBaseUrl, apiKey: Redacted.make("deploy-only") }),
   );
 
-  return { creationAt, requests, credentials, transport, waitFor, close: () => server.close() };
+  return {
+    creationAt,
+    dashboards,
+    requests,
+    credentials,
+    transport,
+    waitFor,
+    close: () => server.close(),
+  };
 }

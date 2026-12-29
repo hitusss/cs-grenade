@@ -1,3 +1,6 @@
+const refusedConnections = "sync.connection.refusals";
+const refusal = "sync.refusal.reason";
+
 export const batchOperations = {
   query: "Sync.queryBatch",
   mutate: "Sync.mutateBatch",
@@ -12,6 +15,12 @@ export const messages = {
     "Sync batch failed because a database operation failed. Inspect the database operation in the batch trace.",
   syncTimedOut:
     "Sync did not complete before the timeout. Check the batch trace for slow operations.",
+  mutationOperationFailed:
+    "Mutation failed because one of its sync operations failed. Inspect the reported operation and error code.",
+  mutationDefect:
+    "Mutation failed because its mutator hit an unexpected error. Inspect the mutator in the batch trace.",
+  mutationNotCommitted:
+    "Mutation failed because its database transaction did not complete. Check PostgreSQL for refused or aborted transactions.",
   mutationError:
     "Mutation processing encountered an error in Zero. Inspect the mutation batch trace.",
 } as const;
@@ -22,12 +31,17 @@ export const metrics = {
   syncBatchFailures: "sync.batch.failures",
   syncFailures: "sync.failures",
   syncRepeats: "sync.repeats",
+  mutationFailures: "sync.mutation.failures",
+  refusedConnections,
 } as const;
 
 export const fields = {
   syncKind: "sync.kind",
   syncFailureCount: "sync.failures.count",
   syncRepeatCount: "sync.repeats.count",
+  mutation: "sync.mutation",
+  rejection: "sync.rejection",
+  refusal,
 } as const;
 
 export const zeroCache = {
@@ -52,9 +66,11 @@ export const zeroCache = {
   metrics: {
     starts: "zero.container.starts",
     readiness: "zero.readiness.duration",
+    refusedConnections,
   },
   fields: {
     coldStart: "zero.cold_start",
+    refusal,
   },
 } as const;
 

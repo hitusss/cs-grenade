@@ -170,10 +170,10 @@ test(
         cookie: "session=private-canary",
       },
       body: JSON.stringify([
-        { type: "LCP", value: 1200 },
-        { type: "INP", value: 100 },
-        { type: "CLS", value: 0.1 },
-        { type: "exception", kind: "react" },
+        { type: "LCP", page: "/", value: 1200 },
+        { type: "INP", page: "/", value: 100 },
+        { type: "CLS", page: "/", value: 0.1 },
+        { type: "exception", kind: "react", name: "TypeError", page: "/maps/$mapId" },
         { type: "connection", state: "connected" },
         { type: "conversion", format: "webp", outcome: "success", durationMs: 200 },
       ]),
@@ -228,6 +228,9 @@ test(
       Object.fromEntries,
     );
     assert.deepStrictEqual(token.datasetCapabilities, capabilities);
+
+    assert.lengthOf(axiom.dashboards, 1);
+    assert.include(JSON.stringify(axiom.dashboards), `${prefix}-metrics`);
 
     const start = axiom.requests.length;
     const response = yield* request(

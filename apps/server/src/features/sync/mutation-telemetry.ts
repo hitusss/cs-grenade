@@ -1,0 +1,95 @@
+import type { MutateResponse } from "@rocicorp/zero/server";
+
+import { InputValidationError } from "@rocicorp/zero";
+import { Cause, Effect, Metric, Option } from "effect";
+
+import { requestFields } from "@cs-grenade/observability";
+import { operationField } from "@cs-grenade/observability/dependency";
+import { errorCodeAttributesOf } from "@cs-grenade/observability/error-code";
+import { MutationRejected, mutatorNameOf, SyncOperationError } from "@cs-grenade/sync";
+
+import { fields, messages, metrics } from "./telemetry-names.ts";
+
+type MutationResult = Extract<
+  MutateResponse,
+  { mutations: unknown }
+>["mutations"][number]["result"];
+
+const mutationFailures = Metric.counter(metrics.mutationFailures, { incremental: true });
+
+interface MutationFailure {
+  readonly attributes: globalThis.Record<string, string>;
+  readonly logged: Option.Option<string>;
+}
+
+const failureOf = (error: unknown): MutationFailure => {
+  if (error instanceof MutationRejected) {
+    return {
+      attributes: {
+        [requestFields.errorType]: MutationRejected.identifier,
+        [fields.rejection]: error.reason._tag,
+      },
+      logged: Option.none(),
+    };
+  } else if (error instanceof InputValidationError) {
+    return {
+      attributes: { [requestFields.errorType]: "InputValidationError" },
+      logged: Option.none(),
+    };
+  } else if (error instanceof SyncOperationError) {
+    return {
+      attributes: {
+        [requestFields.errorType]: SyncOperationError.identifier,
+        [operationField]: error.operation,
+        ...errorCodeAttributesOf(error),
+      },
+      logged: Option.some(messages.mutationOperationFailed),
+    };
+  } else {
+    return {
+      attributes: { [requestFields.errorType]: "internal", ...errorCodeAttributesOf(error) },
+      logged: Option.some(messages.mutationDefect),
+    };
+  }
+};
+
+const transactionFailure: MutationFailure = {
+  attributes: { [requestFields.errorType]: "TransactionFailed" },
+  logged: Option.some(messages.mutationNotCommitted),
+};
+
+export const mutationTelemetry = (name: string) => {
+  const mutation = { [fields.mutation]: Option.getOrElse(mutatorNameOf(name), () => "unknown") };
+  let recorded = false;
+
+  const record = Effect.fnUntraced(function* (failure: MutationFailure) {
+    recorded = true;
+    const attributes = { ...mutation, ...failure.attributes };
+    yield* Metric.update(Metric.withAttributes(mutationFailures, attributes), 1);
+    yield* Effect.annotateCurrentSpan(attributes);
+
+    if (Option.isSome(failure.logged)) {
+      yield* Effect.annotateLogs(Effect.logError(failure.logged.value), attributes);
+    }
+  });
+
+  const recordCause = Effect.fnUntraced(function* (cause: Cause.Cause<unknown>) {
+    if (Cause.hasInterruptsOnly(cause)) {
+      return;
+    }
+
+    yield* record(failureOf(Cause.squash(cause)));
+  });
+
+  return {
+    observe: <A, E, R>(run: Effect.Effect<A, E, R>) => Effect.tapCause(run, recordCause),
+    // Zero reports a transaction that fails outside the mutator only through its result.
+    checkResult: Effect.fnUntraced(function* (result: MutationResult) {
+      if (recorded || !("error" in result) || result.error !== "app") {
+        return;
+      }
+
+      yield* record(transactionFailure);
+    }),
+  };
+};

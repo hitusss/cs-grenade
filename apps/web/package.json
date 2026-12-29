@@ -2,6 +2,9 @@
   "name": "@cs-grenade/web",
   "private": true,
   "type": "module",
+  "exports": {
+    "./telemetry-names": "./src/telemetry-names.ts"
+  },
   "scripts": {
     "dev": "vp dev --port 3000",
     "build": "vp build",

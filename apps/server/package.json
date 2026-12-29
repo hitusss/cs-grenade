@@ -2,6 +2,9 @@
   "name": "@cs-grenade/server",
   "private": true,
   "type": "module",
+  "exports": {
+    "./telemetry-names": "./src/telemetry-names.ts"
+  },
   "scripts": {
     "typecheck": "effect-tsgo tsrs --noEmit -p tsconfig.json",
     "test": "vp test --passWithNoTests"

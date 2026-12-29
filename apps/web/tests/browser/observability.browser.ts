@@ -1,3 +1,5 @@
+import type { PageTimeline } from "@/features/observability/page-timeline";
+
 import { assert, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { vi } from "vite-plus/test";
@@ -5,7 +7,11 @@ import { vi } from "vite-plus/test";
 import { BrowserEvent } from "@cs-grenade/contracts/observability";
 
 import { convertToWebp } from "@/features/media/convert-to-webp";
-import { recordBrowserEvent, startBrowserTelemetry } from "@/features/observability/browser";
+import {
+  recordBrowserEvent,
+  recordBrowserException,
+  startBrowserTelemetry,
+} from "@/features/observability/browser";
 
 it.effect(
   "page exit flushes a bounded anonymous batch without conversion inputs or error details",
@@ -14,9 +20,10 @@ it.effect(
       const send = vi.spyOn(window, "fetch").mockResolvedValue(new Response(null, { status: 204 }));
 
       try {
-        startBrowserTelemetry();
-        startBrowserTelemetry();
-        recordBrowserEvent(BrowserEvent.cases.exception.make({ kind: "react" }));
+        const pages: PageTimeline = { current: () => "/maps/$mapId", at: () => "/maps" };
+        startBrowserTelemetry(pages);
+        startBrowserTelemetry(pages);
+        recordBrowserException("react", new TypeError("private-canary"));
         const image = new File(["private-canary"], "private-canary.jpg");
         yield* Effect.flip(convertToWebp(image, "radar"));
 
@@ -35,11 +42,12 @@ it.effect(
         }
 
         assert.notInclude(body, "private-canary");
+        assert.include(body, '"name":"TypeError","page":"/maps/$mapId"');
         assert.include(body, '"outcome":"failure"');
         assert.lengthOf(body.match(/"type":/g) ?? [], 16);
 
         window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
-        recordBrowserEvent(BrowserEvent.cases.exception.make({ kind: "react" }));
+        recordBrowserException("react", new TypeError("private-canary"));
         window.dispatchEvent(new PageTransitionEvent("pagehide"));
         assert.lengthOf(send.mock.calls, 2);
         assert.include(send.mock.calls[1]?.[1]?.body, '"kind":"react"');

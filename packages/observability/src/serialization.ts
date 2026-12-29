@@ -9,6 +9,7 @@ export const safeSerialization = ({
   operations,
   metrics,
   expectedErrors,
+  knownErrors,
   safeMessage,
 }: WorkerTelemetry) =>
   Layer.effect(
@@ -47,10 +48,24 @@ export const safeSerialization = ({
                 );
                 const failed = serverError || (span.status.code === 2 && !expectedFailure);
 
+                const attributes = Array.filter(span.attributes, ({ key }) => fields.has(key));
+                const errorType = Option.filter(
+                  exceptionType,
+                  (type) =>
+                    knownErrors.has(type) &&
+                    !Array.some(attributes, ({ key }) => key === requestFields.errorType),
+                );
+
                 scope.spans[index] = {
                   ...span,
                   name: operations.has(span.name) ? span.name : "internal",
-                  attributes: Array.filter(span.attributes, ({ key }) => fields.has(key)),
+                  attributes: [
+                    ...attributes,
+                    ...Array.map(Option.toArray(errorType), (type) => ({
+                      key: requestFields.errorType,
+                      value: { stringValue: type },
+                    })),
+                  ],
                   events: [],
                   links: [],
                   status: { code: failed ? 2 : 0 },

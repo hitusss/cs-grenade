@@ -1,12 +1,24 @@
-import { Deferred, Effect, Option, Schema } from "effect";
-import { onCLS, onINP, onLCP } from "web-vitals";
+import type { PageTimeline } from "./page-timeline";
 
-import { browserTelemetryPath, BrowserEvent } from "@cs-grenade/contracts/observability";
+import { Array, Deferred, Effect, Option, Schema } from "effect";
+import { onCLS, onINP, onLCP, type Metric } from "web-vitals";
+
+import {
+  browserTelemetryPath,
+  BrowserEvent,
+  type ExceptionKind,
+  ExceptionName,
+} from "@cs-grenade/contracts/observability";
 
 import { observeMedia } from "@/features/media/load-telemetry";
 import { makeBrowserBatcher } from "./batching";
 
-let recorder = Option.none<(event: BrowserEvent) => void>();
+interface Recorder {
+  readonly record: (event: BrowserEvent) => void;
+  readonly pages: PageTimeline;
+}
+
+let recorder = Option.none<Recorder>();
 
 class BrowserDeliveryFailed extends Schema.TaggedError<
   BrowserDeliveryFailed,
@@ -43,11 +55,29 @@ export const sendBrowserBatch = Effect.fn("BrowserTelemetry.send")(function* (
 
 export function recordBrowserEvent(event: BrowserEvent) {
   if (Option.isSome(recorder)) {
-    recorder.value(event);
+    recorder.value.record(event);
   }
 }
 
-const browserSession = Effect.gen(function* () {
+const decodeExceptionName = Schema.decodeUnknownOption(ExceptionName);
+
+const exceptionNameOf = (error: unknown): ExceptionName =>
+  error instanceof Error
+    ? Option.getOrElse(decodeExceptionName(error.name), () => "other")
+    : "other";
+
+export function recordBrowserException(kind: ExceptionKind, error: unknown) {
+  if (Option.isSome(recorder)) {
+    const { record, pages } = recorder.value;
+    const name = exceptionNameOf(error);
+    record(BrowserEvent.cases.exception.make({ kind, name, page: pages.current() }));
+  }
+}
+
+const startOfLastEntry = ({ entries }: Metric) =>
+  Option.match(Array.last(entries), { onNone: () => 0, onSome: ({ startTime }) => startTime });
+
+const browserSession = Effect.fnUntraced(function* (pages: PageTimeline) {
   const batch = yield* makeBrowserBatcher((events) =>
     Effect.catchTag(
       sendBrowserBatch(events),
@@ -64,16 +94,12 @@ const browserSession = Effect.gen(function* () {
       }),
   );
   const options = { signal: controller.signal };
-  recorder = Option.some(batch.record);
+  recorder = Option.some({ record: batch.record, pages });
   observeMedia(batch.record, controller.signal);
-  window.addEventListener(
-    "error",
-    () => batch.record(BrowserEvent.cases.exception.make({ kind: "error" })),
-    options,
-  );
+  window.addEventListener("error", ({ error }) => recordBrowserException("error", error), options);
   window.addEventListener(
     "unhandledrejection",
-    () => batch.record(BrowserEvent.cases.exception.make({ kind: "rejection" })),
+    ({ reason }) => recordBrowserException("rejection", reason),
     options,
   );
   const recordVital = (vital: Option.Option<BrowserEvent>) => {
@@ -81,9 +107,13 @@ const browserSession = Effect.gen(function* () {
       batch.record(vital.value);
     }
   };
-  onLCP(({ value }) => recordVital(BrowserEvent.cases.LCP.makeOption({ value })));
-  onINP(({ value }) => recordVital(BrowserEvent.cases.INP.makeOption({ value })));
-  onCLS(({ value }) => recordVital(BrowserEvent.cases.CLS.makeOption({ value })));
+  const measured = (metric: Metric) => ({
+    page: pages.at(startOfLastEntry(metric)),
+    value: metric.value,
+  });
+  onLCP((metric) => recordVital(BrowserEvent.cases.LCP.makeOption(measured(metric))));
+  onINP((metric) => recordVital(BrowserEvent.cases.INP.makeOption(measured(metric))));
+  onCLS((metric) => recordVital(BrowserEvent.cases.CLS.makeOption(measured(metric))));
 
   const exited = yield* Deferred.make<void>();
   let leaving = false;
@@ -113,10 +143,10 @@ const browserSession = Effect.gen(function* () {
   );
   yield* Deferred.await(exited);
   yield* batch.awaitDelivery;
-}).pipe(Effect.scoped);
+}, Effect.scoped);
 
-export function startBrowserTelemetry() {
+export function startBrowserTelemetry(pages: PageTimeline) {
   if (Option.isNone(recorder)) {
-    Effect.runFork(browserSession);
+    Effect.runFork(browserSession(pages));
   }
 }
