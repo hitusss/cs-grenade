@@ -2,16 +2,18 @@ import { RuleTester } from "vite-plus/lint/plugins-dev";
 import { describe, it } from "vite-plus/test";
 
 import { blankLineBeforeReturn } from "../src/blank-line-before-return.ts";
+import { errorMessageWording } from "../src/error-message-wording.ts";
 import { noAmbientTimeOrRandomness } from "../src/no-ambient-time-or-randomness.ts";
 import { noInlineYield } from "../src/no-inline-yield.ts";
 import { noNestedTernary } from "../src/no-nested-ternary.ts";
 import { noSwitch } from "../src/no-switch.ts";
 import { qualifyNativeGlobals } from "../src/qualify-native-globals.ts";
+import { taggedErrorCarriesData } from "../src/tagged-error-carries-data.ts";
 
 RuleTester.describe = describe;
 RuleTester.it = it;
 
-const ruleTester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } });
+const ruleTester = new RuleTester({ languageOptions: { parserOptions: { lang: "tsx" } } });
 
 ruleTester.run("no-switch", noSwitch, {
   valid: ["if (a) { b(); }"],
@@ -136,5 +138,70 @@ ruleTester.run("qualify-native-globals", qualifyNativeGlobals, {
       code: "import { Array as Arr } from 'effect';",
       errors: [{ messageId: "aliased" }],
     },
+  ],
+});
+
+const reported = (messageId: string, codes: ReadonlyArray<string>) =>
+  codes.map((code) => ({ code, errors: [{ messageId }] }));
+
+ruleTester.run("tagged-error-carries-data", taggedErrorCarriesData, {
+  valid: [
+    'class A extends Schema.TaggedError<A>()("A", { cause: Schema.Defect() }) {}',
+    'class A extends Data.TaggedError("A")<{ readonly id: string }> {}',
+    'class A extends Service { get message() { return "x"; } }',
+    "Effect.fail(new A({ id }));",
+    "Effect.fail(Rejection.cases.MissingMap.make({}));",
+    {
+      code: 'class A extends Data.TaggedError("A") { override get message() { return "x"; } }',
+      options: [{ printedByRunner: true }],
+    },
+  ],
+  invalid: [
+    ...reported("wordingField", [
+      'class A extends Schema.TaggedError<A>()("A", { message: Schema.String }) {}',
+      'class A extends Data.TaggedError("A")<{ readonly message: string }> {}',
+    ]),
+    ...reported("wordingMember", [
+      'class A extends Data.TaggedError("A") { override get message() { return "x"; } }',
+      'class A extends Schema.TaggedError<A>()("A", {}) { message = "x"; }',
+    ]),
+    ...reported("causeInData", ['class A extends Data.TaggedError("A")<{ cause: unknown }> {}']),
+    {
+      code: 'class A extends Data.TaggedError("A")<{ cause: unknown }> {}',
+      options: [{ printedByRunner: true }],
+      errors: [{ messageId: "causeInData" }],
+    },
+    ...reported("untaggedFailure", [
+      'Effect.fail("text");',
+      "Effect.fail(`a ${b}`);",
+      "Effect.fail({ a });",
+    ]),
+  ],
+});
+
+ruleTester.run("error-message-wording", errorMessageWording, {
+  valid: [
+    'submitFailed("The Map is gone. Refresh the list.");',
+    "submitFailed(`A Map named ${name} already exists. Choose another name.`);",
+    "const errorMessage = () => `Could not use this SVG because ${reason}`;",
+    '<ContentState title="Could not verify this Invite" />;',
+    '<p role="alert">{message}</p>;',
+    'Effect.logInfo("Starting zero-cache");',
+  ],
+  invalid: [
+    ...reported("searchable", ["submitFailed(`${prefix}: mismatch. Try again.`);"]),
+    ...reported("wayForward", [
+      'submitFailed("Invalid session request.");',
+      'throw new Error("useSidebar must be used within a SidebarProvider.");',
+      '<p role="alert">Erase a drawing before adding more.</p>;',
+      'const saveMessage = () => (a ? "The Map was saved elsewhere." : b);',
+      'const hint = "The Map could not be saved.";',
+    ]),
+    ...reported("vague", ['submitFailed("Something went wrong. Try again.");']),
+    ...reported("tone", [
+      'submitFailed("Oops, the upload was too big. Try again.");',
+      'submitFailed("You forgot the name. Enter a name.");',
+      'submitFailed("The upload is too big 😅. Choose a smaller file.");',
+    ]),
   ],
 });

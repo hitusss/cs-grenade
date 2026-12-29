@@ -56,7 +56,31 @@ export default defineConfig({
           "cs-grenade/no-nested-ternary": "error",
           "cs-grenade/no-switch": "error",
           "cs-grenade/qualify-native-globals": "error",
+          "cs-grenade/tagged-error-carries-data": "error",
         },
+      },
+      {
+        files: [
+          "infra/**/*.ts",
+          "packages/*/scripts/**/*.ts",
+          "packages/db/src/testing.ts",
+          "**/tests/**/*.ts",
+          "**/tests/**/*.tsx",
+        ],
+        rules: {
+          "cs-grenade/tagged-error-carries-data": ["error", { printedByRunner: true }],
+        },
+      },
+      {
+        files: ["**/*.ts", "**/*.tsx"],
+        excludeFiles: [
+          "**/*.gen.ts",
+          "**/tests/**",
+          "apps/web/src/components/ui/**",
+          "packages/db/migrations/**",
+          "tools/oxlint-plugin/**",
+        ],
+        rules: { "cs-grenade/error-message-wording": "error" },
       },
     ],
     options: { typeAware: true, typeCheck: true },
