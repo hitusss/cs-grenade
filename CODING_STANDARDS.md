@@ -16,15 +16,15 @@ Generated files and `packages/db/migrations/` are exempt.
 ## Names and types
 
 - Name a decision or transformation when the name explains the caller better than the mechanics do. Keep short, obvious expressions inline.
-- Name a function that derives one thing from another `<result>Of`: `columnsOf(tactic)`, `rankOf(roles)`.
+- Name a function that derives one thing from another `<result>Of`: `columnsOf(tactic)`, `rankOf(roles)`. A function that turns a value into display text is `format<Subject>`: `formatBytes(bytes)`.
 - Name a computed replacement value `next<Field>`: `nextUpdatedAt`, `nextName`.
 - Name options for the caller's purpose (`drawings`, `onSaved`), not its mechanics (`shows`), pair counterparts (`reads`/`changes`), reuse Effect's word for the same concept (`pollInterval`, `maxAttempts`), and keep one name per concept.
 - After the main subject, pass related parameters as one object with `readonly` fields: `checkMap(tx, tactic)`, but `saveLinks(tx, { tactic, previous })`. Always do this when two parameters share a type. One or two obvious parameters may stay positional, and a callback keeps the shape its API calls it with.
-- Give a schema and its type the same name, on adjacent lines: `export const Tactic = Schema.Struct({…})`, then `export type Tactic = typeof Tactic.Type`.
+- When code names a schema's type, give the type the schema's name and declare it on the next line: `export const Tactic = Schema.Struct({…})`, then `export type Tactic = typeof Tactic.Type`.
 - Name a composed schema, layer or policy where it is declared (`TacticName`) and refer to it by name. A one-off composition whose meaning is obvious may stay inline.
 - Annotate with the named type or let TypeScript infer. If a schema or one of its variants has no named type, add one beside it instead of computing the type at the use site. A service's shape as `Tag["Service"]` and a constant list's element as `(typeof list)[number]` already count as named. Compute a type, as in `ReturnType<typeof authClient.useSession>`, when its owner exports no name and inference can't supply it.
 - Use `interface` for object shapes and `type` for unions and schema types.
-- Keep Effect module names unaliased and qualify the native global of the same name, even in a file that doesn't import the module: `Array.map(…)`, `new globalThis.Set(…)`, `globalThis.Record<string, string>`.
+- Keep Effect module names unaliased and qualify the native global of the same name, even in a file that doesn't import the module: `Array.map(…)`, `globalThis.Array.isArray(…)`, `globalThis.Record<string, string>`. Qualify the native `Set` and `Map` too: `new globalThis.Set(…)`.
 
 ## Values and state
 
@@ -61,7 +61,11 @@ A `Data.taggedEnum` spells these `Reorder.Reordered({ ranks })`, `Reorder.$is("R
 
 - Use Effect's `Array`, `Record` and `Option` functions to derive, search and fold. Keep a `for` loop for inherently imperative work, such as effects with an early exit.
 - Test emptiness with `Array.isReadonlyArrayEmpty` or `Array.isReadonlyArrayNonEmpty`, or their mutable forms `Array.isArrayEmpty` and `Array.isArrayNonEmpty`. Use `Array.match` when both cases produce a value.
-- Prefer the combinator that already exists: `Option.getOrNull`, `Option.toArray`, `Array.getSomes`, `Effect.fromResult`, `Record.map`. Pass a function itself, `f`, when a lambda would only forward its argument, unless the combinator's index would land in an optional second parameter, `f` is a method that needs its receiver (`(id) => known.has(id)`), or `f`'s wider parameter would widen the inferred type.
+- Prefer the combinator that already exists: `Option.getOrNull`, `Option.toArray`, `Array.getSomes`, `Effect.fromResult`, `Record.map`.
+- Pass a function itself, `Array.map(radars, viewedRadarOf)`, when a lambda would only forward its argument. Keep the lambda when:
+  - the combinator's index would land in the function's optional second parameter;
+  - the function is a method that needs its receiver: `(id) => known.has(id)`;
+  - the function's wider parameter would widen the inferred type.
 - Give each step one job: filter, transform or collect. Drop items with `Array.filter`, and keep `flatMap` for items that expand into several. `Array.filterMap` suits a step whose decoding decides what to keep. Filter with a union's guard so the type narrows.
 - Keep predicates pure. Compute sets and counts before testing them.
 - Choose the form by the number of steps. The call that builds the starting value isn't a step. Name an intermediate value when the name tells the reader something.
@@ -79,7 +83,7 @@ Effect.gen(function* () {
 }).pipe(Effect.provide(layer));
 
 // One step with no data-first form: .pipe
-Schema.NonEmptyString.pipe(Schema.brand("MapId"));
+ClientChosenId.pipe(Schema.brand("MapId"));
 ```
 
 ## Effects
@@ -91,7 +95,7 @@ Schema.NonEmptyString.pipe(Schema.brand("MapId"));
 ## Errors
 
 - **One tag per reason.** Two failures that need different handling or wording are two errors. An error carries data the caller can act on and safe identifiers, never wording. Include the operation and the `cause` when they help diagnose it.
-- Declare an error with `Schema.TaggedError`, and brand it so that errors with the same fields stay distinct types. An in-process error without a `cause` may use `Data.TaggedError` instead.
+- Declare an error with `Schema.TaggedError`, and brand it so that errors with the same fields stay distinct types. An in-process error without a `cause` may use `Data.TaggedError` instead, and a closed set of refusals may be the variants of one `Schema.TaggedUnion`, as `Rejection` is.
 
 ```ts
 export class MediaStoreError extends Schema.TaggedError<
@@ -127,18 +131,23 @@ Tool directives (`/// <reference …>`) and bare links to a specification also s
 
 Workers export only allowlisted names. An unlisted metric or field is dropped, an unlisted span or error is reported as "internal", and an unlisted log message becomes "Application event". So with any new one:
 
-- Add its literal to the feature's `telemetry-names.ts`, make sure the package or app root `telemetry-names.ts` merges it, and refer to it from there: `Effect.fn(operations.upload)`. In `packages/sync`, pass the literal itself; its `SyncOperation` type checks it against the list.
+- Add its literal to the feature's `telemetry-names.ts`, make sure the package or app root `telemetry-names.ts` merges it, and refer to it from there: `Effect.fn(operations.upload)`. In `packages/sync`, pass the literal itself to `defineWorkflow`, `operation` and `query`, whose `SyncOperation` parameter checks it against the list. `Effect.fn` accepts any string, so wrap the literal there: `Effect.fn(syncOperation("Maps.saveRadars"))`.
 - Add a new infrastructure error to its module's `…Errors` category map (such as `mediaStoreErrors`), and make sure the Worker's `observability.ts` includes that map.
 - Keep log messages constant and put values in `Effect.annotateLogs` under a registered field.
 
 ## Sync
 
 - Define mutators with `defineWorkflow`, wrap writes in `operation(name, …)`, and read through `query(name, { schema, run })` so that rows are decoded.
-- Order a mutator as: permission, existing state, validation, writes. When the permission depends on the stored row, such as its creator, read the row and handle its absence first, then check permission immediately. A refusal reachable without permission reveals nothing about the stored data beyond the ID the caller sent. A helper that saves child rows may validate them after the parent's write, because a refusal rolls back the transaction, and one SQL statement may check and write together. Check permissions only when `ctx.location === "server"`; in queries, use `readable` with `nothing`.
+- Order a mutator as: permission, existing state, validation, writes.
+  - When the permission depends on the stored row, such as its creator, read the row and handle its absence first, then check permission immediately.
+  - A refusal reachable without permission reveals nothing about the stored data beyond the ID the caller sent.
+  - A helper that saves child rows may validate them after the parent's write, because a refusal rolls back the transaction.
+  - One SQL statement may check and write together.
+- Check permissions in a mutator only when `ctx.location === "server"`. In queries, use `readable` with `nothing`.
 - Refuse with a `Rejection` case. Declare its fields in the feature's `rejections.ts` and its wording in `rejection-messages.ts`.
 - Mutators run again on every rebase and on the server, so the web workflow that submits one generates its IDs and other random values and passes them as args. A mutator may read `Clock`, because the server's run replaces the client's.
 - Call `rejectExistingId` before inserting a client-supplied ID: Zero's server insert silently keeps an existing row. For rows saved again with their parent, such as a Map's Radars, look only under other parents. Upserts, link rows keyed by the pair they connect, and rows keyed by a Media ID that `attachMedia` claimed need no check.
-- In the client's run, delete the dependent rows a query would still show without their parent, children first; Postgres cascades don't reach the client store. In the server's run, leave dependents to the cascade and delete only those held by a foreign key that doesn't cascade, such as `throw_radar_id`.
+- In the client's run, delete the dependent rows a query would still show without their parent, children first; Postgres cascades don't reach the client store. Rows the UI already drops when their parent is missing can stay. In the server's run, leave dependents to the cascade and delete only those held by a foreign key that doesn't cascade, such as `throw_radar_id`.
 
 ## React
 
@@ -155,5 +164,5 @@ Workers export only allowlisted names. An unlisted metric or field is dropped, a
 - Name a test for the behavior someone relies on, in glossary terms: "a refused Invite never displays a shareable link".
 - Test code that returns an Effect with `it.effect` from `@effect/vitest`: `assert` for values, `deepStrictEqual` from `@effect/vitest/utils` for errors, `Effect.flip` to reach a failure, `TestClock` to move time. Yield the Effect in the test body and let the test run it; use `it.live` when it needs the real clock and `it.layer` to share a layer. Plain functions, rendered components and Playwright specs use their runner's `test` and `expect`.
 - Fake the outermost boundary and run our own services for real. When Effect provides the boundary service, fake that one: supply `FetchHttpClient.Fetch` beneath the real `ApiClient`, script its responses, then assert on what was sent. Otherwise fake our service that wraps the database or storage, such as `MediaStore` or `AdmissionReader`. A fake returns or fails as scripted and leaves the far side's rules to the far side's tests.
-- Run mutators, queries and database code against PGlite from `@cs-grenade/db/testing`.
-- In browser tests, find elements by role and accessible name.
+- Run mutators, queries and database code against PGlite from `@cs-grenade/db/testing`. Use its `postgresForSuite`, which starts Postgres in Docker, when the test needs concurrent transactions, row locks or a real connection.
+- In browser tests, find controls by role and accessible name, form inputs by role or label, and copy by its text. Use `querySelector` only for what none of these reach, such as SVG geometry.
