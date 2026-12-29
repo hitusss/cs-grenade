@@ -23,6 +23,11 @@ export const blankLineBeforeReturn = defineRule({
     const { text } = context.sourceCode;
     const yielding = new WeakSet<ESTree.Node>();
 
+    const lineEndAfter = (offset: number) => {
+      const lineEnd = text.indexOf("\n", offset);
+      return lineEnd === -1 ? text.length : lineEnd;
+    };
+
     const hasBlankLineBetween = (before: ESTree.Node, after: ESTree.Node) =>
       /\n[ \t\r]*\n/.test(text.slice(before.range[1], after.range[0]));
 
@@ -66,8 +71,13 @@ export const blankLineBeforeReturn = defineRule({
           return;
         }
 
-        const lineEnd = text.indexOf("\n", previous.range[1]);
-        const isOnSameLine = lineEnd === -1 || lineEnd > node.range[0];
+        const trailingCommentsEnd = Array.reduce(
+          context.sourceCode.getCommentsBefore(node),
+          previous.range[1],
+          (end, comment) => (comment.range[0] < lineEndAfter(end) ? comment.range[1] : end),
+        );
+        const lineEnd = lineEndAfter(trailingCommentsEnd);
+        const isOnSameLine = lineEnd > node.range[0];
         context.report({
           node,
           messageId: "missing",

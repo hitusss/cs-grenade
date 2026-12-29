@@ -39,6 +39,10 @@ ruleTester.run("no-inline-yield", noInlineYield, {
     "function* f() { const a = (yield* b) ? 1 : 2; }",
     "function* f() { const a = (yield* b)(c); }",
     "function* f() { a(yield b); }",
+    "function* f() { const a = (yield* b).id; }",
+    "function* f() { const a = `${yield* b}`; }",
+    "function* f() { yield* (yield* a).pipe(b); }",
+    "function* f() { a(function* () { yield* b; }); }",
   ],
   invalid: [
     "function* f() { a(yield* b); }",
@@ -49,6 +53,11 @@ ruleTester.run("no-inline-yield", noInlineYield, {
     "function* f() { const a = [yield* b]; }",
     "function* f() { const a = { b: yield* b }; }",
     "function* f() { const a = b ? c : yield* d; }",
+    "function* f() { a((yield* b).id); }",
+    "function* f() { a((yield* b).c()); }",
+    "function* f() { a(`${yield* b}`); }",
+    "function* f() { a((yield* b) + 1); }",
+    "function* f() { a((yield* b) ? 1 : 2); }",
   ].map((code) => ({ code, errors: [{ messageId: "inline" }] })),
 });
 
@@ -83,6 +92,11 @@ ruleTester.run("blank-line-before-return", blankLineBeforeReturn, {
       output: "function* f() {\n  yield* a; // why\n\n  return b;\n}",
       errors: [{ messageId: "missing" }],
     },
+    {
+      code: "function* f() {\n  yield* a; /* why\n  so */\n  return b;\n}",
+      output: "function* f() {\n  yield* a; /* why\n  so */\n\n  return b;\n}",
+      errors: [{ messageId: "missing" }],
+    },
   ],
 });
 
@@ -92,6 +106,10 @@ ruleTester.run("no-ambient-time-or-randomness", noAmbientTimeOrRandomness, {
     "Date.parse(text);",
     "crypto.subtle.digest(a, b);",
     "import { createHash } from 'node:crypto';",
+    "import * as nodeCrypto from 'node:crypto'; nodeCrypto.createHash(a);",
+    "const { parse } = Date;",
+    "performance.now();",
+    "Date[now]();",
   ],
   invalid: [
     "new Date();",
@@ -105,6 +123,12 @@ ruleTester.run("no-ambient-time-or-randomness", noAmbientTimeOrRandomness, {
     "globalThis.crypto.randomUUID();",
     "crypto.randomBytes(16);",
     "import { randomUUID } from 'node:crypto';",
+    "import * as nodeCrypto from 'node:crypto'; nodeCrypto.randomUUID();",
+    "import nodeCrypto from 'node:crypto'; nodeCrypto.randomInt(6);",
+    "crypto.getRandomValues(bytes);",
+    "Date['now']();",
+    "const { now } = Date;",
+    "const { random: roll } = Math;",
   ].map((code) => ({ code, errors: [{ messageId: "ambient" }] })),
 });
 
@@ -135,6 +159,18 @@ ruleTester.run("qualify-native-globals", qualifyNativeGlobals, {
       errors: [{ messageId: "unqualified" }],
     },
     {
+      code: "const a: Array<string> = [];",
+      output: "const a: globalThis.Array<string> = [];",
+      errors: [{ messageId: "unqualified" }],
+    },
+    ...[
+      "Effect.succeed(1);",
+      "Option.none();",
+      "Record.map(a, b);",
+      "Array.map(a, b);",
+      "const a: Option.Option<string> = b;",
+    ].map((code) => ({ code, output: null, errors: [{ messageId: "unqualified" }] })),
+    {
       code: "import { Array as Arr } from 'effect';",
       errors: [{ messageId: "aliased" }],
     },
@@ -160,6 +196,9 @@ ruleTester.run("tagged-error-carries-data", taggedErrorCarriesData, {
     ...reported("wordingField", [
       'class A extends Schema.TaggedError<A>()("A", { message: Schema.String }) {}',
       'class A extends Data.TaggedError("A")<{ readonly message: string }> {}',
+      'class A extends Schema.TaggedError<A>()("A", { "message": Schema.String }) {}',
+      'class A extends Schema.TaggedError<A>()("A", Schema.Struct({ message: Schema.String })) {}',
+      'class A extends Data.TaggedError("A")<Readonly<{ message: string }>> {}',
     ]),
     ...reported("wordingMember", [
       'class A extends Data.TaggedError("A") { override get message() { return "x"; } }',
@@ -175,6 +214,8 @@ ruleTester.run("tagged-error-carries-data", taggedErrorCarriesData, {
       'Effect.fail("text");',
       "Effect.fail(`a ${b}`);",
       "Effect.fail({ a });",
+      'Effect.fail("text" as const);',
+      "Effect.fail(undefined);",
     ]),
   ],
 });
@@ -196,7 +237,13 @@ ruleTester.run("error-message-wording", errorMessageWording, {
       '<p role="alert">Erase a drawing before adding more.</p>;',
       'const saveMessage = () => (a ? "The Map was saved elsewhere." : b);',
       'const hint = "The Map could not be saved.";',
+      '<p role={"alert"}>Erase a drawing before adding more.</p>;',
+      'submitFailed("Could not read the file, e.g. a photo.");',
     ]),
+    {
+      code: 'submitFailed("Something went wrong");',
+      errors: [{ messageId: "wayForward" }, { messageId: "vague" }],
+    },
     ...reported("vague", ['submitFailed("Something went wrong. Try again.");']),
     ...reported("tone", [
       'submitFailed("Oops, the upload was too big. Try again.");',

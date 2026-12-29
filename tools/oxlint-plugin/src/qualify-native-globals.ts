@@ -1,18 +1,53 @@
+import type { ESTree } from "vite-plus/lint/plugins";
+
 import * as EffectExports from "effect";
 import { defineRule } from "vite-plus/lint/plugins";
 
 const effectExports = new Set(Object.keys(EffectExports));
 
-const typeOnlyGlobals = [
+const runtimeGlobals = new Map(
+  Object.entries(Object.getOwnPropertyDescriptors(globalThis)).map(([name, { value }]) => [
+    name,
+    value,
+  ]),
+);
+const nativeTypes = new Set([
+  ...runtimeGlobals.keys(),
   "Cache",
   "Console",
   "FileSystem",
   "Iterable",
-  "Option",
   "Record",
   "Scheduler",
-];
-const nativeNames = new Set([...Object.getOwnPropertyNames(globalThis), ...typeOnlyGlobals]);
+]);
+const nativeNames = new Set([...nativeTypes, "Option"]);
+
+const isNativeValue = (node: ESTree.Node, name: string) => {
+  if (!runtimeGlobals.has(name)) {
+    return false;
+  }
+
+  const { parent } = node;
+  const native: unknown = runtimeGlobals.get(name);
+  return (
+    parent?.type !== "MemberExpression" ||
+    parent.object !== node ||
+    parent.computed ||
+    parent.property.type !== "Identifier" ||
+    typeof native !== "function" ||
+    parent.property.name in native
+  );
+};
+
+const isTypeName = ({ parent }: ESTree.Node) =>
+  parent?.type === "TSTypeReference" ||
+  parent?.type === "TSInterfaceHeritage" ||
+  parent?.type === "TSClassImplements";
+
+const isNative = (node: ESTree.Node, name: string) =>
+  isTypeName(node)
+    ? nativeTypes.has(name)
+    : node.parent?.type !== "TSQualifiedName" && isNativeValue(node, name);
 
 export const qualifyNativeGlobals = defineRule({
   meta: {
@@ -45,15 +80,15 @@ export const qualifyNativeGlobals = defineRule({
           }
 
           const isShorthand = identifier.parent?.type === "Property" && identifier.parent.shorthand;
+          const qualifier = isShorthand ? `${identifier.name}: globalThis.` : "globalThis.";
           context.report({
             node: identifier,
             messageId: "unqualified",
             data: { name: identifier.name },
             fix: (fixer) =>
-              fixer.insertTextBefore(
-                identifier,
-                isShorthand ? `${identifier.name}: globalThis.` : "globalThis.",
-              ),
+              isNative(identifier, identifier.name)
+                ? fixer.insertTextBefore(identifier, qualifier)
+                : null,
           });
         }
       }

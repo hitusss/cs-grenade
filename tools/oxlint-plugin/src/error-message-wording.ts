@@ -13,7 +13,7 @@ const alarmingWords =
   /!|\p{Extended_Pictographic}|\b(?:oops|uh-oh|whoops|illegal|stupid|you (?:broke|forgot|failed|must))\b/iu;
 const failureWords =
   /\b(?:could not|couldn[’']t|cannot|can[’']t|failed|failure|invalid|no longer|not found|is missing|unavailable|unexpected(?:ly)?|too (?:long|large|many)|must be|refused|rejected|already (?:exists|has)|does not|doesn[’']t|isn[’']t)\b/i;
-const sentenceEnd = /[.!?](?=\s|$)/g;
+const sentenceEnd = /(?<!\b(?:e\.g|i\.e))[.!?](?=\s|$)/gi;
 const insertedValue = "{…}";
 
 const nameOf = (node: ESTree.Node | null): string => {
@@ -49,6 +49,11 @@ const passesThrough = (parent: ESTree.Node, child: ESTree.Node) => {
   );
 };
 
+const isAlertRole = (value: ESTree.JSXAttribute["value"]) => {
+  const role = value?.type === "JSXExpressionContainer" ? value.expression : value;
+  return role?.type === "Literal" && role.value === "alert";
+};
+
 const isAlert = (node: ESTree.Node | null) =>
   node?.type === "JSXElement" &&
   Array.some(
@@ -56,8 +61,7 @@ const isAlert = (node: ESTree.Node | null) =>
     (attribute) =>
       attribute.type === "JSXAttribute" &&
       attribute.name.name === "role" &&
-      attribute.value?.type === "Literal" &&
-      attribute.value.value === "alert",
+      isAlertRole(attribute.value),
   );
 
 const holdsMessages = (node: ESTree.Node, filename: string) =>
@@ -114,7 +118,8 @@ export const errorMessageWording = defineRule({
       { text, isShown }: { readonly text: string; readonly isShown: boolean },
     ) => {
       const sentenceCount = text.match(sentenceEnd)?.length ?? 0;
-      const isMessage = describesFailure(text) || (isShown && sentenceCount > 0);
+      const isMessage =
+        describesFailure(text) || (isShown && (sentenceCount > 0 || vagueWords.test(text)));
       if (!isMessage || !isSentence(text) || isTitle(node)) {
         return;
       }
