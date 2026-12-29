@@ -10,6 +10,8 @@ import {
   UndoIcon,
 } from "lucide-react";
 
+import { drawingLimits } from "@cs-grenade/contracts/drawing";
+
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { tools, type DrawingControls } from "./use-drawing";
@@ -94,7 +96,12 @@ export function DrawingToolbar({
           </Button>
         </div>
       </div>
-      {atLimit && <p role="alert">Erase a drawing before adding more.</p>}
+      {atLimit && (
+        <p role="alert">
+          You reached the limit of {drawingLimits.drawings} drawings. Erase a drawing before adding
+          more.
+        </p>
+      )}
     </div>
   );
 }
