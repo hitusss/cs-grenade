@@ -23,6 +23,8 @@ const chartsOf = (datasets: Datasets) => {
   const percentilesOf = (name: string, tag: string) =>
     `${metric(name)} | bucket by ${quoted(tag)} to 5m using interpolate_delta_histogram(0.75, 0.95)`;
   const countOf = (name: string, tags: ReadonlyArray<string>) => `${metric(name)} | ${sumBy(tags)}`;
+  const mutationFailuresWhere = (condition: string, tags: ReadonlyArray<string>) =>
+    `${metric(metrics.mutationFailures)} | where ${condition} | ${sumBy(tags)}`;
 
   return [
     {
@@ -47,22 +49,44 @@ const chartsOf = (datasets: Datasets) => {
     },
     {
       id: "database-duration",
-      name: "Database operation duration by outcome, p75 and p95 (s)",
+      name: "Database duration by operation, p75 and p95 (s)",
       type: "TimeSeries",
-      query: { mpl: percentilesOf(metrics.databaseDuration, outcomeField) },
+      query: { mpl: percentilesOf(metrics.databaseDuration, operationField) },
     },
     {
       id: "mutation-failures",
-      name: "Mutation failures and refusals",
+      name: "Mutation failures by error",
       type: "TimeSeries",
       query: {
-        mpl: countOf(metrics.mutationFailures, [
+        mpl: mutationFailuresWhere(`${quoted(fields.rejection)} == null`, [
           fields.mutation,
           requestFields.errorType,
-          fields.rejection,
-          operationField,
-          requestFields.errorCode,
         ]),
+      },
+    },
+    {
+      id: "mutation-refusals",
+      name: "Mutation refusals by reason",
+      type: "TimeSeries",
+      query: {
+        mpl: mutationFailuresWhere(`${quoted(fields.rejection)} != null`, [
+          fields.mutation,
+          fields.rejection,
+        ]),
+      },
+    },
+    {
+      id: "browser-mutation-failures",
+      name: "Browser mutation failures by error",
+      type: "TimeSeries",
+      query: { mpl: countOf(browser.metrics.mutationFailures, [requestFields.errorType]) },
+    },
+    {
+      id: "query-failures",
+      name: "Sync query failures by reason",
+      type: "TimeSeries",
+      query: {
+        mpl: `${metric(metrics.syncFailures)} | where ${quoted(fields.syncKind)} == "QueryResponse" | ${sumBy([requestFields.errorType])}`,
       },
     },
     {
@@ -76,6 +100,18 @@ const chartsOf = (datasets: Datasets) => {
       name: "Wait for zero-cache by outcome, p75 and p95 (s)",
       type: "TimeSeries",
       query: { mpl: percentilesOf(zeroCache.metrics.readiness, outcomeField) },
+    },
+    {
+      id: "container-starts",
+      name: "zero-cache container starts",
+      type: "TimeSeries",
+      query: { mpl: countOf(zeroCache.metrics.starts, ["service.name"]) },
+    },
+    {
+      id: "sync-connect-duration",
+      name: "Sync connect time in the browser, p75 and p95 (s)",
+      type: "TimeSeries",
+      query: { mpl: percentilesOf(browser.metrics.sync, browser.fields.syncPhase) },
     },
     {
       id: "browser-exceptions",
@@ -96,6 +132,18 @@ const chartsOf = (datasets: Datasets) => {
       name: "Interaction to Next Paint by page, p75 and p95 (s)",
       type: "TimeSeries",
       query: { mpl: percentilesOf(browser.metrics.INP, browser.fields.page) },
+    },
+    {
+      id: "layout-shift",
+      name: "Cumulative Layout Shift by page, p75 and p95",
+      type: "TimeSeries",
+      query: { mpl: percentilesOf(browser.metrics.CLS, browser.fields.page) },
+    },
+    {
+      id: "media-load-duration",
+      name: "Media load time in the browser, p75 and p95 (s)",
+      type: "TimeSeries",
+      query: { mpl: percentilesOf(browser.metrics.media, browser.fields.mediaInitiator) },
     },
     {
       id: "problems",
@@ -120,13 +168,17 @@ export const dashboardOf = (name: string, datasets: Datasets): DashboardProps["d
     // Axiom accepts only an empty owner from an API token; see node_modules/@alchemy.run/axiom/src/Dashboard.ts.
     owner: "",
     charts,
-    layout: Array.map(charts, ({ id, type }, index) => ({
-      i: id,
-      x: type === "LogStream" ? 0 : (index % columns) * width,
-      y: Math.floor(index / columns) * height,
-      w: type === "LogStream" ? columns * width : width,
-      h: height,
-    })),
+    layout: Array.map(charts, ({ id, type }, index) =>
+      type === "LogStream"
+        ? { i: id, x: 0, y: Math.ceil(index / columns) * height, w: columns * width, h: height }
+        : {
+            i: id,
+            x: (index % columns) * width,
+            y: Math.floor(index / columns) * height,
+            w: width,
+            h: height,
+          },
+    ),
     refreshTime: 60,
     schemaVersion: 2,
     timeWindowStart: "qr-now-24h",
