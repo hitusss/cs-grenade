@@ -1,4 +1,4 @@
-import { Data, Effect, Option, Schema } from "effect";
+import { Effect, Option, Schema } from "effect";
 
 import { BrowserBatch } from "@cs-grenade/contracts/observability";
 import { runWorker, type Lifetime, type TelemetryBindings } from "@cs-grenade/observability";
@@ -14,8 +14,6 @@ const decode = Schema.decodeUnknownEffect(BrowserBatch, { onExcessProperty: "err
 
 const empty = (status: number) => new Response(null, { status });
 
-class BatchThrottled extends Data.TaggedError("BatchThrottled") {}
-
 class BatchUnreadable extends Schema.TaggedError<
   BatchUnreadable,
   { readonly brand: unique symbol }
@@ -25,7 +23,7 @@ const readBatch = Effect.fnUntraced(function* (request: globalThis.Request, limi
   const clientAddress = Option.fromNullishOr(request.headers.get(clientAddressHeader));
   const allowed = yield* isWithinRateLimit(limiter, clientAddress);
   if (!allowed) {
-    return yield* new BatchThrottled();
+    return empty(429);
   }
 
   const body = yield* Effect.tryPromise({
@@ -73,7 +71,6 @@ export async function collectBrowserTelemetry(
           Effect.promise(() => report(recordLimiterFailure(failure))),
           empty(503),
         ),
-      BatchThrottled: () => Effect.succeed(empty(429)),
       BatchUnreadable: () => Effect.succeed(empty(400)),
       SchemaError: () => Effect.succeed(empty(400)),
     }),

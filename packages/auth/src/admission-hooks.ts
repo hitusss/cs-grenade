@@ -1,13 +1,11 @@
+import type { AdmissionError } from "@cs-grenade/contracts/auth";
 import type { Database } from "@cs-grenade/db";
-import type { AdmissionPersistenceError } from "./admission-repository.ts";
+import type { AdmissionPersistenceError } from "./admission-query.ts";
 import type { AuthTransaction } from "./auth-transaction.ts";
 
 import { APIError, getOAuthState } from "better-auth/api";
 import { type Context, Effect, Option, Predicate, Schema } from "effect";
 
-import { AdmissionError } from "@cs-grenade/contracts/auth";
-
-import { layerAdmissionReader, layerAdmissionWriter } from "./admission-persistence.ts";
 import { admissionPolicy, decodeAdmission, type InvalidSignupAccount } from "./admission.ts";
 import { authOperation } from "./telemetry-names.ts";
 
@@ -35,16 +33,16 @@ const currentState = Effect.fn(authOperation("Admission.getOAuthState"))(functio
   });
 });
 
+const admissionErrorTags = [
+  "INVITE_REQUIRED",
+  "ADMISSION_INVALID",
+  "INVITE_INVALID",
+  "SETUP_CLAIMED",
+  "SETUP_TOKEN_INVALID",
+] as const;
+
 const forbidden = (error: AdmissionError) =>
   Effect.fail(new APIError("FORBIDDEN", { code: error._tag }));
-
-const admissionFailures = {
-  InviteRequired: () => forbidden(AdmissionError.cases.INVITE_REQUIRED.make({})),
-  MalformedAdmission: () => forbidden(AdmissionError.cases.ADMISSION_INVALID.make({})),
-  InvalidInviteSecret: () => forbidden(AdmissionError.cases.INVITE_INVALID.make({})),
-  InviteUnavailable: () => forbidden(AdmissionError.cases.INVITE_INVALID.make({})),
-  InvalidSetupToken: () => forbidden(AdmissionError.cases.SETUP_TOKEN_INVALID.make({})),
-};
 
 export const admissionHooks = (options: {
   readonly database: Database["Service"];
@@ -61,12 +59,9 @@ export const admissionHooks = (options: {
 
       const database = Option.getOrElse(options.currentTransaction(), () => options.database);
 
-      return yield* Effect.provide(policy.check(admission), layerAdmissionReader(database));
+      return yield* policy.check(database, admission);
     },
-    Effect.catchTags({
-      ...admissionFailures,
-      SetupClaimed: () => forbidden(AdmissionError.cases.SETUP_CLAIMED.make({})),
-    }),
+    Effect.catchTag(admissionErrorTags, forbidden),
     Effect.satisfiesErrorType<APIError | OAuthStateError | AdmissionPersistenceError>(),
   );
 
@@ -84,16 +79,9 @@ export const admissionHooks = (options: {
         return yield* new MissingSignupTransaction();
       }
 
-      return yield* Effect.provide(policy.claim(admission, account), [
-        layerAdmissionReader(transaction.value),
-        layerAdmissionWriter(transaction.value),
-      ]);
+      return yield* policy.claim(transaction.value, { admission, account });
     },
-    Effect.catchTags({
-      ...admissionFailures,
-      InviteAlreadyConsumed: () => forbidden(AdmissionError.cases.INVITE_INVALID.make({})),
-      OwnershipClaimConflict: () => forbidden(AdmissionError.cases.SETUP_CLAIMED.make({})),
-    }),
+    Effect.catchTag(admissionErrorTags, forbidden),
     Effect.satisfiesErrorType<
       | APIError
       | OAuthStateError

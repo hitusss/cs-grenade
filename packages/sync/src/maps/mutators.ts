@@ -126,7 +126,7 @@ export const mapMutators = {
   delete: defineWorkflow("Maps.delete", {
     schema: DeleteMap,
     body: function* ({ tx, ctx, args }) {
-      if (ctx.location === "server") {
+      if (ctx.location === "server" && tx.location === "server") {
         yield* deleteMapOnServer(tx, { access: ctx.access, id: args.id });
       } else {
         const storedMap = yield* findStoredMap(tx, args.id);

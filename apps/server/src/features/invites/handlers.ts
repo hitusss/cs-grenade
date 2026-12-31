@@ -1,4 +1,4 @@
-import { Effect, Layer, Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 
 import { ServerApi } from "@cs-grenade/contracts/api";
@@ -7,9 +7,7 @@ import { Database } from "@cs-grenade/db";
 
 import { limitRequests } from "@/http/limit-requests";
 import { unavailable } from "@/http/unavailable";
-import { InviteRepository, previewInvite } from "./invites.ts";
-
-const InviteServices = Layer.provide(InviteRepository.layer, Database.layer);
+import { previewInvite } from "./invites.ts";
 
 const decodeSecret = Schema.decodeUnknownEffect(InviteSecret);
 
@@ -18,7 +16,7 @@ export const InviteHandlers = HttpApiBuilder.group(ServerApi, "invites", (handle
     Effect.gen(function* () {
       const secret = yield* decodeSecret(params.secret);
 
-      return yield* Effect.provide(previewInvite(secret), InviteServices);
+      return yield* Effect.provide(previewInvite(secret), Database.layer);
     }).pipe(
       Effect.catchTag("SchemaError", () => Effect.fail(new InviteNotFound())),
       Effect.catchTag(["ConfigError", "InviteLookupError"], unavailable),

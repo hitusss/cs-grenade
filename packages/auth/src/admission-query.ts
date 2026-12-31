@@ -1,10 +1,17 @@
 import type { AuthOperation } from "./telemetry-names.ts";
 
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 
 import { database, observeDependency } from "@cs-grenade/observability/dependency";
 
-import { AdmissionPersistenceError } from "./admission-repository.ts";
+export class AdmissionPersistenceError extends Schema.TaggedError<
+  AdmissionPersistenceError,
+  { readonly brand: unique symbol }
+>()("AdmissionPersistenceError", { operation: Schema.String, cause: Schema.Defect() }) {}
+
+export const admissionPersistenceErrors = {
+  [AdmissionPersistenceError.identifier]: "database",
+} as const;
 
 export const admissionQuery = <A>(operation: AuthOperation, run: () => Promise<A>) =>
   Effect.tryPromise({

@@ -53,7 +53,7 @@ SaveStatus.guards.Failed(status); // test one case
 SaveStatus.match(status, { Idle: …, Saving: …, Failed: … }); // handle every case
 ```
 
-A `Data.taggedEnum` spells these `Reorder.Reordered({ ranks })`, `Reorder.$is("Reordered")` and `Reorder.$match(…)`. When an external shape fixes another discriminant, keep it with `Schema.toTaggedUnion("kind")`.
+A `Data.taggedEnum` spells these `RangeRequest.Last({ suffix })`, `RangeRequest.$is("Last")` and `RangeRequest.$match(…)`. When an external shape fixes another discriminant, keep it with `Schema.toTaggedUnion("kind")`.
 
 ## Control flow
 
@@ -190,6 +190,6 @@ Workers export only allowlisted names. An unlisted metric or field is dropped, a
 - Move a helper into its own file beside the suites once a second suite needs it, as `test-root.ts` is.
 - Name a test for the behavior someone relies on, in glossary terms: "a refused Invite never displays a shareable link".
 - Test code that returns an Effect with `it.effect` from `@effect/vitest`: `assert` for values, `deepStrictEqual` from `@effect/vitest/utils` for errors, `Effect.flip` to reach a failure, `TestClock` to move time. Yield the Effect in the test body and let the test run it; use `it.live` when it needs the real clock and `it.layer` to share a layer. Plain functions, rendered components and Playwright specs use their runner's `test` and `expect`.
-- Fake the outermost boundary and run our own services for real. When Effect provides the boundary service, fake that one: supply `FetchHttpClient.Fetch` beneath the real `ApiClient`, script its responses, then assert on what was sent. Otherwise fake our service that wraps the database or storage, such as `MediaStore` or `AdmissionReader`. A fake returns or fails as scripted and leaves the far side's rules to the far side's tests.
+- Fake the outermost boundary and run our own services for real. When Effect provides the boundary service, fake that one: supply `FetchHttpClient.Fetch` beneath the real `ApiClient`, script its responses, then assert on what was sent. Otherwise fake our service that wraps the database or storage, such as `MediaStore` or `MemberAccess`. A fake returns or fails as scripted and leaves the far side's rules to the far side's tests.
 - Run mutators, queries and database code against PGlite from `@cs-grenade/db/testing`. Use its `postgresForSuite`, which starts Postgres in Docker, when the test needs concurrent transactions, row locks or a real connection.
 - In browser tests, find controls by role and accessible name, form inputs by role or label, and copy by its text. Use `querySelector` only for what none of these reach, such as SVG geometry.

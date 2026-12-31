@@ -17,7 +17,6 @@
   },
   "scripts": {
     "generate": "drizzle-kit generate",
-    "migrate": "drizzle-kit migrate",
     "typecheck": "effect-tsgo tsrs --noEmit",
     "test": "vp test --passWithNoTests"
   },

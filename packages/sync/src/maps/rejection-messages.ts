@@ -30,8 +30,6 @@ export const mapRejectionMessages = {
   StaleMap: () =>
     "This Map changed after you started editing it. Copy anything you want to keep, then cancel and edit the latest version.",
   CannotDeleteMap: () => "You can't delete this Map. Ask the Owner to review your Permissions.",
-  ServerTransactionRequired: () =>
-    "The Map could not be deleted because the request wasn't processed by the server. Reconnect and try again.",
   MapHasProtectedContent: ({ name }) =>
     `You can't delete the Map ${name} because it contains content you can't delete. Ask the Owner to review your Permissions.`,
   MapHasProtectedGrenadeLineups: ({ name }) =>

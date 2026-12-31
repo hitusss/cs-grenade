@@ -8,7 +8,7 @@ import { Array, Option } from "effect";
 import * as authSchema from "@cs-grenade/db/schema/auth";
 
 import { admissionHookErrors, admissionHooks } from "./admission-hooks.ts";
-import { admissionPersistenceErrors } from "./admission-repository.ts";
+import { admissionPersistenceErrors } from "./admission-query.ts";
 import { signupAccountErrors } from "./admission.ts";
 import { trackAuthTransactions } from "./auth-transaction.ts";
 import { clearCacheOnSessionEnd } from "./clear-cache-on-session-end.ts";

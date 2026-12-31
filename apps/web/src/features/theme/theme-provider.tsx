@@ -8,18 +8,16 @@ type Theme = typeof Theme.Type;
 
 const isTheme = Schema.is(Theme);
 
-interface ThemeProviderProps {
-  children: ReactNode;
-  defaultTheme?: Theme;
-  storageKey?: string;
-}
+const defaultTheme: Theme = "system";
+
+const storageKey = "theme";
 
 interface ThemeProviderState {
   theme: Theme;
   setTheme: (theme: Theme) => void;
 }
 
-function getThemeScript(storageKey: string, defaultTheme: Theme) {
+function getThemeScript() {
   const key = JSON.stringify(storageKey);
   const fallback = JSON.stringify(defaultTheme);
   const known = JSON.stringify(themes);
@@ -42,11 +40,7 @@ function applyTheme(theme: Theme) {
   root.style.colorScheme = resolved;
 }
 
-export function ThemeProvider({
-  children,
-  defaultTheme = "system",
-  storageKey = "theme",
-}: ThemeProviderProps) {
+export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(defaultTheme);
   const [mounted, setMounted] = useState(false);
 
@@ -54,7 +48,7 @@ export function ThemeProvider({
     const stored = localStorage.getItem(storageKey);
     setThemeState(isTheme(stored) ? stored : defaultTheme);
     setMounted(true);
-  }, [defaultTheme, storageKey]);
+  }, []);
 
   useEffect(() => {
     if (!mounted) {
@@ -83,7 +77,7 @@ export function ThemeProvider({
 
   return (
     <ThemeProviderContext value={{ theme, setTheme }}>
-      <ScriptOnce>{getThemeScript(storageKey, defaultTheme)}</ScriptOnce>
+      <ScriptOnce>{getThemeScript()}</ScriptOnce>
       {children}
     </ThemeProviderContext>
   );

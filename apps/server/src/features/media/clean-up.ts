@@ -9,6 +9,8 @@ import { fields, messages, metrics, operations } from "./telemetry-names.ts";
 
 export const unusedMediaKeptFor = Duration.days(1);
 
+// R2 deletes at most 1,000 keys per call.
+// https://developers.cloudflare.com/r2/api/workers/workers-api-reference/
 const batchSize = 500;
 
 const deletedMedia = Metric.counter(metrics.deleted, { incremental: true });

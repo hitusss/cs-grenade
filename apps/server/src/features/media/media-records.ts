@@ -98,7 +98,6 @@ export const mediaRecordsFromDatabase = <
       const record = yield* Effect.mapError(
         decodeRecord({
           ...row,
-          uploadedById: row.uploadedById,
           attached: row.attachedAt !== null,
         }),
         recordsError(operations.find),

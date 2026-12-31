@@ -6,7 +6,7 @@ import type {
   ReadonlyJSONValue,
 } from "@rocicorp/zero";
 
-import { Effect, Match, Option, Schema } from "effect";
+import { Effect, Option, Schema } from "effect";
 
 import { BrowserEvent } from "@cs-grenade/contracts/observability";
 import { operationField } from "@cs-grenade/observability/dependency";
@@ -83,33 +83,11 @@ export const mutationDefect = Effect.fnUntraced(function* (cause: unknown) {
   return yield* failure;
 });
 
-const failureWarning = (failure: SubmissionFailure) =>
-  Match.valueTags(failure, {
-    MutationSubmissionError: () =>
-      "An exception interrupted submission to the sync client. Inspect the mutation trace.",
-    MutationClientError: ({ reason }) =>
-      Option.match(reason, {
-        onNone: () =>
-          "The sync client rejected the changes without a recognized reason. Inspect the mutation trace.",
-        onSome: (rejection) =>
-          `The sync client rejected the changes (${rejection._tag}). Inspect the mutation trace.`,
-      }),
-    MutationServerError: ({ reason }) =>
-      Option.match(reason, {
-        onNone: () =>
-          "The server rejected the changes without a recognized reason. Inspect the mutation trace.",
-        onSome: (rejection) =>
-          `The server rejected the changes (${rejection._tag}). Inspect the mutation trace.`,
-      }),
-    MutationSyncError: ({ phase }) =>
-      `An internal Zero error interrupted the ${phase} phase of saving changes. Inspect the mutation trace.`,
-    MutationTransportError: ({ phase }) =>
-      `Saving changes could not be confirmed because the ${phase} promise was rejected. Inspect the mutation trace.`,
-  });
-
 const reportMutationFailure = (failure: SubmissionFailure) =>
   Effect.gen(function* () {
-    yield* Effect.logWarning(failureWarning(failure));
+    yield* Effect.logWarning(
+      "Saving changes failed or could not be confirmed. Inspect the error type, phase and rejection logged with this message.",
+    );
     yield* recordMutationFailure(failure);
   }).pipe(
     Effect.annotateLogs({

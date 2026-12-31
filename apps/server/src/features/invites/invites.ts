@@ -1,4 +1,4 @@
-import { Clock, Context, Effect, Layer, Option, Schema } from "effect";
+import { Clock, Effect, Option, Schema } from "effect";
 
 import { findInviteBySecret } from "@cs-grenade/auth";
 import { InviteNotFound, InvitePreview, type InviteSecret } from "@cs-grenade/contracts/invites";
@@ -20,48 +20,24 @@ const lookupError = (cause: unknown) => new InviteLookupError({ cause });
 
 const decodePreview = Schema.decodeEffect(InvitePreview);
 
-export class InviteRepository extends Context.Service<
-  InviteRepository,
-  {
-    readonly findUsable: (
-      secret: InviteSecret,
-      now: number,
-    ) => Effect.Effect<Option.Option<InvitePreview>, InviteLookupError>;
+const findUsable = Effect.fn(operations.invite)(function* (secret: InviteSecret, now: number) {
+  const database = yield* Database;
+  const invite = yield* Effect.mapError(findInviteBySecret(database, { secret, now }), lookupError);
+  if (Option.isNone(invite)) {
+    return Option.none<InvitePreview>();
   }
->()("@cs-grenade/server/features/invites/InviteRepository") {
-  static readonly layer = Layer.effect(
-    InviteRepository,
-    Effect.gen(function* () {
-      const database = yield* Database;
-      const findUsable = Effect.fn(operations.invite)(function* (
-        secret: InviteSecret,
-        now: number,
-      ) {
-        const invite = yield* Effect.mapError(
-          findInviteBySecret(database, { secret, now }),
-          lookupError,
-        );
-        if (Option.isNone(invite)) {
-          return Option.none<InvitePreview>();
-        }
 
-        const preview = yield* Effect.mapError(
-          decodePreview({ expiresAt: Option.getOrNull(invite.value.expiresAt) }),
-          lookupError,
-        );
-
-        return Option.some(preview);
-      }, observeOperation.invite);
-
-      return InviteRepository.of({ findUsable });
-    }),
+  const preview = yield* Effect.mapError(
+    decodePreview({ expiresAt: Option.getOrNull(invite.value.expiresAt) }),
+    lookupError,
   );
-}
+
+  return Option.some(preview);
+}, observeOperation.invite);
 
 export const previewInvite = Effect.fn(operations.preview)(function* (secret: InviteSecret) {
-  const repository = yield* InviteRepository;
   const now = yield* Clock.currentTimeMillis;
-  const preview = yield* repository.findUsable(secret, now);
+  const preview = yield* findUsable(secret, now);
   if (Option.isNone(preview)) {
     return yield* new InviteNotFound();
   }

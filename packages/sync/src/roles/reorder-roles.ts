@@ -1,23 +1,11 @@
 import type { Access, RankedRole } from "../access/access.ts";
 
-import { Array, Data, Order, pipe } from "effect";
+import { Array, Order, Result } from "effect";
 
-import {
-  everyoneRoleId,
-  ranksOf,
-  type RoleId,
-  type RoleIdsHighestFirst,
-} from "@cs-grenade/contracts/access";
+import { ranksOf, type RoleId, type RoleIdsHighestFirst } from "@cs-grenade/contracts/access";
 
-import { can, outranksRole } from "../access/access.ts";
-
-export type Reorder = Data.TaggedEnum<{
-  Reordered: { readonly ranks: ReadonlyArray<{ id: RoleId; rank: number }> };
-  NotAllowed: {};
-  OutOfDate: {};
-  MovesHigherRole: {};
-}>;
-export const Reorder = Data.taggedEnum<Reorder>();
+import { outranksRole } from "../access/access.ts";
+import { Rejection } from "../rejection.ts";
 
 export const reorderRoles = (
   access: Access,
@@ -28,23 +16,15 @@ export const reorderRoles = (
     readonly current: ReadonlyArray<RankedRole>;
     readonly order: RoleIdsHighestFirst;
   },
-): Reorder => {
-  if (!can(access, "role.update")) {
-    return Reorder.NotAllowed();
-  }
-
-  const ranked = pipe(
-    current,
-    Array.filter((role) => role.id !== everyoneRoleId),
-    Array.sortWith((role) => role.rank, Order.flip(Order.Number)),
-  );
+): Result.Result<ReadonlyArray<{ readonly id: RoleId; readonly rank: number }>, Rejection> => {
+  const ranked = Array.sortWith(current, (role) => role.rank, Order.flip(Order.Number));
   const known = new globalThis.Set(Array.map(ranked, (role) => role.id));
   const sameRoles =
     ranked.length === order.length &&
     new globalThis.Set(order).size === order.length &&
     Array.every(order, (id) => known.has(id));
   if (!sameRoles) {
-    return Reorder.OutOfDate();
+    return Result.fail(Rejection.cases.StaleRoles.make({}));
   }
 
   const fixed = Array.every(
@@ -52,8 +32,8 @@ export const reorderRoles = (
     (role, index) => outranksRole(access, role) || order[index] === role.id,
   );
   if (!fixed) {
-    return Reorder.MovesHigherRole();
+    return Result.fail(Rejection.cases.RoleTooHighToMove.make({}));
   }
 
-  return Reorder.Reordered({ ranks: ranksOf(order) });
+  return Result.succeed(ranksOf(order));
 };

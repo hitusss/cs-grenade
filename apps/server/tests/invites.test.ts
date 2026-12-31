@@ -10,7 +10,7 @@ import { instance, invite } from "@cs-grenade/db/schema/access";
 import { user } from "@cs-grenade/db/schema/auth";
 import { hashInviteSecret } from "@cs-grenade/sync";
 
-import { InviteRepository, previewInvite } from "@/features/invites/invites";
+import { previewInvite } from "@/features/invites/invites";
 import { scopedPGlite } from "./scoped-pglite.ts";
 
 const expiresAt = DateTime.makeUnsafe("2100-01-01T00:00:00Z");
@@ -18,9 +18,9 @@ const expiresAt = DateTime.makeUnsafe("2100-01-01T00:00:00Z");
 const inviteStorage = Effect.gen(function* () {
   const client = yield* scopedPGlite;
   const database = drizzle({ client, relations });
-  const databaseLayer = Layer.succeed(Database, database as unknown as Database["Service"]);
+  const layer = Layer.succeed(Database, database as unknown as Database["Service"]);
 
-  return { database, repository: Layer.provide(InviteRepository.layer, databaseLayer) };
+  return { database, layer };
 });
 
 it.effect.each([
@@ -28,7 +28,7 @@ it.effect.each([
   ["with an expiry", expiresAt],
 ] as const)("a usable Invite %s can be previewed", ([, expiry]) =>
   Effect.gen(function* () {
-    const { database, repository } = yield* inviteStorage;
+    const { database, layer } = yield* inviteStorage;
     const secret = InviteSecret.make("AbCdEfGhIjKlMnOpQrStUv");
     const secretHash = yield* hashInviteSecret(secret);
     yield* Effect.promise(async () => {
@@ -42,7 +42,7 @@ it.effect.each([
       });
     });
 
-    const preview = yield* Effect.provide(previewInvite(secret), repository);
+    const preview = yield* Effect.provide(previewInvite(secret), layer);
 
     assert.deepEqual(preview, { expiresAt: expiry });
   }),
@@ -50,10 +50,10 @@ it.effect.each([
 
 it.effect("an Invite link that matches no Invite is not found", () =>
   Effect.gen(function* () {
-    const { repository } = yield* inviteStorage;
+    const { layer } = yield* inviteStorage;
 
     const failure = yield* previewInvite(InviteSecret.make("AbCdEfGhIjKlMnOpQrStUv")).pipe(
-      Effect.provide(repository),
+      Effect.provide(layer),
       Effect.flip,
     );
 

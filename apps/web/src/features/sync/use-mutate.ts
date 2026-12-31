@@ -6,15 +6,8 @@ import { useCallback, useState } from "react";
 
 import { useLifetime } from "@/hooks/use-lifetime";
 import { submitFailed, submitIdle, type SubmitStatus } from "@/lib/submit-status";
-import {
-  runMutation,
-  type MutationWorkflow,
-  type SubmitMutation,
-  type SyncRequest,
-} from "./mutation";
+import { runMutation, type MutationWorkflow, type SubmitMutation } from "./mutation";
 import { mutationErrorMessage } from "./mutation-message";
-
-export type SyncMutate = SyncRequest<void>;
 
 export function useMutate() {
   const zero = useZero<SyncSchema, undefined, SyncContext>();
@@ -59,10 +52,5 @@ export function useMutate() {
     [runWorkflow],
   );
 
-  const mutate = useCallback<SyncMutate>(
-    (request) => optimistic((submit) => submit(request)),
-    [optimistic],
-  );
-
-  return { mutate, mutateConfirmed, optimistic, status };
+  return { mutateConfirmed, optimistic, status };
 }

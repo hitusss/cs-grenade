@@ -1,6 +1,6 @@
 import type { MediaId } from "@cs-grenade/contracts/media";
 
-import { Array, Context, Effect, Option, Schema } from "effect";
+import { Context, Effect, Option, Schema } from "effect";
 
 import { RangeRequest } from "@/http/byte-range";
 import { observeOperation } from "@/operation-telemetry";
@@ -91,8 +91,6 @@ export class MediaStore extends Context.Service<MediaStore, MediaStoreService>()
   "@cs-grenade/server/features/media/MediaStore",
 ) {}
 
-const r2MaxDeleteKeys = 1000;
-
 // R2 rejects a range it can't satisfy with an error whose message ends in this code.
 const r2UnsatisfiableRangeCode = "(10039)";
 
@@ -140,11 +138,9 @@ export const mediaStoreFromBucket = (bucket: MediaBucket) =>
       }));
     }, observeOperation.get),
     delete: Effect.fn(operations.delete)(function* (keys) {
-      for (const batch of Array.chunksOf(keys, r2MaxDeleteKeys)) {
-        yield* Effect.tryPromise({
-          try: () => bucket.delete(batch),
-          catch: storeError(operations.delete),
-        });
-      }
+      yield* Effect.tryPromise({
+        try: () => bucket.delete([...keys]),
+        catch: storeError(operations.delete),
+      });
     }, observeOperation.delete),
   });

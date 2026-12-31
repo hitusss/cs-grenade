@@ -17,7 +17,6 @@ import { rejectExistingId } from "../reject-existing-id.ts";
 import { Rejection } from "../rejection.ts";
 import { zql } from "../schema.ts";
 import { syncOperation } from "../telemetry-names.ts";
-import { radarSortOrderOf } from "./radar-order.ts";
 import { RadarUse } from "./rejections.ts";
 import { deleteRadar, loadRadars } from "./stored-radars.ts";
 
@@ -122,8 +121,7 @@ export const saveRadars = Effect.fn(syncOperation("Maps.saveRadars"))(function* 
       yield* deleteRadar(use, radar);
     }
   }
-  for (const [floorsAbove, radar] of radarsUppermostFirst.entries()) {
-    const nextSortOrder = radarSortOrderOf(floorsAbove);
+  for (const [nextSortOrder, radar] of radarsUppermostFirst.entries()) {
     const { id, name, imageMediaId } = radar;
     const nextRadar = { id, name, imageMediaId, sortOrder: nextSortOrder, updatedAt: now };
     const existingRadar = Array.findFirst(current, (candidate) => candidate.id === id);

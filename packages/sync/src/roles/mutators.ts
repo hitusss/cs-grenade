@@ -1,4 +1,4 @@
-import { Array, Option, Clock, Effect, Schema } from "effect";
+import { Array, Option, Clock, Effect, Result, Schema } from "effect";
 
 import {
   PermissionChanges,
@@ -19,7 +19,7 @@ import { rejectExistingId } from "../reject-existing-id.ts";
 import { Rejection } from "../rejection.ts";
 import { zql } from "../schema.ts";
 import { canChangePermissions, canDeleteRole, canEditRole } from "./can-change-role.ts";
-import { reorderRoles, Reorder } from "./reorder-roles.ts";
+import { reorderRoles } from "./reorder-roles.ts";
 
 const CreateRole = Schema.Struct({ id: RoleId, name: RoleName });
 
@@ -169,16 +169,11 @@ export const roleMutators = {
         schema: Schema.Array(StoredRole),
         run: () => tx.run(rolesAboveEveryone),
       });
-      const reorder: Reorder =
+      const reordered =
         ctx.location === "server"
           ? reorderRoles(ctx.access, { current, order: args.order })
-          : Reorder.Reordered({ ranks: ranksOf(args.order) });
-      const ordered = yield* Reorder.$match(reorder, {
-        Reordered: ({ ranks }) => Effect.succeed(ranks),
-        NotAllowed: () => Effect.fail(Rejection.cases.CannotReorderRoles.make({})),
-        OutOfDate: () => Effect.fail(Rejection.cases.StaleRoles.make({})),
-        MovesHigherRole: () => Effect.fail(Rejection.cases.RoleTooHighToMove.make({})),
-      });
+          : Result.succeed(ranksOf(args.order));
+      const ordered = yield* Effect.fromResult(reordered);
       const ranks = new globalThis.Map<RoleId, number>(
         Array.map(current, (role) => [role.id, role.rank]),
       );

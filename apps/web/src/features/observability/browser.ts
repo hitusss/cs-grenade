@@ -1,6 +1,6 @@
 import type { PageTimeline } from "./page-timeline";
 
-import { Array, Data, Deferred, Effect, Option, Schema } from "effect";
+import { Array, Deferred, Effect, Option, Schema } from "effect";
 import { onCLS, onINP, onLCP, type Metric } from "web-vitals";
 
 import {
@@ -23,11 +23,7 @@ let recorder = Option.none<Recorder>();
 class BrowserDeliveryFailed extends Schema.TaggedError<
   BrowserDeliveryFailed,
   { readonly brand: unique symbol }
->()("BrowserDeliveryFailed", { cause: Schema.Defect() }) {}
-
-class BrowserDeliveryRejected extends Data.TaggedError("BrowserDeliveryRejected")<{
-  readonly status: number;
-}> {}
+>()("BrowserDeliveryFailed", { cause: Schema.optionalKey(Schema.Defect()) }) {}
 
 export const sendBrowserBatch = Effect.fn("BrowserTelemetry.send")(function* (
   events: ReadonlyArray<BrowserEvent>,
@@ -48,7 +44,7 @@ export const sendBrowserBatch = Effect.fn("BrowserTelemetry.send")(function* (
     catch: (cause) => new BrowserDeliveryFailed({ cause }),
   });
   if (!response.ok) {
-    return yield* new BrowserDeliveryRejected({ status: response.status });
+    return yield* new BrowserDeliveryFailed({});
   }
 });
 
@@ -78,11 +74,7 @@ const startOfLastEntry = ({ entries }: Metric) =>
 
 const browserSession = Effect.fnUntraced(function* (pages: PageTimeline) {
   const batch = yield* makeBrowserBatcher((events) =>
-    Effect.catchTag(
-      sendBrowserBatch(events),
-      ["BrowserDeliveryFailed", "BrowserDeliveryRejected"],
-      () => Effect.void,
-    ),
+    Effect.catchTag(sendBrowserBatch(events), "BrowserDeliveryFailed", () => Effect.void),
   );
   const controller = yield* Effect.acquireRelease(
     Effect.sync(() => new AbortController()),

@@ -1,6 +1,6 @@
 import type { Permission } from "@cs-grenade/contracts/access";
 import type { MapId } from "@cs-grenade/contracts/maps";
-import type { Transaction } from "@rocicorp/zero";
+import type { ServerTransaction } from "@rocicorp/zero";
 import type { Access } from "../access/access.ts";
 import type { SyncSchema } from "../schema.ts";
 
@@ -81,13 +81,9 @@ const deleteMapSql = `
   select name,reason from blocked`;
 
 export const deleteMapOnServer = Effect.fn(syncOperation("Maps.deleteOnServer"))(function* (
-  tx: Transaction<SyncSchema>,
+  tx: ServerTransaction<SyncSchema>,
   { access, id }: { readonly access: Access; readonly id: MapId },
 ) {
-  if (tx.location !== "server") {
-    return yield* Effect.fail(Rejection.cases.ServerTransactionRequired.make({ mapId: id }));
-  }
-
   yield* lockRow(tx, { table: "map", id });
   const storedMap = yield* query("Maps.lookup", {
     schema: Schema.OptionFromUndefinedOr(Schema.Struct({ createdById: CreatorId })),
