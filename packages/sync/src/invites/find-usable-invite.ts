@@ -10,7 +10,6 @@ import { loadAccess, type QueryRunner } from "../access/load-access.ts";
 import { GrantedRole } from "../access/stored-role.ts";
 import { query } from "../database.ts";
 import { zql } from "../schema.ts";
-import { syncOperation } from "../telemetry-names.ts";
 import { inviteBlock } from "./invite-block.ts";
 
 const StoredInvite = Schema.Struct({
@@ -26,7 +25,7 @@ export interface UsableInvite {
   readonly roleIds: ReadonlyArray<RoleId>;
 }
 
-export const findUsableInvite = Effect.fn(syncOperation("Invites.findUsable"))(function* (
+export const findUsableInvite = Effect.fn("Invites.findUsable")(function* (
   db: QueryRunner,
   { inviteId, now }: { readonly inviteId: InviteId; readonly now: number },
 ) {

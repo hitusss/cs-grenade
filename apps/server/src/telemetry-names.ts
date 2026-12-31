@@ -21,15 +21,6 @@ export const storeOperations = media.storeOperations;
 
 export const batchOperations = sync.batchOperations;
 
-export const operations = {
-  ...auth.operations,
-  ...access.operations,
-  ...ownership.operations,
-  ...invites.operations,
-  ...media.operations,
-  ...sync.operations,
-} as const;
-
 export const messages = { ...auth.messages, ...media.messages, ...sync.messages } as const;
 
 export const metrics = {

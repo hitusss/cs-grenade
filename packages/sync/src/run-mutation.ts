@@ -11,11 +11,8 @@ import { loadAccess } from "./access/load-access.ts";
 import { lockRanks } from "./access/lock-ranks.ts";
 import { MutationRejected, SyncOperationError } from "./errors.ts";
 import { mutators } from "./mutators.ts";
-import { syncOperation } from "./telemetry-names.ts";
 
-export const runMutationWithFreshAccess = Effect.fn(
-  syncOperation("Sync.runMutationWithFreshAccess"),
-)(function* (
+export const runMutationWithFreshAccess = Effect.fn("Sync.runMutationWithFreshAccess")(function* (
   tx: Transaction<SyncSchema>,
   {
     userId,
@@ -30,8 +27,7 @@ export const runMutationWithFreshAccess = Effect.fn(
   const mutator: Mutator<ReadonlyJSONValue | undefined, SyncSchema, SyncContext> =
     yield* Effect.try({
       try: () => mustGetMutator(mutators, name),
-      catch: (cause) =>
-        new SyncOperationError({ operation: syncOperation("Sync.lookupMutation"), cause }),
+      catch: (cause) => new SyncOperationError({ operation: "Sync.lookupMutation", cause }),
     });
 
   if (dependsOnRanks(mutator.mutatorName)) {
@@ -48,6 +44,6 @@ export const runMutationWithFreshAccess = Effect.fn(
       cause instanceof MutationRejected ||
       cause instanceof SyncOperationError
         ? cause
-        : new SyncOperationError({ operation: syncOperation("Sync.applyMutation"), cause }),
+        : new SyncOperationError({ operation: "Sync.applyMutation", cause }),
   });
 });

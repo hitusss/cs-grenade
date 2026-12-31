@@ -6,9 +6,8 @@ import type { SyncSchema } from "../schema.ts";
 import { Array, Effect } from "effect";
 
 import { operation } from "../database.ts";
-import { syncOperation } from "../telemetry-names.ts";
 
-export const saveLinks = Effect.fn(syncOperation("Tactics.saveLinks"))(function* (
+export const saveLinks = Effect.fn("Tactics.saveLinks")(function* (
   tx: Transaction<SyncSchema>,
   {
     tactic,

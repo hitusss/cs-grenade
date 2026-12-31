@@ -5,11 +5,10 @@ import { Effect } from "effect";
 
 import { operation } from "../database.ts";
 import { detachMedia } from "../media/attach.ts";
-import { syncOperation } from "../telemetry-names.ts";
 import { deleteImage, loadImages } from "./images.ts";
 
 export const deleteGrenadeLineupKeepingLandingSpot = Effect.fn(
-  syncOperation("GrenadeLineups.deleteKeepingLandingSpot"),
+  "GrenadeLineups.deleteKeepingLandingSpot",
 )(function* (use: MediaUse, grenadeLineup: StoredGrenadeLineup) {
   const { tx, ctx } = use;
   const images = yield* loadImages(tx, grenadeLineup.id);

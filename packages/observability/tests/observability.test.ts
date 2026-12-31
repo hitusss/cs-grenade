@@ -13,7 +13,6 @@ const webTelemetry = workerTelemetry("web");
 
 const serverTelemetry = workerTelemetry("server", {
   errors: { MediaStoreError: "storage" },
-  operations: ["MediaStore.get", "Media.scheduledCleanup"],
   messages: ["Cleaned up unused media"],
   metrics: ["media.deleted"],
 });

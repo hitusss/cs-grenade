@@ -10,7 +10,6 @@ import { RadarDraft } from "@cs-grenade/contracts/maps";
 import { operation, query } from "../database.ts";
 import { detachMedia } from "../media/attach.ts";
 import { zql } from "../schema.ts";
-import { syncOperation } from "../telemetry-names.ts";
 
 const StoredRadar = Schema.Struct({ ...RadarDraft.fields, sortOrder: Schema.Int });
 
@@ -20,7 +19,7 @@ export const loadRadars = (tx: Transaction<SyncSchema>, mapId: MapId) =>
     run: () => tx.run(zql.radar.where("mapId", mapId)),
   });
 
-export const deleteRadar = Effect.fn(syncOperation("Maps.deleteRadar"))(function* (
+export const deleteRadar = Effect.fn("Maps.deleteRadar")(function* (
   use: MediaUse,
   radar: RadarDraft,
 ) {

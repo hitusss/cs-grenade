@@ -10,7 +10,6 @@ import { operation, query } from "../database.ts";
 import { lockRow } from "../lock-row.ts";
 import { Rejection } from "../rejection.ts";
 import { zql } from "../schema.ts";
-import { syncOperation } from "../telemetry-names.ts";
 
 export interface MediaUse {
   readonly tx: Transaction<SyncSchema>;
@@ -23,7 +22,7 @@ const Upload = Schema.Struct({
   attachedAt: Schema.NullOr(Schema.Finite),
 });
 
-export const attachMedia = Effect.fn(syncOperation("Media.attach"))(function* (
+export const attachMedia = Effect.fn("Media.attach")(function* (
   { tx, ctx, now }: MediaUse,
   { mediaId, kind }: { readonly mediaId: string; readonly kind: MediaKind },
 ) {
@@ -58,7 +57,7 @@ export const attachMedia = Effect.fn(syncOperation("Media.attach"))(function* (
   );
 });
 
-export const detachMedia = Effect.fn(syncOperation("Media.detach"))(function* (
+export const detachMedia = Effect.fn("Media.detach")(function* (
   { tx, ctx }: MediaUse,
   mediaId: string,
 ) {
@@ -71,7 +70,7 @@ export const detachMedia = Effect.fn(syncOperation("Media.detach"))(function* (
   );
 });
 
-export const replaceMedia = Effect.fn(syncOperation("Media.replace"))(function* (
+export const replaceMedia = Effect.fn("Media.replace")(function* (
   use: MediaUse,
   {
     current,

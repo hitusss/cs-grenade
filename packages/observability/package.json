@@ -6,6 +6,7 @@
     ".": "./src/index.ts",
     "./dependency": "./src/dependency.ts",
     "./error-code": "./src/error-code.ts",
+    "./operation-name": "./src/operation-name.ts",
     "./outcome": "./src/outcome.ts",
     "./policy": "./src/policy.ts"
   },

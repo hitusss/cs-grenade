@@ -12,9 +12,8 @@ import { invite } from "@cs-grenade/db/schema/access";
 import { findUsableInvite, hashInviteSecret, schema } from "@cs-grenade/sync";
 
 import { AdmissionPersistenceError, admissionQuery } from "./admission-query.ts";
-import { authOperation } from "./telemetry-names.ts";
 
-export const findInviteBySecret = Effect.fn(authOperation("Admission.findInviteBySecret"))(
+export const findInviteBySecret = Effect.fn("Admission.findInviteBySecret")(
   function* (
     db: Database["Service"] | AuthTransaction,
     { secret, now }: { readonly secret: InviteSecret; readonly now: number },

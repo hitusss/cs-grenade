@@ -1,5 +1,5 @@
 import start from "@tanstack/react-start/server-entry";
-import { Effect, Record, Schema } from "effect";
+import { Effect, Schema } from "effect";
 
 import { browserTelemetryPath } from "@cs-grenade/contracts/observability";
 import {
@@ -10,9 +10,6 @@ import {
 } from "@cs-grenade/observability";
 
 import { collectBrowserTelemetry, type BrowserBindings } from "@/features/observability/collect";
-import { web } from "@/telemetry-names";
-
-const { operations } = web;
 
 interface Server {
   fetch(request: globalThis.Request): Promise<Response>;
@@ -33,21 +30,20 @@ class ServerUnreachable extends Schema.TaggedError<
 >()("ServerUnreachable", { cause: Schema.Defect() }) {}
 
 const telemetry = workerTelemetry("web", {
-  operations: Record.values(operations),
   errors: {
     [RenderFailed.identifier]: "rendering",
     [ServerUnreachable.identifier]: "upstream",
   },
 });
 
-const render = Effect.fn(operations.render)(function* (request: globalThis.Request) {
+const render = Effect.fn("Web.render")(function* (request: globalThis.Request) {
   return yield* Effect.tryPromise({
     try: async () => start.fetch(request),
     catch: (cause) => new RenderFailed({ cause }),
   });
 });
 
-const forward = Effect.fn(operations.forward)(function* (
+const forward = Effect.fn("Web.forward")(function* (
   request: globalThis.Request,
   { server, parent }: { readonly server: Server; readonly parent: string },
 ) {

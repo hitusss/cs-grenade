@@ -5,7 +5,6 @@ import type { SyncSchema } from "./schema.ts";
 import { Array, Effect, Schema } from "effect";
 
 import { query } from "./database.ts";
-import { syncOperation } from "./telemetry-names.ts";
 
 const lockVersionSql = {
   grenadeLineup: "select version from grenade_lineup where id = $1 for no key update",
@@ -15,7 +14,7 @@ const lockVersionSql = {
 
 const LockedVersions = Schema.Array(Schema.Struct({ version: Schema.Int }));
 
-export const rejectStaleVersion = Effect.fn(syncOperation("Sync.rejectStaleVersion"))(function* (
+export const rejectStaleVersion = Effect.fn("Sync.rejectStaleVersion")(function* (
   tx: Transaction<SyncSchema>,
   {
     table,

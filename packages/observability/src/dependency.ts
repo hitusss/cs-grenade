@@ -1,3 +1,5 @@
+import type { OperationName } from "./operation-name.ts";
+
 import { Cause, Effect, Exit, Metric } from "effect";
 
 import { errorCodeAttributesOf } from "./error-code.ts";
@@ -45,7 +47,7 @@ export const observeDependency =
       operation,
       slowThresholdMs = dependency.slowThresholdMs,
     }: {
-      readonly operation: string;
+      readonly operation: OperationName;
       readonly slowThresholdMs?: number | undefined;
     },
   ) =>

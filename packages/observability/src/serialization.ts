@@ -1,12 +1,13 @@
 import { Array, Effect, Layer, Option } from "effect";
 import { OtlpSerialization } from "effect/observability";
 
+import { isOperationName } from "./operation-name.ts";
 import { requestFields, type WorkerTelemetry } from "./policy.ts";
 
 // Effect's default OTLP records include exception messages, stacks and log arguments.
 export const safeSerialization = ({
   fields,
-  operations,
+  requestSpan,
   metrics,
   expectedErrors,
   knownErrors,
@@ -58,7 +59,10 @@ export const safeSerialization = ({
 
                 scope.spans[index] = {
                   ...span,
-                  name: operations.has(span.name) ? span.name : "internal",
+                  name:
+                    span.name === requestSpan || isOperationName(span.name)
+                      ? span.name
+                      : "internal",
                   attributes: [
                     ...attributes,
                     ...Array.map(Option.toArray(errorType), (type) => ({

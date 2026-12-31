@@ -10,10 +10,9 @@ import { RadarId } from "@cs-grenade/contracts/maps";
 import { query } from "../database.ts";
 import { Rejection } from "../rejection.ts";
 import { zql } from "../schema.ts";
-import { syncOperation } from "../telemetry-names.ts";
 import { TacticGrenadeLineupConflict } from "./rejections.ts";
 
-export const checkMap = Effect.fn(syncOperation("Tactics.checkMap"))(function* (
+export const checkMap = Effect.fn("Tactics.checkMap")(function* (
   tx: Transaction<SyncSchema>,
   tactic: TacticDraft,
 ) {

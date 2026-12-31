@@ -1,4 +1,4 @@
-import type { AuthOperation } from "./telemetry-names.ts";
+import type { OperationName } from "@cs-grenade/observability/operation-name";
 
 import { Effect, Schema } from "effect";
 
@@ -13,7 +13,7 @@ export const admissionPersistenceErrors = {
   [AdmissionPersistenceError.identifier]: "database",
 } as const;
 
-export const admissionQuery = <A>(operation: AuthOperation, run: () => Promise<A>) =>
+export const admissionQuery = <A>(operation: OperationName, run: () => Promise<A>) =>
   Effect.tryPromise({
     try: run,
     catch: (cause) => new AdmissionPersistenceError({ operation, cause }),

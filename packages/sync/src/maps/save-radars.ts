@@ -16,11 +16,10 @@ import { attachMedia, replaceMedia } from "../media/attach.ts";
 import { rejectExistingId } from "../reject-existing-id.ts";
 import { Rejection } from "../rejection.ts";
 import { zql } from "../schema.ts";
-import { syncOperation } from "../telemetry-names.ts";
 import { RadarUse } from "./rejections.ts";
 import { deleteRadar, loadRadars } from "./stored-radars.ts";
 
-const rejectDuplicateRadars = Effect.fn(syncOperation("Maps.rejectDuplicateRadars"))(function* ({
+const rejectDuplicateRadars = Effect.fn("Maps.rejectDuplicateRadars")(function* ({
   mapId,
   radars,
 }: {
@@ -46,7 +45,7 @@ const permissionToSeeUse = {
   Drawing: "tactic.read",
 } satisfies globalThis.Record<RadarUse["_tag"], Permission>;
 
-const findRadarUse = Effect.fn(syncOperation("Maps.findRadarUse"))(function* (
+const findRadarUse = Effect.fn("Maps.findRadarUse")(function* (
   tx: Transaction<SyncSchema>,
   { mapId, radarId }: { readonly mapId: MapId; readonly radarId: RadarId },
 ) {
@@ -78,7 +77,7 @@ const findRadarUse = Effect.fn(syncOperation("Maps.findRadarUse"))(function* (
   return hasDrawing ? Option.some(RadarUse.cases.Drawing.make({})) : Option.none();
 });
 
-export const saveRadars = Effect.fn(syncOperation("Maps.saveRadars"))(function* (
+export const saveRadars = Effect.fn("Maps.saveRadars")(function* (
   use: MediaUse,
   {
     mapId,

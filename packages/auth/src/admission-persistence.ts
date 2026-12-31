@@ -17,13 +17,10 @@ import { instance, invite, memberRole, role } from "@cs-grenade/db/schema/access
 
 import { admissionQuery } from "./admission-query.ts";
 import { findInviteBySecret } from "./find-invite-by-secret.ts";
-import { authOperation } from "./telemetry-names.ts";
 
 export type AdmissionDatabase = Database["Service"] | AuthTransaction;
 
-export const hasOwner = Effect.fn(authOperation("AdmissionReader.hasOwner"))(function* (
-  db: AdmissionDatabase,
-) {
+export const hasOwner = Effect.fn("AdmissionReader.hasOwner")(function* (db: AdmissionDatabase) {
   const rows = yield* admissionQuery("AdmissionReader.lookupOwner", () =>
     db.select({ id: instance.id }).from(instance).limit(1),
   );
@@ -31,7 +28,7 @@ export const hasOwner = Effect.fn(authOperation("AdmissionReader.hasOwner"))(fun
   return Array.isArrayNonEmpty(rows);
 });
 
-export const findInvite = Effect.fn(authOperation("AdmissionReader.findInvite"))(function* (
+export const findInvite = Effect.fn("AdmissionReader.findInvite")(function* (
   db: AdmissionDatabase,
   { secret, now }: { readonly secret: InviteSecret; readonly now: number },
 ) {
@@ -42,7 +39,7 @@ export const findInvite = Effect.fn(authOperation("AdmissionReader.findInvite"))
   return yield* findInviteBySecret(db, { secret, now });
 });
 
-export const claimOwnership = Effect.fn(authOperation("AdmissionWriter.claimOwnership"))(function* (
+export const claimOwnership = Effect.fn("AdmissionWriter.claimOwnership")(function* (
   tx: AuthTransaction,
   userId: UserId,
 ) {
@@ -67,7 +64,7 @@ export const claimOwnership = Effect.fn(authOperation("AdmissionWriter.claimOwne
   return true;
 });
 
-export const consumeInvite = Effect.fn(authOperation("AdmissionWriter.consumeInvite"))(function* (
+export const consumeInvite = Effect.fn("AdmissionWriter.consumeInvite")(function* (
   tx: AuthTransaction,
   { userId, usable }: { readonly userId: UserId; readonly usable: UsableInvite },
 ) {

@@ -13,7 +13,6 @@ import { operation, query } from "../database.ts";
 import { lockRow } from "../lock-row.ts";
 import { Rejection } from "../rejection.ts";
 import { zql } from "../schema.ts";
-import { syncOperation } from "../telemetry-names.ts";
 
 const ProtectedContents = Schema.Literals(["grenadeLineups", "tactics"]);
 type ProtectedContents = typeof ProtectedContents.Type;
@@ -80,7 +79,7 @@ const deleteMapSql = `
   )
   select name,reason from blocked`;
 
-export const deleteMapOnServer = Effect.fn(syncOperation("Maps.deleteOnServer"))(function* (
+export const deleteMapOnServer = Effect.fn("Maps.deleteOnServer")(function* (
   tx: ServerTransaction<SyncSchema>,
   { access, id }: { readonly access: Access; readonly id: MapId },
 ) {

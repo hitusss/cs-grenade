@@ -13,7 +13,6 @@ import {
   hasOwner,
 } from "./admission-persistence.ts";
 import { secretsMatch } from "./secrets.ts";
-import { authOperation } from "./telemetry-names.ts";
 
 const SignupAccount = Schema.Struct({ userId: UserId });
 
@@ -30,9 +29,7 @@ const inviteInvalid = AdmissionError.cases.INVITE_INVALID.make({});
 
 const setupClaimed = AdmissionError.cases.SETUP_CLAIMED.make({});
 
-export const decodeAdmission = Effect.fn(authOperation("Admission.decode"))(function* (
-  state: unknown,
-) {
+export const decodeAdmission = Effect.fn("Admission.decode")(function* (state: unknown) {
   if (!Predicate.hasProperty(state, "admission")) {
     return yield* Effect.fail(AdmissionError.cases.INVITE_REQUIRED.make({}));
   }
@@ -46,7 +43,7 @@ export const decodeAdmission = Effect.fn(authOperation("Admission.decode"))(func
   return admission;
 });
 
-const requireInvite = Effect.fn(authOperation("Admission.requireInvite"))(function* (
+const requireInvite = Effect.fn("Admission.requireInvite")(function* (
   db: AdmissionDatabase,
   givenSecret: string,
 ) {
@@ -71,7 +68,7 @@ export const admissionPolicy = (ownerSetupToken: string) => {
       ? Effect.void
       : Effect.fail(AdmissionError.cases.SETUP_TOKEN_INVALID.make({}));
 
-  const check = Effect.fn(authOperation("Admission.check"))(function* (
+  const check = Effect.fn("Admission.check")(function* (
     db: AdmissionDatabase,
     admission: Admission,
   ) {
@@ -87,7 +84,7 @@ export const admissionPolicy = (ownerSetupToken: string) => {
     }
   });
 
-  const claim = Effect.fn(authOperation("Admission.claim"))(function* (
+  const claim = Effect.fn("Admission.claim")(function* (
     tx: AuthTransaction,
     { admission, account }: { readonly admission: Admission; readonly account: unknown },
   ) {

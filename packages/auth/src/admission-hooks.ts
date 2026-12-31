@@ -7,7 +7,6 @@ import { APIError, getOAuthState } from "better-auth/api";
 import { type Context, Effect, Option, Predicate, Schema } from "effect";
 
 import { admissionPolicy, decodeAdmission, type InvalidSignupAccount } from "./admission.ts";
-import { authOperation } from "./telemetry-names.ts";
 
 class MissingSignupTransaction extends Schema.TaggedError<
   MissingSignupTransaction,
@@ -26,7 +25,7 @@ export const admissionHookErrors = {
   [OAuthStateError.identifier]: "auth",
 } as const;
 
-const currentState = Effect.fn(authOperation("Admission.getOAuthState"))(function* () {
+const currentState = Effect.fn("Admission.getOAuthState")(function* () {
   return yield* Effect.tryPromise({
     try: () => getOAuthState(),
     catch: (cause) => new OAuthStateError({ cause }),
@@ -52,7 +51,7 @@ export const admissionHooks = (options: {
 }) => {
   const policy = admissionPolicy(options.ownerSetupToken);
 
-  const beforeUser = Effect.fn(authOperation("Admission.beforeUser"))(
+  const beforeUser = Effect.fn("Admission.beforeUser")(
     function* () {
       const state = yield* currentState();
       const admission = yield* decodeAdmission(state);
@@ -65,7 +64,7 @@ export const admissionHooks = (options: {
     Effect.satisfiesErrorType<APIError | OAuthStateError | AdmissionPersistenceError>(),
   );
 
-  const beforeAccount = Effect.fn(authOperation("Admission.beforeAccount"))(
+  const beforeAccount = Effect.fn("Admission.beforeAccount")(
     function* (account: unknown) {
       const state = yield* currentState();
       if (!Predicate.hasProperty(state, "admission")) {

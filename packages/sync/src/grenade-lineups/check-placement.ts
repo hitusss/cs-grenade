@@ -7,11 +7,10 @@ import { Effect, Option, Schema } from "effect";
 import { query } from "../database.ts";
 import { Rejection } from "../rejection.ts";
 import { zql } from "../schema.ts";
-import { syncOperation } from "../telemetry-names.ts";
 import { findMapOfLandingSpot } from "./landing-spot.ts";
 import { RadarMap } from "./radar-map.ts";
 
-export const checkPlacement = Effect.fn(syncOperation("GrenadeLineups.checkPlacement"))(function* (
+export const checkPlacement = Effect.fn("GrenadeLineups.checkPlacement")(function* (
   tx: Transaction<SyncSchema>,
   { landingSpot, throwPosition }: Pick<GrenadeLineupDraft, "landingSpot" | "throwPosition">,
 ) {

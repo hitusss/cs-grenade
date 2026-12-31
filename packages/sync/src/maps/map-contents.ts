@@ -12,10 +12,9 @@ import { operation, query } from "../database.ts";
 import { deleteGrenadeLineupKeepingLandingSpot } from "../grenade-lineups/delete-grenade-lineup.ts";
 import { StoredGrenadeLineup } from "../grenade-lineups/stored-grenade-lineup.ts";
 import { zql } from "../schema.ts";
-import { syncOperation } from "../telemetry-names.ts";
 import { deleteRadar, loadRadars } from "./stored-radars.ts";
 
-export const contentsOfMap = Effect.fn(syncOperation("Maps.contentsOfMap"))(function* (
+export const contentsOfMap = Effect.fn("Maps.contentsOfMap")(function* (
   tx: Transaction<SyncSchema>,
   mapId: MapId,
 ) {
@@ -52,7 +51,7 @@ export const contentsOfMap = Effect.fn(syncOperation("Maps.contentsOfMap"))(func
 });
 
 // Postgres cascades to the Radars and their Landing Spots, but Zero's client store needs them deleted too.
-export const deleteMapContents = Effect.fn(syncOperation("Maps.deleteMapContents"))(function* (
+export const deleteMapContents = Effect.fn("Maps.deleteMapContents")(function* (
   use: MediaUse,
   contents: Effect.Success<ReturnType<typeof contentsOfMap>>,
 ) {

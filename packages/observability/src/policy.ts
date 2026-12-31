@@ -53,7 +53,6 @@ export type ErrorCategory =
   | "upstream";
 
 interface TelemetryPolicy {
-  readonly operations?: readonly string[];
   readonly fields?: readonly string[];
   readonly messages?: readonly string[];
   readonly metrics?: readonly string[];
@@ -96,7 +95,6 @@ export const workerTelemetry = (
     service,
     requestSpan,
     fields,
-    operations: new globalThis.Set([requestSpan, ...(policy.operations ?? [])]),
     metrics: new globalThis.Set([requestDuration, ...(policy.metrics ?? [])]),
     expectedErrors,
     knownErrors: new globalThis.Set([...tags, ...expectedErrors]),

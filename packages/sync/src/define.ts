@@ -1,8 +1,8 @@
+import type { OperationName } from "@cs-grenade/observability/operation-name";
 import type { ReadonlyJSONValue, Transaction } from "@rocicorp/zero";
 import type { SyncContext } from "./context.ts";
 import type { Rejection } from "./rejection.ts";
 import type { SyncSchema } from "./schema.ts";
-import type { SyncOperation } from "./telemetry-names.ts";
 
 import { defineMutatorWithType, defineQueryWithType } from "@rocicorp/zero";
 import { Effect, Schema } from "effect";
@@ -19,7 +19,7 @@ interface Mutation<A> {
 }
 
 export const defineWorkflow = <A extends ReadonlyJSONValue, I extends ReadonlyJSONValue>(
-  name: SyncOperation,
+  name: OperationName,
   {
     schema,
     body,

@@ -40,7 +40,7 @@ import {
   mediaStoreFromBucket,
   type MediaBucket,
 } from "@/features/media/media-store";
-import { operations } from "@/telemetry-names";
+import { operations } from "@/features/media/telemetry-names";
 import { streamedBody } from "./streamed-body.ts";
 
 const webp = (size = 64) => {

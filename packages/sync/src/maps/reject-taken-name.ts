@@ -8,9 +8,8 @@ import { MapId, MapName } from "@cs-grenade/contracts/maps";
 import { query } from "../database.ts";
 import { Rejection } from "../rejection.ts";
 import { zql } from "../schema.ts";
-import { syncOperation } from "../telemetry-names.ts";
 
-export const rejectTakenName = Effect.fn(syncOperation("Maps.rejectTakenName"))(function* (
+export const rejectTakenName = Effect.fn("Maps.rejectTakenName")(function* (
   tx: Transaction<SyncSchema>,
   { name, mapId }: { readonly name: string; readonly mapId: MapId },
 ) {

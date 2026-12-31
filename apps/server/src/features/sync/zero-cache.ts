@@ -21,7 +21,6 @@ export interface ZeroCacheBindings
   extends TelemetryBindings, globalThis.Record<(typeof containerKeys)[number], string> {}
 
 const telemetry = workerTelemetry("zero-cache", {
-  operations: Record.values(zeroCache.operations),
   messages: Record.values(zeroCache.messages),
   fields: Record.values(zeroCache.fields),
   metrics: Record.values(zeroCache.metrics),

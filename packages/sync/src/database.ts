@@ -1,4 +1,4 @@
-import type { SyncOperation } from "./telemetry-names.ts";
+import type { OperationName } from "@cs-grenade/observability/operation-name";
 
 import { Effect, Schema } from "effect";
 
@@ -6,14 +6,14 @@ import { database, observeDependency } from "@cs-grenade/observability/dependenc
 
 import { SyncOperationError } from "./errors.ts";
 
-export const operation = <A>(name: SyncOperation, run: () => Promise<A>) =>
+export const operation = <A>(name: OperationName, run: () => Promise<A>) =>
   Effect.tryPromise({
     try: run,
     catch: (cause) => new SyncOperationError({ operation: name, cause }),
   }).pipe(observeDependency(database, { operation: name }), Effect.withSpan(name));
 
 export const query = Effect.fnUntraced(function* <A>(
-  name: SyncOperation,
+  name: OperationName,
   { schema, run }: { readonly schema: Schema.Decoder<A>; readonly run: () => Promise<unknown> },
 ) {
   const rows = yield* operation(name, run);

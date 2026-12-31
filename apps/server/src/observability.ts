@@ -1,11 +1,11 @@
 import { Array, pipe, Predicate, Record, SchemaAST } from "effect";
 import { HttpApi } from "effect/http-api";
 
-import { admissionErrors, authOperations } from "@cs-grenade/auth";
+import { admissionErrors } from "@cs-grenade/auth";
 import { ServerApi } from "@cs-grenade/contracts/api";
 import { databaseMessages } from "@cs-grenade/db";
 import { workerTelemetry } from "@cs-grenade/observability";
-import { MutationRejected, syncOperationErrors, syncOperations } from "@cs-grenade/sync";
+import { MutationRejected, syncOperationErrors } from "@cs-grenade/sync";
 import { rateLimitErrors } from "@cs-grenade/utils";
 
 import { accessErrors } from "@/features/access/member-access";
@@ -16,7 +16,7 @@ import { mediaStoreErrors, RangeNotSatisfiable } from "@/features/media/media-st
 import { ownershipErrors } from "@/features/ownership/ownership";
 import { syncErrors } from "@/features/sync/zero-adapter";
 import { syncForwardErrors } from "@/features/sync/zero-route";
-import { failureMessages, fields, messages, metrics, operations } from "./telemetry-names.ts";
+import { failureMessages, fields, messages, metrics } from "./telemetry-names.ts";
 
 const expectedErrors = new globalThis.Set<string>([
   RangeNotSatisfiable.identifier,
@@ -44,7 +44,6 @@ HttpApi.reflect(ServerApi, {
 });
 
 export const telemetry = workerTelemetry("server", {
-  operations: [...Record.values(operations), ...syncOperations, ...authOperations],
   messages: [...Record.values(messages), ...Record.values(databaseMessages)],
   metrics: Record.values(metrics),
   fields: Record.values(fields),

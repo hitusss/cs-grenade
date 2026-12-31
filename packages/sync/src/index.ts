@@ -46,8 +46,6 @@ export { runMutationWithFreshAccess } from "./run-mutation.ts";
 
 export { versionOf } from "./version.ts";
 
-export { syncOperations } from "./telemetry-names.ts";
-
 export {
   schema,
   type GrenadeLineup,

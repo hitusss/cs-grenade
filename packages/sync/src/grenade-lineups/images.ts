@@ -10,7 +10,6 @@ import { MediaId } from "@cs-grenade/contracts/media";
 import { operation, query } from "../database.ts";
 import { attachMedia, detachMedia } from "../media/attach.ts";
 import { zql } from "../schema.ts";
-import { syncOperation } from "../telemetry-names.ts";
 
 const StoredImage = Schema.Struct({ mediaId: MediaId, sortOrder: Schema.Int });
 
@@ -23,7 +22,7 @@ export const loadImages = (tx: Transaction<SyncSchema>, grenadeLineupId: Grenade
 export const deleteImage = (tx: Transaction<SyncSchema>, mediaId: MediaId) =>
   operation("GrenadeLineups.deleteImage", () => tx.mutate.grenadeLineupImage.delete({ mediaId }));
 
-export const saveImages = Effect.fn(syncOperation("GrenadeLineups.saveImages"))(function* (
+export const saveImages = Effect.fn("GrenadeLineups.saveImages")(function* (
   use: MediaUse,
   {
     grenadeLineupId,

@@ -148,9 +148,10 @@ A surprise in our own code is a sign to reshape it: rename, extract, or delete t
 
 ## Telemetry
 
-Workers export only allowlisted names. An unlisted metric or field is dropped, an unlisted span or error is reported as "internal", and an unlisted log message becomes "Application event". So with any new one:
+Workers export only names that can't carry private data. Metrics, fields, errors and log messages are allowlisted: an unlisted metric or field is dropped, an unlisted error is reported as "internal", and an unlisted log message becomes "Application event". A span keeps its name only when it matches `Feature.operation` in letters alone, and is otherwise reported as "internal".
 
-- Add its literal to the feature's `telemetry-names.ts`, make sure the package or app root `telemetry-names.ts` merges it, and refer to it from there: `Effect.fn(operations.upload)`. In `packages/sync`, pass the literal itself to `defineWorkflow`, `operation` and `query`, whose `SyncOperation` parameter checks it against the list. `Effect.fn` accepts any string, so wrap the literal there: `Effect.fn(syncOperation("Maps.saveRadars"))`.
+- Name a span with a fixed `Feature.operation` literal, such as `Effect.fn("Maps.saveRadars")`. Never build the name from data: anything that fits the pattern is exported. Server features keep theirs in `telemetry-names.ts`, because `observeOperation` measures some of them by the same name.
+- Add the literal of a new metric, field or log message to the feature's `telemetry-names.ts`, make sure the app root `telemetry-names.ts` merges it, and refer to it from there: `Metric.counter(metrics.deleted)`.
 - Add a new infrastructure error to its module's `…Errors` category map (such as `mediaStoreErrors`), and include the map in the `workerTelemetry` policy of the runtime that reports the error. If the error reaches `unavailable`, also add the message operators see to `failureMessages` in the feature's `telemetry-names.ts`, keyed by tag. Other errors are logged with their category's message.
 - When a Worker logs a failure or records one it recovered from, annotate it with `failureAttributesOf(error)`, which adds the tag and the database or system code. Use `errorCodeAttributesOf(error)` for an exception without a tag. The `cause` itself is never exported.
 - Keep log messages constant and put values in `Effect.annotateLogs` under a registered field.
