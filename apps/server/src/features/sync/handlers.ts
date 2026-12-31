@@ -7,6 +7,7 @@ import { secretsMatch } from "@cs-grenade/auth";
 
 import { ZeroApiKey } from "@/config";
 import { Auth } from "@/features/auth/auth";
+import { signedOutMessage } from "./signed-out-message.ts";
 import { mutateBatch, queryBatch } from "./zero-adapter.ts";
 
 const unauthorized = (error: string) => HttpServerResponse.jsonUnsafe({ error }, { status: 401 });
@@ -56,12 +57,7 @@ const respondToSignedIn = <A, E, R>(
             "Sync failed because the zero-cache API key does not match. Set the same ZERO_API_KEY on zero-cache and the server, then reconnect.",
           ),
         ),
-      SyncSessionMissing: () =>
-        Effect.succeed(
-          unauthorized(
-            "Sync failed because there is no signed-in session. Sign in again and reconnect.",
-          ),
-        ),
+      SyncSessionMissing: () => Effect.succeed(unauthorized(signedOutMessage)),
     });
     if (HttpServerResponse.isHttpServerResponse(input)) {
       return input;

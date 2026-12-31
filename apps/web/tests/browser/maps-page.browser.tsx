@@ -1,20 +1,18 @@
-import { createRoot } from "react-dom/client";
-import { afterEach, expect, test, vi } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import { MapsPage } from "@/features/maps/maps-page";
 import { failedQuery, zero } from "./fake-zero";
 import { InRouter } from "./in-router";
 import { mediaId } from "./media-id";
+import { createTestRoot } from "./test-root";
 import { accessResults, AsOwner } from "./viewer";
 
 import "@/styles.css";
 
 vi.mock("@rocicorp/zero/react", () => import("./fake-zero"));
 
-const root = createRoot(document.body.appendChild(document.createElement("div")));
-
-afterEach(() => root.unmount());
+const root = createTestRoot();
 
 test("Grenade Lineup counts that fail to load say so and can be tried again", async () => {
   const retry = vi.fn();

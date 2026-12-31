@@ -12,7 +12,7 @@ import { InviteSecretHash } from "@cs-grenade/contracts/invites";
 import { RadarId } from "@cs-grenade/contracts/maps";
 
 import { can } from "../src/access/access.ts";
-import { loadAccess } from "../src/access/load.ts";
+import { loadAccess } from "../src/access/load-access.ts";
 import { canDeleteMap } from "../src/maps/can-delete-map.ts";
 import { MemberRemovalBlock, RoleChangeBlock, RoleGrantBlock } from "../src/members/rejections.ts";
 import { mutators } from "../src/mutators.ts";

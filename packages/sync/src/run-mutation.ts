@@ -7,7 +7,7 @@ import { InputValidationError, mustGetMutator } from "@rocicorp/zero";
 import { Effect } from "effect";
 
 import { dependsOnRanks } from "./access/depends-on-ranks.ts";
-import { loadAccess } from "./access/load.ts";
+import { loadAccess } from "./access/load-access.ts";
 import { lockRanks } from "./access/lock-ranks.ts";
 import { MutationRejected, SyncOperationError } from "./errors.ts";
 import { mutators } from "./mutators.ts";

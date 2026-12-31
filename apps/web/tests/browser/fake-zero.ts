@@ -1,6 +1,7 @@
 import type { Rejection } from "@cs-grenade/sync";
-import type { MutatorResult, QueryResultDetails } from "@rocicorp/zero";
+import type { MutatorResult, MutatorResultDetails, QueryResultDetails } from "@rocicorp/zero";
 
+import { Deferred, Effect } from "effect";
 import { useSyncExternalStore } from "react";
 import { beforeEach, vi } from "vite-plus/test";
 
@@ -54,6 +55,19 @@ export const refusedMutation = (rejection: Rejection): MutatorResult => ({
     error: { type: "app", message: "", details: rejection },
   }),
 });
+
+export const heldMutation = () => {
+  const confirmation = Deferred.makeUnsafe<MutatorResultDetails>();
+  const result: MutatorResult = {
+    client: Promise.resolve({ type: "success" }),
+    server: Effect.runPromise(Deferred.await(confirmation)),
+  };
+
+  return {
+    result,
+    confirm: () => Effect.runPromise(Deferred.succeed(confirmation, { type: "success" })),
+  };
+};
 
 export const failedQuery = (retry: () => void = () => {}): QueryResultDetails => ({
   type: "error",

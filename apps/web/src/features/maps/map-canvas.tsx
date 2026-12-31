@@ -40,7 +40,7 @@ const fitZoomOf = (size: L.Point, space: RadarSpace) =>
 
 const zoomInLevels = 5;
 
-export default function MapCanvas({
+export function MapCanvas({
   radars,
   radarId: shownRadarId,
   onRadarChange,

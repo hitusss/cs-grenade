@@ -3,19 +3,20 @@ import { useNavigate } from "@tanstack/react-router";
 import { Option } from "effect";
 import { WaypointsIcon } from "lucide-react";
 
-import { can, mutators, queries } from "@cs-grenade/sync";
+import { can, queries } from "@cs-grenade/sync";
 
 import { ContentState, LoadingState } from "@/components/content-state";
 import { SubmitFailure } from "@/components/submit-failure";
 import { useAccess } from "@/features/access/access-provider";
 import { RestrictedPage } from "@/features/access/restricted-page";
-import { EmptyReason, emptyReasonOf } from "@/features/sync/empty-reason";
 import { EmptyResult } from "@/features/sync/empty-result";
+import { isComplete } from "@/features/sync/is-complete";
 import { useMutate } from "@/features/sync/use-mutate";
 import { Deletion, usePendingDelete } from "@/features/sync/use-pending-delete";
-import { currentTacticOf } from "./tactic-draft";
+import { deleteTactic } from "./tactic-actions";
 import { viewing } from "./tactic-editing";
 import { TacticEditor } from "./tactic-editor";
+import { currentTacticOf } from "./tactic-form";
 
 export function TacticPage({ tacticId }: { tacticId: string }) {
   const access = useAccess();
@@ -38,7 +39,7 @@ export function TacticPage({ tacticId }: { tacticId: string }) {
       <TacticEditor
         initial={viewing}
         current={Option.map(Option.fromUndefinedOr(entry), currentTacticOf)}
-        deleted={!entry && EmptyReason.$is("Missing")(emptyReasonOf(details))}
+        deleted={!entry && isComplete(details)}
         unavailable={
           <EmptyResult details={details} loadingLabel="Loading Tactic…" subject="this Tactic">
             <ContentState
@@ -52,7 +53,7 @@ export function TacticPage({ tacticId }: { tacticId: string }) {
         onDelete={(name) =>
           void confirmDelete({
             name,
-            mutation: mutateConfirmed(mutators.tactics.delete({ id: tacticId })),
+            mutation: deleteTactic(tacticId)(mutateConfirmed),
             onDeleted: () => void navigate({ to: "/tactics", replace: true }),
           })
         }

@@ -14,15 +14,11 @@ import { syncOperation } from "../telemetry-names.ts";
 
 const StoredRadar = Schema.Struct({ ...RadarDraft.fields, sortOrder: Schema.Int });
 
-export const loadRadars = Effect.fn(syncOperation("Maps.loadRadars"))(function* (
-  tx: Transaction<SyncSchema>,
-  mapId: MapId,
-) {
-  return yield* query("Maps.radars", {
+export const loadRadars = (tx: Transaction<SyncSchema>, mapId: MapId) =>
+  query("Maps.radars", {
     schema: Schema.Array(StoredRadar),
     run: () => tx.run(zql.radar.where("mapId", mapId)),
   });
-});
 
 export const deleteRadar = Effect.fn(syncOperation("Maps.deleteRadar"))(function* (
   use: MediaUse,

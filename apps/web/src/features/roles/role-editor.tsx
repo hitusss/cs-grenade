@@ -85,6 +85,7 @@ export function RoleEditor({
   const canSubmit = useStore(form.store, (state) => state.canSubmit);
   const isEveryone = role.id === everyoneRoleId;
   const editable = canEditRole(access, role);
+  const canSave = editable && dirty && canSubmit;
 
   const clearSaved = (saved: RoleEdits) => {
     const nextEdits = editsAfterSave({ edits: form.state.values, saved });
@@ -123,7 +124,7 @@ export function RoleEditor({
         className="flex flex-col gap-6"
         onSubmit={(event) => {
           event.preventDefault();
-          if (editable && dirty) {
+          if (canSave) {
             void form.handleSubmit();
           }
         }}
@@ -247,7 +248,7 @@ export function RoleEditor({
               <Button variant="ghost" onClick={() => form.reset()}>
                 Reset
               </Button>
-              <Button type="submit" disabled={!editable || !canSubmit}>
+              <Button type="submit" disabled={!canSave}>
                 Save changes
               </Button>
             </div>

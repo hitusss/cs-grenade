@@ -9,8 +9,8 @@ import { InviteId, InviteSecret, inviteSecretBytes } from "@cs-grenade/contracts
 import { hashInviteSecret, mutators } from "@cs-grenade/sync";
 
 export const createInvite = Effect.fn("Invites.create")(function* (
-  submit: SubmitMutation,
   { lifetime, roleIds }: InviteFields,
+  submit: SubmitMutation,
 ) {
   const random = yield* SecureRandom.SecureRandom;
   const uuid = yield* random.uuidV4();

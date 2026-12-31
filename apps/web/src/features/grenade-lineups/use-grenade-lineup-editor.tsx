@@ -10,9 +10,10 @@ import { useState } from "react";
 
 import { queries, Rejection } from "@cs-grenade/sync";
 
+import { isComplete } from "@/features/sync/is-complete";
 import { useMutate } from "@/features/sync/use-mutate";
 import { versionConflictOf } from "@/features/sync/version-conflict";
-import { createOrUpdateGrenadeLineup } from "./create-or-update-grenade-lineup";
+import { createOrUpdateGrenadeLineup } from "./grenade-lineup-actions";
 import {
   emptyGrenadeLineupFields,
   type GrenadeLineupEdit,
@@ -55,7 +56,7 @@ export function useGrenadeLineupEditor({
   const conflict = isEditing
     ? versionConflictOf(editing.expectedVersion, {
         latest: Option.fromUndefinedOr(latest),
-        isComplete: latestDetails.type === "complete",
+        isComplete: isComplete(latestDetails),
         deleted:
           "This Grenade Lineup was deleted after you started editing it. Copy anything you want to keep, then cancel.",
         stale: Rejection.cases.StaleGrenadeLineup.make({

@@ -21,7 +21,7 @@ const LinkedGrenadeLineupIds = Schema.Array(GrenadeLineupId).check(
 
 export const TacticDescription = trimmedText(maxTacticDescriptionLength);
 
-export const Tactic = Schema.Struct({
+export const TacticDraft = Schema.Struct({
   id: TacticId,
   mapId: MapId,
   name: TacticName,
@@ -30,4 +30,4 @@ export const Tactic = Schema.Struct({
   description: Schema.NullOr(TacticDescription),
   drawings: Drawings,
 });
-export type Tactic = typeof Tactic.Type;
+export type TacticDraft = typeof TacticDraft.Type;

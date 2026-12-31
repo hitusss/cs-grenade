@@ -57,7 +57,7 @@ export const deleteMapContents = Effect.fn(syncOperation("Maps.deleteMapContents
   contents: Effect.Success<ReturnType<typeof contentsOfMap>>,
 ) {
   for (const tactic of contents.tactics) {
-    yield* operation("Tactics.deleteRow", () => use.tx.mutate.tactic.delete({ id: tactic.id }));
+    yield* operation("Maps.deleteTactic", () => use.tx.mutate.tactic.delete({ id: tactic.id }));
   }
   for (const grenadeLineup of contents.grenadeLineups) {
     yield* deleteGrenadeLineupKeepingLandingSpot(use, grenadeLineup);

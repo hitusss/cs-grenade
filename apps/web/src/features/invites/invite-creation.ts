@@ -21,8 +21,8 @@ export const draft = InviteCreation.cases.Draft.make({});
 const creationFailed = (error: MutationError) =>
   Effect.succeed(InviteCreation.cases.Failed.make({ error }));
 
-export const submitInvite = (submit: SubmitMutation, fields: InviteFields) =>
-  createInvite(submit, fields).pipe(
+export const submitInvite = (fields: InviteFields, submit: SubmitMutation) =>
+  createInvite(fields, submit).pipe(
     Effect.catchDefect(mutationDefect),
     Effect.map((secret) => InviteCreation.cases.Created.make({ secret })),
     Effect.catchTags({

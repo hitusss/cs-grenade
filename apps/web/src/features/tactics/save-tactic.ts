@@ -1,4 +1,4 @@
-import type { TacticDraft } from "./tactic-draft";
+import type { TacticFields } from "./tactic-form";
 import type { SubmitMutation } from "@/features/sync/mutation";
 
 import { Effect, Schema } from "effect";
@@ -13,13 +13,13 @@ import { SaveTarget } from "./save-target";
 
 const createOrUpdateTactic = Effect.fn("Tactics.createOrUpdate")(
   function* (
-    draft: TacticDraft,
+    fields: TacticFields,
     { target, submit }: { readonly target: SaveTarget; readonly submit: SubmitMutation },
   ) {
     const changes = {
-      ...draft,
-      name: draft.name.trim(),
-      description: draft.description.trim() || null,
+      ...fields,
+      name: fields.name.trim(),
+      description: fields.description.trim() || null,
     };
 
     if (SaveTarget.guards.Existing(target)) {
@@ -47,10 +47,10 @@ export const TacticSaveResult = Schema.toTaggedUnion("_tag")(
 export type TacticSaveResult = typeof TacticSaveResult.Type;
 
 export const submitTactic = (
-  draft: TacticDraft,
+  fields: TacticFields,
   options: { readonly target: SaveTarget; readonly submit: SubmitMutation },
 ): Effect.Effect<TacticSaveResult> =>
-  createOrUpdateTactic(draft, options).pipe(
+  createOrUpdateTactic(fields, options).pipe(
     Effect.map((tacticId) => TacticSaveResult.cases.Saved.make({ tacticId })),
     Effect.catchTags(mutationFailureHandlers),
     Effect.catchDefect(() =>

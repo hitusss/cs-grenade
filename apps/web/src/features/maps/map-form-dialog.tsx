@@ -1,3 +1,4 @@
+import type { MapDraft } from "@cs-grenade/contracts/maps";
 import type { Mutation } from "@/features/sync/mutation";
 
 import { useForm, useStore } from "@tanstack/react-form";
@@ -34,7 +35,7 @@ import { useSaveForm } from "@/hooks/use-save-form";
 import { invalidOf } from "@/lib/form";
 import { conflictFailureOf, SubmitStatus } from "@/lib/submit-status";
 import { MapFields, newRadar, replacesRadarImage } from "./map-form";
-import { saveMap, type SavedMap } from "./save-map";
+import { saveMap } from "./save-map";
 
 const validator = Schema.toStandardSchemaV1(MapFields);
 
@@ -53,7 +54,7 @@ export function MapFormDialog({
   initial: MapFields;
   conflict?: Option.Option<string>;
   onClose: () => void;
-  onSave: (map: SavedMap) => Mutation;
+  onSave: (map: MapDraft) => Mutation;
 }) {
   const id = useId();
   const nameId = `${id}-name`;
@@ -65,14 +66,14 @@ export function MapFormDialog({
   const isConverting = pendingConversions > 0;
   const idleLabel = isConverting ? "Converting images…" : submitLabel;
   const conflictFailure = conflictFailureOf({ saveStatus, conflict });
-  const canSave = !isConverting && Option.isNone(conflictFailure);
+  const isSaving = SubmitStatus.guards.Submitting(saveStatus);
+  const canSave = !isSaving && !isConverting && Option.isNone(conflictFailure);
   const form = useForm({
     defaultValues: initial,
     validators: { onChange: validator, onSubmit: validator },
     onSubmit: ({ value }) => save(saveMap(value, onSave), onClose),
   });
   const hasNewFields = useStore(form.store, ({ values }) => !Equal.equals(values, initial));
-  const isSaving = SubmitStatus.guards.Submitting(saveStatus);
   const { close, confirmation } = useDiscardChanges({
     hasChanges: hasNewFields || isConverting,
     isSaving,

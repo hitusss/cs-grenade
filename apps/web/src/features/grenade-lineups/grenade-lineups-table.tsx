@@ -35,6 +35,7 @@ import { matchesSide, sideFilterValueOf } from "@/features/sides/side-filter";
 import { SideIcon } from "@/features/sides/side-icon";
 import { SidePicker } from "@/features/sides/side-picker";
 import { EmptyResult } from "@/features/sync/empty-result";
+import { isComplete } from "@/features/sync/is-complete";
 import { cn } from "@/lib/utils";
 import { AddGrenadeLineup } from "./add-grenade-lineup";
 import { defaultFilter } from "./grenade-lineup-filter";
@@ -239,7 +240,7 @@ export function GrenadeLineupsTable({
       }),
     [search, mapId, side, grenade],
   );
-  const hasCount = Array.isReadonlyArrayNonEmpty(available) || details.type === "complete";
+  const hasCount = Array.isReadonlyArrayNonEmpty(available) || isComplete(details);
   const table = useTable({
     features: dataTableFeatures,
     data: available,

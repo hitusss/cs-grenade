@@ -1,24 +1,22 @@
 import { MailPlusIcon, ShieldIcon, UsersIcon } from "lucide-react";
 
-import { canOpenInvites, canOpenMembers, canOpenRoles } from "@/features/access/page-access";
-
 export const settingsNavigation = {
   members: {
     to: "/settings/members",
     breadcrumb: { group: "Settings", title: "Members" },
     icon: UsersIcon,
-    canAccess: canOpenMembers,
+    permission: "member.read",
   },
   roles: {
     to: "/settings/roles",
     breadcrumb: { group: "Settings", title: "Roles" },
     icon: ShieldIcon,
-    canAccess: canOpenRoles,
+    permission: "role.read",
   },
   invites: {
     to: "/settings/invites",
     breadcrumb: { group: "Settings", title: "Invites" },
     icon: MailPlusIcon,
-    canAccess: canOpenInvites,
+    permission: "invite.read",
   },
 } as const;

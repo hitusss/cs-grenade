@@ -2,6 +2,8 @@ import type { QueryResultDetails } from "@rocicorp/zero";
 
 import { Data } from "effect";
 
+import { isComplete } from "./is-complete";
+
 export type EmptyReason = Data.TaggedEnum<{
   Loading: {};
   Missing: {};
@@ -14,5 +16,5 @@ export function emptyReasonOf(details: QueryResultDetails): EmptyReason {
     return EmptyReason.Failed({ retry: details.retry });
   }
 
-  return details.type === "complete" ? EmptyReason.Missing() : EmptyReason.Loading();
+  return isComplete(details) ? EmptyReason.Missing() : EmptyReason.Loading();
 }

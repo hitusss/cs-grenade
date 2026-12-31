@@ -30,6 +30,7 @@ import { matchesSide, sideFilterValueOf } from "@/features/sides/side-filter";
 import { SideIcon } from "@/features/sides/side-icon";
 import { SidePicker } from "@/features/sides/side-picker";
 import { EmptyResult } from "@/features/sync/empty-result";
+import { isComplete } from "@/features/sync/is-complete";
 import { cn } from "@/lib/utils";
 
 interface TacticRow {
@@ -117,7 +118,7 @@ export function TacticsTable({ profile }: { profile?: { memberId: string; emptyH
       }),
     [search, mapId, side],
   );
-  const hasCount = Array.isReadonlyArrayNonEmpty(available) || details.type === "complete";
+  const hasCount = Array.isReadonlyArrayNonEmpty(available) || isComplete(details);
   const table = useTable({
     features: dataTableFeatures,
     data: available,

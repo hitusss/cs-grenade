@@ -7,7 +7,7 @@ import { defineQuery } from "../define.ts";
 import { zql } from "../schema.ts";
 import { radarsUppermostFirst } from "./radar-order.ts";
 
-const MapById = Schema.Struct({ id: MapId });
+const ById = Schema.Struct({ id: MapId });
 
 export const mapQueries = {
   list: defineQuery(({ ctx }) =>
@@ -15,7 +15,7 @@ export const mapQueries = {
       .related("radars", radarsUppermostFirst)
       .orderBy("name", "asc"),
   ),
-  byId: defineQuery(Schema.toStandardSchemaV1(MapById), ({ args, ctx }) =>
+  byId: defineQuery(Schema.toStandardSchemaV1(ById), ({ args, ctx }) =>
     (readable(ctx, "map.read") ? zql.map : nothing.map())
       .where("id", args.id)
       .related("radars", radarsUppermostFirst)

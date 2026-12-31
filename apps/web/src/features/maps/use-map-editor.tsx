@@ -3,10 +3,11 @@ import type { Map, Radar } from "@cs-grenade/sync";
 import { Option } from "effect";
 import { useState } from "react";
 
-import { mutators, Rejection, versionOf } from "@cs-grenade/sync";
+import { Rejection, versionOf } from "@cs-grenade/sync";
 
 import { useMutate } from "@/features/sync/use-mutate";
 import { versionConflictOf } from "@/features/sync/version-conflict";
+import { updateMap } from "./map-actions";
 import { type MapFields, mapFieldsOf } from "./map-form";
 import { MapFormDialog } from "./map-form-dialog";
 
@@ -45,12 +46,8 @@ export function useMapEditor({
       })}
       onClose={() => setOpened(Option.none())}
       onSave={(changes) =>
-        mutateConfirmed(
-          mutators.maps.update({
-            id: mapId,
-            expectedVersion: edited.value.expectedVersion,
-            ...changes,
-          }),
+        updateMap(mapId, { changes, expectedVersion: edited.value.expectedVersion })(
+          mutateConfirmed,
         )
       }
     />

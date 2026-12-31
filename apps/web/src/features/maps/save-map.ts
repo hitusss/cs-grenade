@@ -1,5 +1,4 @@
-import type { RadarDraft } from "@cs-grenade/contracts/maps";
-import type { MediaId } from "@cs-grenade/contracts/media";
+import type { MapDraft } from "@cs-grenade/contracts/maps";
 import type { Mutation } from "@/features/sync/mutation";
 
 import { Effect, Schema } from "effect";
@@ -7,15 +6,9 @@ import { Effect, Schema } from "effect";
 import { mediaIdOf } from "@/features/media/upload-media";
 import { MapFields } from "./map-form";
 
-export interface SavedMap {
-  readonly name: string;
-  readonly logoMediaId: MediaId;
-  readonly radars: ReadonlyArray<RadarDraft>;
-}
-
 export const saveMap = Effect.fn("Maps.save")(function* (
   fields: MapFields,
-  submit: (map: SavedMap) => Mutation,
+  submit: (map: MapDraft) => Mutation,
 ) {
   const map = yield* Schema.decodeEffect(MapFields)(fields);
 

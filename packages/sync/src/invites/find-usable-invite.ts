@@ -6,7 +6,7 @@ import { UserId } from "@cs-grenade/contracts/auth";
 import { InviteId } from "@cs-grenade/contracts/invites";
 
 import { roleGrantOf } from "../access/access.ts";
-import { loadAccess, type QueryRunner } from "../access/load.ts";
+import { loadAccess, type QueryRunner } from "../access/load-access.ts";
 import { GrantedRole } from "../access/stored-role.ts";
 import { query } from "../database.ts";
 import { zql } from "../schema.ts";

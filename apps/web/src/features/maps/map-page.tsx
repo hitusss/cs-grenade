@@ -12,7 +12,7 @@ import { Array, Option, pipe } from "effect";
 import { ArrowLeftIcon, MapIcon, PencilIcon, PlusIcon } from "lucide-react";
 import { useMemo } from "react";
 
-import { can, canChangeContent, mutators, queries } from "@cs-grenade/sync";
+import { can, canChangeContent, queries } from "@cs-grenade/sync";
 
 import { ConfirmButton } from "@/components/confirmation";
 import { ContentState, LoadingState } from "@/components/content-state";
@@ -32,11 +32,13 @@ import { useGrenadeLineupEditor } from "@/features/grenade-lineups/use-grenade-l
 import { usePreloadGrenadeLineupMedia } from "@/features/grenade-lineups/use-preload-grenade-lineup-media";
 import { AddedBy } from "@/features/members/added-by";
 import { EmptyResult } from "@/features/sync/empty-result";
+import { isComplete } from "@/features/sync/is-complete";
 import { isConfirmed } from "@/features/sync/is-confirmed";
 import { QueryFailure } from "@/features/sync/query-failure";
 import { useMutate } from "@/features/sync/use-mutate";
 import { Deletion, usePendingDelete } from "@/features/sync/use-pending-delete";
 import { useWidth } from "@/hooks/use-width";
+import { deleteMap } from "./map-actions";
 import { MapView } from "./map-view";
 import { useCanDeleteMap } from "./use-can-delete-map";
 import { useMapEditor } from "./use-map-editor";
@@ -54,12 +56,12 @@ export function MapPage({
   const access = useAccess();
   const navigate = useNavigate();
   const [map, details] = useQuery(queries.maps.byId({ id: mapId }));
-  const { mutateConfirmed: deleteMap, status } = useMutate();
+  const { mutateConfirmed, status } = useMutate();
   const { deletion, confirmDelete } = usePendingDelete(mapId);
   const editor = useMapEditor({
     mapId,
     latest: Option.fromUndefinedOr(map),
-    isComplete: details.type === "complete",
+    isComplete: isComplete(details),
   });
 
   const [landingSpots, landingSpotDetails] = useQuery(
@@ -118,7 +120,7 @@ export function MapPage({
           onDelete={() =>
             void confirmDelete({
               name: map.name,
-              mutation: deleteMap(mutators.maps.delete({ id: map.id })),
+              mutation: deleteMap(map.id)(mutateConfirmed),
               onDeleted: () => void navigate({ to: "/maps", replace: true }),
             })
           }

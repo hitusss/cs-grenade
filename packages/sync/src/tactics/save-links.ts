@@ -1,5 +1,5 @@
 import type { GrenadeLineupId } from "@cs-grenade/contracts/grenade-lineups";
-import type { Tactic } from "@cs-grenade/contracts/tactics";
+import type { TacticDraft } from "@cs-grenade/contracts/tactics";
 import type { Transaction } from "@rocicorp/zero";
 import type { SyncSchema } from "../schema.ts";
 
@@ -13,7 +13,7 @@ export const saveLinks = Effect.fn(syncOperation("Tactics.saveLinks"))(function*
   {
     tactic,
     previous,
-  }: { readonly tactic: Tactic; readonly previous: ReadonlyArray<GrenadeLineupId> },
+  }: { readonly tactic: TacticDraft; readonly previous: ReadonlyArray<GrenadeLineupId> },
 ) {
   const removed = Array.difference(previous, tactic.grenadeLineupIds);
   const added = Array.difference(tactic.grenadeLineupIds, previous);

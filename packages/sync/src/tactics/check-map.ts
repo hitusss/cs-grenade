@@ -1,4 +1,4 @@
-import type { Tactic } from "@cs-grenade/contracts/tactics";
+import type { TacticDraft } from "@cs-grenade/contracts/tactics";
 import type { Transaction } from "@rocicorp/zero";
 import type { SyncSchema } from "../schema.ts";
 
@@ -15,7 +15,7 @@ import { TacticGrenadeLineupConflict } from "./rejections.ts";
 
 export const checkMap = Effect.fn(syncOperation("Tactics.checkMap"))(function* (
   tx: Transaction<SyncSchema>,
-  tactic: Tactic,
+  tactic: TacticDraft,
 ) {
   const map = yield* query("Tactics.map", {
     schema: Schema.OptionFromUndefinedOr(

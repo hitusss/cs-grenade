@@ -1,5 +1,7 @@
 import { Array, Record, pipe } from "effect";
 
+import { can } from "@cs-grenade/sync";
+
 import { SidebarLink } from "@/components/sidebar-link";
 import { SidebarGroup, SidebarGroupLabel, SidebarMenu } from "@/components/ui/sidebar";
 import { useAccess } from "@/features/access/access-provider";
@@ -10,7 +12,7 @@ export function NavSettings() {
   const visible = pipe(
     settingsNavigation,
     Record.values,
-    Array.filter((item) => item.canAccess(access)),
+    Array.filter((item) => can(access, item.permission)),
   );
 
   if (!Array.isReadonlyArrayNonEmpty(visible)) {

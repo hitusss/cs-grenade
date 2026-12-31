@@ -37,3 +37,6 @@ export const Radars = Schema.Array(RadarDraft).check(
   Schema.isMinLength(1),
   Schema.isMaxLength(maxRadarsPerMap),
 );
+
+export const MapDraft = Schema.Struct({ name: MapName, logoMediaId: MediaId, radars: Radars });
+export type MapDraft = typeof MapDraft.Type;

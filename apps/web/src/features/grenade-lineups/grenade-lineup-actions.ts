@@ -1,5 +1,5 @@
 import type { GrenadeLineupDraft } from "@cs-grenade/contracts/grenade-lineups";
-import type { SubmitMutation } from "@/features/sync/mutation";
+import type { MutationWorkflow, SubmitMutation } from "@/features/sync/mutation";
 
 import { Effect, Option } from "effect";
 import { SecureRandom } from "effect/crypto";
@@ -31,3 +31,8 @@ export const createOrUpdateGrenadeLineup = Effect.fn("GrenadeLineups.createOrUpd
     return id;
   }
 }, Effect.provide(SecureRandom.layerWebCrypto));
+
+export const deleteGrenadeLineup =
+  (id: string): MutationWorkflow =>
+  (submit) =>
+    submit(mutators.grenadeLineups.delete({ id }));

@@ -95,14 +95,14 @@ export function GrenadeLineupFormDialog({
   const readyLabel = isLoaded ? submitLabel : "Loading the Map…";
   const idleLabel = isConverting ? "Converting media…" : readyLabel;
   const conflictFailure = conflictFailureOf({ saveStatus, conflict });
-  const canSave = isLoaded && !isConverting && Option.isNone(conflictFailure);
+  const isSaving = SubmitStatus.guards.Submitting(saveStatus);
+  const canSave = !isSaving && isLoaded && !isConverting && Option.isNone(conflictFailure);
   const form = useForm({
     defaultValues: initial,
     validators: { onChange: validator, onSubmit: validator },
     onSubmit: ({ value }) => save(saveGrenadeLineup(value, onSave), onClose),
   });
   const hasNewFields = useStore(form.store, ({ values }) => !Equal.equals(values, initial));
-  const isSaving = SubmitStatus.guards.Submitting(saveStatus);
   const { close, confirmation } = useDiscardChanges({
     hasChanges: hasNewFields || isConverting,
     isSaving,

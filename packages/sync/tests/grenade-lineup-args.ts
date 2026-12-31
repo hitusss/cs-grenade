@@ -1,9 +1,13 @@
-import type { LandingSpotChoice } from "@cs-grenade/contracts/grenade-lineups";
+import { LandingSpotChoice, LandingSpotId } from "@cs-grenade/contracts/grenade-lineups";
 
 export interface GrenadeLineupMediaArgs {
   readonly imageMediaIds: ReadonlyArray<string>;
   readonly videoMediaId: string | null;
 }
+
+export const windowLandingSpot = LandingSpotChoice.cases.Existing.make({
+  id: LandingSpotId.make("window"),
+});
 
 export const grenadeLineupArgs = (
   id: string,

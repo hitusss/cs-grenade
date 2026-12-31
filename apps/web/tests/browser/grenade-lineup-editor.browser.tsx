@@ -1,5 +1,5 @@
 import { useQuery } from "@rocicorp/zero/react";
-import { Deferred, Effect, Option } from "effect";
+import { Option } from "effect";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
@@ -13,7 +13,7 @@ import {
 } from "@/features/grenade-lineups/grenade-lineup-form";
 import { useGrenadeLineupEditor } from "@/features/grenade-lineups/use-grenade-lineup-editor";
 import { MediaChoice } from "@/features/media/media-choice";
-import { failedQuery, zero } from "./fake-zero";
+import { failedQuery, heldMutation, zero } from "./fake-zero";
 import { InRouter } from "./in-router";
 import { mediaId } from "./media-id";
 import { createTestRoot } from "./test-root";
@@ -106,14 +106,11 @@ test("warns when the Grenade Lineup is deleted while it is being edited", async 
 });
 
 test("a Member's own save never warns while the server confirms it", async () => {
-  const confirmation = Deferred.makeUnsafe<{ type: "success" }>();
+  const { result, confirm } = heldMutation();
   zero.mutate.mockImplementationOnce(() => {
     zero.show({ "grenadeLineups.byId": { version: 2 } });
 
-    return {
-      client: Promise.resolve({ type: "success" }),
-      server: Effect.runPromise(Deferred.await(confirmation)),
-    };
+    return result;
   });
 
   await save.click();
@@ -125,7 +122,7 @@ test("a Member's own save never warns while the server confirms it", async () =>
   expect(page.getByLabelText("Name", { exact: true }).element().closest("[inert]")).not.toBeNull();
   await expect.element(alert).not.toBeInTheDocument();
 
-  await Effect.runPromise(Deferred.succeed(confirmation, { type: "success" as const }));
+  await confirm();
   await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
 });
 

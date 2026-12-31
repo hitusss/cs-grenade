@@ -19,7 +19,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useAccess, useOwnerId } from "@/features/access/access-provider";
-import { canOpenMembers } from "@/features/access/page-access";
 import { RoleBadge, RoleDot } from "@/features/roles/role-badge";
 import { SettingsPage } from "@/features/settings/settings-page";
 import { EmptyResult } from "@/features/sync/empty-result";
@@ -68,7 +67,7 @@ export function MembersPage() {
     <SettingsPage
       title="Members"
       description="Everyone who has joined. Give them Roles to decide what they can do."
-      allowed={canOpenMembers(access)}
+      allowed={can(access, "member.read")}
       status={status}
     >
       {can(access, "role.read") && <QueryFailure details={roleDetails} subject="Roles" />}

@@ -1,12 +1,12 @@
 import type { Permission } from "@cs-grenade/contracts/access";
 
-import { Array, Deferred, Effect } from "effect";
+import { Array } from "effect";
 import { expect, test, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import { AccessProvider } from "@/features/access/access-provider";
 import { GrenadeLineupGuide } from "@/features/grenade-lineups/grenade-lineup-guide";
-import { zero } from "./fake-zero";
+import { heldMutation, zero } from "./fake-zero";
 import { InRouter } from "./in-router";
 import { mediaId } from "./media-id";
 import { createTestRoot } from "./test-root";
@@ -129,11 +129,8 @@ test("shows where it lands, how to throw it, and its images, video and descripti
 });
 
 test("a late delete confirmation cannot close a different Grenade Lineup", async () => {
-  const confirmation = Deferred.makeUnsafe<{ type: "success" }>();
-  zero.mutate.mockReturnValueOnce({
-    client: Promise.resolve({ type: "success" }),
-    server: Effect.runPromise(Deferred.await(confirmation)),
-  });
+  const { result, confirm } = heldMutation();
+  zero.mutate.mockReturnValueOnce(result);
   const onClose = vi.fn();
   const show = ({ id, name }: { readonly id: string; readonly name: string }) => {
     showAs(["grenadeLineup.create"], { ...grenadeLineup, id, name });
@@ -156,7 +153,7 @@ test("a late delete confirmation cannot close a different Grenade Lineup", async
   await expect.element(page.getByRole("heading", { name: "Deleting Mid…" })).toBeVisible();
   show({ id: "other", name: "Other" });
   await expect.element(page.getByRole("heading", { name: "Other" })).toBeVisible();
-  await Effect.runPromise(Deferred.succeed(confirmation, { type: "success" as const }));
+  await confirm();
   await page.getByRole("tab", { name: "Video" }).click();
   expect(onClose).not.toHaveBeenCalled();
 });

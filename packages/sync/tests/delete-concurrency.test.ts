@@ -12,7 +12,7 @@ import { RadarUse } from "../src/maps/rejections.ts";
 import { mutators } from "../src/mutators.ts";
 import { Rejection } from "../src/rejection.ts";
 import { concurrentMutations } from "./concurrent-mutations.ts";
-import { grenadeLineupArgs } from "./grenade-lineup-args.ts";
+import { grenadeLineupArgs, windowLandingSpot } from "./grenade-lineup-args.ts";
 
 const database = postgresForSuite();
 const { rejectionOf, rejectionDuring } = concurrentMutations(database);
@@ -46,9 +46,6 @@ beforeEach(async () => {
       ('window', 'main', 'Window', 0.5, 0.5), ('door', 'main', 'Door', 0.2, 0.2)`);
 });
 
-const windowLandingSpot = LandingSpotChoice.cases.Existing.make({
-  id: LandingSpotId.make("window"),
-});
 const doorLandingSpot = LandingSpotChoice.cases.Existing.make({ id: LandingSpotId.make("door") });
 
 const newLandingSpotOnRoof = LandingSpotChoice.cases.New.make({

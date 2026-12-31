@@ -1,13 +1,12 @@
 import { Array, Deferred, Effect } from "effect";
 import { useState } from "react";
-import { flushSync } from "react-dom";
-import { createRoot } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import { type ImageConversionError, UnsupportedImage } from "@/features/media/convert-to-webp";
 import { ImagesPicker } from "@/features/media/images-picker";
 import { MediaChoice } from "@/features/media/media-choice";
+import { createTestRoot } from "./test-root";
 
 import "@/styles.css";
 
@@ -28,12 +27,9 @@ vi.mock("@/features/media/convert-to-webp", async (original) => ({
   convertToWebp: (file: File) => Deferred.await(conversionOf(file.name)),
 }));
 
-const root = createRoot(document.body.appendChild(document.createElement("div")));
+const root = createTestRoot();
 
-afterEach(() => {
-  flushSync(() => root.render(null));
-  conversions.clear();
-});
+afterEach(() => conversions.clear());
 
 function Picker({ maxImages }: { maxImages: number }) {
   const [images, setImages] = useState<ReadonlyArray<MediaChoice>>([]);

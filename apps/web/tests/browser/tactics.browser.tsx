@@ -1,4 +1,4 @@
-import { Array, Deferred, Effect, pipe } from "effect";
+import { Array, pipe } from "effect";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -7,7 +7,7 @@ import { Rejection } from "@cs-grenade/sync";
 import { AccessProvider } from "@/features/access/access-provider";
 import { NewTacticPage } from "@/features/tactics/new-tactic-page";
 import { TacticPage } from "@/features/tactics/tactic-page";
-import { refusedMutation, zero } from "./fake-zero";
+import { heldMutation, refusedMutation, zero } from "./fake-zero";
 import { goTo, InRouter, routerPath } from "./in-router";
 import { mediaId } from "./media-id";
 import { createTestRoot } from "./test-root";
@@ -174,14 +174,11 @@ test("editing a Tactic warns as soon as someone else's change arrives and keeps 
 });
 
 test("a Member's own Tactic save never warns while the server confirms it", async () => {
-  const confirmation = Deferred.makeUnsafe<{ type: "success" }>();
+  const { result, confirm } = heldMutation();
   zero.mutate.mockImplementationOnce(() => {
     zero.show({ "tactics.byId": { ...tactic, version: 2 } });
 
-    return {
-      client: Promise.resolve({ type: "success" }),
-      server: Effect.runPromise(Deferred.await(confirmation)),
-    };
+    return result;
   });
 
   root.render(
@@ -197,17 +194,14 @@ test("a Member's own Tactic save never warns while the server confirms it", asyn
   await expect.element(page.getByRole("button", { name: "Saving…" })).toBeDisabled();
   await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
 
-  await Effect.runPromise(Deferred.succeed(confirmation, { type: "success" as const }));
+  await confirm();
   await expect.element(page.getByRole("button", { name: "Edit Tactic" })).toBeVisible();
   await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
 });
 
 test("a new Tactic saved after the Member leaves does not bring them back", async () => {
-  const confirmation = Deferred.makeUnsafe<{ type: "success" }>();
-  zero.mutate.mockReturnValueOnce({
-    client: Promise.resolve({ type: "success" }),
-    server: Effect.runPromise(Deferred.await(confirmation)),
-  });
+  const { result, confirm } = heldMutation();
+  zero.mutate.mockReturnValueOnce(result);
 
   root.render(
     <InRouter>
@@ -225,7 +219,7 @@ test("a new Tactic saved after the Member leaves does not bring them back", asyn
 
   root.render(<InRouter>Another page</InRouter>);
   await expect.element(page.getByText("Another page")).toBeVisible();
-  await Effect.runPromise(Deferred.succeed(confirmation, { type: "success" as const }));
+  await confirm();
   await new Promise((resolve) => setTimeout(resolve, 100));
   expect(routerPath()).toBe(startPath);
 });
@@ -469,11 +463,8 @@ test("leaving the page with a changed Tactic asks first", async () => {
 });
 
 test("a Tactic save the Member stopped waiting for can't close their next edit", async () => {
-  const confirmation = Deferred.makeUnsafe<{ type: "success" }>();
-  zero.mutate.mockReturnValueOnce({
-    client: Promise.resolve({ type: "success" }),
-    server: Effect.runPromise(Deferred.await(confirmation)),
-  });
+  const { result, confirm } = heldMutation();
+  zero.mutate.mockReturnValueOnce(result);
   await openTactic();
   const name = page.getByRole("textbox", { name: "Name", exact: true });
   await name.fill("My name");
@@ -485,7 +476,7 @@ test("a Tactic save the Member stopped waiting for can't close their next edit",
   await page.getByRole("button", { name: "Edit Tactic" }).click();
   await name.fill("Another name");
 
-  await Effect.runPromise(Deferred.succeed(confirmation, { type: "success" as const }));
+  await confirm();
   await new Promise((resolve) => setTimeout(resolve, 100));
   await expect.element(name).toHaveValue("Another name");
 });

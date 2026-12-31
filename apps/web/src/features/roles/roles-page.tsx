@@ -9,9 +9,9 @@ import { ContentState } from "@/components/content-state";
 import { SubmitFailure } from "@/components/submit-failure";
 import { Button } from "@/components/ui/button";
 import { useAccess } from "@/features/access/access-provider";
-import { canOpenRoles } from "@/features/access/page-access";
 import { SettingsPage } from "@/features/settings/settings-page";
 import { EmptyResult } from "@/features/sync/empty-result";
+import { isComplete } from "@/features/sync/is-complete";
 import { useMutate } from "@/features/sync/use-mutate";
 import { submitFailed } from "@/lib/submit-status";
 import { createRole, deleteRole, reorderRoles, updateRole } from "./role-actions";
@@ -58,14 +58,14 @@ export function RolesPage({
       Option.isNone(chosenRole) &&
       Option.contains(selectedId, id) &&
       !Option.contains(deletedByViewer, id) &&
-      details.type === "complete",
+      isComplete(details),
   );
 
   return (
     <SettingsPage
       title="Roles"
       description="Higher Roles outrank lower ones. Members can only manage Roles and Members below their own highest Role."
-      allowed={canOpenRoles(access)}
+      allowed={can(access, "role.read")}
       status={status}
       actions={
         canCreate && (

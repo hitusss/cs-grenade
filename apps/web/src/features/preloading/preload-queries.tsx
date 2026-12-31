@@ -6,14 +6,14 @@ import { useEffect, useState } from "react";
 import { can, queries } from "@cs-grenade/sync";
 
 import { useAccess } from "@/features/access/access-provider";
+import { isComplete } from "@/features/sync/is-complete";
 
 export function PreloadQueries() {
   const access = useAccess();
   const zero = useZero<SyncSchema, undefined, SyncContext>();
   const [, mapDetails] = useQuery(queries.maps.list());
   const [grenadeLineupsSettled, setGrenadeLineupsSettled] = useState(false);
-  const canPreloadGrenadeLineups =
-    mapDetails.type === "complete" && can(access, "grenadeLineup.read");
+  const canPreloadGrenadeLineups = isComplete(mapDetails) && can(access, "grenadeLineup.read");
   const canPreloadTactics = grenadeLineupsSettled && can(access, "tactic.read");
 
   useEffect(() => {

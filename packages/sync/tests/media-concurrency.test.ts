@@ -3,13 +3,12 @@ import { assertNone, deepStrictEqual } from "@effect/vitest/utils";
 import { Array, Effect, Option } from "effect";
 import { beforeEach } from "vite-plus/test";
 
-import { LandingSpotId, LandingSpotChoice } from "@cs-grenade/contracts/grenade-lineups";
 import { postgresForSuite } from "@cs-grenade/db/testing";
 
 import { mutators } from "../src/mutators.ts";
 import { Rejection } from "../src/rejection.ts";
 import { concurrentMutations } from "./concurrent-mutations.ts";
-import { grenadeLineupArgs } from "./grenade-lineup-args.ts";
+import { grenadeLineupArgs, windowLandingSpot } from "./grenade-lineup-args.ts";
 
 const database = postgresForSuite();
 const { rejectionOf, rejectionDuring } = concurrentMutations(database);
@@ -33,10 +32,6 @@ beforeEach(async () => {
       values ('main', 'mirage', 'Main', 'radar', 0);
     insert into landing_spot (id, radar_id, name, x, y)
       values ('window', 'main', 'Window', 0.5, 0.5)`);
-});
-
-const windowLandingSpot = LandingSpotChoice.cases.Existing.make({
-  id: LandingSpotId.make("window"),
 });
 
 const createWithVideo = ({

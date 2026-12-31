@@ -21,12 +21,13 @@ Generated files and `packages/db/migrations/` are exempt.
 ## Names and types
 
 - Name a decision or transformation when the name explains the caller better than the mechanics do. Keep short, obvious expressions inline.
-- Name a function that derives one thing from another `<result>Of`: `columnsOf(tactic)`, `rankOf(roles)`. A function that turns a value into display text is `format<Subject>`: `formatBytes(bytes)`.
+- Name a function that derives one thing from another `<result>Of`: `columnsOf(tactic)`, `rankOf(roles)`. A function that turns a value into display text is `format<Subject>`: `formatBytes(bytes)`. One that words an error is `<subject>Message`: `selectionErrorMessage(error)`.
 - Name an identifier `<thing>Id`: `userId`, `ownerId`. Write `ID` only where an external API spells it that way, such as Zero's `userID` option: `userID={userId}`.
 - Name a computed replacement value `next<Field>`: `nextUpdatedAt`, `nextName`.
 - Name options for the caller's purpose (`drawings`, `onSaved`), not its mechanics (`shows`), pair counterparts (`reads`/`changes`), reuse Effect's word for the same concept (`pollInterval`, `maxAttempts`), and keep one name per concept.
+- Name what a form holds `<Thing>Fields`, in `<thing>-form.ts` with `empty<Thing>Fields` and `<thing>FieldsOf`. Name the contract for what a mutator receives `<Thing>Draft`: `TacticFields` in the form becomes a `TacticDraft`.
 - After the main subject, pass related parameters as one object with `readonly` fields: `checkMap(tx, tactic)`, but `saveLinks(tx, { tactic, previous })`. Always do this when two parameters share a type. One or two obvious parameters may stay positional, and a callback keeps the shape its API calls it with.
-- When code names a schema's type, give the type the schema's name and declare it on the next line: `export const Tactic = Schema.Struct({…})`, then `export type Tactic = typeof Tactic.Type`.
+- When code names a schema's type, give the type the schema's name and declare it on the next line: `export const TacticDraft = Schema.Struct({…})`, then `export type TacticDraft = typeof TacticDraft.Type`.
 - Name a composed schema, layer or policy where it is declared (`TacticName`) and refer to it by name. A one-off composition whose meaning is obvious may stay inline.
 - Annotate with the named type or let TypeScript infer. If a schema or one of its variants has no named type, add one beside it instead of computing the type at the use site. A service's shape as `Tag["Service"]` and a constant list's element as `(typeof list)[number]` already count as named. Compute a type, as in `ReturnType<typeof authClient.useSession>`, when its owner exports no name and inference can't supply it.
 - Use `interface` for object shapes and `type` for unions and schema types.
@@ -153,6 +154,7 @@ Workers export only allowlisted names. An unlisted metric or field is dropped, a
   - A helper that saves child rows may validate them after the parent's write, because a refusal rolls back the transaction.
   - One SQL statement may check and write together.
 - Check permissions in a mutator only when `ctx.location === "server"`. In queries, use `readable` with `nothing`.
+- Name an operation after the feature whose module runs it: `Maps.deleteTactic` when deleting a Map deletes its Tactics. Name query argument schemas `ById` and `By<Parent>`.
 - Refuse with a `Rejection` case. Declare its fields in the feature's `rejections.ts` and its wording in `rejection-messages.ts`.
 - Mutators run again on every rebase and on the server, so the web workflow that submits one generates its IDs and other random values and passes them as args. A mutator may read `Clock`, because the server's run replaces the client's.
 - Call `rejectExistingId` before inserting a client-supplied ID: Zero's server insert silently keeps an existing row. For rows saved again with their parent, such as a Map's Radars, look only under other parents. Upserts, link rows keyed by the pair they connect, and rows keyed by a Media ID that `attachMedia` claimed need no check.
@@ -164,9 +166,11 @@ Workers export only allowlisted names. An unlisted metric or field is dropped, a
 - Write components and hooks as `function` declarations, with props typed inline. Name the props type when it is reused or long.
 - Load a component lazily with `lazyRouteComponent`, declared in the component file that callers import (`map-view.tsx`, `map-marker.tsx`), and export its preload function from the same file. Don't add a separate `lazy-*` file.
 - Move save workflows, draft rules and other logic out of components into plain modules that tests can call without rendering.
+- Call `mutators` only in plain modules such as `role-actions.ts`. A workflow takes its subject first and `submit` last, as an option, or from the caller as a `MutationWorkflow`.
 - Submit mutations through `useMutate`, and word failures with `mutationErrorMessage` or `mutationFailureHandlers`.
 - Confirm a destructive action with `ConfirmButton` or `ConfirmationContent` from `@/components/confirmation`.
 - Decide once whether a form can submit, and use that decision for both the submit handler and the button.
+- Check a query with `isConfirmed` when cached data is good enough, and with `isComplete` before saying that something is missing or deleted.
 - Tie effects started by a component to its lifetime with an `AbortController` signal, and set state only while it is live.
 - Gate pages with `can(access, …)` and `RestrictedPage`. Show loading and empty states with `LoadingState` and `ContentState`, and errors in an element with `role="alert"`.
 

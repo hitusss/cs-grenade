@@ -1,7 +1,5 @@
 import { Effect } from "effect";
-import { flushSync } from "react-dom";
-import { createRoot } from "react-dom/client";
-import { afterEach, expect, test, vi } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import { Rejection } from "@cs-grenade/sync";
@@ -10,11 +8,11 @@ import { Confirmation, confirmMemberChange } from "@/features/members/member-act
 import { useMutate } from "@/features/sync/use-mutate";
 import { SubmitStatus } from "@/lib/submit-status";
 import { refusedMutation, zero } from "./fake-zero";
+import { createTestRoot } from "./test-root";
 
 vi.mock("@rocicorp/zero/react", () => import("./fake-zero"));
 
-const root = createRoot(document.body.appendChild(document.createElement("div")));
-afterEach(() => flushSync(() => root.render(null)));
+const root = createTestRoot();
 
 function Actions({ interrupted }: { interrupted: () => void }) {
   const { optimistic, status } = useMutate();

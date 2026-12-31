@@ -1,24 +1,17 @@
 import type { RateLimiter } from "@cs-grenade/utils";
 
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, Layer } from "effect";
-import { HttpRouter } from "effect/http";
+import { Effect } from "effect";
 import { vi } from "vite-plus/test";
 
 import { clientAddressHeader } from "@cs-grenade/utils";
 
-import { ServerRoutes } from "@/http/router";
 import { apiRateLimiter } from "./api-rate-limiter.ts";
-import { unusedMediaStore } from "./unused-media-store.ts";
+import { makeServerApp } from "./server-app.ts";
 
 const send = Effect.fnUntraced(function* (path: string, limiter: RateLimiter) {
-  const services = Layer.merge(unusedMediaStore, apiRateLimiter(limiter));
   const app = yield* Effect.acquireRelease(
-    Effect.sync(() =>
-      HttpRouter.toWebHandler(ServerRoutes.pipe(HttpRouter.provideRequest(services)), {
-        disableLogger: true,
-      }),
-    ),
+    Effect.sync(() => makeServerApp(apiRateLimiter(limiter))),
     ({ dispose }) => Effect.promise(dispose),
   );
   const request = new globalThis.Request(`https://server.test${path}`, {

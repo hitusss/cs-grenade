@@ -25,7 +25,7 @@ export interface MapViewProps {
 const MapCanvas = lazyRouteComponent(async () => {
   const [canvas] = await Promise.all([import("./map-canvas"), preloadMapOverlays()]);
   return canvas;
-});
+}, "MapCanvas");
 
 export const preloadMapCanvas = () => MapCanvas.preload?.();
 

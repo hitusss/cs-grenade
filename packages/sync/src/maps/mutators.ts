@@ -3,7 +3,7 @@ import type { SyncSchema } from "../schema.ts";
 
 import { Option, Clock, Effect, Schema } from "effect";
 
-import { MapId, MapName, Radars } from "@cs-grenade/contracts/maps";
+import { MapDraft, MapId, MapName } from "@cs-grenade/contracts/maps";
 import { MediaId } from "@cs-grenade/contracts/media";
 
 import { can } from "../access/access.ts";
@@ -22,13 +22,14 @@ import { contentsOfMap, deleteMapContents } from "./map-contents.ts";
 import { rejectTakenName } from "./reject-taken-name.ts";
 import { saveRadars } from "./save-radars.ts";
 
-const StoredMap = Schema.Struct({ id: MapId, name: MapName, logoMediaId: MediaId });
 const VersionedMap = Schema.Struct({
-  ...StoredMap.fields,
+  id: MapId,
+  name: MapName,
+  logoMediaId: MediaId,
   createdById: CreatorId,
   version: Schema.Int,
 });
-const CreateMap = Schema.Struct({ ...StoredMap.fields, radars: Radars });
+const CreateMap = Schema.Struct({ id: MapId, ...MapDraft.fields });
 
 const UpdateMap = Schema.Struct({ ...CreateMap.fields, expectedVersion: Schema.Int });
 

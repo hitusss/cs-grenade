@@ -117,6 +117,7 @@ export function CreateInviteDialog() {
   const grantable = Array.filter(roles, (role) => canGiveRoleByInvite(access, roleGrantOf(role)));
   const unavailable = pending ? [] : unavailableRolesOf(roleIds, { roles, grantable });
   const hasUnavailable = Array.isReadonlyArrayNonEmpty(unavailable);
+  const canCreate = !pending && !hasUnavailable;
   const choices = [
     ...Array.map(grantable, ({ id, name, color }) => ({ id, name, color })),
     ...Array.map(unavailable, ({ id, name }) => ({
@@ -147,7 +148,7 @@ export function CreateInviteDialog() {
 
     setCreation(InviteCreation.cases.Pending.make({}));
 
-    Effect.runFork(submitInvite(mutateConfirmed, fields).pipe(Effect.map(setCreation)), { signal });
+    Effect.runFork(submitInvite(fields, mutateConfirmed).pipe(Effect.map(setCreation)), { signal });
   };
 
   return (
@@ -170,7 +171,7 @@ export function CreateInviteDialog() {
             className="flex flex-col gap-4"
             onSubmit={(event) => {
               event.preventDefault();
-              if (!pending && !hasUnavailable) {
+              if (canCreate) {
                 void form.handleSubmit();
               }
             }}
@@ -253,7 +254,7 @@ export function CreateInviteDialog() {
               <SubmitFailure status={submitFailed(creationErrorMessage(creation.error, access))} />
             )}
             <DialogFooter>
-              <Button type="submit" disabled={pending || hasUnavailable}>
+              <Button type="submit" disabled={!canCreate}>
                 {createLabel}
               </Button>
             </DialogFooter>

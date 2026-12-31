@@ -13,18 +13,28 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
+import { imageConversionMessage } from "./image-conversion-message";
 import { imageFormatsOf } from "./image-formats";
 import {
   conversionErrorsOf,
   convertInOrder,
-  type ImageSelectionError,
+  ImageSelectionError,
   limitErrorOf,
   SelectedImage,
-  selectionErrorMessage,
 } from "./image-selection";
 import { keyOf, type MediaChoice } from "./media-choice";
 import { usePreviewUrl } from "./use-preview-url";
 import { useReportConverting } from "./use-report-converting";
+
+const selectionErrorMessage = (error: ImageSelectionError) =>
+  ImageSelectionError.match(error, {
+    ConversionFailed: ({ fileName, error }) =>
+      `Could not add ${fileName}. ${imageConversionMessage(error)}`,
+    ImageLimitExceeded: ({ maxImages, skipped }) =>
+      `Could not add all images because the limit is ${maxImages}. Files skipped: ${skipped}. Remove an image and select a skipped file again.`,
+    ConversionInterrupted: ({ fileName }) =>
+      `Could not add ${fileName} because its conversion stopped unexpectedly. Try another file.`,
+  });
 
 export function ImagesPicker({
   kind,

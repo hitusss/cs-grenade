@@ -1,5 +1,7 @@
 /// <reference types="@cloudflare/workers-types" />
 
+import { signedOutMessage } from "./signed-out-message.ts";
+
 const unauthorizedCloseCode = 3000;
 const tryAgainLaterCloseCode = 1013;
 
@@ -32,7 +34,7 @@ const refuse = (upgrade: globalThis.Request, { error, closeCode }: Refusal) => {
 export const refuseSignedOut = (upgrade: globalThis.Request) => {
   const error = {
     kind: "Unauthorized",
-    message: "Sync failed because there is no signed-in session. Sign in again and reconnect.",
+    message: signedOutMessage,
     origin: "server",
   };
 

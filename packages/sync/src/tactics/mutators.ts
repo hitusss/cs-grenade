@@ -2,7 +2,7 @@ import { Array, Option, Clock, Effect, Schema } from "effect";
 
 import { GrenadeLineupId } from "@cs-grenade/contracts/grenade-lineups";
 import { MapId } from "@cs-grenade/contracts/maps";
-import { Tactic, TacticId } from "@cs-grenade/contracts/tactics";
+import { TacticDraft, TacticId } from "@cs-grenade/contracts/tactics";
 
 import { can } from "../access/access.ts";
 import { canChangeContent } from "../access/can-change-content.ts";
@@ -18,10 +18,10 @@ import { checkMap } from "./check-map.ts";
 import { keepRadarsWhileSaving } from "./keep-radars-while-saving.ts";
 import { saveLinks } from "./save-links.ts";
 
-const UpdateTactic = Schema.Struct({ ...Tactic.fields, expectedVersion: Schema.Int });
+const UpdateTactic = Schema.Struct({ ...TacticDraft.fields, expectedVersion: Schema.Int });
 const DeleteTactic = Schema.Struct({ id: TacticId });
 
-const columnsOf = ({ id, name, side, mapId, description, drawings }: Tactic) => ({
+const columnsOf = ({ id, name, side, mapId, description, drawings }: TacticDraft) => ({
   id,
   name,
   side,
@@ -32,7 +32,7 @@ const columnsOf = ({ id, name, side, mapId, description, drawings }: Tactic) => 
 
 export const tacticMutators = {
   create: defineWorkflow("Tactics.create", {
-    schema: Tactic,
+    schema: TacticDraft,
     body: function* ({ tx, ctx, args }) {
       if (ctx.location === "server" && !can(ctx.access, "tactic.create")) {
         return yield* Effect.fail(Rejection.cases.CannotCreateTactic.make({ tacticId: args.id }));

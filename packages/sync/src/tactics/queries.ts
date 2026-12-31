@@ -10,7 +10,7 @@ import { OptionallyByMember } from "../members/optionally-by-member.ts";
 import { zql } from "../schema.ts";
 
 const ById = Schema.Struct({ id: TacticId });
-const OfMap = Schema.Struct({ mapId: MapId });
+const ByMap = Schema.Struct({ mapId: MapId });
 const LinkingTo = Schema.Struct({ grenadeLineupId: GrenadeLineupId });
 
 export const tacticQueries = {
@@ -21,7 +21,7 @@ export const tacticQueries = {
       .related("links")
       .orderBy("name", "asc");
   }),
-  ofMap: defineQuery(Schema.toStandardSchemaV1(OfMap), ({ args, ctx }) =>
+  ofMap: defineQuery(Schema.toStandardSchemaV1(ByMap), ({ args, ctx }) =>
     (readable(ctx, "tactic.read") ? zql.tactic : nothing.tactic()).where("mapId", args.mapId),
   ),
   linkingTo: defineQuery(Schema.toStandardSchemaV1(LinkingTo), ({ args, ctx }) =>

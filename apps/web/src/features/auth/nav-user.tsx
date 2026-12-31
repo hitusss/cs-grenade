@@ -1,10 +1,9 @@
 import type { User } from "better-auth";
 
 import { Link } from "@tanstack/react-router";
-import { Effect, Schema } from "effect";
 import { ChevronsUpDownIcon, LogOutIcon, UserIcon } from "lucide-react";
-import { useState } from "react";
 
+import { SubmitFailure } from "@/components/submit-failure";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,48 +20,13 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { MemberAvatar } from "@/features/members/member-avatar";
-import { useLifetime } from "@/hooks/use-lifetime";
-import { signOut as endSession } from "./auth-actions";
-
-const SignOut = Schema.TaggedUnion({
-  Idle: {},
-  SigningOut: {},
-  Failed: { message: Schema.String },
-});
-type SignOut = typeof SignOut.Type;
+import { SubmitStatus } from "@/lib/submit-status";
+import { useSignOut } from "./use-sign-out";
 
 export function NavUser({ user }: { user: User }) {
   const { isMobile } = useSidebar();
-  const [state, setState] = useState<SignOut>(() => SignOut.cases.Idle.make({}));
-  const lifetime = useLifetime();
-  const isSigningOut = SignOut.guards.SigningOut(state);
-
-  function signOut() {
-    const signal = lifetime.current;
-    if (!signal) {
-      return;
-    }
-
-    setState(SignOut.cases.SigningOut.make({}));
-
-    const failed = (message: string) =>
-      Effect.sync(() => setState(SignOut.cases.Failed.make({ message })));
-
-    endSession().pipe(
-      Effect.catchTags({
-        AuthRequestFailed: () =>
-          failed(
-            "Could not sign out because the request failed. Check your connection and try again.",
-          ),
-        AuthRequestRejected: () =>
-          failed(
-            "Could not sign out because the server rejected the request. Reload the page to check your session.",
-          ),
-      }),
-      Effect.satisfiesErrorType<never>(),
-      (effect) => Effect.runFork(effect, { signal }),
-    );
-  }
+  const { signOut, status } = useSignOut();
+  const isSigningOut = SubmitStatus.guards.Submitting(status);
 
   return (
     <SidebarMenu>
@@ -107,11 +71,7 @@ export function NavUser({ user }: { user: User }) {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        {SignOut.guards.Failed(state) && (
-          <p role="alert" className="px-2 text-xs text-destructive">
-            {state.message}
-          </p>
-        )}
+        <SubmitFailure status={status} />
       </SidebarMenuItem>
     </SidebarMenu>
   );

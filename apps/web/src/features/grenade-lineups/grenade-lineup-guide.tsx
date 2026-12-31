@@ -4,7 +4,7 @@ import { Array, Option, pipe, Predicate } from "effect";
 import { PencilIcon } from "lucide-react";
 import { useState } from "react";
 
-import { canChangeContent, mutators, queries, versionOf } from "@cs-grenade/sync";
+import { canChangeContent, queries, versionOf } from "@cs-grenade/sync";
 
 import { LoadFailure, LoadingState } from "@/components/content-state";
 import { MarkdownView } from "@/components/markdown/markdown";
@@ -30,6 +30,7 @@ import { EmptyReason, emptyReasonOf } from "@/features/sync/empty-reason";
 import { useMutate } from "@/features/sync/use-mutate";
 import { Deletion, usePendingDelete } from "@/features/sync/use-pending-delete";
 import { DeleteGrenadeLineupButton } from "./delete-grenade-lineup-button";
+import { deleteGrenadeLineup } from "./grenade-lineup-actions";
 import { grenadeLineupFieldsOf, type GrenadeLineupEdit } from "./grenade-lineup-form";
 import { formatAirTime, mouseButtonLabels, formatMovement } from "./labels";
 
@@ -214,9 +215,7 @@ function GuideContent({ grenadeLineupId, onClose, onEdit, onDeleted, showMapLink
               onConfirm={() =>
                 void confirmDelete({
                   name: grenadeLineup.name,
-                  mutation: mutateConfirmed(
-                    mutators.grenadeLineups.delete({ id: grenadeLineup.id }),
-                  ),
+                  mutation: deleteGrenadeLineup(grenadeLineup.id)(mutateConfirmed),
                   onDeleted: () => {
                     onDeleted?.();
                     onClose();

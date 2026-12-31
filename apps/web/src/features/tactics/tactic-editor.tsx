@@ -20,7 +20,7 @@ import { Input } from "@/components/ui/input";
 import { useAccess } from "@/features/access/access-provider";
 import { defaultFilter } from "@/features/grenade-lineups/grenade-lineup-filter";
 import { GrenadeLineupGuide } from "@/features/grenade-lineups/grenade-lineup-guide";
-import { grenadeLineupLinks } from "@/features/grenade-lineups/mention";
+import { grenadeLineupLinks } from "@/features/grenade-lineups/mention-links";
 import { useGrenadeLineupEditor } from "@/features/grenade-lineups/use-grenade-lineup-editor";
 import { usePreloadGrenadeLineupMedia } from "@/features/grenade-lineups/use-preload-grenade-lineup-media";
 import { mapChoicesOf } from "@/features/maps/map-choices";
@@ -31,6 +31,7 @@ import { AddedBy } from "@/features/members/added-by";
 import { sideNames } from "@/features/sides/labels";
 import { SidePicker } from "@/features/sides/side-picker";
 import { EmptyResult } from "@/features/sync/empty-result";
+import { isComplete } from "@/features/sync/is-complete";
 import { QueryFailure } from "@/features/sync/query-failure";
 import { useMutate } from "@/features/sync/use-mutate";
 import { useLifetime } from "@/hooks/use-lifetime";
@@ -38,23 +39,23 @@ import { invalidOf } from "@/lib/form";
 import { conflictFailureOf, SubmitStatus, submitIdle, submitting } from "@/lib/submit-status";
 import { availableTacticContentOf } from "./available-tactic-content";
 import { DeletedTacticContent } from "./deleted-tactic-content";
-import { grenadeLineupMentionsOf, linkedGrenadeLineupsOf } from "./grenade-lineup-links";
 import { LinkedGrenadeLineups } from "./linked-grenade-lineups";
+import { grenadeLineupMentionsOf, linkedGrenadeLineupsOf } from "./mentioned-grenade-lineups";
 import { submitTactic, TacticSaveResult } from "./save-tactic";
 import { newTarget, nextSaveOf, saveConflictOf, SaveTarget } from "./save-target";
 import { TacticBoard } from "./tactic-board";
+import { editing, type EditingTactic, TacticEditing, viewing } from "./tactic-editing";
 import {
   type CurrentTactic,
-  emptyTacticDraft,
-  type TacticDraft,
-  tacticDraftOf,
-  ValidTacticDraft,
-} from "./tactic-draft";
-import { editing, type EditingTactic, TacticEditing, viewing } from "./tactic-editing";
+  emptyTacticFields,
+  type TacticFields,
+  tacticFieldsOf,
+  ValidTacticFields,
+} from "./tactic-form";
 import { TacticFormActions } from "./tactic-form-actions";
 import { tacticFormLabelsOf } from "./tactic-form-labels";
 
-const validator = Schema.toStandardSchemaV1(Schema.toType(ValidTacticDraft));
+const validator = Schema.toStandardSchemaV1(Schema.toType(ValidTacticFields));
 
 const noLandingSpots = Array.empty<never>();
 
@@ -83,15 +84,15 @@ export function TacticEditor({
   const lifetime = useLifetime(isEditing);
 
   const form = useForm({
-    defaultValues: emptyTacticDraft,
+    defaultValues: emptyTacticFields,
     validators: { onChange: validator, onSubmit: validator },
     onSubmit: ({ value }) => save(value),
   });
   const values = useStore(form.store, (state) => state.values);
-  const draft = isEditing ? Option.some(values) : Option.none();
+  const fields = isEditing ? Option.some(values) : Option.none();
   const saveStatus = isEditing ? editState.saveStatus : submitIdle;
   const target = isEditing ? editState.target : newTarget;
-  const initialDraft = isEditing ? editState.initial : emptyTacticDraft;
+  const initialFields = isEditing ? editState.initial : emptyTacticFields;
   const isNew = SaveTarget.guards.New(target);
   const updateEditing = (update: (state: EditingTactic) => TacticEditing) =>
     setEditState((previous) =>
@@ -105,7 +106,7 @@ export function TacticEditor({
   const { mutateConfirmed } = useMutate();
   const [maps, mapDetails] = useQuery(queries.maps.list());
 
-  const shownTactic = Option.orElse(draft, (): Option.Option<TacticDraft> => current);
+  const shownTactic = Option.orElse(fields, (): Option.Option<TacticFields> => current);
   const tacticMap = Option.flatMap(shownTactic, ({ mapId }) =>
     Array.findFirst(maps, (map) => map.id === mapId),
   );
@@ -134,7 +135,7 @@ export function TacticEditor({
 
   const { description, grenadeLineupIds: addedIds } = Option.getOrElse(
     shownTactic,
-    () => emptyTacticDraft,
+    () => emptyTacticFields,
   );
   const { linkedIds, shown } = useMemo(
     () =>
@@ -149,7 +150,7 @@ export function TacticEditor({
     [shown],
   );
   usePreloadGrenadeLineupMedia(
-    Option.isSome(draft) ? Option.none() : Option.some(shownGrenadeLineups),
+    Option.isSome(fields) ? Option.none() : Option.some(shownGrenadeLineups),
   );
 
   const availableIds = {
@@ -158,16 +159,16 @@ export function TacticEditor({
   };
   const hasDeletedDrawings =
     Option.isSome(tacticMap) &&
-    mapDetails.type === "complete" &&
+    isComplete(mapDetails) &&
     Option.exists(
-      draft,
+      fields,
       (content) =>
         availableTacticContentOf(content, availableIds).drawings.length < content.drawings.length,
     );
   const hasDeletedGrenadeLineups =
-    landingSpotDetails.type === "complete" &&
+    isComplete(landingSpotDetails) &&
     Option.exists(
-      draft,
+      fields,
       (content) =>
         availableTacticContentOf(content, availableIds).grenadeLineupIds.length <
         content.grenadeLineupIds.length,
@@ -193,7 +194,7 @@ export function TacticEditor({
     onOpen: openGuide,
   };
 
-  function save(draft: TacticDraft) {
+  function save(fields: TacticFields) {
     const signal = lifetime.current;
     if (!signal || Option.isNone(nextSave)) {
       return;
@@ -218,7 +219,7 @@ export function TacticEditor({
     });
 
     Effect.runFork(
-      submitTactic({ ...draft, mapId }, { target: nextTarget, submit: mutateConfirmed }).pipe(
+      submitTactic({ ...fields, mapId }, { target: nextTarget, submit: mutateConfirmed }).pipe(
         Effect.map(showResult),
       ),
       { signal },
@@ -231,18 +232,18 @@ export function TacticEditor({
     }
 
     const { id: tacticId, version: expectedVersion } = current.value;
-    const nextDraft = tacticDraftOf(current.value, availableIds);
+    const nextFields = tacticFieldsOf(current.value, availableIds);
 
-    form.reset(nextDraft, { keepDefaultValues: true });
+    form.reset(nextFields, { keepDefaultValues: true });
     setEditState(
       editing(SaveTarget.cases.Existing.make({ tacticId, expectedVersion }), {
-        initial: nextDraft,
+        initial: nextFields,
       }),
     );
   }
 
   const hasMapContent =
-    Option.exists(draft, ({ drawings }) => Array.isReadonlyArrayNonEmpty(drawings)) ||
+    Option.exists(fields, ({ drawings }) => Array.isReadonlyArrayNonEmpty(drawings)) ||
     linkedIds.size > 0;
   const noMaps = Array.isReadonlyArrayEmpty(maps);
   const mapPrompt = noMaps
@@ -259,8 +260,8 @@ export function TacticEditor({
     ) : (
       <ContentState icon={MapIcon} title={noMapTitle} />
     );
-  const boardMode = Option.isSome(draft) ? "edit" : "view";
-  const updateDrawings = Option.isSome(draft)
+  const boardMode = Option.isSome(fields) ? "edit" : "view";
+  const updateDrawings = Option.isSome(fields)
     ? (drawings: Drawings) => form.setFieldValue("drawings", drawings)
     : undefined;
   const link = (grenadeLineupId: string) =>
@@ -287,7 +288,11 @@ export function TacticEditor({
     }
   };
 
-  const { title, submitLabel } = tacticFormLabelsOf({ isNew, savesAsNew, name: initialDraft.name });
+  const { title, submitLabel } = tacticFormLabelsOf({
+    isNew,
+    savesAsNew,
+    name: initialFields.name,
+  });
   const createdById = Option.match(current, {
     onNone: () => null,
     onSome: (saved) => saved.createdById,
@@ -297,13 +302,13 @@ export function TacticEditor({
 
   const actions = (
     <footer className="flex flex-wrap justify-end gap-2 empty:hidden">
-      {Option.isSome(draft) ? (
+      {Option.isSome(fields) ? (
         <TacticFormActions
           formId={formId}
           saveStatus={saveStatus}
           canSave={canSave}
           idleLabel={submitLabel}
-          hasChanges={!Equal.equals(values, initialDraft)}
+          hasChanges={!Equal.equals(values, initialFields)}
           onCancel={cancel}
         />
       ) : (
@@ -313,8 +318,8 @@ export function TacticEditor({
               variant="outline"
               disabled={
                 Option.isNone(tacticMap) ||
-                mapDetails.type !== "complete" ||
-                landingSpotDetails.type !== "complete"
+                !isComplete(mapDetails) ||
+                !isComplete(landingSpotDetails)
               }
               onClick={startEditing}
             >
@@ -341,7 +346,7 @@ export function TacticEditor({
     <section className="flex min-w-0 flex-col gap-4">
       <div inert={saving} className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="flex min-w-0 flex-col gap-4 wrap-anywhere">
-          {Option.isSome(draft) ? (
+          {Option.isSome(fields) ? (
             <form
               id={formId}
               noValidate
@@ -444,7 +449,7 @@ export function TacticEditor({
             <LinkedGrenadeLineups
               mentions={mentions}
               linkedIds={linkedIds}
-              addedIds={Option.map(draft, ({ grenadeLineupIds }) => grenadeLineupIds)}
+              addedIds={Option.map(fields, ({ grenadeLineupIds }) => grenadeLineupIds)}
               onAdd={link}
               onRemove={unlink}
               onOpen={openGuide}

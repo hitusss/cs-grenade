@@ -1,4 +1,4 @@
-import type { CurrentTactic } from "./tactic-draft";
+import type { CurrentTactic } from "./tactic-form";
 
 import { Option, Schema } from "effect";
 

@@ -13,7 +13,7 @@ export { canChangeContent } from "./access/can-change-content.ts";
 
 export type { RoleWithPermissions } from "./access/role-with-permissions.ts";
 
-export { loadAccess } from "./access/load.ts";
+export { loadAccess } from "./access/load-access.ts";
 
 export { StoredRole } from "./access/stored-role.ts";
 
@@ -23,7 +23,7 @@ export { MutationRejected, SyncOperationError, syncOperationErrors } from "./err
 
 export { hashInviteSecret } from "./invites/hash-secret.ts";
 export { canGiveRoleByInvite, InviteBlock, inviteBlock } from "./invites/invite-block.ts";
-export { findUsableInvite, type UsableInvite } from "./invites/usable.ts";
+export { findUsableInvite, type UsableInvite } from "./invites/find-usable-invite.ts";
 
 export { canDeleteMap } from "./maps/can-delete-map.ts";
 

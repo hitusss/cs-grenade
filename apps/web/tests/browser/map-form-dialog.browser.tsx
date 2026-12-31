@@ -1,3 +1,5 @@
+import type { MapDraft } from "@cs-grenade/contracts/maps";
+
 import { assert, it } from "@effect/vitest";
 import { Array, Deferred, Effect, Option, Schema } from "effect";
 import { useState } from "react";
@@ -8,7 +10,7 @@ import { Rejection } from "@cs-grenade/sync";
 
 import { emptyMapFields, type MapFields } from "@/features/maps/map-form";
 import { MapFormDialog } from "@/features/maps/map-form-dialog";
-import { saveMap, type SavedMap } from "@/features/maps/save-map";
+import { saveMap } from "@/features/maps/save-map";
 import { MediaChoice, picked } from "@/features/media/media-choice";
 import { MutationServerError, type Mutation } from "@/features/sync/mutation";
 import { goTo, InRouter, routerPath } from "./in-router";
@@ -48,7 +50,7 @@ function Harness({
   onSave,
 }: {
   initial: () => MapFields;
-  onSave: (map: SavedMap) => Mutation;
+  onSave: (map: MapDraft) => Mutation;
 }) {
   const [fields, setFields] = useState<MapFields>();
 
@@ -73,7 +75,7 @@ function Harness({
 
 const openDialog = async (
   initial: () => MapFields,
-  onSave = vi.fn((_map: SavedMap): Mutation => Effect.void),
+  onSave = vi.fn((_map: MapDraft): Mutation => Effect.void),
 ) => {
   root.render(
     <InRouter>

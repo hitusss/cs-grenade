@@ -15,7 +15,7 @@ import {
 } from "@cs-grenade/contracts/grenade-lineups";
 import { RadarId } from "@cs-grenade/contracts/maps";
 
-import { loadAccess } from "../src/access/load.ts";
+import { loadAccess } from "../src/access/load-access.ts";
 import { RadarUse } from "../src/maps/rejections.ts";
 import { mutators } from "../src/mutators.ts";
 import { queries } from "../src/queries.ts";

@@ -17,7 +17,7 @@ import {
   availableTacticContentOf,
 } from "./available-tactic-content";
 
-export const TacticDraft = Schema.Struct({
+export const TacticFields = Schema.Struct({
   name: Schema.String,
   mapId: Schema.String,
   side: Side,
@@ -25,9 +25,9 @@ export const TacticDraft = Schema.Struct({
   drawings: Drawings,
   grenadeLineupIds: Schema.Array(Schema.String),
 });
-export type TacticDraft = typeof TacticDraft.Type;
+export type TacticFields = typeof TacticFields.Type;
 
-export const emptyTacticDraft: TacticDraft = {
+export const emptyTacticFields: TacticFields = {
   name: "",
   mapId: "",
   side: "any",
@@ -36,10 +36,10 @@ export const emptyTacticDraft: TacticDraft = {
   grenadeLineupIds: [],
 };
 
-export const tacticDraftOf = (
+export const tacticFieldsOf = (
   { name, mapId, side, description, drawings, grenadeLineupIds }: CurrentTactic,
   available: AvailableTacticContentIds,
-): TacticDraft => ({
+): TacticFields => ({
   name,
   mapId,
   side,
@@ -47,9 +47,9 @@ export const tacticDraftOf = (
   ...availableTacticContentOf({ drawings, grenadeLineupIds }, available),
 });
 
-const fields = TacticDraft.fields;
+const fields = TacticFields.fields;
 
-export const ValidTacticDraft = Schema.Struct({
+export const ValidTacticFields = Schema.Struct({
   ...fields,
   name: fields.name.check(
     Schema.makeFilter(checkName("Tactic", { schema: TacticName, maxLength: maxTacticNameLength })),
@@ -63,7 +63,7 @@ export const ValidTacticDraft = Schema.Struct({
   ),
 });
 
-export interface SavedTactic extends TacticDraft {
+export interface SavedTactic extends TacticFields {
   readonly id: string;
 }
 

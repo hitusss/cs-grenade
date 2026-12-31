@@ -9,7 +9,6 @@ import { ContentState } from "@/components/content-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useAccess } from "@/features/access/access-provider";
-import { canOpenInvites } from "@/features/access/page-access";
 import { assignedRolesOf } from "@/features/roles/assigned-roles";
 import { RoleBadge } from "@/features/roles/role-badge";
 import { SettingsPage } from "@/features/settings/settings-page";
@@ -63,7 +62,7 @@ export function InvitesPage() {
     <SettingsPage
       title="Invites"
       description="Only people with an Invite can join. Each Invite link works once and is shown only when it’s created."
-      allowed={canOpenInvites(access)}
+      allowed={can(access, "invite.read")}
       status={status}
       actions={canCreate && <CreateInviteDialog />}
     >
