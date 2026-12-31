@@ -22,16 +22,16 @@ export const memberRejections = {
   CannotManageRoles: memberRole,
   CannotGiveRole: {
     ...memberRole,
-    block: Schema.optionalKey(RoleGrantBlock),
+    block: RoleGrantBlock,
   },
   CannotTakeRole: {
     ...memberRole,
-    block: Schema.optionalKey(RoleChangeBlock),
+    block: RoleChangeBlock,
   },
   CannotRemoveMembers: { userId: Schema.String },
   ProtectedMember: {
     userId: Schema.String,
-    block: Schema.optionalKey(MemberRemovalBlock),
+    block: MemberRemovalBlock,
   },
   MissingMember: { userId: Schema.String },
 };

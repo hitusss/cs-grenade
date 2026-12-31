@@ -441,7 +441,7 @@ export function GrenadeLineupFormDialog({
               <QueryFailure
                 key={index}
                 details={details}
-                subject="this Map’s Radars and Landing Spots"
+                subject="this Map's Radars and Landing Spots"
               />
             ))}
             <SaveDialogFooter

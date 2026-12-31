@@ -51,7 +51,7 @@ export const svgProblemMessage = (problem: SvgProblem) =>
 const unsupportedMediaMessage = ({ reason }: UnsupportedMediaType) =>
   UnsupportedMediaReason.match(reason, {
     ContentTypeNotAllowed: ({ kind }) =>
-      `Could not upload the ${mediaNames[kind]} because the browser did not send it as a file. Reload the page and select the file again.`,
+      `Could not upload the ${mediaNames[kind]} because the browser didn't send it as a file. Reload the page and select the file again.`,
     UnrecognizedMediaType: ({ kind }) =>
       `Could not upload the ${mediaNames[kind]} because its file isn't ${formatAcceptedTypes(kind)}. Select the file again.`,
     MediaTypeNotAllowed: ({ kind, contentType }) =>

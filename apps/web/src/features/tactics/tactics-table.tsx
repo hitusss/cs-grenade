@@ -131,7 +131,7 @@ export function TacticsTable({ profile }: { profile?: { memberId: string; emptyH
   const pages = useTablePages(table);
 
   const emptyHint = can(access, "tactic.create")
-    ? "Add your team’s first Tactic."
+    ? "Add your team's first Tactic."
     : "Tactics your team adds show up here.";
   const Heading = memberId === undefined ? "h1" : "h2";
 

@@ -41,9 +41,9 @@ const formatInviteCreation = (invite: InviteOrigin, now: Option.Option<number>):
 const blockedMessageOf = (block: InviteBlock, creator: string) =>
   InviteBlock.match(block, {
     CannotCreateInvites: () =>
-      `This link does not work because ${creator} cannot create Invites now. Review the Roles of ${creator} to make it work again.`,
+      `This link doesn't work because ${creator} can't create Invites now. Review the Roles of ${creator} to make it work again.`,
     CannotGiveRoles: () =>
-      `This link does not work because ${creator} cannot give its Roles now. Review the Roles of ${creator} to make it work again.`,
+      `This link doesn't work because ${creator} can't give its Roles now. Review the Roles of ${creator} to make it work again.`,
   });
 
 export function InvitesPage() {
@@ -61,7 +61,7 @@ export function InvitesPage() {
   return (
     <SettingsPage
       title="Invites"
-      description="Only people with an Invite can join. Each Invite link works once and is shown only when it’s created."
+      description="Only people with an Invite can join. Each Invite link works once and is shown only when it's created."
       allowed={can(access, "invite.read")}
       status={status}
       actions={canCreate && <CreateInviteDialog />}
@@ -125,7 +125,7 @@ export function InvitesPage() {
                       <ConfirmButton
                         size="sm"
                         title="Revoke this Invite?"
-                        description="Its link stops working, even if you already sent it. This can’t be undone."
+                        description="Its link stops working, even if you already sent it. This can't be undone."
                         action="Revoke Invite"
                         onConfirm={revoke}
                       >

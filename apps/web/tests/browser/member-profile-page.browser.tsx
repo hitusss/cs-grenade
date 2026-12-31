@@ -179,7 +179,7 @@ test("leaves out the Grenade Lineups without the Permission to view them", async
 test("Members who can't view other Members are told so", async () => {
   open([]);
   await expect
-    .element(page.getByText("You can’t view Members. Ask the Owner to review your Permissions."))
+    .element(page.getByText("You can't view Members. Ask the Owner to review your Permissions."))
     .toBeVisible();
 });
 

@@ -1,6 +1,6 @@
 export { telemetryKeys, telemetrySettings, type TelemetryBindings } from "./config.ts";
 
-export { requestFields, workerTelemetry } from "./policy.ts";
+export { failureAttributesOf, requestFields, workerTelemetry } from "./policy.ts";
 
 export { traceparentOf } from "./request.ts";
 

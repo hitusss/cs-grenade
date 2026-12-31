@@ -3,6 +3,7 @@ import type { Context } from "effect";
 
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
 import { betterAuth } from "better-auth";
+import { Array, Option } from "effect";
 
 import * as authSchema from "@cs-grenade/db/schema/auth";
 
@@ -21,7 +22,7 @@ export const admissionErrors = {
 interface AuthOptions {
   readonly database: Database["Service"];
   readonly baseURL: string;
-  readonly onError?: () => void;
+  readonly onError?: (error: unknown) => void;
   readonly effectContext: Context.Context<never>;
   readonly secret: string;
   readonly ownerSetupToken: string;
@@ -37,7 +38,8 @@ export function createAuth(options: AuthOptions) {
     baseURL: options.baseURL,
     logger: {
       level: "error",
-      log: () => options.onError?.(),
+      log: (_level, _message, ...details: ReadonlyArray<unknown>) =>
+        options.onError?.(Option.getOrUndefined(Array.last(details))),
     },
     secret: options.secret,
     database: drizzleAdapter(database, {

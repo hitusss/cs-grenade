@@ -51,7 +51,7 @@ const { test, beforeAll, afterAll, deploy, destroy } = Test.make({
   ),
 });
 
-class MissingWebUrl extends Data.TaggedError("MissingWebUrl")<{ stage: string }> {
+class MissingWebUrl extends Data.TaggedError("MissingWebUrl")<{ readonly stage: string }> {
   override get message() {
     return `The test stack has no Web URL. Inspect the Web Worker for stage ${this.stage}.`;
   }
@@ -69,7 +69,7 @@ class StackRequestFailed extends Schema.TaggedError<
 }
 
 class WebSocketConnectionFailed extends Data.TaggedError("WebSocketConnectionFailed")<{
-  path: string;
+  readonly path: string;
 }> {
   override get message() {
     return `The Zero WebSocket connection to ${this.path} failed during the opening handshake. Check the zero-cache logs for this path.`;

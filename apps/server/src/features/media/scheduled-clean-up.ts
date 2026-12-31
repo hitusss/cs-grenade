@@ -1,7 +1,6 @@
 import { Cause, Effect, Exit, Layer, Match, Metric, Option, pipe, Record } from "effect";
 
 import { Database } from "@cs-grenade/db";
-import { requestFields } from "@cs-grenade/observability";
 import { outcomeField, outcomeOf } from "@cs-grenade/observability/outcome";
 
 import { telemetry } from "@/observability";
@@ -26,7 +25,6 @@ export const scheduledCleanup = cleanUpUnusedMedia().pipe(
       yield* Metric.update(runs, 1);
 
       if (Exit.isFailure(exit)) {
-        const errorType = telemetry.errorType(exit.cause);
         const message = pipe(
           exit.cause,
           Cause.findErrorOption,
@@ -49,9 +47,10 @@ export const scheduledCleanup = cleanUpUnusedMedia().pipe(
             }),
           }),
         );
-        yield* Effect.annotateLogs(Effect.logError(message), {
-          [requestFields.errorType]: errorType,
-        });
+        yield* Effect.annotateLogs(
+          Effect.logError(message),
+          telemetry.causeAttributesOf(exit.cause),
+        );
       }
     }),
   ),

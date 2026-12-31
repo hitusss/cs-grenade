@@ -2,6 +2,9 @@ import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Config, Context, Effect, Layer, Redacted } from "effect";
 import { Pool } from "pg";
 
+import { errorCodeAttributesOf } from "@cs-grenade/observability/error-code";
+import { failureAttributesOf } from "@cs-grenade/observability/policy";
+
 import { relations } from "./relations.ts";
 
 export const databaseMessages = {
@@ -29,9 +32,14 @@ export class Database extends Context.Service<Database, NodePgDatabase<typeof re
             connectionTimeoutMillis: 5_000,
           });
           // Idle socket failures otherwise emit an unhandled EventEmitter error.
-          pool.on("error", () => {
+          pool.on("error", (error) => {
             if (!pool.ending) {
-              runFork(Effect.logError(databaseMessages.idleConnectionLost));
+              runFork(
+                Effect.annotateLogs(
+                  Effect.logError(databaseMessages.idleConnectionLost),
+                  errorCodeAttributesOf(error),
+                ),
+              );
             }
           });
 
@@ -39,8 +47,11 @@ export class Database extends Context.Service<Database, NodePgDatabase<typeof re
         }),
         (pool) =>
           Effect.tryPromise(() => pool.end()).pipe(
-            Effect.catchTag("UnknownError", () =>
-              Effect.logWarning(databaseMessages.shutdownFailed),
+            Effect.catchTag("UnknownError", (error) =>
+              Effect.annotateLogs(
+                Effect.logWarning(databaseMessages.shutdownFailed),
+                failureAttributesOf(error),
+              ),
             ),
             Effect.satisfiesErrorType<never>(),
           ),

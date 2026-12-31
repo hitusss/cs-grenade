@@ -1,4 +1,4 @@
-import { Cache, Duration, Effect, Exit, Fiber, Schema, Semaphore, pipe } from "effect";
+import { Cache, Data, Duration, Effect, Exit, Fiber, Schema, Semaphore, pipe } from "effect";
 
 import { mediaUrlOf, MediaId } from "@cs-grenade/contracts/media";
 
@@ -9,15 +9,14 @@ class VideoRequestFailed extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("VideoRequestFailed", { mediaId: MediaId, cause: Schema.Defect() }) {}
 
-class VideoRequestRejected extends Schema.TaggedError<
-  VideoRequestRejected,
-  { readonly brand: unique symbol }
->()("VideoRequestRejected", { mediaId: MediaId, status: Schema.Finite }) {}
+class VideoRequestRejected extends Data.TaggedError("VideoRequestRejected")<{
+  readonly mediaId: MediaId;
+  readonly status: number;
+}> {}
 
-class VideoBodyMissing extends Schema.TaggedError<
-  VideoBodyMissing,
-  { readonly brand: unique symbol }
->()("VideoBodyMissing", { mediaId: MediaId }) {}
+class VideoBodyMissing extends Data.TaggedError("VideoBodyMissing")<{
+  readonly mediaId: MediaId;
+}> {}
 
 class VideoStreamFailed extends Schema.TaggedError<
   VideoStreamFailed,
@@ -37,7 +36,8 @@ export const cachedImageSize = (url: string) => Effect.runSync(Cache.getSuccess(
 export function loadImageSize(url: string, priority: "auto" | "low" = "auto") {
   return Cache.get(imageSizes, url).pipe(
     Effect.provideService(imagePriority, priority),
-    Effect.option,
+    Effect.asSome,
+    Effect.catchTag("ImageLoadFailed", () => Effect.succeedNone),
     Effect.runPromise,
   );
 }
@@ -73,7 +73,10 @@ const videoSlots = Semaphore.makeUnsafe(5);
 const preloadVideo = (mediaId: MediaId) =>
   pipe(
     Cache.get(videos, mediaId),
-    Effect.ignore,
+    Effect.catchTag(
+      ["VideoRequestFailed", "VideoRequestRejected", "VideoBodyMissing", "VideoStreamFailed"],
+      () => Effect.void,
+    ),
     Effect.uninterruptible,
     Semaphore.withPermit(videoSlots),
   );

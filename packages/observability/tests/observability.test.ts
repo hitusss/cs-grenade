@@ -1,14 +1,13 @@
 import { once } from "node:events";
-import { Array, Effect, Layer, Metric, pipe, Schema } from "effect";
+import { Array, Data, Effect, Layer, Metric, pipe } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
 import { makeWorkerRuntime, traceparentOf, workerTelemetry } from "../src/index.ts";
 
-class MediaStoreError extends Schema.TaggedError<
-  MediaStoreError,
-  { readonly brand: unique symbol }
->()("MediaStoreError", { operation: Schema.String }) {}
+class MediaStoreError extends Data.TaggedError("MediaStoreError")<{
+  readonly operation: string;
+}> {}
 
 const webTelemetry = workerTelemetry("web");
 
@@ -230,6 +229,25 @@ test("without Axiom, console logs retain severity and safe fields but discard ar
       "http.response.status_code": 500,
     }),
   );
+  expect(JSON.stringify(error.mock.calls)).not.toContain("private-canary");
+});
+
+test("a request that fails is logged with the system code behind the failure", async () => {
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  const { runRequest, lifetime } = collect();
+  const refused = new Error("private-canary", { cause: { code: "ECONNREFUSED" } });
+
+  await expect(
+    runRequest(serverTelemetry, {
+      env: {},
+      lifetime,
+      request: new globalThis.Request("https://example.test/"),
+      route: "unmatched",
+      handle: () => Effect.die(refused),
+    }),
+  ).rejects.toThrow();
+
+  expect(error).toHaveBeenCalledWith(expect.objectContaining({ "error.code": "ECONNREFUSED" }));
   expect(JSON.stringify(error.mock.calls)).not.toContain("private-canary");
 });
 

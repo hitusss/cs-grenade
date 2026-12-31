@@ -21,10 +21,10 @@ type Signal = "logs" | "metrics" | "traces" | "unknown";
 
 const issueMessages = {
   initialization:
-    "Axiom export could not start. Check the Worker’s Axiom dataset URLs and trace ratio.",
+    "Axiom export could not start. Check the Worker's Axiom dataset URLs and trace ratio.",
   queue_full:
-    "Axiom dropped telemetry because the queue is full. Check the Worker’s telemetry volume.",
-  export_failed: "Axiom export failed. Check the dataset URL and the ingest token’s permissions.",
+    "Axiom dropped telemetry because the queue is full. Check the Worker's telemetry volume.",
+  export_failed: "Axiom export failed. Check the dataset URL and the ingest token's permissions.",
   missing_token: "Axiom export requires an ingest token. Set AXIOM_INGEST_TOKEN on the Worker.",
 };
 

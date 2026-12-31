@@ -25,13 +25,5 @@ export const submitInvite = (fields: InviteFields, submit: SubmitMutation) =>
   createInvite(fields, submit).pipe(
     Effect.catchDefect(mutationDefect),
     Effect.map((secret) => InviteCreation.cases.Created.make({ secret })),
-    Effect.catchTags({
-      MutationSubmissionError: creationFailed,
-      MutationDefect: creationFailed,
-      MutationClientError: creationFailed,
-      MutationServerError: creationFailed,
-      MutationSyncError: creationFailed,
-      MutationTransportError: creationFailed,
-    }),
-    Effect.satisfiesErrorType<never>(),
+    Effect.catch(creationFailed),
   );

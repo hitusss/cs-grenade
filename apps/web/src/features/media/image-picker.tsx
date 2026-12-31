@@ -29,7 +29,7 @@ const prepareImageMessage = (error: PrepareImageError) =>
     Match.tag(
       "SvgCheckUnavailable",
       () =>
-        "Could not check this SVG because the SVG checker did not load. Check your connection and try again.",
+        "Could not check this SVG because the SVG checker didn't load. Check your connection and try again.",
     ),
     Match.orElse(imageConversionMessage),
   );

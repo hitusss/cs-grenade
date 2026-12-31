@@ -14,7 +14,7 @@ export const mapRejections = {
   DuplicateRadarNames: { mapId: Schema.String },
   RadarOnAnotherMap: { mapId: Schema.String },
   RadarInUse: {
-    mapId: Schema.optionalKey(Schema.String),
+    mapId: Schema.String,
     radarId: Schema.String,
     name: Schema.String,
     use: Schema.optionalKey(RadarUse),

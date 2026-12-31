@@ -5,7 +5,7 @@ export const noSwitch = defineRule({
     type: "problem",
     messages: {
       switch:
-        "Do not use switch. Use the union's own matcher, a typed handler record or an exhaustive Effect Match.",
+        "Don't use switch. Use the union's own matcher, a typed handler record or an exhaustive Effect Match.",
     },
   },
   create: (context) => ({

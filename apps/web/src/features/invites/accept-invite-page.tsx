@@ -86,7 +86,7 @@ export function AcceptInvitePage({
       Success: () => (
         <>
           <AuthHeading
-            title="You’re invited to CS-Grenade"
+            title="You're invited to CS-Grenade"
             description={Option.match(shownExpiry, {
               onNone: () => "Join with your Discord account. The Invite works once.",
               onSome: (time) =>
@@ -108,8 +108,8 @@ export function AcceptInvitePage({
     SignedIn: ({ user }) => (
       <>
         <AuthHeading
-          title="You’re already a Member"
-          description={`You’re signed in as ${user.name}. Open CS-Grenade to continue.`}
+          title="You're already a Member"
+          description={`You're signed in as ${user.name}. Open CS-Grenade to continue.`}
         />
         {openApp}
       </>

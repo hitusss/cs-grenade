@@ -10,7 +10,7 @@ export function PermissionState({ action }: { action: string }) {
       <ContentState
         icon={LockKeyholeIcon}
         title="Access restricted"
-        hint={`You can’t ${action}. Ask the Owner to review your Permissions.`}
+        hint={`You can't ${action}. Ask the Owner to review your Permissions.`}
       />
     ),
     Failed: ({ retry }) => <FailedState subject="your Permissions" onRetry={retry} />,

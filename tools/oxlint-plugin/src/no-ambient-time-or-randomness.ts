@@ -35,7 +35,7 @@ export const noAmbientTimeOrRandomness = defineRule({
     type: "problem",
     messages: {
       ambient:
-        "Do not read the time or randomness directly with {{source}}. Use Effect's Clock, DateTime, Random or SecureRandom service.",
+        "Don't read the time or randomness directly with {{source}}. Use Effect's Clock, DateTime, Random or SecureRandom service.",
     },
   },
   create(context) {

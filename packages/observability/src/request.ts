@@ -12,6 +12,7 @@ import {
 } from "effect";
 import { Headers, HttpTraceContext } from "effect/http";
 
+import { errorCodeAttributesOf } from "./error-code.ts";
 import { observeExit } from "./outcome.ts";
 import { requestDuration, requestFields, slowRequest, type WorkerTelemetry } from "./policy.ts";
 
@@ -89,6 +90,7 @@ const recordRequest = Effect.fnUntraced(function* (
     Record.fromEntries,
   );
   const details = {
+    ...(Exit.isFailure(exit) ? errorCodeAttributesOf(Cause.squash(exit.cause)) : {}),
     ...recorded,
     ...attributes,
     [requestFields.status]: status,

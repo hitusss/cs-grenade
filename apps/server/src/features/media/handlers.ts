@@ -1,6 +1,6 @@
 import type { HttpServerRequest } from "effect/http";
 
-import { Data, Effect, Layer, Schema } from "effect";
+import { Effect, Layer, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { HttpApiBuilder } from "effect/http-api";
 
@@ -44,55 +44,29 @@ export const upload = Effect.fn(operations.uploadRequest)(function* (
 
   return yield* uploadMedia(userId, { kind, request }).pipe(
     Effect.provide(SecureRandom.layerWebCrypto),
-    Effect.catchTags({
-      UnrecognizedMediaType: ({ kind }) =>
-        Effect.fail(
-          new UnsupportedMediaType({
-            reason: UnsupportedMediaReason.cases.UnrecognizedMediaType.make({ kind }),
-          }),
-        ),
-      MediaTypeNotAllowed: ({ kind, contentType }) =>
-        Effect.fail(
-          new UnsupportedMediaType({
-            reason: UnsupportedMediaReason.cases.MediaTypeNotAllowed.make({ kind, contentType }),
-          }),
-        ),
-      UnusableSvg: ({ kind, problem }) =>
-        Effect.fail(
-          new UnsupportedMediaType({
-            reason: UnsupportedMediaReason.cases.UnusableSvg.make({ kind, problem }),
-          }),
-        ),
-      HttpServerError: Effect.die,
-    }),
+    Effect.catchTag("HttpServerError", Effect.die),
   );
 });
 
-class InvalidMediaId extends Data.TaggedError("InvalidMediaId")<{ readonly id: string }> {}
-
 const isMediaId = Schema.is(MediaId);
 
-export const download = Effect.fn(operations.download)(
-  function* (request: HttpServerRequest.HttpServerRequest, mediaId: string) {
-    const userId = yield* signedInUser(request);
-    if (!isMediaId(mediaId)) {
-      return yield* new InvalidMediaId({ id: mediaId });
-    }
+export const download = Effect.fn(operations.download)(function* (
+  request: HttpServerRequest.HttpServerRequest,
+  mediaId: string,
+) {
+  const userId = yield* signedInUser(request);
+  if (!isMediaId(mediaId)) {
+    return yield* new MediaNotFound();
+  }
 
-    const media = yield* visibleMedia(userId, mediaId);
+  const media = yield* visibleMedia(userId, mediaId);
 
-    return yield* serveMedia(request.headers, media);
-  },
-  Effect.catchTag(
-    ["InvalidMediaId", "MediaRecordMissing", "MediaReadDenied", "UnusedMediaNotOwned"],
-    () => Effect.fail(new MediaNotFound()),
-  ),
-);
+  return yield* serveMedia(request.headers, media);
+});
 
 const infrastructureFailures = [
   "ConfigError",
   "AuthError",
-  "InvalidSessionUserId",
   "MemberAccessError",
   "MediaRecordsError",
   "MediaStoreError",

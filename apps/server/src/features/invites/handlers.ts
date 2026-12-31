@@ -20,8 +20,8 @@ export const InviteHandlers = HttpApiBuilder.group(ServerApi, "invites", (handle
 
       return yield* Effect.provide(previewInvite(secret), InviteServices);
     }).pipe(
-      Effect.catchTag(["SchemaError", "InviteNotUsable"], () => Effect.fail(new InviteNotFound())),
-      Effect.catchTag(["ConfigError", "InviteLookupError", "InvalidInvitePreview"], unavailable),
+      Effect.catchTag("SchemaError", () => Effect.fail(new InviteNotFound())),
+      Effect.catchTag(["ConfigError", "InviteLookupError"], unavailable),
       limitRequests,
     ),
   ),

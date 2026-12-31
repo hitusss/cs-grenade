@@ -29,7 +29,7 @@ export function SessionGate({
     Unavailable: () => (
       <AuthLayout>
         <p role="alert" className="text-sm text-destructive">
-          Could not check your session because the server did not confirm it. Try again.
+          Could not check your session because the server didn't confirm it. Try again.
         </p>
         <Button onClick={() => void refetch()}>Try again</Button>
       </AuthLayout>

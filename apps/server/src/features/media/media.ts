@@ -1,17 +1,18 @@
 import type { UserId } from "@cs-grenade/contracts/auth";
 import type { HttpServerRequest } from "effect/http";
 
-import { Array, Data, Effect, Option } from "effect";
+import { Array, Effect, Option } from "effect";
 import { SecureRandom } from "effect/crypto";
 
 import {
   MediaId,
   mediaKindRules,
+  MediaNotFound,
   MediaTooLarge,
+  UnsupportedMediaReason,
+  UnsupportedMediaType,
   UploadNotAllowed,
   type MediaKind,
-  type StoredType,
-  type SvgProblem,
 } from "@cs-grenade/contracts/media";
 import { storedTypeOf } from "@cs-grenade/contracts/media-type";
 import { svgProblemOf } from "@cs-grenade/contracts/svg-problem";
@@ -22,20 +23,6 @@ import { readBody } from "@/http/read-body";
 import { MediaRecords } from "./media-records.ts";
 import { MediaStore, mediaKeyOf } from "./media-store.ts";
 import { fields, operations } from "./telemetry-names.ts";
-
-class UnrecognizedMediaType extends Data.TaggedError("UnrecognizedMediaType")<{
-  readonly kind: MediaKind;
-}> {}
-
-class MediaTypeNotAllowed extends Data.TaggedError("MediaTypeNotAllowed")<{
-  readonly kind: MediaKind;
-  readonly contentType: StoredType;
-}> {}
-
-class UnusableSvg extends Data.TaggedError("UnusableSvg")<{
-  readonly kind: MediaKind;
-  readonly problem: SvgProblem;
-}> {}
 
 export const uploadMedia = Effect.fn(operations.upload)(function* (
   userId: UserId,
@@ -60,17 +47,26 @@ export const uploadMedia = Effect.fn(operations.upload)(function* (
 
   const contentType = storedTypeOf(bytes);
   if (Option.isNone(contentType)) {
-    return yield* new UnrecognizedMediaType({ kind });
+    return yield* new UnsupportedMediaType({
+      reason: UnsupportedMediaReason.cases.UnrecognizedMediaType.make({ kind }),
+    });
   }
 
   if (!Array.contains(rules.types, contentType.value)) {
-    return yield* new MediaTypeNotAllowed({ kind, contentType: contentType.value });
+    return yield* new UnsupportedMediaType({
+      reason: UnsupportedMediaReason.cases.MediaTypeNotAllowed.make({
+        kind,
+        contentType: contentType.value,
+      }),
+    });
   }
 
   if (contentType.value === "image/svg+xml") {
     const problem = svgProblemOf(bytes);
     if (Option.isSome(problem)) {
-      return yield* new UnusableSvg({ kind, problem: problem.value });
+      return yield* new UnsupportedMediaType({
+        reason: UnsupportedMediaReason.cases.UnusableSvg.make({ kind, problem: problem.value }),
+      });
     }
   }
 
@@ -85,14 +81,6 @@ export const uploadMedia = Effect.fn(operations.upload)(function* (
   return { id };
 });
 
-class MediaRecordMissing extends Data.TaggedError("MediaRecordMissing")<{ readonly id: MediaId }> {}
-
-class MediaReadDenied extends Data.TaggedError("MediaReadDenied")<{ readonly id: MediaId }> {}
-
-class UnusedMediaNotOwned extends Data.TaggedError("UnusedMediaNotOwned")<{
-  readonly id: MediaId;
-}> {}
-
 export const visibleMedia = Effect.fn(operations.visibleMedia)(function* (
   userId: UserId,
   id: MediaId,
@@ -100,7 +88,7 @@ export const visibleMedia = Effect.fn(operations.visibleMedia)(function* (
   const records = yield* MediaRecords;
   const storedRecord = yield* records.find(id);
   if (Option.isNone(storedRecord)) {
-    return yield* new MediaRecordMissing({ id });
+    return yield* new MediaNotFound();
   }
 
   const record = storedRecord.value;
@@ -109,10 +97,10 @@ export const visibleMedia = Effect.fn(operations.visibleMedia)(function* (
     const members = yield* MemberAccess;
     const access = yield* members.load(userId);
     if (!can(access, rules.read)) {
-      return yield* new MediaReadDenied({ id });
+      return yield* new MediaNotFound();
     }
   } else if (!Option.contains(record.uploadedById, userId)) {
-    return yield* new UnusedMediaNotOwned({ id });
+    return yield* new MediaNotFound();
   }
 
   return { key: mediaKeyOf(id), defaultContentType: Array.head(rules.types) };

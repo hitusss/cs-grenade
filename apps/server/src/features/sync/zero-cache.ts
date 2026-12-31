@@ -4,18 +4,17 @@ import { DurableObject } from "cloudflare:workers";
 import { ConfigProvider, Effect, Option, Record, Struct } from "effect";
 
 import {
-  requestFields,
+  failureAttributesOf,
   runRequest,
   runWorker,
   telemetryKeys,
   workerTelemetry,
   type TelemetryBindings,
 } from "@cs-grenade/observability";
-import { errorCodeAttributesOf } from "@cs-grenade/observability/error-code";
 
 import { containerKeys } from "./container-env.ts";
 import { zeroCache } from "./telemetry-names.ts";
-import { ZeroCacheError, zeroCacheFailureMessages } from "./zero-cache-errors.ts";
+import { ZeroCacheError } from "./zero-cache-errors.ts";
 import { ZeroCacheProxy } from "./zero-cache-proxy.ts";
 
 export interface ZeroCacheBindings
@@ -26,9 +25,9 @@ const telemetry = workerTelemetry("zero-cache", {
   messages: Record.values(zeroCache.messages),
   fields: Record.values(zeroCache.fields),
   metrics: Record.values(zeroCache.metrics),
-  failureMessages: zeroCacheFailureMessages,
+  failureMessages: zeroCache.failureMessages,
   errors: {
-    ...Record.map(zeroCacheFailureMessages, () => "sync" as const),
+    ...Record.map(zeroCache.failureMessages, () => "sync" as const),
     [ZeroCacheError.identifier]: "sync",
     ConfigError: "configuration",
   },
@@ -74,10 +73,7 @@ export class ZeroCache extends DurableObject<ZeroCacheBindings> {
           return yield* this.connections.connect(request, container);
         }).pipe(
           Effect.tapErrorTag("ZeroCacheError", ({ reason }) =>
-            Effect.annotateCurrentSpan({
-              [requestFields.errorType]: reason._tag,
-              ...errorCodeAttributesOf(reason),
-            }),
+            Effect.annotateCurrentSpan(failureAttributesOf(reason)),
           ),
         ),
     });

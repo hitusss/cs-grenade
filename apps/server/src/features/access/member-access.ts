@@ -14,17 +14,16 @@ import { resolveAccess, StoredRole, type Access } from "@cs-grenade/sync";
 import { observeOperation } from "@/operation-telemetry";
 import { operations } from "./telemetry-names.ts";
 
-export class MemberAccessError extends Schema.TaggedError<
+class MemberAccessError extends Schema.TaggedError<
   MemberAccessError,
   { readonly brand: unique symbol }
->()("MemberAccessError", { operation: Schema.String, cause: Schema.Defect() }) {}
+>()("MemberAccessError", { cause: Schema.Defect() }) {}
 
 export const accessErrors = {
   [MemberAccessError.identifier]: "database",
 } as const;
 
-const accessError = (operation: string) => (cause: unknown) =>
-  new MemberAccessError({ operation, cause });
+const accessError = (cause: unknown) => new MemberAccessError({ cause });
 
 export class MemberAccess extends Context.Service<
   MemberAccess,
@@ -80,9 +79,9 @@ export const memberAccessFromDatabase = <
             .leftJoin(instance, eq(instance.id, instanceId))
             .leftJoin(role, or(eq(role.id, everyoneRoleId), inArray(role.id, assigned)))
             .where(eq(user.id, userId)),
-        catch: accessError(operations.access),
+        catch: accessError,
       });
-      const rows = yield* Effect.mapError(decodeAccess(found), accessError(operations.access));
+      const rows = yield* Effect.mapError(decodeAccess(found), accessError);
       const owner = pipe(
         rows,
         Array.head,

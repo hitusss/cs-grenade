@@ -2,7 +2,7 @@ import { Context, Effect } from "effect";
 import { Headers, HttpServerRequest, HttpServerResponse } from "effect/http";
 
 import { TooManyRequests } from "@cs-grenade/contracts/too-many-requests";
-import { requestFields } from "@cs-grenade/observability";
+import { failureAttributesOf } from "@cs-grenade/observability";
 import {
   clientAddressHeader,
   isWithinRateLimit,
@@ -21,8 +21,8 @@ const isAllowed = Effect.gen(function* () {
   return yield* isWithinRateLimit(limiter, Headers.get(headers, clientAddressHeader));
 });
 
-const allowDuringOutage = Effect.fnUntraced(function* ({ _tag }: RateLimiterUnavailable) {
-  yield* Effect.annotateCurrentSpan(requestFields.errorType, _tag);
+const allowDuringOutage = Effect.fnUntraced(function* (failure: RateLimiterUnavailable) {
+  yield* Effect.annotateCurrentSpan(failureAttributesOf(failure));
 
   return true;
 });

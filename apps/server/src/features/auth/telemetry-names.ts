@@ -15,7 +15,5 @@ export const fields = { authSession: "auth.session" } as const;
 
 export const failureMessages = {
   AuthError:
-    "Server request failed because the session lookup failed. Check the authentication trace.",
-  InvalidSessionUserId:
-    "Server request failed because the session has an invalid user ID. Inspect the stored session.",
+    "Server request failed because the session could not be read. Inspect the session lookup in the request trace.",
 } as const;

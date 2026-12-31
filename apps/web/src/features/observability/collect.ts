@@ -1,10 +1,10 @@
-import { Effect, Option, Schema } from "effect";
+import { Data, Effect, Option, Schema } from "effect";
 
 import { BrowserBatch } from "@cs-grenade/contracts/observability";
 import { runWorker, type Lifetime, type TelemetryBindings } from "@cs-grenade/observability";
 import { clientAddressHeader, isWithinRateLimit, type RateLimiter } from "@cs-grenade/utils";
 
-import { record, telemetry } from "./metrics";
+import { record, recordLimiterFailure, telemetry } from "./metrics";
 
 export interface BrowserBindings extends TelemetryBindings {
   BROWSER_LIMIT: RateLimiter;
@@ -14,10 +14,7 @@ const decode = Schema.decodeUnknownEffect(BrowserBatch, { onExcessProperty: "err
 
 const empty = (status: number) => new Response(null, { status });
 
-class BatchThrottled extends Schema.TaggedError<
-  BatchThrottled,
-  { readonly brand: unique symbol }
->()("BatchThrottled", {}) {}
+class BatchThrottled extends Data.TaggedError("BatchThrottled") {}
 
 class BatchUnreadable extends Schema.TaggedError<
   BatchUnreadable,
@@ -67,9 +64,15 @@ export async function collectBrowserTelemetry(
     return empty(413);
   }
 
+  const report = (program: Effect.Effect<void>) => runWorker(telemetry, { env, lifetime, program });
+
   const batch = await readBatch(request, env.BROWSER_LIMIT).pipe(
     Effect.catchTags({
-      RateLimiterUnavailable: () => Effect.succeed(empty(503)),
+      RateLimiterUnavailable: (failure) =>
+        Effect.as(
+          Effect.promise(() => report(recordLimiterFailure(failure))),
+          empty(503),
+        ),
       BatchThrottled: () => Effect.succeed(empty(429)),
       BatchUnreadable: () => Effect.succeed(empty(400)),
       SchemaError: () => Effect.succeed(empty(400)),
@@ -81,11 +84,7 @@ export async function collectBrowserTelemetry(
     return batch;
   }
 
-  await runWorker(telemetry, {
-    env,
-    lifetime,
-    program: Effect.forEach(batch, record, { discard: true }),
-  });
+  await report(Effect.forEach(batch, record, { discard: true }));
 
   return empty(204);
 }

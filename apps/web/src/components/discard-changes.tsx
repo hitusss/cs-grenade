@@ -8,14 +8,14 @@ const leavesPage: ShouldBlockFn = ({ current, next }) => current.pathname !== ne
 
 const discardChanges = {
   title: "Discard changes?",
-  description: "Your changes aren’t saved. This can’t be undone.",
+  description: "Your changes aren't saved. This can't be undone.",
   action: "Discard changes",
   cancel: "Keep editing",
 };
 
 const stopSaving = {
   title: "Stop saving?",
-  description: "Changes that haven’t reached the server are lost. This can’t be undone.",
+  description: "Changes that haven't reached the server are lost. This can't be undone.",
   action: "Stop saving",
   cancel: "Keep saving",
 };

@@ -204,7 +204,7 @@ function MapDetails({
       <div className="mx-auto flex w-full flex-col gap-4 empty:hidden" style={widthStyle}>
         <SubmitFailure status={deletionStatus} />
         {canReadGrenadeLineups && (
-          <QueryFailure details={landingSpotDetails} subject="this Map’s Grenade Lineups" />
+          <QueryFailure details={landingSpotDetails} subject="this Map's Grenade Lineups" />
         )}
         {canReadGrenadeLineups && (
           <div className="flex flex-wrap items-end justify-between gap-4">
@@ -285,7 +285,7 @@ function MapDetails({
         {canDelete && (
           <ConfirmButton
             title={`Delete ${map.name}?`}
-            description="Its Radars, Landing Spots, Grenade Lineups and Tactics are deleted with it. This can’t be undone."
+            description="Its Radars, Landing Spots, Grenade Lineups and Tactics are deleted with it. This can't be undone."
             action="Delete Map"
             onConfirm={onDelete}
           >

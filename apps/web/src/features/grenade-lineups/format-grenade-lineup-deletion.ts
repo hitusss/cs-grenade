@@ -13,5 +13,5 @@ export const formatGrenadeLineupDeletion = (tacticCount: Option.Option<number>):
     onSome: formatTacticLoss,
   });
 
-  return `Its images and video are deleted with it, and so is its Landing Spot if no other Grenade Lineup uses it. ${tacticLoss} This can’t be undone.`;
+  return `Its images and video are deleted with it, and so is its Landing Spot if no other Grenade Lineup uses it. ${tacticLoss} This can't be undone.`;
 };

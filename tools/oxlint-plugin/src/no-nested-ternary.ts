@@ -5,7 +5,7 @@ export const noNestedTernary = defineRule({
     type: "problem",
     messages: {
       nested:
-        "Do not put one ternary inside another. Use a match for named cases or a braced if/else for predicates.",
+        "Don't put one ternary inside another. Use a match for named cases or a braced if/else for predicates.",
     },
   },
   create: (context) => ({

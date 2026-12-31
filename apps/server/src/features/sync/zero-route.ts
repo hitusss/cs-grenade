@@ -13,7 +13,7 @@ class WebSocketUpgradeRequired extends Data.TaggedError("WebSocketUpgradeRequire
 
 class SyncOriginRejected extends Data.TaggedError("SyncOriginRejected") {}
 
-export class SyncForwardFailed extends Schema.TaggedError<
+class SyncForwardFailed extends Schema.TaggedError<
   SyncForwardFailed,
   { readonly brand: unique symbol }
 >()("SyncForwardFailed", { cause: Schema.Defect() }) {}

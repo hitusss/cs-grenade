@@ -1,21 +1,19 @@
-import { Array, Effect, FileSystem, Option, Order, Path, pipe, Schema } from "effect";
+import { Array, Data, Effect, FileSystem, Option, Order, Path, pipe } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { publicationMigrationName } from "./publication-sql.ts";
 
-class MigrationGenerationFailed extends Schema.TaggedError<
-  MigrationGenerationFailed,
-  { readonly brand: unique symbol }
->()("MigrationGenerationFailed", { exitCode: Schema.Int }) {
+class MigrationGenerationFailed extends Data.TaggedError("MigrationGenerationFailed")<{
+  readonly exitCode: number;
+}> {
   override get message() {
     return `drizzle-kit generate exited with code ${this.exitCode}. Inspect the drizzle-kit output before regenerating the publication.`;
   }
 }
 
-class UnexpectedMigrations extends Schema.TaggedError<
-  UnexpectedMigrations,
-  { readonly brand: unique symbol }
->()("UnexpectedMigrations", { created: Schema.Array(Schema.String) }) {
+class UnexpectedMigrations extends Data.TaggedError("UnexpectedMigrations")<{
+  readonly created: ReadonlyArray<string>;
+}> {
   override get message() {
     return `Expected drizzle-kit to create one migration, found: ${Array.join(this.created, ", ") || "none"}. Inspect packages/db/migrations before regenerating the publication.`;
   }

@@ -3,7 +3,7 @@ import type { MutateResponse } from "@rocicorp/zero/server";
 import { InputValidationError } from "@rocicorp/zero";
 import { Cause, Effect, Metric, Option } from "effect";
 
-import { requestFields } from "@cs-grenade/observability";
+import { failureAttributesOf, requestFields } from "@cs-grenade/observability";
 import { operationField } from "@cs-grenade/observability/dependency";
 import { errorCodeAttributesOf } from "@cs-grenade/observability/error-code";
 import { MutationRejected, mutatorNameOf, SyncOperationError } from "@cs-grenade/sync";
@@ -39,9 +39,8 @@ const failureOf = (error: unknown): MutationFailure => {
   } else if (error instanceof SyncOperationError) {
     return {
       attributes: {
-        [requestFields.errorType]: SyncOperationError.identifier,
+        ...failureAttributesOf(error),
         [operationField]: error.operation,
-        ...errorCodeAttributesOf(error),
       },
       logged: Option.some(messages.mutationOperationFailed),
     };

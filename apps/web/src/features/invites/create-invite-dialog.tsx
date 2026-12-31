@@ -161,8 +161,8 @@ export function CreateInviteDialog() {
           <DialogTitle>{!created ? "Create Invite" : "Invite created"}</DialogTitle>
           <DialogDescription>
             {!created
-              ? "Anyone with the link can join once. It stops working after it’s used."
-              : "Send this link to the person you want to invite. It works once, and you can’t see it again after closing this."}
+              ? "Anyone with the link can join once. It stops working after it's used."
+              : "Send this link to the person you want to invite. It works once, and you can't see it again after closing this."}
           </DialogDescription>
         </DialogHeader>
         {!created ? (
@@ -241,7 +241,7 @@ export function CreateInviteDialog() {
                       </FieldGroup>
                       {hasUnavailable && (
                         <FieldError>
-                          You can’t give a Role you chose any more. Clear the unavailable Roles to
+                          You can't give a Role you chose any more. Clear the unavailable Roles to
                           create the Invite.
                         </FieldError>
                       )}

@@ -19,10 +19,10 @@ const database = "cs_grenade";
 const user = "cs_grenade";
 
 class PostgresPortNotPublished extends Data.TaggedError("PostgresPortNotPublished")<{
-  port: number;
+  readonly port: number;
 }> {
   override get message() {
-    return `Docker did not publish the Postgres port. Inspect the container's TCP mapping for port ${this.port}.`;
+    return `Docker didn't publish the Postgres port. Inspect the container's TCP mapping for port ${this.port}.`;
   }
 }
 

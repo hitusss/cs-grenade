@@ -7,26 +7,26 @@ import { AdmissionReader, AdmissionWriter } from "./admission-repository.ts";
 import { secretsMatch } from "./secrets.ts";
 import { authOperation } from "./telemetry-names.ts";
 
-export class InviteRequired extends Data.TaggedError("InviteRequired") {}
+class InviteRequired extends Data.TaggedError("InviteRequired") {}
 
-export class MalformedAdmission extends Data.TaggedError("MalformedAdmission") {}
+class MalformedAdmission extends Data.TaggedError("MalformedAdmission") {}
 
-export class InvalidInviteSecret extends Data.TaggedError("InvalidInviteSecret") {}
+class InvalidInviteSecret extends Data.TaggedError("InvalidInviteSecret") {}
 
-export class InviteUnavailable extends Data.TaggedError("InviteUnavailable") {}
+class InviteUnavailable extends Data.TaggedError("InviteUnavailable") {}
 
-export class InviteAlreadyConsumed extends Data.TaggedError("InviteAlreadyConsumed")<{
+class InviteAlreadyConsumed extends Data.TaggedError("InviteAlreadyConsumed")<{
   readonly inviteId: InviteId;
   readonly userId: UserId;
 }> {}
 
-export class SetupClaimed extends Data.TaggedError("SetupClaimed") {}
+class SetupClaimed extends Data.TaggedError("SetupClaimed") {}
 
-export class OwnershipClaimConflict extends Data.TaggedError("OwnershipClaimConflict")<{
+class OwnershipClaimConflict extends Data.TaggedError("OwnershipClaimConflict")<{
   readonly userId: UserId;
 }> {}
 
-export class InvalidSetupToken extends Data.TaggedError("InvalidSetupToken") {}
+class InvalidSetupToken extends Data.TaggedError("InvalidSetupToken") {}
 
 const account = Schema.Struct({ userId: UserId });
 
@@ -39,7 +39,7 @@ type ValidatedAdmission = typeof ValidatedAdmission.Type;
 export class InvalidSignupAccount extends Schema.TaggedError<
   InvalidSignupAccount,
   { readonly brand: unique symbol }
->()("InvalidSignupAccount", {}) {}
+>()("InvalidSignupAccount", { cause: Schema.Defect() }) {}
 
 export const signupAccountErrors = {
   [InvalidSignupAccount.identifier]: "auth",
@@ -114,7 +114,7 @@ export const admissionPolicy = (ownerSetupToken: string) => {
     const { userId } = yield* Effect.catchTag(
       Schema.decodeUnknownEffect(account)(input),
       "SchemaError",
-      () => Effect.fail(new InvalidSignupAccount()),
+      (cause) => Effect.fail(new InvalidSignupAccount({ cause })),
     );
 
     const writer = yield* AdmissionWriter;

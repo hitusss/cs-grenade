@@ -13,11 +13,7 @@ import {
 import { instance, invite, memberRole, role } from "@cs-grenade/db/schema/access";
 
 import { admissionQuery } from "./admission-query.ts";
-import {
-  AdmissionPersistenceError,
-  AdmissionReader,
-  AdmissionWriter,
-} from "./admission-repository.ts";
+import { AdmissionReader, AdmissionWriter } from "./admission-repository.ts";
 import { findInviteBySecret } from "./find-invite-by-secret.ts";
 import { authOperation } from "./telemetry-names.ts";
 
@@ -37,11 +33,7 @@ export const layerAdmissionReader = (db: Database["Service"] | AuthTransaction) 
           db.select({ id: instance.id }).from(instance).for("share"),
         );
 
-        return yield* Effect.mapError(
-          findInviteBySecret(db, { secret, now }),
-          (cause) =>
-            new AdmissionPersistenceError({ operation: "AdmissionReader.findInvite", cause }),
-        );
+        return yield* findInviteBySecret(db, { secret, now });
       }),
     }),
   );

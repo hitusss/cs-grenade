@@ -104,7 +104,7 @@ test(
     const cause = yield* Effect.flip(Effect.sandbox(hosted.deploy(stackOf({ configured: url }))));
 
     assert.strictEqual(asked.domain, "refused.example.com");
-    assert.include(Cause.pretty(cause), "The domain is not a lowercase hostname");
+    assert.include(Cause.pretty(cause), "The domain isn't a lowercase hostname");
   }),
 );
 

@@ -27,7 +27,7 @@ export const SyncRoutes = Layer.mergeAll(
     syncQuery.pipe(
       Effect.provide(QueryServices),
       Effect.catchTag(
-        ["ConfigError", "AuthError", "InvalidSessionUserId", "MemberAccessError", "SyncError"],
+        ["ConfigError", "AuthError", "MemberAccessError", "SyncError"],
         unavailableResponse,
       ),
     ),
@@ -37,10 +37,7 @@ export const SyncRoutes = Layer.mergeAll(
     syncMutatePath,
     syncMutate.pipe(
       Effect.provide(MutationServices),
-      Effect.catchTag(
-        ["ConfigError", "AuthError", "InvalidSessionUserId", "SyncError"],
-        unavailableResponse,
-      ),
+      Effect.catchTag(["ConfigError", "AuthError", "SyncError"], unavailableResponse),
     ),
   ),
 );

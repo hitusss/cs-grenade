@@ -102,7 +102,7 @@ export function RoleEditor({
           <ConfirmButton
             size="sm"
             title={`Delete ${role.name}?`}
-            description="Members who have it lose the Permissions it grants. This can’t be undone."
+            description="Members who have it lose the Permissions it grants. This can't be undone."
             action="Delete Role"
             onConfirm={onDelete}
           >

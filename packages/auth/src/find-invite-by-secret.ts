@@ -12,6 +12,7 @@ import { invite } from "@cs-grenade/db/schema/access";
 import { findUsableInvite, hashInviteSecret, schema } from "@cs-grenade/sync";
 
 import { admissionQuery } from "./admission-query.ts";
+import { AdmissionPersistenceError } from "./admission-repository.ts";
 import { authOperation } from "./telemetry-names.ts";
 
 export const findInviteBySecret = Effect.fn(authOperation("Admission.findInviteBySecret"))(
@@ -33,4 +34,7 @@ export const findInviteBySecret = Effect.fn(authOperation("Admission.findInviteB
       now,
     });
   },
+  Effect.catchTag("SyncOperationError", ({ operation, cause }) =>
+    Effect.fail(new AdmissionPersistenceError({ operation, cause })),
+  ),
 );

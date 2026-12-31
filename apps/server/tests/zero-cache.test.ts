@@ -7,10 +7,12 @@ import {
   Effect,
   Fiber,
   FiberSet,
+  Logger,
   Metric,
   Option,
   pipe,
   Record,
+  References,
 } from "effect";
 import { TestClock } from "effect/testing";
 import { afterEach, beforeEach, vi } from "vite-plus/test";
@@ -253,8 +255,17 @@ it.effect("a container that is still starting is checked again on the next conne
   }),
 );
 
-it.effect("tabs still connect when the running image cannot be checked or stopped", () =>
-  Effect.gen(function* () {
+it.effect("tabs still connect when the running image cannot be checked or stopped", () => {
+  const reported: globalThis.Array<unknown> = [];
+  const logs = Logger.layer([
+    Logger.make(({ fiber, logLevel }) => {
+      if (logLevel === "Warn") {
+        reported.push(fiber.getRef(References.CurrentLogAnnotations)["error.type"]);
+      }
+    }),
+  ]);
+
+  return Effect.gen(function* () {
     const { connect, container } = yield* fixture({ failures: 0 });
     container.running = true;
     container.inspect.mockRejectedValueOnce(new Error("inspect"));
@@ -266,8 +277,9 @@ it.effect("tabs still connect when the running image cannot be checked or stoppe
       assert.strictEqual(response.status, 204);
     }
     assert.isEmpty(container.start.mock.calls);
-  }),
-);
+    assert.deepEqual(reported, ["InspectionFailed", "StopFailed"]);
+  }).pipe(Effect.provide(logs));
+});
 
 it.effect("a restarted Durable Object restores the idle timeout of a running container", () =>
   Effect.gen(function* () {

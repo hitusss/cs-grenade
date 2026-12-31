@@ -1,3 +1,5 @@
+import type { ZeroCacheFailure } from "./zero-cache-errors.ts";
+
 const refusedConnections = "sync.connection.refusals";
 const refusal = "sync.refusal.reason";
 
@@ -14,13 +16,13 @@ export const messages = {
   syncDatabaseFailed:
     "Sync batch failed because a database operation failed. Inspect the database operation in the batch trace.",
   syncTimedOut:
-    "Sync did not complete before the timeout. Check the batch trace for slow operations.",
+    "Sync didn't complete before the timeout. Check the batch trace for slow operations.",
   mutationOperationFailed:
     "Mutation failed because one of its sync operations failed. Inspect the reported operation and error code.",
   mutationDefect:
     "Mutation failed because its mutator hit an unexpected error. Inspect the mutator in the batch trace.",
   mutationNotCommitted:
-    "Mutation failed because its database transaction did not complete. Check PostgreSQL for refused or aborted transactions.",
+    "Mutation failed because its database transaction didn't complete. Check PostgreSQL for refused or aborted transactions.",
   mutationError:
     "Mutation processing encountered an error in Zero. Inspect the mutation batch trace.",
 } as const;
@@ -72,6 +74,30 @@ export const zeroCache = {
     coldStart: "zero.cold_start",
     refusal,
   },
+  failureMessages: {
+    UserMissing:
+      "Sync connection failed because the request names no signed-in user. Check that the Server forwards the user ID to zero-cache.",
+    ContainerMissing:
+      "Sync connection failed because zero-cache has no container. Check the container binding.",
+    ImageMissing:
+      "Sync connection failed because the container has no zero-cache image. Check the images attached to the Durable Object class.",
+    InspectionFailed:
+      "Sync connection failed because the container status could not be read. Inspect the zero-cache container logs.",
+    PortUnavailable:
+      "Sync connection failed because the zero-cache port is unavailable. Check port 4848 on the container.",
+    StartupTimedOut:
+      "Sync connection failed because zero-cache didn't become ready within a minute. Inspect the container startup logs.",
+    ForwardFailed:
+      "Sync connection failed because the request could not reach the zero-cache container. Inspect the container logs.",
+    StartFailed:
+      "Sync connection failed because the zero-cache container could not start. Inspect the container startup logs.",
+    StopFailed:
+      "The outdated zero-cache container could not be stopped. Check the container status.",
+    IdleTimeoutFailed:
+      "Sync connection failed because the container idle timeout could not be set. Inspect the container logs.",
+    ProbeFailed:
+      "Sync connection failed because the zero-cache readiness probe failed. Check whether the container is listening on port 4848.",
+  } satisfies globalThis.Record<ZeroCacheFailure["_tag"], string>,
 } as const;
 
 export const failureMessages = {

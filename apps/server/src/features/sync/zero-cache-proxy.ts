@@ -2,6 +2,8 @@
 
 import { type Config, Deferred, Effect, Metric, Option, Schedule, Schema } from "effect";
 
+import { failureAttributesOf } from "@cs-grenade/observability";
+
 import {
   getImage,
   getPort,
@@ -26,6 +28,9 @@ const idleTimeoutRenewal = "5 minutes";
 
 const { operations, messages } = zeroCache;
 const starts = Metric.counter(zeroCache.metrics.starts, { incremental: true });
+
+const warnOfFailure = (message: string, failure: { readonly _tag: string }) =>
+  Effect.annotateLogs(Effect.logWarning(message), failureAttributesOf(failure));
 
 type StartupError = ZeroCacheError | Config.ConfigError;
 
@@ -79,7 +84,7 @@ export class ZeroCacheProxy {
 
       return !running || !StartupPhase.guards.Idle(this.phase);
     },
-    Effect.orElseSucceed(() => false),
+    Effect.catchTag("ZeroCacheError", () => Effect.succeed(false)),
   );
 
   // Cloudflare drops the idle timeout when the Durable Object restarts, even if the container lives on.
@@ -101,7 +106,9 @@ export class ZeroCacheProxy {
         );
       }).pipe(
         deadline,
-        Effect.catchTag("ZeroCacheError", () => Effect.logWarning(messages.idleTimeoutNotRenewed)),
+        Effect.catchTag("ZeroCacheError", ({ reason }) =>
+          warnOfFailure(messages.idleTimeoutNotRenewed, reason),
+        ),
       ),
     );
   }
@@ -280,9 +287,10 @@ export class ZeroCacheProxy {
           new ZeroCacheError({ reason: ZeroCacheFailure.cases.StopFailed.make({ cause }) }),
       });
     },
-    Effect.catchTag(["ZeroCacheError", "ConfigError"], () =>
-      Effect.logWarning(messages.outdatedNotStopped),
-    ),
+    Effect.catchTags({
+      ZeroCacheError: ({ reason }) => warnOfFailure(messages.outdatedNotStopped, reason),
+      ConfigError: (error) => warnOfFailure(messages.outdatedNotStopped, error),
+    }),
   );
 
   private readonly startContainer = Effect.fn(operations.startContainer)(
@@ -314,11 +322,11 @@ export class ZeroCacheProxy {
       }
       yield* Metric.update(starts, 1);
       yield* setIdleTimeout(container).pipe(
-        Effect.tapError(() =>
+        Effect.tapError(({ reason }) =>
           Effect.gen(function* () {
             const live = yield* isRunning(container);
             if (!live) {
-              yield* Effect.logWarning(messages.allocationFailed);
+              yield* warnOfFailure(messages.allocationFailed, reason);
             }
           }),
         ),

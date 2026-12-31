@@ -42,15 +42,13 @@ function Actions({ interrupted }: { interrupted: () => void }) {
 
 test("optimistic changes show the server refusal and replace it with a safe message on a defect", async () => {
   zero.mutate.mockReturnValueOnce(
-    refusedMutation(Rejection.cases.ProtectedMember.make({ userId: "other" })),
+    refusedMutation(Rejection.cases.CannotRemoveMembers.make({ userId: "other" })),
   );
   root.render(<Actions interrupted={vi.fn()} />);
   await page.getByRole("button", { name: "Remove" }).click();
   await expect
     .element(page.getByRole("alert"))
-    .toHaveTextContent(
-      "You can only remove Members below your highest Role, and never the Owner. Choose a Member below you and try again.",
-    );
+    .toHaveTextContent("You can't remove Members. Ask the Owner to review your Permissions.");
   await page.getByRole("button", { name: "Fail" }).click();
   await expect
     .element(page.getByRole("alert"))

@@ -99,7 +99,7 @@ const askForRegion = Interaction.select({
       Effect.fail(
         new Config.ConfigError(
           new ConfigProvider.SourceError({
-            message: `Could not ask for the region because this terminal is not interactive. Set REGION to one of: ${Array.join(regionNames, ", ")}.`,
+            message: `Could not ask for the region because this terminal isn't interactive. Set REGION to one of: ${Array.join(regionNames, ", ")}.`,
             cause,
           }),
         ),

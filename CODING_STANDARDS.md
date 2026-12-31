@@ -101,8 +101,11 @@ ClientChosenId.pipe(Schema.brand("MapId"));
 
 ## Errors
 
-- **One tag per reason.** Two failures that need different handling or wording are two errors. An error carries data the caller can act on and safe identifiers, never wording. Include the operation and the `cause` when they help diagnose it.
-- Declare an error with `Schema.TaggedError`, and brand it so that errors with the same fields stay distinct types. An in-process error without a `cause` may use `Data.TaggedError` instead, and a closed set of refusals may be the variants of one `Schema.TaggedUnion`, as `Rejection` is.
+- **One tag per reason.** Two failures that need different handling or wording are two errors.
+  - A service that wraps a database, storage or API has one infrastructure error, such as `MediaStoreError`. It covers a failed call and an answer that doesn't decode, because callers can only report either one.
+  - When callers handle several reasons alike but the wording or telemetry differs, declare one error whose `reason` is a `Schema.TaggedUnion`, as `MutationRejected` and `ZeroCacheError` do.
+- **Carry data, never wording.** Include what the caller can act on and safe identifiers. Include the `cause` when the error replaces another failure, unless it is an expected refusal of someone's input. Include the `operation` only when one error covers several. Make a field optional only when some code raises the error without it.
+- Declare an error with `Schema.TaggedError` when it crosses the wire, carries a `cause`, belongs to another schema, or is registered for telemetry by its `identifier`. Brand it so that errors with the same fields stay distinct types. Declare every other error with `Data.TaggedError`. A closed set of refusals may instead be the variants of one `Schema.TaggedUnion`, as `Rejection` is.
 
 ```ts
 export class MediaStoreError extends Schema.TaggedError<
@@ -111,14 +114,20 @@ export class MediaStoreError extends Schema.TaggedError<
 >()("MediaStoreError", { operation: Schema.String, cause: Schema.Defect() }) {}
 ```
 
-- Translate failures by name with `Effect.catchTag` or `Effect.catchTags`, and leave unknown tags in the error channel so that a new failure is a type error. Add `Effect.satisfiesErrorType<never>()` where every failure must be handled. Use `Effect.mapError` only when the whole channel means one thing.
-- Classify exceptions from non-Effect code once, in the `catch` of `Effect.try` or `Effect.tryPromise`.
+- Declare an error in the module that raises it or beside the service interface that promises it, and export it only when another module imports it. Give errors their own file only when several modules raise them and none of those modules owns the failure, as `packages/sync/src/errors.ts` does. An error that an HTTP endpoint returns lives with that endpoint in `packages/contracts`.
+- Raise a contract error directly where the server detects the failure. Don't raise an internal error that is only ever renamed to a contract error.
+- Translate failures by name with `Effect.catchTag` or `Effect.catchTags`, and leave unknown tags in the error channel so that a new failure is a type error. Add `Effect.satisfiesErrorType<never>()` where every failure must be handled.
+- Handle a whole channel with `Effect.mapError`, `Effect.match` or `Effect.catch` only when it means one thing, or when the handler takes a named union such as `MutationError`, so that a tag outside the union is a type error.
+- Outside tests, drop a failure only when the work is optional, such as preloading, and name the tags you drop. `Effect.ignore`, `Effect.option` and `Effect.orElseSucceed` also hide failures added later.
+- Classify exceptions from non-Effect code once, in the `catch` of `Effect.try` or `Effect.tryPromise`. Pass a failure that already has the right tag through unwrapped.
 
 ### Wording
 
 Write the message where the error is shown. In an app, keep it in the module that shows it, and give it its own file only when several modules share the wording for a set of error tags. Wording for errors defined in a shared package lives in that package's `*-messages.ts`, keyed by tag. A schema check may carry its own message when every form that uses it needs the same one. An error that only a runner prints (Vitest, Alchemy, `NodeRuntime.runMain`) words itself in its `message` getter.
 
 A message starts with literal, searchable text, says **what failed and why** as specifically as the tag allows, and ends with **one way forward**. Keep it calm, blame nobody, and use the reader's words: Members see glossary terms, operators see the operation to inspect. If the outcome is uncertain, send the reader to check it before retrying. Write an error code as one complete literal, so searching for it finds its source.
+
+In all copy, use straight apostrophes and contract "not": "can't", "isn't", "don't". Keep "could not", which is how a failure message starts.
 
 > The Tactic links to the same Grenade Lineup more than once. Remove the duplicate link and try again.
 
@@ -142,7 +151,8 @@ A surprise in our own code is a sign to reshape it: rename, extract, or delete t
 Workers export only allowlisted names. An unlisted metric or field is dropped, an unlisted span or error is reported as "internal", and an unlisted log message becomes "Application event". So with any new one:
 
 - Add its literal to the feature's `telemetry-names.ts`, make sure the package or app root `telemetry-names.ts` merges it, and refer to it from there: `Effect.fn(operations.upload)`. In `packages/sync`, pass the literal itself to `defineWorkflow`, `operation` and `query`, whose `SyncOperation` parameter checks it against the list. `Effect.fn` accepts any string, so wrap the literal there: `Effect.fn(syncOperation("Maps.saveRadars"))`.
-- Add a new infrastructure error to its module's `…Errors` category map (such as `mediaStoreErrors`), and include the map in the `workerTelemetry` policy of the runtime that reports the error.
+- Add a new infrastructure error to its module's `…Errors` category map (such as `mediaStoreErrors`), and include the map in the `workerTelemetry` policy of the runtime that reports the error. If the error reaches `unavailable`, also add the message operators see to `failureMessages` in the feature's `telemetry-names.ts`, keyed by tag. Other errors are logged with their category's message.
+- When a Worker logs a failure or records one it recovered from, annotate it with `failureAttributesOf(error)`, which adds the tag and the database or system code. Use `errorCodeAttributesOf(error)` for an exception without a tag. The `cause` itself is never exported.
 - Keep log messages constant and put values in `Effect.annotateLogs` under a registered field.
 
 ## Sync

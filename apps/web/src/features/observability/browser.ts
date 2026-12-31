@@ -1,6 +1,6 @@
 import type { PageTimeline } from "./page-timeline";
 
-import { Array, Deferred, Effect, Option, Schema } from "effect";
+import { Array, Data, Deferred, Effect, Option, Schema } from "effect";
 import { onCLS, onINP, onLCP, type Metric } from "web-vitals";
 
 import {
@@ -25,10 +25,9 @@ class BrowserDeliveryFailed extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("BrowserDeliveryFailed", { cause: Schema.Defect() }) {}
 
-class BrowserDeliveryRejected extends Schema.TaggedError<
-  BrowserDeliveryRejected,
-  { readonly brand: unique symbol }
->()("BrowserDeliveryRejected", { status: Schema.Int }) {}
+class BrowserDeliveryRejected extends Data.TaggedError("BrowserDeliveryRejected")<{
+  readonly status: number;
+}> {}
 
 export const sendBrowserBatch = Effect.fn("BrowserTelemetry.send")(function* (
   events: ReadonlyArray<BrowserEvent>,

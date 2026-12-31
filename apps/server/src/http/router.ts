@@ -28,7 +28,7 @@ const routeTelemetry = HttpRouter.middleware((handler) =>
     yield* Effect.annotateCurrentSpan(requestFields.route, route.path);
 
     return yield* Effect.tapCause(handler, (cause) =>
-      Effect.annotateCurrentSpan(requestFields.errorType, telemetry.errorType(cause)),
+      Effect.annotateCurrentSpan(telemetry.causeAttributesOf(cause)),
     );
   }),
 ).layer;

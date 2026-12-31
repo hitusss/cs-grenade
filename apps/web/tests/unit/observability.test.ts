@@ -1,5 +1,5 @@
 import { Array } from "effect";
-import { expect, test, vi } from "vite-plus/test";
+import { afterEach, expect, test, vi } from "vite-plus/test";
 
 import { collectBrowserTelemetry } from "@/features/observability/collect";
 
@@ -8,7 +8,7 @@ const dataset = { name: "test", url: "https://edge.test" };
 const config = { stage: "test", traceRatio: 1, logs: dataset, traces: dataset, metrics: dataset };
 const valid = { type: "exception", kind: "error", name: "TypeError", page: "/maps/$mapId" };
 
-async function collect(
+async function send(
   events: unknown,
   {
     from = origin,
@@ -25,7 +25,7 @@ async function collect(
     },
     body,
   });
-  const waitUntil = vi.fn();
+  const pending: Promise<unknown>[] = [];
   const response = await collectBrowserTelemetry(request, {
     env: {
       AXIOM: config,
@@ -35,18 +35,42 @@ async function collect(
           success instanceof Error ? Promise.reject(success) : Promise.resolve({ success }),
       },
     },
-    lifetime: { waitUntil },
+    lifetime: { waitUntil: (promise: Promise<unknown>) => pending.push(promise) },
   });
-  expect(waitUntil).not.toHaveBeenCalled();
 
-  return response.status;
+  return { status: response.status, pending };
 }
 
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
 test("browser telemetry rejects cross-origin, oversized and throttled reports before export", async () => {
-  expect(await collect([valid], { from: "https://other.test" })).toBe(403);
-  expect(await collect([valid], { success: false })).toBe(429);
-  expect(await collect([valid], { success: new Error("offline") })).toBe(503);
-  expect(await collect(["x".repeat(4096)])).toBe(413);
+  expect(await send([valid], { from: "https://other.test" })).toEqual({ status: 403, pending: [] });
+  expect(await send([valid], { success: false })).toEqual({ status: 429, pending: [] });
+  expect(await send(["x".repeat(4096)])).toEqual({ status: 413, pending: [] });
+});
+
+test("a failed rate limiter refuses the report and is logged with its code", async () => {
+  const exported: string[] = [];
+  vi.stubGlobal("fetch", async (...args: Parameters<typeof fetch>) => {
+    const request = new globalThis.Request(...args);
+    const body = await request.arrayBuffer();
+    exported.push(Buffer.from(body).toString("latin1"));
+
+    return new Response(null);
+  });
+  const offline = new Error("private-canary", { cause: { code: "ECONNREFUSED" } });
+
+  const { status, pending } = await send([valid], { success: offline });
+  expect(status).toBe(503);
+  await Promise.all(pending);
+
+  const logs = Array.join(exported, "");
+  expect(logs).toContain("Browser telemetry was refused because its rate limiter failed.");
+  expect(logs).toContain("RateLimiterUnavailable");
+  expect(logs).toContain("ECONNREFUSED");
+  expect(logs).not.toContain("private-canary");
 });
 
 test("only complete batches of bounded fields reach exporters", async () => {
@@ -62,6 +86,6 @@ test("only complete batches of bounded fields reach exporters", async () => {
     [{ type: "CLS", page: "/", value: -1 }],
     [{ type: "INP", page: "/", value: 3_600_001 }],
   ]) {
-    expect(await collect(batch)).toBe(400);
+    expect(await send(batch)).toEqual({ status: 400, pending: [] });
   }
 });

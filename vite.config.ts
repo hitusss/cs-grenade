@@ -80,7 +80,10 @@ export default defineConfig({
           "packages/db/migrations/**",
           "tools/oxlint-plugin/**",
         ],
-        rules: { "cs-grenade/error-message-wording": "error" },
+        rules: {
+          "cs-grenade/copy-style": "error",
+          "cs-grenade/error-message-wording": "error",
+        },
       },
     ],
     options: { typeAware: true, typeCheck: true },

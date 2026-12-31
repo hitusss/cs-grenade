@@ -1,8 +1,9 @@
 import { Effect, Metric, Record } from "effect";
 
 import { BrowserEvent } from "@cs-grenade/contracts/observability";
-import { requestFields, workerTelemetry } from "@cs-grenade/observability";
+import { failureAttributesOf, requestFields, workerTelemetry } from "@cs-grenade/observability";
 import { outcomeField } from "@cs-grenade/observability/outcome";
+import { rateLimitErrors, type RateLimiterUnavailable } from "@cs-grenade/utils";
 
 import { browser } from "./telemetry-names";
 
@@ -12,6 +13,7 @@ export const telemetry = workerTelemetry("browser", {
   metrics: Record.values(metrics),
   fields: Record.values(fields),
   messages: Record.values(messages),
+  errors: rateLimitErrors,
 });
 
 const seconds = (name: string, boundaries: number[]) =>
@@ -37,6 +39,9 @@ const conversion = seconds(
 const exceptions = Metric.counter(metrics.exceptions, { incremental: true });
 const mutationFailures = Metric.counter(metrics.mutationFailures, { incremental: true });
 const connections = Metric.counter(metrics.connection, { incremental: true });
+
+export const recordLimiterFailure = (failure: RateLimiterUnavailable) =>
+  Effect.annotateLogs(Effect.logError(messages.limiterUnavailable), failureAttributesOf(failure));
 
 export const record = (event: BrowserEvent) =>
   BrowserEvent.match(event, {

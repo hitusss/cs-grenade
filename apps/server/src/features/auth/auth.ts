@@ -3,6 +3,7 @@ import { Context, Effect, Exit, Layer, Metric, Option, Redacted, Schema } from "
 import { createAuth } from "@cs-grenade/auth";
 import { UserId } from "@cs-grenade/contracts/auth";
 import { Database } from "@cs-grenade/db";
+import { errorCodeAttributesOf } from "@cs-grenade/observability/error-code";
 import { outcomeField, outcomeOf } from "@cs-grenade/observability/outcome";
 
 import { AppOrigin, authConfig } from "@/config";
@@ -11,31 +12,22 @@ import { fields, messages, metrics, operations } from "./telemetry-names.ts";
 
 const sessions = Metric.counter(metrics.authSessions, { incremental: true });
 
-export class AuthError extends Schema.TaggedError<AuthError, { readonly brand: unique symbol }>()(
+class AuthError extends Schema.TaggedError<AuthError, { readonly brand: unique symbol }>()(
   "AuthError",
-  {
-    operation: Schema.String,
-    cause: Schema.Defect(),
-  },
+  { cause: Schema.Defect() },
 ) {}
-
-export class InvalidSessionUserId extends Schema.TaggedError<
-  InvalidSessionUserId,
-  { readonly brand: unique symbol }
->()("InvalidSessionUserId", { cause: Schema.Defect() }) {}
 
 export const authErrors = {
   [AuthError.identifier]: "auth",
-  [InvalidSessionUserId.identifier]: "auth",
 } as const;
+
+const authError = (cause: unknown) => new AuthError({ cause });
 
 export class Auth extends Context.Service<
   Auth,
   {
     readonly handler: (request: globalThis.Request) => Promise<Response>;
-    readonly userId: (
-      headers: Headers,
-    ) => Effect.Effect<Option.Option<UserId>, AuthError | InvalidSessionUserId>;
+    readonly userId: (headers: Headers) => Effect.Effect<Option.Option<UserId>, AuthError>;
   }
 >()("@cs-grenade/server/features/auth/Auth") {
   static readonly layer = Layer.effect(
@@ -48,7 +40,10 @@ export class Auth extends Context.Service<
       const app = yield* AppOrigin;
       const auth = createAuth({
         effectContext,
-        onError: () => runFork(Effect.logError(messages.authError)),
+        onError: (error) =>
+          runFork(
+            Effect.annotateLogs(Effect.logError(messages.authError), errorCodeAttributesOf(error)),
+          ),
         database,
         baseURL: app.origin,
         secret: Redacted.value(config.BETTER_AUTH_SECRET),
@@ -63,16 +58,13 @@ export class Auth extends Context.Service<
         function* (headers: Headers) {
           const session = yield* Effect.tryPromise({
             try: () => auth.api.getSession({ headers }),
-            catch: (cause) => new AuthError({ operation: operations.session, cause }),
+            catch: authError,
           }).pipe(observeOperation.session);
           if (session === null) {
             return Option.none();
           }
 
-          const id = yield* Effect.mapError(
-            UserId.makeEffect(session.user.id),
-            (cause) => new InvalidSessionUserId({ cause }),
-          );
+          const id = yield* Effect.mapError(UserId.makeEffect(session.user.id), authError);
 
           return Option.some(id);
         },

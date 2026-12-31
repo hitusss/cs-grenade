@@ -1,7 +1,7 @@
 import { Array, Cause, Option, Predicate, Record } from "effect";
 
 import { durationMsField, operationField, slowDependency } from "./dependency.ts";
-import { errorCodeField } from "./error-code.ts";
+import { errorCodeAttributesOf, errorCodeField } from "./error-code.ts";
 import { outcomeField } from "./outcome.ts";
 
 export const requestDuration = "http.server.request.duration";
@@ -37,6 +37,11 @@ export const requestFields = {
   durationMs: durationMsField,
   interrupted: "effect.fiber.interrupted",
 } as const;
+
+export const failureAttributesOf = (failure: { readonly _tag: string }) => ({
+  [requestFields.errorType]: failure._tag,
+  ...errorCodeAttributesOf(failure),
+});
 
 export type ErrorCategory =
   | "configuration"
@@ -80,6 +85,13 @@ export const workerTelemetry = (
     ...(policy.messages ?? []),
   ]);
 
+  const errorType = (cause: Cause.Cause<unknown>) => {
+    const error = Cause.squash(cause);
+    const matchingTag = Array.findFirst(tags, (tag) => Predicate.isTagged(error, tag));
+
+    return Option.getOrElse(matchingTag, () => "internal");
+  };
+
   return {
     service,
     requestSpan,
@@ -100,12 +112,11 @@ export const workerTelemetry = (
 
       return Option.getOrElse(category, () => "internal");
     },
-    errorType: (cause: Cause.Cause<unknown>) => {
-      const error = Cause.squash(cause);
-      const matchingTag = Array.findFirst(tags, (tag) => Predicate.isTagged(error, tag));
-
-      return Option.getOrElse(matchingTag, () => "internal");
-    },
+    errorType,
+    causeAttributesOf: (cause: Cause.Cause<unknown>) => ({
+      [requestFields.errorType]: errorType(cause),
+      ...errorCodeAttributesOf(Cause.squash(cause)),
+    }),
   };
 };
 

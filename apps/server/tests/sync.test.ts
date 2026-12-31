@@ -1,6 +1,17 @@
 import { describe, assert, it } from "@effect/vitest";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { Array, Effect, Layer, Logger, Metric, Option, pipe, Redacted, Schema } from "effect";
+import {
+  Array,
+  Effect,
+  Layer,
+  Logger,
+  Metric,
+  Option,
+  pipe,
+  Redacted,
+  References,
+  Schema,
+} from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { afterEach, beforeAll, beforeEach, vi } from "vite-plus/test";
 
@@ -173,6 +184,28 @@ describe("Zero query endpoint", () => {
       assert.sameMembers(refused, ["q1000", "q1001"]);
     }),
   );
+
+  it.effect("a query batch that can't be read is logged with its error type", () => {
+    const reported: globalThis.Array<unknown> = [];
+    const logs = Logger.layer([
+      Logger.make(({ fiber, message }) => {
+        const annotations = fiber.getRef(References.CurrentLogAnnotations);
+        reported.push([globalThis.String(message), annotations["error.type"]]);
+      }),
+    ]);
+
+    return Effect.gen(function* () {
+      const failure = yield* Effect.flip(
+        respond(syncQuery, {
+          request: syncRequest("query", { body: "unreadable" }),
+          userId: Option.some("user-1"),
+        }),
+      );
+
+      assert.strictEqual(failure._tag, "SyncError");
+      assert.deepEqual(reported, [[messages.syncFailed, "SyncError"]]);
+    }).pipe(Effect.provide(logs));
+  });
 });
 
 describe("Zero mutate endpoint", () => {
@@ -201,7 +234,7 @@ describe("Zero mutate endpoint", () => {
         assert.strictEqual(response.status, 401);
 
         const body = yield* Effect.promise(() => response.text());
-        assert.include(body, apiKey === null ? "key is missing" : "key does not match");
+        assert.include(body, apiKey === null ? "key is missing" : "key doesn't match");
         assert.notInclude(body, zeroApiKey);
         assert.notInclude(body, "guessed-key");
       }

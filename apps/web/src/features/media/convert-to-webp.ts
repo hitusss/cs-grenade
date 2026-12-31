@@ -18,12 +18,12 @@ export class ImageTooLarge extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("ImageTooLarge", { maxBytes: Schema.Finite }) {}
 
-export class ImageConversionFailed extends Schema.TaggedError<
+class ImageConversionFailed extends Schema.TaggedError<
   ImageConversionFailed,
   { readonly brand: unique symbol }
 >()("ImageConversionFailed", { cause: Schema.Defect() }) {}
 
-export class CanvasUnavailable extends Schema.TaggedError<
+class CanvasUnavailable extends Schema.TaggedError<
   CanvasUnavailable,
   { readonly brand: unique symbol }
 >()("CanvasUnavailable", {}) {}

@@ -176,7 +176,7 @@ test("a chosen Role that was deleted stays listed until the Member clears it", a
   await expect
     .element(dialog.getByRole("alert"))
     .toHaveTextContent(
-      "You can’t give a Role you chose any more. Clear the unavailable Roles to create the Invite.",
+      "You can't give a Role you chose any more. Clear the unavailable Roles to create the Invite.",
     );
   await expect.element(create).toBeDisabled();
 

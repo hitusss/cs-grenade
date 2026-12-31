@@ -18,7 +18,7 @@ import { relations } from "./relations.ts";
 
 class PGliteTemplateMissing extends Data.TaggedError("PGliteTemplateMissing") {
   override get message() {
-    return `Test database setup failed because ${pgliteTemplateVariable} is not set. Add "@cs-grenade/db/pglite-template" to this package's Vitest globalSetup.`;
+    return `Test database setup failed because ${pgliteTemplateVariable} isn't set. Add "@cs-grenade/db/pglite-template" to this package's Vitest globalSetup.`;
   }
 }
 
@@ -35,13 +35,13 @@ class PostgresStartupTimedOut extends Data.TaggedError("PostgresStartupTimedOut"
   readonly port: number;
 }> {
   override get message() {
-    return `Test Postgres on port ${this.port} did not answer the readiness query within 15 seconds. Check Docker and the Postgres container logs.`;
+    return `Test Postgres on port ${this.port} didn't answer the readiness query within 15 seconds. Check Docker and the Postgres container logs.`;
   }
 }
 
 class TestPostgresPortUnassigned extends Data.TaggedError("TestPostgresPortUnassigned") {
   override get message() {
-    return "The OS did not assign a TCP port for test Postgres. Check local port availability and rerun the suite.";
+    return "The OS didn't assign a TCP port for test Postgres. Check local port availability and rerun the suite.";
   }
 }
 

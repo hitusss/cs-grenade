@@ -693,6 +693,9 @@ importers:
       '@cs-grenade/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@cs-grenade/observability':
+        specifier: workspace:*
+        version: link:../observability
       drizzle-orm:
         specifier: 'catalog:'
         version: 1.0.0-rc.6(@cloudflare/workers-types@5.20261207.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@electric-sql/pglite@0.6.3)(@opentelemetry/api@1.9.1)(@types/pg@8.15.6)(effect@4.2.1)(pg@8.23.1)(postgres@3.4.7)(zod@4.6.7)

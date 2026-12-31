@@ -54,7 +54,7 @@ const respondToSignedIn = <A, E, R>(
       InvalidSyncKey: () =>
         Effect.succeed(
           unauthorized(
-            "Sync failed because the zero-cache API key does not match. Set the same ZERO_API_KEY on zero-cache and the server, then reconnect.",
+            "Sync failed because the zero-cache API key doesn't match. Set the same ZERO_API_KEY on zero-cache and the server, then reconnect.",
           ),
         ),
       SyncSessionMissing: () => Effect.succeed(unauthorized(signedOutMessage)),

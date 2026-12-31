@@ -132,7 +132,7 @@ test("the Member can't save until the Map's Landing Spots have loaded", async ()
   await expect
     .element(alert)
     .toHaveTextContent(
-      "Could not load this Map’s Radars and Landing Spots because the server could not answer the request. Try again.",
+      "Could not load this Map's Radars and Landing Spots because the server could not answer the request. Try again.",
     );
   await expect.element(page.getByRole("button", { name: "Loading the Map…" })).toBeDisabled();
   await page.getByRole("button", { name: "Try again" }).click();

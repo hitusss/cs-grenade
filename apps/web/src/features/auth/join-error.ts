@@ -24,7 +24,7 @@ export const joinErrorMessage = (error: JoinError): string =>
     Match.tag(
       "access_denied",
       () =>
-        "Could not join because Discord access was not granted. Try again and authorize CS-Grenade in Discord.",
+        "Could not join because Discord access wasn't granted. Try again and authorize CS-Grenade in Discord.",
     ),
     Match.tag(
       "unable_to_create_user",

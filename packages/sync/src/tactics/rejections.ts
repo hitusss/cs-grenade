@@ -10,12 +10,12 @@ export const tacticRejections = {
   DrawingOutsideMap: {
     mapId: Schema.String,
     tacticId: Schema.String,
-    radarId: Schema.optionalKey(Schema.String),
+    radarId: Schema.String,
   },
   InvalidTacticGrenadeLineups: {
     mapId: Schema.String,
     tacticId: Schema.String,
-    conflict: Schema.optionalKey(TacticGrenadeLineupConflict),
+    conflict: TacticGrenadeLineupConflict,
   },
   CannotCreateTactic: { tacticId: Schema.String },
   DuplicateTactic: { tacticId: Schema.String },

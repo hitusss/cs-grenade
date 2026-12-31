@@ -25,5 +25,7 @@ export const browser = {
       "Browser exception: a promise was rejected without a handler. Inspect the reported error type and page.",
     react:
       "Browser exception: React caught a route rendering error. Inspect the reported error type and page.",
+    limiterUnavailable:
+      "Browser telemetry was refused because its rate limiter failed. Check the BROWSER_LIMIT binding and Cloudflare's status.",
   },
 } as const;

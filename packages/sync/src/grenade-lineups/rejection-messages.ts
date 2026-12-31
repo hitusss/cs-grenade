@@ -11,7 +11,7 @@ export const grenadeLineupRejectionMessages = {
   ThrowOnAnotherMap: () =>
     "The Throw Position and Landing Spot are on different Maps. Choose a Throw Position on the same Map as the Landing Spot.",
   GrenadeLineupOnAnotherMap: () =>
-    "The Grenade Lineup cannot be moved because it belongs to another Map. Open it on its own Map and try again.",
+    "The Grenade Lineup can't be moved because it belongs to another Map. Open it on its own Map and try again.",
   CannotCreateGrenadeLineup: () =>
     "You can't add Grenade Lineups. Ask the Owner to review your Permissions.",
   DuplicateGrenadeLineup: () =>

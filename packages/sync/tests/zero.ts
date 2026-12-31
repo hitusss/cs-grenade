@@ -41,7 +41,7 @@ interface MapChanges {
 
 class MapFixtureMissing extends Data.TaggedError("MapFixtureMissing")<{ readonly id: string }> {
   override get message() {
-    return `The test cannot update Map ${this.id} because it does not exist. Create it first.`;
+    return `The test can't update Map ${this.id} because it doesn't exist. Create it first.`;
   }
 }
 

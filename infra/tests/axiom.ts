@@ -105,7 +105,7 @@ export async function localAxiom() {
           Response.json(
             {
               message:
-                "The requested Axiom test resource has not been created. Check the resource name in the test stack.",
+                "The requested Axiom test resource hasn't been created. Check the resource name in the test stack.",
             },
             { status: 404 },
           ),

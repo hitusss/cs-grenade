@@ -2,6 +2,7 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
 import { createHash } from "node:crypto";
 import { drizzle } from "drizzle-orm/pglite";
+import { Option } from "effect";
 import {
   afterAll,
   afterEach,
@@ -16,6 +17,7 @@ import {
 import { Admission } from "@cs-grenade/contracts/auth";
 import { relations } from "@cs-grenade/db/relations";
 import { migratedPGlite } from "@cs-grenade/db/testing";
+import { errorCodeOf } from "@cs-grenade/observability/error-code";
 
 import { createAuth } from "../src/index.ts";
 import { authOptions, discordIdOf, discordSignup, mockDiscord } from "./discord-signup.ts";
@@ -23,7 +25,10 @@ import { authOptions, discordIdOf, discordSignup, mockDiscord } from "./discord-
 const client = migratedPGlite();
 const database = drizzle({ client, relations });
 
+const reportError = vi.fn();
+
 const auth = createAuth({
+  onError: reportError,
   database: database as unknown as NodePgDatabase<typeof relations>,
   ...authOptions,
 });
@@ -70,10 +75,12 @@ describe("claiming Ownership", () => {
     expect(await rows(`select * from "user"`)).toEqual([]);
   });
 
-  test("a failed account insert leaves setup unclaimed", async () => {
+  test("a failed account insert is reported with its cause and leaves Setup unclaimed", async () => {
     await failAccountInsertFor("ghost");
     const redirect = await joinAs("ghost", setup);
     expect(redirect.searchParams.get("error")).toBe("unable_to_create_user");
+    const reportedCodes = reportError.mock.calls.map(([error]) => errorCodeOf(error));
+    expect(reportedCodes).toContainEqual(Option.some("P0001"));
     expect(await rows(`select * from instance`)).toEqual([]);
     expect(await rows(`select * from "user"`)).toEqual([]);
   });

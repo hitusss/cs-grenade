@@ -259,7 +259,7 @@ export function GrenadeLineupsTable({
 
   const canAdd = memberId === undefined && can(access, "grenadeLineup.create");
   const emptyHint = canAdd
-    ? "Add your team’s first Grenade Lineup to a Map."
+    ? "Add your team's first Grenade Lineup to a Map."
     : "Grenade Lineups your team adds show up here.";
   const Heading = memberId === undefined ? "h1" : "h2";
 

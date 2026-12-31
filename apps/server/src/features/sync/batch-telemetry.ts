@@ -17,6 +17,11 @@ const batchFailures = Metric.counter(metrics.syncBatchFailures, { incremental: t
 
 type BatchOperation = (typeof batchOperations)[keyof typeof batchOperations];
 
+interface BatchFailure {
+  readonly reason: string;
+  readonly details?: Readonly<globalThis.Record<string, string>>;
+}
+
 const messagesForBatchFailure = {
   database: messages.syncDatabaseFailed,
   timeout: messages.syncTimedOut,
@@ -25,13 +30,16 @@ const messagesForBatchFailure = {
 
 export const recordBatchFailure = Effect.fnUntraced(function* (
   operation: BatchOperation,
-  reason: string,
+  { reason, details = {} }: BatchFailure,
 ) {
   const attributes = { [operationField]: operation, [requestFields.errorType]: reason };
   yield* Metric.update(Metric.withAttributes(batchFailures, attributes), 1);
-  yield* Effect.annotateCurrentSpan({ ...attributes, [outcomeField]: "failure" });
+  yield* Effect.annotateCurrentSpan({ ...attributes, ...details, [outcomeField]: "failure" });
   if (reason === "database" || reason === "internal" || reason === "timeout") {
-    yield* Effect.annotateLogs(Effect.logError(messagesForBatchFailure[reason]), attributes);
+    yield* Effect.annotateLogs(Effect.logError(messagesForBatchFailure[reason]), {
+      ...attributes,
+      ...details,
+    });
   }
 });
 
@@ -42,15 +50,15 @@ export const recordBatch = Effect.fnUntraced(function* (
   body: QueryResponse | MutateResponse,
 ) {
   if ("reason" in body) {
-    return yield* recordBatchFailure(operation, body.reason);
+    return yield* recordBatchFailure(operation, { reason: body.reason });
   }
 
   if ("error" in body) {
-    return yield* recordBatchFailure(operation, body.error);
+    return yield* recordBatchFailure(operation, { reason: body.error });
   }
 
   if (globalThis.Array.isArray(body) && body[0] === "transformFailed") {
-    return yield* recordBatchFailure(operation, body[1].reason);
+    return yield* recordBatchFailure(operation, { reason: body[1].reason });
   }
 
   let results;

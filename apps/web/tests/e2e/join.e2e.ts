@@ -38,7 +38,7 @@ test.describe("Invite page", () => {
     const inviteChecked = page.waitForResponse(inviteEndpoint);
     await page.goto(`/invite/${secret}`);
     await inviteChecked;
-    await expect(page.getByRole("heading", { name: "You’re invited to CS-Grenade" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "You're invited to CS-Grenade" })).toBeVisible();
     await page.getByRole("button", { name: "Accept Invite with Discord" }).click();
 
     expect(await signIn.body).toMatchObject({
@@ -79,7 +79,7 @@ test.describe("Invite page", () => {
     );
 
     await page.goto(`/invite/${secret}`);
-    await expect(page.getByRole("heading", { name: "You’re already a Member" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "You're already a Member" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Open CS-Grenade" })).toBeVisible();
   });
 });

@@ -148,7 +148,7 @@ test("a Radar says it is loading, then that it failed, and shows after trying ag
   await expect
     .element(page.getByRole("alert"))
     .toHaveTextContent(
-      "Could not load Upper because its Radar image did not load. Check your connection and try again.",
+      "Could not load Upper because its Radar image didn't load. Check your connection and try again.",
     );
   await expect.element(page.getByRole("status")).not.toBeInTheDocument();
 

@@ -18,27 +18,27 @@ export class VideoTooLarge extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("VideoTooLarge", { maxBytes: Schema.Finite }) {}
 
-export class VideoEncodingUnavailable extends Schema.TaggedError<
+class VideoEncodingUnavailable extends Schema.TaggedError<
   VideoEncodingUnavailable,
   { readonly brand: unique symbol }
 >()("VideoEncodingUnavailable", {}) {}
 
-export class VideoConversionFailed extends Schema.TaggedError<
+class VideoConversionFailed extends Schema.TaggedError<
   VideoConversionFailed,
   { readonly brand: unique symbol }
 >()("VideoConversionFailed", { cause: Schema.Defect() }) {}
 
-export class VideoReadFailed extends Schema.TaggedError<
+class VideoReadFailed extends Schema.TaggedError<
   VideoReadFailed,
   { readonly brand: unique symbol }
 >()("VideoReadFailed", { cause: Schema.Defect() }) {}
 
-export class VideoConverterUnavailable extends Schema.TaggedError<
+class VideoConverterUnavailable extends Schema.TaggedError<
   VideoConverterUnavailable,
   { readonly brand: unique symbol }
 >()("VideoConverterUnavailable", { cause: Schema.Defect() }) {}
 
-export class VideoInitializationFailed extends Schema.TaggedError<
+class VideoInitializationFailed extends Schema.TaggedError<
   VideoInitializationFailed,
   { readonly brand: unique symbol }
 >()("VideoInitializationFailed", { cause: Schema.Defect() }) {}
@@ -48,7 +48,7 @@ class VideoTrackUnavailable extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("VideoTrackUnavailable", {}) {}
 
-export class VideoOutputMissing extends Schema.TaggedError<
+class VideoOutputMissing extends Schema.TaggedError<
   VideoOutputMissing,
   { readonly brand: unique symbol }
 >()("VideoOutputMissing", {}) {}

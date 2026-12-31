@@ -330,7 +330,7 @@ export function TacticEditor({
           {canDelete && (
             <ConfirmButton
               title={`Delete ${tactic.name}?`}
-              description="Its drawings are deleted with it. Its Grenade Lineups stay. This can’t be undone."
+              description="Its drawings are deleted with it. Its Grenade Lineups stay. This can't be undone."
               action="Delete Tactic"
               onConfirm={() => onDelete?.(tactic.name)}
             >
@@ -476,7 +476,7 @@ export function TacticEditor({
         )}
       </div>
       <SubmitFailure status={shownStatus} />
-      <QueryFailure details={landingSpotDetails} subject="this Map’s Grenade Lineups" />
+      <QueryFailure details={landingSpotDetails} subject="this Map's Grenade Lineups" />
       {actions}
       {Option.isSome(guide) &&
         (editor.isOpen ? (

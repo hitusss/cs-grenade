@@ -59,9 +59,8 @@ export default {
             return yield* zeroRoute.value.pipe(
               Effect.provide(ConnectionServices),
               Effect.provideService(ConfigProvider.ConfigProvider, configOf(env)),
-              Effect.catchTag(
-                ["ConfigError", "AuthError", "InvalidSessionUserId", "SyncForwardFailed"],
-                (failure) => Effect.map(unavailableResponse(failure), HttpServerResponse.toWeb),
+              Effect.catchTag(["ConfigError", "AuthError", "SyncForwardFailed"], (failure) =>
+                Effect.map(unavailableResponse(failure), HttpServerResponse.toWeb),
               ),
             );
           } else {

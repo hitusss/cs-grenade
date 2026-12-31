@@ -17,12 +17,12 @@ import { recordBrowserEvent } from "@/features/observability/browser";
 
 const refusal = { reason: Schema.Option(Rejection), cause: Schema.Defect() };
 
-export class MutationSubmissionError extends Schema.TaggedError<
+class MutationSubmissionError extends Schema.TaggedError<
   MutationSubmissionError,
   { readonly brand: unique symbol }
 >()("MutationSubmissionError", { cause: Schema.Defect() }) {}
 
-export class MutationDefect extends Schema.TaggedError<
+class MutationDefect extends Schema.TaggedError<
   MutationDefect,
   { readonly brand: unique symbol }
 >()("MutationDefect", { cause: Schema.Defect() }) {}
@@ -74,7 +74,10 @@ const recordMutationFailure = (failure: MutationError) =>
 
 export const mutationDefect = Effect.fnUntraced(function* (cause: unknown) {
   const failure = new MutationDefect({ cause });
-  yield* Effect.logError("Saving changes failed unexpectedly. Inspect the mutation trace.");
+  yield* Effect.annotateLogs(
+    Effect.logError("Saving changes failed unexpectedly. Inspect the mutation trace."),
+    { [requestFields.errorType]: failure._tag },
+  );
   yield* recordMutationFailure(failure);
 
   return yield* failure;

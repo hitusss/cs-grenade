@@ -172,7 +172,7 @@ function RadarImageStatus({
     Failed: () => (
       <div className="absolute inset-x-0 top-1/2 z-1000 flex -translate-y-1/2 flex-col items-center gap-3 p-4 text-center">
         <p role="alert" className="max-w-full text-sm wrap-anywhere text-neutral-200">
-          Could not load {name} because its Radar image did not load. Check your connection and try
+          Could not load {name} because its Radar image didn't load. Check your connection and try
           again.
         </p>
         <Button variant="secondary" size="sm" onClick={onRetry}>

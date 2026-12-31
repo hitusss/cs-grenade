@@ -96,7 +96,7 @@ test("an Invite stops working when its creator loses the Role that let them crea
   await expect
     .element(
       page.getByText(
-        "This link does not work because Ivy cannot create Invites now. Review the Roles of Ivy to make it work again.",
+        "This link doesn't work because Ivy can't create Invites now. Review the Roles of Ivy to make it work again.",
       ),
     )
     .toBeVisible();
@@ -113,7 +113,7 @@ test("an Invite stops working when its Role gains a Permission its creator lacks
   });
   open();
   await expect
-    .element(page.getByText(/This link does not work because Ivy cannot give its Roles now\./))
+    .element(page.getByText(/This link doesn't work because Ivy can't give its Roles now\./))
     .toBeVisible();
 });
 

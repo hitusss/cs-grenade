@@ -8,7 +8,7 @@ import { instance } from "@cs-grenade/db/schema/access";
 import { observeOperation } from "@/operation-telemetry";
 import { operations } from "./telemetry-names.ts";
 
-export class SetupStatusError extends Schema.TaggedError<
+class SetupStatusError extends Schema.TaggedError<
   SetupStatusError,
   { readonly brand: unique symbol }
 >()("SetupStatusError", { cause: Schema.Defect() }) {}

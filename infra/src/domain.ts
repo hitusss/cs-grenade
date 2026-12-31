@@ -14,7 +14,7 @@ const hostnamePattern =
 const Hostname = Schema.String.check(
   Schema.isPattern(hostnamePattern, {
     message:
-      "The domain is not a lowercase hostname. Enter it without https:// or a path, like cs-grenade.example.com.",
+      "The domain isn't a lowercase hostname. Enter it without https:// or a path, like cs-grenade.example.com.",
   }),
 );
 

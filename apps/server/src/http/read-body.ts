@@ -2,7 +2,7 @@ import type { HttpServerRequest } from "effect/http";
 
 import { Data, Effect, Option, pipe, Schema, Stream } from "effect";
 
-export class BodyTooLarge extends Data.TaggedError("BodyTooLarge")<{
+class BodyTooLarge extends Data.TaggedError("BodyTooLarge")<{
   readonly maxBytes: number;
 }> {}
 

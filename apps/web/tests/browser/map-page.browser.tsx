@@ -85,7 +85,7 @@ test("Maps distinguish loading, missing data and denied access", async () => {
   await expect.element(status.getByRole("heading", { name: "Map not found" })).toBeVisible();
   render("member");
   await expect
-    .element(status.getByText("You can’t view Maps. Ask the Owner to review your Permissions."))
+    .element(status.getByText("You can't view Maps. Ask the Owner to review your Permissions."))
     .toBeVisible();
 });
 
@@ -302,7 +302,7 @@ test("Landing Spots that fail to load are explained and block adding a Grenade L
   await expect
     .element(alert)
     .toHaveTextContent(
-      "Could not load this Map’s Grenade Lineups because the server could not answer the request. Try again.",
+      "Could not load this Map's Grenade Lineups because the server could not answer the request. Try again.",
     );
   await expect.element(page.getByRole("button", { name: "Add Grenade Lineup" })).toBeDisabled();
   await page.getByRole("button", { name: "Try again" }).click();

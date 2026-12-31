@@ -4,7 +4,5 @@ export const operations = { ...databaseOperations, preview: "Invites.preview" } 
 
 export const failureMessages = {
   InviteLookupError:
-    "Invite preview failed because the database lookup failed. Inspect the Invite lookup in the request trace.",
-  InvalidInvitePreview:
-    "Invite preview failed because the stored data did not match the preview format. Inspect the Invite record.",
+    "Invite preview failed because the stored Invite could not be read. Inspect the Invite lookup in the request trace.",
 } as const;

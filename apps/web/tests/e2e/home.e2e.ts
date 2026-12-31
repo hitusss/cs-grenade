@@ -79,7 +79,7 @@ test("a failed session check can be retried", async ({ page }) => {
   await page.goto("/");
   await sessionChecked;
   await expect(page.getByRole("alert")).toHaveText(
-    "Could not check your session because the server did not confirm it. Try again.",
+    "Could not check your session because the server didn't confirm it. Try again.",
   );
   await expect(page.getByRole("heading", { name: appHeading })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: signInHeading })).toHaveCount(0);

@@ -12,6 +12,7 @@ import { zeroDrizzle } from "@rocicorp/zero/server/adapters/drizzle";
 import { Array, Effect, Option, Schema } from "effect";
 
 import { Database } from "@cs-grenade/db";
+import { failureAttributesOf } from "@cs-grenade/observability";
 import { errorCodeAttributesOf } from "@cs-grenade/observability/error-code";
 import {
   queries,
@@ -27,7 +28,7 @@ import { mutationTelemetry } from "./mutation-telemetry.ts";
 import { applyQueryLimits, RequestedQuery } from "./query-limits.ts";
 import { batchOperations, messages, operations } from "./telemetry-names.ts";
 
-export class SyncError extends Schema.TaggedError<SyncError, { readonly brand: unique symbol }>()(
+class SyncError extends Schema.TaggedError<SyncError, { readonly brand: unique symbol }>()(
   "SyncError",
   {
     operation: Schema.String,
@@ -50,7 +51,9 @@ const tryZero = <A extends QueryResponse | MutateResponse>(
     catch: (cause) => new SyncError({ operation, cause }),
   }).pipe(
     observeOperation[key],
-    Effect.tapError(() => recordBatchFailure(operation, "internal")),
+    Effect.tapError((error) =>
+      recordBatchFailure(operation, { reason: "internal", details: failureAttributesOf(error) }),
+    ),
     Effect.tap((body) => recordBatch(operation, body)),
   );
 };
