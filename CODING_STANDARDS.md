@@ -7,9 +7,14 @@ Generated files and `packages/db/migrations/` are exempt.
 ## Modules
 
 - **Owner**: put code in the narrowest feature whose requirements would make it change. Code that only _uses_ another feature stays with its own feature, and a feature's code stays home even when others import it.
-- **One job per module**: name the file for that job (`save-tactic.ts`, `radar-order.ts`, `can-change.ts`). Parsing, formatting, settings and reusable rules each get their own module; a module that wires others together holds only the wiring.
+- **One job per module**: name the file for that job (`save-tactic.ts`, `radar-order.ts`, `can-change-content.ts`). Parsing, formatting, settings and reusable rules each get their own module; a module that wires others together holds only the wiring.
 - **Shared domain rules stand alone**: a validation schema, authorization decision or display label that more than one module needs lives in a module that imports no component, mutator or database adapter, so the UI and the server can share it. One that a single module uses stays private to that module.
+- **Authorization rules** live with the feature they protect (`members/member-removal.ts`). `access` holds what Access is and the rules that several features share.
+- **Mutator files** hold argument schemas and `defineWorkflow` calls. A traced helper, `Effect.fn(syncOperation(…))`, gets its own module even when only one mutator uses it.
 - **Declare each list once**: a feature declares its own mutators, queries, rejections or endpoints, and the package root merges them (`{ tactics: tacticMutators, roles: roleMutators }`). Derive any other list from that one.
+- **Declare each shared value once**: a stored ID, a limit or a path that two modules must agree on has one declaration, such as `instanceId`. Tests may repeat the literal to pin it.
+- **Dependency direction**: features don't import each other in a circle, except through a `*-page.tsx` that combines them. No feature imports `shell`.
+- **Package entry points** export only what another package or app imports. Import database tables by domain: `@cs-grenade/db/schema/access`.
 - **Imports**: `./` within a feature and `@/` across features in the apps; relative paths within a package. Relative imports end in `.ts`, except in `apps/web`, which omits extensions. Import contracts by subpath: `@cs-grenade/contracts/maps`.
 - Extract shared code when a second real use exists.
 
@@ -17,6 +22,7 @@ Generated files and `packages/db/migrations/` are exempt.
 
 - Name a decision or transformation when the name explains the caller better than the mechanics do. Keep short, obvious expressions inline.
 - Name a function that derives one thing from another `<result>Of`: `columnsOf(tactic)`, `rankOf(roles)`. A function that turns a value into display text is `format<Subject>`: `formatBytes(bytes)`.
+- Name an identifier `<thing>Id`: `userId`, `ownerId`. Write `ID` only where an external API spells it that way, such as Zero's `userID` option: `userID={userId}`.
 - Name a computed replacement value `next<Field>`: `nextUpdatedAt`, `nextName`.
 - Name options for the caller's purpose (`drawings`, `onSaved`), not its mechanics (`shows`), pair counterparts (`reads`/`changes`), reuse Effect's word for the same concept (`pollInterval`, `maxAttempts`), and keep one name per concept.
 - After the main subject, pass related parameters as one object with `readonly` fields: `checkMap(tx, tactic)`, but `saveLinks(tx, { tactic, previous })`. Always do this when two parameters share a type. One or two obvious parameters may stay positional, and a callback keeps the shape its API calls it with.
@@ -109,7 +115,7 @@ export class MediaStoreError extends Schema.TaggedError<
 
 ### Wording
 
-Write the message where the error is shown. Wording for errors defined in a shared package lives in that package's `*-messages.ts`, keyed by tag. An error that only a runner prints (Vitest, Alchemy, `NodeRuntime.runMain`) words itself in its `message` getter.
+Write the message where the error is shown. In an app, keep it in the module that shows it, and give it its own file only when several modules share the wording for a set of error tags. Wording for errors defined in a shared package lives in that package's `*-messages.ts`, keyed by tag. A schema check may carry its own message when every form that uses it needs the same one. An error that only a runner prints (Vitest, Alchemy, `NodeRuntime.runMain`) words itself in its `message` getter.
 
 A message starts with literal, searchable text, says **what failed and why** as specifically as the tag allows, and ends with **one way forward**. Keep it calm, blame nobody, and use the reader's words: Members see glossary terms, operators see the operation to inspect. If the outcome is uncertain, send the reader to check it before retrying. Write an error code as one complete literal, so searching for it finds its source.
 
@@ -119,20 +125,23 @@ A message starts with literal, searchable text, says **what failed and why** as 
 
 ## Comments
 
-Write a comment only for a surprise the code can't show: a platform or library quirk, an ordering constraint, the reason for a workaround. State just the surprising fact:
+Write a comment only for a surprise forced by something we can't change: an upstream bug, an external API's quirk or a platform limit. Name the cause and link the evidence:
 
 ```ts
-// Direct endpoint: Neon's pooler can't carry logical replication.
+// Axiom rounds metric times to the second, so exports that share a series overwrite each other.
+// https://axiom.co/docs/query-data/metrics
 ```
 
-Tool directives (`/// <reference …>`) and bare links to a specification also stay. Express everything else, doc comments included, as a better name or structure.
+Text that a tool or license requires, such as `/// <reference …>`, also stays.
+
+A surprise in our own code is a sign to reshape it: rename, extract, or delete the dead path. Express our own constraints, such as an order that matters or two values that must agree, as a type, runtime check, test or lint rule. Before removing a warning, trace what it protects. If you can't encode that constraint yet, keep the warning and report it.
 
 ## Telemetry
 
 Workers export only allowlisted names. An unlisted metric or field is dropped, an unlisted span or error is reported as "internal", and an unlisted log message becomes "Application event". So with any new one:
 
 - Add its literal to the feature's `telemetry-names.ts`, make sure the package or app root `telemetry-names.ts` merges it, and refer to it from there: `Effect.fn(operations.upload)`. In `packages/sync`, pass the literal itself to `defineWorkflow`, `operation` and `query`, whose `SyncOperation` parameter checks it against the list. `Effect.fn` accepts any string, so wrap the literal there: `Effect.fn(syncOperation("Maps.saveRadars"))`.
-- Add a new infrastructure error to its module's `…Errors` category map (such as `mediaStoreErrors`), and make sure the Worker's `observability.ts` includes that map.
+- Add a new infrastructure error to its module's `…Errors` category map (such as `mediaStoreErrors`), and include the map in the `workerTelemetry` policy of the runtime that reports the error.
 - Keep log messages constant and put values in `Effect.annotateLogs` under a registered field.
 
 ## Sync
@@ -156,11 +165,15 @@ Workers export only allowlisted names. An unlisted metric or field is dropped, a
 - Load a component lazily with `lazyRouteComponent`, declared in the component file that callers import (`map-view.tsx`, `map-marker.tsx`), and export its preload function from the same file. Don't add a separate `lazy-*` file.
 - Move save workflows, draft rules and other logic out of components into plain modules that tests can call without rendering.
 - Submit mutations through `useMutate`, and word failures with `mutationErrorMessage` or `mutationFailureHandlers`.
+- Confirm a destructive action with `ConfirmButton` or `ConfirmationContent` from `@/components/confirmation`.
+- Decide once whether a form can submit, and use that decision for both the submit handler and the button.
 - Tie effects started by a component to its lifetime with an `AbortController` signal, and set state only while it is live.
 - Gate pages with `can(access, …)` and `RestrictedPage`. Show loading and empty states with `LoadingState` and `ContentState`, and errors in an element with `role="alert"`.
 
 ## Tests
 
+- Name a test file after the module, feature or workflow it covers. Add `-concurrency` when it runs transactions at the same time.
+- Move a helper into its own file beside the suites once a second suite needs it, as `test-root.ts` is.
 - Name a test for the behavior someone relies on, in glossary terms: "a refused Invite never displays a shareable link".
 - Test code that returns an Effect with `it.effect` from `@effect/vitest`: `assert` for values, `deepStrictEqual` from `@effect/vitest/utils` for errors, `Effect.flip` to reach a failure, `TestClock` to move time. Yield the Effect in the test body and let the test run it; use `it.live` when it needs the real clock and `it.layer` to share a layer. Plain functions, rendered components and Playwright specs use their runner's `test` and `expect`.
 - Fake the outermost boundary and run our own services for real. When Effect provides the boundary service, fake that one: supply `FetchHttpClient.Fetch` beneath the real `ApiClient`, script its responses, then assert on what was sent. Otherwise fake our service that wraps the database or storage, such as `MediaStore` or `AdmissionReader`. A fake returns or fails as scripted and leaves the far side's rules to the far side's tests.
