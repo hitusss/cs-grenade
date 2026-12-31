@@ -1,5 +1,4 @@
-import type { AnyRelations } from "drizzle-orm";
-import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import type { Database } from "@cs-grenade/db";
 import type { Context } from "effect";
 
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
@@ -15,8 +14,8 @@ export { findInviteBySecret } from "./find-invite-by-secret.ts";
 export { secretsMatch } from "./secrets.ts";
 export { authOperations } from "./telemetry-names.ts";
 
-export interface AuthOptions<Relations extends AnyRelations> {
-  readonly database: NodePgDatabase<Relations>;
+export interface AuthOptions {
+  readonly database: Database["Service"];
   readonly baseURL: string;
   readonly onError?: () => void;
   readonly effectContext: Context.Context<never>;
@@ -28,7 +27,7 @@ export interface AuthOptions<Relations extends AnyRelations> {
   };
 }
 
-export function createAuth<Relations extends AnyRelations>(options: AuthOptions<Relations>) {
+export function createAuth(options: AuthOptions) {
   const { database, currentTransaction } = trackAuthTransactions(options.database);
   return betterAuth({
     baseURL: options.baseURL,

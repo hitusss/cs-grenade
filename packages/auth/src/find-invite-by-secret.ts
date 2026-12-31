@@ -1,7 +1,6 @@
 import type { InviteSecret } from "@cs-grenade/contracts/invites";
+import type { Database } from "@cs-grenade/db";
 import type { UsableInvite } from "@cs-grenade/sync";
-import type { AnyRelations } from "drizzle-orm";
-import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { AuthTransaction } from "./auth-transaction.ts";
 
 import { zeroDrizzle } from "@rocicorp/zero/server/adapters/drizzle";
@@ -16,8 +15,8 @@ import { admissionQuery } from "./admission-query.ts";
 import { authOperation } from "./telemetry-names.ts";
 
 export const findInviteBySecret = Effect.fn(authOperation("Admission.findInviteBySecret"))(
-  function* <Relations extends AnyRelations>(
-    db: NodePgDatabase<Relations> | AuthTransaction<Relations>,
+  function* (
+    db: Database["Service"] | AuthTransaction,
     { secret, now }: { readonly secret: InviteSecret; readonly now: number },
   ) {
     const secretHash = yield* hashInviteSecret(secret);

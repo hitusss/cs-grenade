@@ -1,5 +1,4 @@
-import type { AnyRelations } from "drizzle-orm";
-import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import type { Database } from "@cs-grenade/db";
 import type { AuthTransaction } from "./auth-transaction.ts";
 
 import { eq } from "drizzle-orm";
@@ -17,9 +16,7 @@ import {
 import { findInviteBySecret } from "./find-invite-by-secret.ts";
 import { authOperation } from "./telemetry-names.ts";
 
-export const layerAdmissionReader = <Relations extends AnyRelations>(
-  db: NodePgDatabase<Relations> | AuthTransaction<Relations>,
-) =>
+export const layerAdmissionReader = (db: Database["Service"] | AuthTransaction) =>
   Layer.succeed(
     AdmissionReader,
     AdmissionReader.of({
@@ -44,9 +41,7 @@ export const layerAdmissionReader = <Relations extends AnyRelations>(
     }),
   );
 
-export const layerAdmissionWriter = <Relations extends AnyRelations>(
-  tx: AuthTransaction<Relations>,
-) =>
+export const layerAdmissionWriter = (tx: AuthTransaction) =>
   Layer.succeed(
     AdmissionWriter,
     AdmissionWriter.of({

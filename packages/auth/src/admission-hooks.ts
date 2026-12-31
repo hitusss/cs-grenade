@@ -1,5 +1,4 @@
-import type { AnyRelations } from "drizzle-orm";
-import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import type { Database } from "@cs-grenade/db";
 import type { AdmissionPersistenceError } from "./admission-repository.ts";
 import type { AuthTransaction } from "./auth-transaction.ts";
 
@@ -42,9 +41,9 @@ const admissionFailures = {
   InvalidSetupToken: () => forbidden(AdmissionError.cases.SETUP_TOKEN_INVALID.make({})),
 };
 
-export const admissionHooks = <Relations extends AnyRelations>(options: {
-  readonly database: NodePgDatabase<Relations>;
-  readonly currentTransaction: () => Option.Option<AuthTransaction<Relations>>;
+export const admissionHooks = (options: {
+  readonly database: Database["Service"];
+  readonly currentTransaction: () => Option.Option<AuthTransaction>;
   readonly ownerSetupToken: string;
   readonly effectContext: Context.Context<never>;
 }) => {

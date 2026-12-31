@@ -1,10 +1,11 @@
-import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import type { Database } from "@cs-grenade/db";
 
 import { createHmac } from "node:crypto";
 import { drizzle } from "drizzle-orm/pglite";
 import { Array, Context } from "effect";
 import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
 
+import { relations } from "@cs-grenade/db/relations";
 import { migratedPGlite } from "@cs-grenade/db/testing";
 
 import { createAuth, secretsMatch } from "../src/index.ts";
@@ -20,7 +21,7 @@ afterAll(() => client.close());
 const secret = "test-only-secret-851e15991b61d110fbcbdebfc3d2d269";
 
 const auth = createAuth({
-  database: drizzle({ client }) as unknown as NodePgDatabase,
+  database: drizzle({ client, relations }) as unknown as Database["Service"],
   baseURL,
   secret,
   ownerSetupToken: "test-only-setup-token",

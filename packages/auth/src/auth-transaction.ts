@@ -1,17 +1,16 @@
-import type { AnyRelations } from "drizzle-orm";
-import type { NodePgDatabase, NodePgTransaction } from "drizzle-orm/node-postgres";
+import type { Database } from "@cs-grenade/db";
+import type { relations } from "@cs-grenade/db/relations";
+import type { NodePgTransaction } from "drizzle-orm/node-postgres";
 
 import { AsyncLocalStorage } from "node:async_hooks";
 import { Option } from "effect";
 
-export type AuthTransaction<Relations extends AnyRelations> = NodePgTransaction<Relations>;
+export type AuthTransaction = NodePgTransaction<typeof relations>;
 
 // Better Auth creates a user and their account in one transaction, but its
 // database hooks only see its own adapter.
-export const trackAuthTransactions = <Relations extends AnyRelations>(
-  database: NodePgDatabase<Relations>,
-) => {
-  const current = new AsyncLocalStorage<AuthTransaction<Relations>>();
+export const trackAuthTransactions = (database: Database["Service"]) => {
+  const current = new AsyncLocalStorage<AuthTransaction>();
   const tracked = new Proxy(database, {
     get(target, property, receiver) {
       if (property !== "transaction") {
@@ -22,7 +21,7 @@ export const trackAuthTransactions = <Relations extends AnyRelations>(
         target.transaction(
           (tx) => current.run(tx, () => run(tx)),
           config,
-        )) satisfies NodePgDatabase<Relations>["transaction"];
+        )) satisfies Database["Service"]["transaction"];
     },
   });
 
