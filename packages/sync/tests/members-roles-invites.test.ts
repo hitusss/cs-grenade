@@ -64,7 +64,7 @@ beforeAll(() =>
     yield* memberWith("admin", { roleId: "admins", permissions: ["administrator"] });
     yield* memberWith("mod", {
       roleId: "mods",
-      permissions: ["member.update", "invite.create", "invite.read"],
+      permissions: ["member.update", "invite.create"],
     });
     yield* memberWith("viewer", { roleId: "viewers", permissions: ["member.read", "invite.read"] });
     yield* mutateAs("mod", createInvite({ id: "AAAAAAAAAAAAAAAAAAAAAA", roleIds: ["viewers"] }));
@@ -352,18 +352,38 @@ describe("server queries", () => {
     }
   };
 
-  it.effect("Members revoke only their own Invites unless they can delete any", () =>
+  it.effect("creating an Invite gives no right to revoke it or to keep seeing it", () =>
     Effect.gen(function* () {
       const inviteId = "RRRRRRRRRRRRRRRRRRRRRR";
-      yield* mutateAs("owner", createInvite({ id: inviteId }));
+      const revoke = mutators.invites.revoke({ id: inviteId });
+      const refusal = Rejection.cases.CannotRevokeInvite.make({ inviteId });
+      const listedForMod = Effect.gen(function* () {
+        const userId = UserId.make("mod");
+        const access = yield* loadAccess(zql, userId);
+        const ctx = { location: "server", userId, access } as const;
+        const invites = yield* Effect.promise(() =>
+          zql.run(queries.invites.list.fn({ args: undefined, ctx })),
+        );
 
-      const denied = yield* rejectionOf("viewer", mutators.invites.revoke({ id: inviteId }));
-      assertSome(denied, Rejection.cases.CannotRevokeInvite.make({ inviteId }));
+        return Array.map(invites, ({ id }) => id);
+      });
+      yield* mutateAs("mod", createInvite({ id: inviteId }));
 
-      const revoked = yield* rejectionOf("owner", mutators.invites.revoke({ id: inviteId }));
-      assertNone(revoked);
+      const listedForCreator = yield* listedForMod;
+      assert.include(listedForCreator, inviteId);
+      const byCreator = yield* rejectionOf("mod", revoke);
+      assertSome(byCreator, refusal);
 
-      const repeated = yield* rejectionOf("viewer", mutators.invites.revoke({ id: inviteId }));
+      yield* mutateAs("owner", mutators.members.removeRole({ userId: "mod", roleId: "mods" }));
+      const listedWithoutRole = yield* listedForMod;
+      assert.deepEqual(listedWithoutRole, []);
+      const withoutRole = yield* rejectionOf("mod", revoke);
+      assertSome(withoutRole, refusal);
+      yield* mutateAs("owner", mutators.members.addRole({ userId: "mod", roleId: "mods" }));
+
+      const byOwner = yield* rejectionOf("owner", revoke);
+      assertNone(byOwner);
+      const repeated = yield* rejectionOf("owner", revoke);
       assertNone(repeated);
     }),
   );

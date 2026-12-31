@@ -47,8 +47,7 @@ const info = {
   ...group("Invites", {
     "invite.read": {
       label: "View Invites",
-      description:
-        "See every Invite, not only their own, with the Member who created it and the Roles it gives.",
+      description: "See every Invite, with the Member who created it and the Roles it gives.",
     },
     "invite.create": {
       label: "Create Invites",
@@ -56,7 +55,7 @@ const info = {
     },
     "invite.delete": {
       label: "Revoke Invites",
-      description: "Revoke Invites created by anyone. Everyone can revoke their own.",
+      description: "Revoke any Invite, so its link stops working.",
     },
   }),
   ...group("Maps", {

@@ -7,7 +7,7 @@ import { PlusIcon } from "lucide-react";
 import { useId, useState } from "react";
 
 import { inviteLifetimes, type InviteLifetime } from "@cs-grenade/contracts/invites";
-import { can, canGiveRoleByInvite, queries, roleGrantOf } from "@cs-grenade/sync";
+import { type Access, can, canGiveRoleByInvite, queries, roleGrantOf } from "@cs-grenade/sync";
 
 import { CopyButton } from "@/components/copy-button";
 import { SubmitFailure } from "@/components/submit-failure";
@@ -70,23 +70,30 @@ const lifetimeItems = Array.map(inviteLifetimes, (value) => ({
   label: lifetimeLabels[value],
 }));
 
-const creationErrorMessage = (failure: MutationError) =>
-  Match.valueTags(failure, {
+const formatUncertainInvite = (access: Access): string =>
+  can(access, "invite.delete")
+    ? "Check Invites for the new Invite, revoke it if it is there, then create another."
+    : "Check Invites for the new Invite. If it is there, ask a Member who can revoke Invites to revoke it, then create another.";
+
+const creationErrorMessage = (failure: MutationError, access: Access) => {
+  const nextStep = formatUncertainInvite(access);
+
+  return Match.valueTags(failure, {
     MutationClientError: mutationErrorMessage,
     MutationServerError: mutationErrorMessage,
     MutationSubmissionError: () =>
-      "An unexpected error interrupted sending the Invite. Check Invites for the new Invite, revoke it if it is there, then create another.",
-    MutationDefect: () =>
-      "An unexpected error interrupted Invite creation. Check Invites for the new Invite, revoke it if it is there, then create another.",
+      `An unexpected error interrupted sending the Invite. ${nextStep}`,
+    MutationDefect: () => `An unexpected error interrupted Invite creation. ${nextStep}`,
     MutationSyncError: ({ phase }) =>
       phase === "client"
-        ? "An unexpected error interrupted Invite creation on this device. Check Invites for the new Invite, revoke it if it is there, then create another."
-        : "An unexpected error interrupted Invite creation on the server. Check Invites for the new Invite, revoke it if it is there, then create another.",
+        ? `An unexpected error interrupted Invite creation on this device. ${nextStep}`
+        : `An unexpected error interrupted Invite creation on the server. ${nextStep}`,
     MutationTransportError: ({ phase }) =>
       phase === "client"
-        ? "This device could not confirm Invite creation. Check Invites for the new Invite, revoke it if it is there, then create another."
-        : "The server could not confirm Invite creation. Check Invites for the new Invite, revoke it if it is there, then create another.",
+        ? `This device could not confirm Invite creation. ${nextStep}`
+        : `The server could not confirm Invite creation. ${nextStep}`,
   });
+};
 
 export function CreateInviteDialog() {
   const access = useAccess();
@@ -243,7 +250,7 @@ export function CreateInviteDialog() {
               )}
             </FieldGroup>
             {InviteCreation.guards.Failed(creation) && (
-              <SubmitFailure status={submitFailed(creationErrorMessage(creation.error))} />
+              <SubmitFailure status={submitFailed(creationErrorMessage(creation.error, access))} />
             )}
             <DialogFooter>
               <Button type="submit" disabled={pending || hasUnavailable}>

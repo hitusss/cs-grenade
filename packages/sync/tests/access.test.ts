@@ -47,6 +47,7 @@ describe("resolving Access", () => {
     });
     expect(Array.sort(access.permissions, Order.String)).toEqual([
       "invite.create",
+      "invite.read",
       "member.read",
       "member.update",
       "role.read",

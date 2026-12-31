@@ -1,7 +1,6 @@
 import { Array, Option, Clock, Effect, Schema } from "effect";
 
 import { RoleId } from "@cs-grenade/contracts/access";
-import { UserId } from "@cs-grenade/contracts/auth";
 import {
   InviteId,
   inviteExpirationOf,
@@ -16,7 +15,6 @@ import { defineWorkflow } from "../define.ts";
 import { rejectExistingId } from "../reject-existing-id.ts";
 import { Rejection } from "../rejection.ts";
 import { zql } from "../schema.ts";
-import { canRevokeInvite } from "./can-revoke-invite.ts";
 import { canGiveRoleByInvite } from "./invite-block.ts";
 import { storeInvite } from "./store-invite.ts";
 
@@ -102,16 +100,16 @@ export const inviteMutators = {
   revoke: defineWorkflow("Invites.revoke", {
     schema: RevokeInvite,
     body: function* ({ tx, ctx, args }) {
+      if (ctx.location === "server" && !can(ctx.access, "invite.delete")) {
+        return yield* Effect.fail(Rejection.cases.CannotRevokeInvite.make({ inviteId: args.id }));
+      }
+
       const invite = yield* query("Invites.lookup", {
-        schema: Schema.OptionFromUndefinedOr(Schema.Struct({ createdById: UserId })),
+        schema: Schema.OptionFromUndefinedOr(Schema.Struct({ id: InviteId })),
         run: () => tx.run(zql.invite.where("id", args.id).one()),
       });
       if (Option.isNone(invite)) {
         return;
-      }
-
-      if (ctx.location === "server" && !canRevokeInvite(ctx.access, invite.value)) {
-        return yield* Effect.fail(Rejection.cases.CannotRevokeInvite.make({ inviteId: args.id }));
       }
 
       yield* operation("Invites.delete", () => tx.mutate.invite.delete({ id: args.id }));

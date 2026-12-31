@@ -193,3 +193,21 @@ test("a refused Invite is explained in its dialog only", async () => {
   await expect.element(dialog).not.toBeInTheDocument();
   expect(page.getByRole("alert").elements()).toHaveLength(0);
 });
+
+test("Members who created an Invite need Revoke Invites to revoke it", async () => {
+  showAccess({ ownerId: "owner", permissions: ["invite.create"] });
+  zero.show({ "invites.list": [inviteBy("viewer")] });
+  open();
+  await expect.element(page.getByRole("listitem")).toBeVisible();
+  await expect.element(revoke).not.toBeInTheDocument();
+
+  showAccess({ ownerId: "owner", permissions: ["invite.create", "invite.delete"] });
+  await expect.element(revoke).toBeVisible();
+});
+
+test("Members who created an Invite can't open Invites without View Invites", async () => {
+  showAccess({ ownerId: "owner" });
+  zero.show({ "invites.list": [inviteBy("viewer")] });
+  open();
+  await expect.element(page.getByText("Access restricted")).toBeVisible();
+});

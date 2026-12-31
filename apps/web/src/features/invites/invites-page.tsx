@@ -2,7 +2,7 @@ import { useQuery } from "@rocicorp/zero/react";
 import { Array, Option } from "effect";
 import { MailIcon, TrashIcon } from "lucide-react";
 
-import { can, canRevokeInvite, InviteBlock, queries } from "@cs-grenade/sync";
+import { can, InviteBlock, queries } from "@cs-grenade/sync";
 
 import { ConfirmButton } from "@/components/confirmation";
 import { ContentState } from "@/components/content-state";
@@ -54,6 +54,7 @@ export function InvitesPage() {
   const now = useNow();
   const creators = useInviteCreators();
   const canCreate = can(access, "invite.create");
+  const canRevoke = can(access, "invite.delete");
   const emptyHint = canCreate
     ? "Create an Invite to let someone join."
     : "Unused Invites show up here.";
@@ -84,7 +85,6 @@ export function InvitesPage() {
                   ? "Never expires"
                   : `Expires ${formatRelativeOrDate(expiresAt, now)}`;
               const creationLabel = formatInviteCreation(invite, now);
-              const revocable = canRevokeInvite(access, invite);
 
               const revoke = () => optimistic(revokeInvite(invite.id));
 
@@ -117,7 +117,7 @@ export function InvitesPage() {
                       </div>
                     )}
                   </div>
-                  {revocable &&
+                  {canRevoke &&
                     (expired ? (
                       <Button variant="destructive" size="sm" onClick={revoke}>
                         <TrashIcon /> Delete

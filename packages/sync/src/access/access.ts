@@ -48,6 +48,7 @@ const implied: Partial<globalThis.Record<Permission, ReadonlyArray<Permission>>>
   "role.create": ["role.read"],
   "role.update": ["role.read"],
   "role.delete": ["role.read"],
+  "invite.create": ["invite.read"],
   "invite.delete": ["invite.read"],
   "map.create": ["map.read"],
   "map.update": ["map.read"],

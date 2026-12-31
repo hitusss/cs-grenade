@@ -21,7 +21,6 @@ export type { ServerSyncContext, SyncContext } from "./context.ts";
 
 export { MutationRejected, SyncOperationError, syncOperationErrors } from "./errors.ts";
 
-export { canRevokeInvite } from "./invites/can-revoke-invite.ts";
 export { hashInviteSecret } from "./invites/hash-secret.ts";
 export { canGiveRoleByInvite, InviteBlock, inviteBlock } from "./invites/invite-block.ts";
 export { findUsableInvite, type UsableInvite } from "./invites/usable.ts";

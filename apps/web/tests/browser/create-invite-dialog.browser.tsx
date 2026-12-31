@@ -111,6 +111,32 @@ test("a refused Invite never displays a shareable link", async () => {
   await expect.element(dialog.getByLabelText("Invite link")).not.toBeInTheDocument();
 });
 
+test.each([
+  {
+    who: "Members who can revoke it",
+    permissions: ["invite.create", "invite.delete"],
+    nextStep: "Check Invites for the new Invite, revoke it if it is there, then create another.",
+  },
+  {
+    who: "Members who can't revoke it",
+    permissions: ["invite.create"],
+    nextStep:
+      "Check Invites for the new Invite. If it is there, ask a Member who can revoke Invites to revoke it, then create another.",
+  },
+] as const)("an Invite that may exist is explained to $who", async ({ permissions, nextStep }) => {
+  zero.show(accessResults({ ownerId: "someone", permissions }));
+  zero.mutate.mockImplementationOnce(() => {
+    throw new Error("connection closed");
+  });
+  await openDialog();
+
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Create Invite" }).click();
+  await expect
+    .element(dialog.getByRole("alert"))
+    .toHaveTextContent(`An unexpected error interrupted sending the Invite. ${nextStep}`);
+});
+
 test("an Invite carries the chosen Roles and expiry, and reopening the dialog clears them", async () => {
   zero.show({ "roles.list": [players, coaches] });
   await openDialog();
