@@ -14,6 +14,7 @@ import {
 import { useGrenadeLineupEditor } from "@/features/grenade-lineups/use-grenade-lineup-editor";
 import { MediaChoice } from "@/features/media/media-choice";
 import { failedQuery, zero } from "./fake-zero";
+import { InRouter } from "./in-router";
 import { mediaId } from "./media-id";
 import { createTestRoot } from "./test-root";
 
@@ -68,7 +69,11 @@ const root = createTestRoot();
 
 beforeEach(async () => {
   zero.show({ "grenadeLineups.byId": { version: 1 }, "grenadeLineups.landingSpotsOfMap": [] });
-  root.render(<Harness />);
+  root.render(
+    <InRouter>
+      <Harness />
+    </InRouter>,
+  );
   await page.getByRole("button", { name: "Edit" }).click();
 });
 

@@ -8,7 +8,7 @@ import { AccessProvider } from "@/features/access/access-provider";
 import { NewTacticPage } from "@/features/tactics/new-tactic-page";
 import { TacticPage } from "@/features/tactics/tactic-page";
 import { refusedMutation, zero } from "./fake-zero";
-import { InRouter, routerPath } from "./in-router";
+import { goTo, InRouter, routerPath } from "./in-router";
 import { mediaId } from "./media-id";
 import { createTestRoot } from "./test-root";
 import { accessResults, AsOwner } from "./viewer";
@@ -75,6 +75,7 @@ beforeEach(() =>
     ...accessResults({ ownerId: "owner" }),
     "maps.list": [mirage],
     "tactics.byId": tactic,
+    "members.byId": undefined,
     "grenadeLineups.landingSpotsOfMap": landingSpots,
   }),
 );
@@ -88,8 +89,8 @@ test("creates a Tactic with a Map, Side and Grenade Lineup independent of Markdo
     </InRouter>,
   );
 
-  await page.getByRole("textbox", { name: "Tactic name" }).fill("First round");
-  const save = page.getByRole("button", { name: "Save Tactic" });
+  await page.getByRole("textbox", { name: "Name", exact: true }).fill("First round");
+  const save = page.getByRole("button", { name: "Add Tactic" });
   await expect.element(save).toBeDisabled();
   await page.getByRole("combobox", { name: "Map" }).click();
   await page.getByRole("option", { name: "Mirage" }).click();
@@ -128,10 +129,10 @@ test("a refused save says why and lets the Member save again", async () => {
     </InRouter>,
   );
 
-  await page.getByRole("textbox", { name: "Tactic name" }).fill("First round");
+  await page.getByRole("textbox", { name: "Name", exact: true }).fill("First round");
   await page.getByRole("combobox", { name: "Map" }).click();
   await page.getByRole("option", { name: "Mirage" }).click();
-  const save = page.getByRole("button", { name: "Save Tactic" });
+  const save = page.getByRole("button", { name: "Add Tactic" });
   await save.click();
 
   await expect
@@ -152,19 +153,20 @@ test("editing a Tactic warns as soon as someone else's change arrives and keeps 
     </InRouter>,
   );
   await page.getByRole("button", { name: "Edit Tactic" }).click();
-  const name = page.getByRole("textbox", { name: "Tactic name" });
+  const name = page.getByRole("textbox", { name: "Name", exact: true });
   await name.fill("My name");
   await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
 
   zero.show({ "tactics.byId": { ...tactic, name: "Their name", version: 2 } });
   await expect.element(page.getByRole("alert")).toHaveTextContent(staleTactic);
   await expect.element(name).toHaveValue("My name");
-  await expect.element(page.getByRole("button", { name: "Save Tactic" })).toBeDisabled();
+  await expect.element(page.getByRole("button", { name: "Save changes" })).toBeDisabled();
 
   await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Discard changes" }).click();
   await page.getByRole("button", { name: "Edit Tactic" }).click();
   await expect.element(name).toHaveValue("Their name");
-  await page.getByRole("button", { name: "Save Tactic" }).click();
+  await page.getByRole("button", { name: "Save changes" }).click();
   await expect.poll(() => zero.mutate.mock.calls.length).toBe(1);
   expect(zero.mutate).toHaveBeenCalledWith(
     expect.objectContaining({ args: expect.objectContaining({ expectedVersion: 2 }) }),
@@ -190,7 +192,7 @@ test("a Member's own Tactic save never warns while the server confirms it", asyn
     </InRouter>,
   );
   await page.getByRole("button", { name: "Edit Tactic" }).click();
-  await page.getByRole("button", { name: "Save Tactic" }).click();
+  await page.getByRole("button", { name: "Save changes" }).click();
   await expect.poll(() => zero.mutate.mock.calls.length).toBe(1);
   await expect.element(page.getByRole("button", { name: "Saving…" })).toBeDisabled();
   await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
@@ -215,10 +217,10 @@ test("a new Tactic saved after the Member leaves does not bring them back", asyn
     </InRouter>,
   );
   const startPath = routerPath();
-  await page.getByRole("textbox", { name: "Tactic name" }).fill("First round");
+  await page.getByRole("textbox", { name: "Name", exact: true }).fill("First round");
   await page.getByRole("combobox", { name: "Map" }).click();
   await page.getByRole("option", { name: "Mirage" }).click();
-  await page.getByRole("button", { name: "Save Tactic" }).click();
+  await page.getByRole("button", { name: "Add Tactic" }).click();
   await expect.poll(() => zero.mutate.mock.calls.length).toBe(1);
 
   root.render(<InRouter>Another page</InRouter>);
@@ -241,7 +243,7 @@ test("a Tactic deleted while it is edited keeps the draft and can be saved as a 
     </InRouter>,
   );
   await page.getByRole("button", { name: "Edit Tactic" }).click();
-  const name = page.getByRole("textbox", { name: "Tactic name" });
+  const name = page.getByRole("textbox", { name: "Name", exact: true });
   await name.fill("My name");
 
   zero.show({ "tactics.byId": undefined });
@@ -258,7 +260,7 @@ test("a Tactic deleted while it is edited keeps the draft and can be saved as a 
     .toHaveTextContent("You can't add Tactics. Ask the Owner to review your Permissions.");
   await expect.element(name).toHaveValue("My name");
 
-  await page.getByRole("button", { name: "Save Tactic" }).click();
+  await page.getByRole("button", { name: "Add Tactic" }).click();
   await expect.poll(routerPath).toMatch(/^\/tactics\/(?!first$).+/);
   expect(zero.mutate).toHaveBeenCalledTimes(2);
   expect(zero.mutate).toHaveBeenLastCalledWith(
@@ -280,7 +282,7 @@ test("a draft whose Map was deleted too can be copied, and cancelling shows the 
     </InRouter>,
   );
   await page.getByRole("button", { name: "Edit Tactic" }).click();
-  const name = page.getByRole("textbox", { name: "Tactic name" });
+  const name = page.getByRole("textbox", { name: "Name", exact: true });
   await name.fill("My name");
 
   zero.show({ "maps.list": [] });
@@ -291,9 +293,10 @@ test("a draft whose Map was deleted too can be copied, and cancelling shows the 
       "This Tactic was deleted after you started editing it. Copy anything you want to keep, then cancel.",
     );
   await expect.element(name).toHaveValue("My name");
-  await expect.element(page.getByRole("button", { name: "Save Tactic" })).toBeDisabled();
+  await expect.element(page.getByRole("button", { name: "Save changes" })).toBeDisabled();
 
   await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Discard changes" }).click();
   await expect.element(page.getByRole("heading", { name: "Tactic not found" })).toBeVisible();
 });
 
@@ -306,8 +309,8 @@ test("saving a Tactic without a name says what is missing and sends nothing", as
     </InRouter>,
   );
   await page.getByRole("button", { name: "Edit Tactic" }).click();
-  const name = page.getByRole("textbox", { name: "Tactic name" });
-  const save = page.getByRole("button", { name: "Save Tactic" });
+  const name = page.getByRole("textbox", { name: "Name", exact: true });
+  const save = page.getByRole("button", { name: "Save changes" });
   await name.fill(" ");
   await save.click();
   await expect
@@ -336,7 +339,7 @@ test("a new Tactic saved without a name says the name is missing", async () => {
   await page.getByRole("option", { name: "Mirage" }).click();
   await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
 
-  await page.getByRole("button", { name: "Save Tactic" }).click();
+  await page.getByRole("button", { name: "Add Tactic" }).click();
   await expect
     .element(page.getByRole("alert"))
     .toHaveTextContent("The Tactic name is missing. Enter a name.");
@@ -375,7 +378,7 @@ const openTactic = async () => {
   await page.getByRole("button", { name: "Edit Tactic" }).click();
 };
 
-const saveTactic = page.getByRole("button", { name: "Save Tactic" });
+const saveTactic = page.getByRole("button", { name: "Save changes" });
 
 test("a Grenade Lineup deleted while a Tactic is edited blocks saving until it is removed", async () => {
   await openTactic();
@@ -437,6 +440,70 @@ test("cancelling a mention in a Tactic without a description leaves its Grenade 
   await expect.element(page.getByText("Mentioned")).toBeVisible();
 
   await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Discard changes" }).click();
   await expect.element(page.getByRole("button", { name: /Window smoke/ })).toBeVisible();
   await expect.element(page.getByRole("button", { name: /Short smoke/ })).not.toBeInTheDocument();
+});
+
+test("cancelling an unchanged Tactic edit doesn't ask about changes", async () => {
+  await openTactic();
+  await expect.element(page.getByRole("heading", { name: "Edit First round" })).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+
+  await expect.element(page.getByRole("button", { name: "Edit Tactic" })).toBeVisible();
+});
+
+test("leaving the page with a changed Tactic asks first", async () => {
+  await openTactic();
+  const name = page.getByRole("textbox", { name: "Name", exact: true });
+  await name.fill("My name");
+  const startPath = routerPath();
+
+  goTo("/elsewhere");
+  await page
+    .getByRole("alertdialog", { name: "Discard changes?" })
+    .getByRole("button", { name: "Keep editing" })
+    .click();
+  await expect.element(name).toHaveValue("My name");
+  expect(routerPath()).toBe(startPath);
+});
+
+test("a Tactic save the Member stopped waiting for can't close their next edit", async () => {
+  const confirmation = Deferred.makeUnsafe<{ type: "success" }>();
+  zero.mutate.mockReturnValueOnce({
+    client: Promise.resolve({ type: "success" }),
+    server: Effect.runPromise(Deferred.await(confirmation)),
+  });
+  await openTactic();
+  const name = page.getByRole("textbox", { name: "Name", exact: true });
+  await name.fill("My name");
+  await saveTactic.click();
+  await expect.poll(() => zero.mutate.mock.calls.length).toBe(1);
+
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Stop saving" }).click();
+  await page.getByRole("button", { name: "Edit Tactic" }).click();
+  await name.fill("Another name");
+
+  await Effect.runPromise(Deferred.succeed(confirmation, { type: "success" as const }));
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  await expect.element(name).toHaveValue("Another name");
+});
+
+test("Members who can't add Maps are told whom to ask before adding a Tactic", async () => {
+  zero.show({
+    ...accessResults({ ownerId: "owner", permissions: ["tactic.create"] }),
+    "maps.list": [],
+  });
+  root.render(
+    <InRouter>
+      <AccessProvider userId="author">
+        <NewTacticPage />
+      </AccessProvider>
+    </InRouter>,
+  );
+
+  await expect
+    .element(page.getByText("There are no Maps yet. Ask a Member who can add Maps to add one."))
+    .toBeVisible();
 });

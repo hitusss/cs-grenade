@@ -665,7 +665,7 @@ describe("Grenade Lineups", () => {
         );
         assertSome(
           protectedGrenadeLineups,
-          Rejection.cases.MapHasProtectedGrenadeLineups.make({ mapId: "mirage", name: "Mirage" }),
+          Rejection.cases.MapHasProtectedContent.make({ mapId: "mirage", name: "Mirage" }),
         );
 
         const storedGrenadeLineup = yield* Effect.promise(() => grenadeLineupById("b"));

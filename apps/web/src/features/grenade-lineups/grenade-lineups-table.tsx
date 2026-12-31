@@ -9,7 +9,7 @@ import { CrosshairIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { type Side } from "@cs-grenade/contracts/sides";
-import { can, canChangeContent, queries } from "@cs-grenade/sync";
+import { can, queries } from "@cs-grenade/sync";
 
 import { ContentState } from "@/components/content-state";
 import {
@@ -37,6 +37,7 @@ import { SidePicker } from "@/features/sides/side-picker";
 import { EmptyResult } from "@/features/sync/empty-result";
 import { cn } from "@/lib/utils";
 import { AddGrenadeLineup } from "./add-grenade-lineup";
+import { defaultFilter } from "./grenade-lineup-filter";
 import { GrenadeLineupGuide } from "./grenade-lineup-guide";
 import { useGrenadeLineupEditor } from "./use-grenade-lineup-editor";
 import { usePreloadGrenadeLineupMedia } from "./use-preload-grenade-lineup-media";
@@ -60,37 +61,28 @@ interface Filters {
 
 const defaults: Filters = { search: "", mapId: "", side: "any", grenade: "all" };
 
-function GuideDialog({
-  entry,
-  mapId,
-  onClose,
-}: {
-  entry: GrenadeLineup;
-  mapId: string;
-  onClose: () => void;
-}) {
-  const canEdit = canChangeContent(useAccess(), {
-    content: "grenadeLineup",
-    action: "update",
-    createdById: entry.createdById,
-  });
-  const [map, mapDetails] = useQuery(canEdit && queries.maps.byId({ id: mapId }));
+interface OpenedGuide {
+  readonly grenadeLineupId: string;
+  readonly mapId: string;
+}
+
+function GuideDialog({ grenadeLineupId, mapId, onClose }: OpenedGuide & { onClose: () => void }) {
+  const [map, mapDetails] = useQuery(queries.maps.byId({ id: mapId }));
   const [landingSpots, landingSpotDetails] = useQuery(
-    canEdit && queries.grenadeLineups.landingSpotsOfMap({ mapId }),
+    queries.grenadeLineups.landingSpotsOfMap({ mapId }),
   );
   const editor = useGrenadeLineupEditor({
     radars: Array.map(map?.radars ?? [], viewedRadarOf),
-    landingSpots: landingSpots ?? [],
+    landingSpots,
     requiredData: [mapDetails, landingSpotDetails],
-    filter: entry,
-    onSaved: onClose,
+    filter: defaultFilter,
   });
 
   return editor.isOpen ? (
     editor.dialog
   ) : (
     <GrenadeLineupGuide
-      grenadeLineupId={entry.id}
+      grenadeLineupId={grenadeLineupId}
       onClose={onClose}
       onEdit={editor.edit}
       showMapLink
@@ -212,8 +204,14 @@ export function GrenadeLineupsTable({
     queries.grenadeLineups.list(memberId === undefined ? {} : { memberId }),
   );
   const [filters, setFilters] = useState(defaults);
-  const [guide, setGuide] = useState(Option.none<GrenadeLineupRow>());
-  const columns = useMemo(() => columnsOf((row) => setGuide(Option.some(row))), []);
+  const [guide, setGuide] = useState(Option.none<OpenedGuide>());
+  const columns = useMemo(
+    () =>
+      columnsOf(({ entry, map }) =>
+        setGuide(Option.some({ grenadeLineupId: entry.id, mapId: map.id })),
+      ),
+    [],
+  );
   const { search, side, grenade } = filters;
   const available = useMemo(
     () =>
@@ -276,7 +274,7 @@ export function GrenadeLineupsTable({
         {hasCount && (
           <MatchCount matching={table.getRowModel().rows.length} total={available.length} />
         )}
-        {canAdd && <AddGrenadeLineup />}
+        {canAdd && <AddGrenadeLineup onAdded={(added) => setGuide(Option.some(added))} />}
       </div>
       {Array.match(available, {
         onEmpty: () => (
@@ -331,11 +329,7 @@ export function GrenadeLineupsTable({
         ),
       })}
       {Option.isSome(guide) && (
-        <GuideDialog
-          entry={guide.value.entry}
-          mapId={guide.value.map.id}
-          onClose={() => setGuide(Option.none())}
-        />
+        <GuideDialog {...guide.value} onClose={() => setGuide(Option.none())} />
       )}
     </section>
   );

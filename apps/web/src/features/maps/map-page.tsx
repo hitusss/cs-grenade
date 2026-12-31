@@ -30,6 +30,7 @@ import { GrenadeLineupGuide } from "@/features/grenade-lineups/grenade-lineup-gu
 import { GrenadeLineupOverlays } from "@/features/grenade-lineups/grenade-lineup-overlays";
 import { useGrenadeLineupEditor } from "@/features/grenade-lineups/use-grenade-lineup-editor";
 import { usePreloadGrenadeLineupMedia } from "@/features/grenade-lineups/use-preload-grenade-lineup-media";
+import { AddedBy } from "@/features/members/added-by";
 import { EmptyResult } from "@/features/sync/empty-result";
 import { isConfirmed } from "@/features/sync/is-confirmed";
 import { QueryFailure } from "@/features/sync/query-failure";
@@ -37,6 +38,7 @@ import { useMutate } from "@/features/sync/use-mutate";
 import { Deletion, usePendingDelete } from "@/features/sync/use-pending-delete";
 import { useWidth } from "@/hooks/use-width";
 import { MapView } from "./map-view";
+import { useCanDeleteMap } from "./use-can-delete-map";
 import { useMapEditor } from "./use-map-editor";
 import { shownRadarOf, viewedRadarOf } from "./viewed-radar";
 
@@ -84,7 +86,7 @@ export function MapPage({
     return <RestrictedPage title="Maps" />;
   }
 
-  if (map === undefined && Deletion.guards.Deleting(deletion)) {
+  if (Deletion.guards.Deleting(deletion)) {
     return <LoadingState label={`Deleting ${deletion.name}…`} />;
   }
 
@@ -111,6 +113,7 @@ export function MapPage({
           deletionStatus={status}
           onAddGrenadeLineup={grenadeLineupEditor.add}
           onEditGrenadeLineup={grenadeLineupEditor.edit}
+          isGrenadeLineupFormOpen={grenadeLineupEditor.isOpen}
           onEdit={() => editor.edit(map)}
           onDelete={() =>
             void confirmDelete({
@@ -142,6 +145,7 @@ function MapDetails({
   deletionStatus,
   onAddGrenadeLineup,
   onEditGrenadeLineup,
+  isGrenadeLineupFormOpen,
   onEdit,
   onDelete,
 }: {
@@ -155,6 +159,7 @@ function MapDetails({
   deletionStatus: SubmitStatus;
   onAddGrenadeLineup: () => void;
   onEditGrenadeLineup: (grenadeLineupId: string, edit: GrenadeLineupEdit) => void;
+  isGrenadeLineupFormOpen: boolean;
   onEdit: () => void;
   onDelete: () => void;
 }) {
@@ -189,7 +194,7 @@ function MapDetails({
   const otherThrowRadarNames = Array.map(otherThrowRadars, (radar) => radar.name);
   const createdById = map.createdById;
   const canEdit = canChangeContent(access, { content: "map", action: "update", createdById });
-  const canDelete = canChangeContent(access, { content: "map", action: "delete", createdById });
+  const canDelete = useCanDeleteMap(map, { landingSpots, landingSpotDetails });
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
@@ -265,33 +270,32 @@ function MapDetails({
           )}
         </div>
       </div>
-      {(canEdit || canDelete) && (
-        <div className="mx-auto flex w-full justify-end gap-2" style={widthStyle}>
-          {canEdit && (
-            <Button variant="outline" onClick={onEdit}>
-              <PencilIcon /> Edit Map
-            </Button>
-          )}
-          {canDelete && (
-            <ConfirmButton
-              title={`Delete ${map.name}?`}
-              description="Its Radars, Tactics and Grenade Lineups are deleted with it. This can’t be undone."
-              action="Delete Map"
-              onConfirm={onDelete}
-            >
-              Delete Map
-            </ConfirmButton>
-          )}
-        </div>
-      )}
-      {view.grenadeLineup !== undefined && canReadGrenadeLineups && (
+      <div
+        className="mx-auto flex w-full flex-wrap items-center justify-end gap-2 empty:hidden"
+        style={widthStyle}
+      >
+        {createdById !== null && <AddedBy memberId={createdById} className="mr-auto" />}
+        {canEdit && (
+          <Button variant="outline" onClick={onEdit}>
+            <PencilIcon /> Edit Map
+          </Button>
+        )}
+        {canDelete && (
+          <ConfirmButton
+            title={`Delete ${map.name}?`}
+            description="Its Radars, Landing Spots, Grenade Lineups and Tactics are deleted with it. This can’t be undone."
+            action="Delete Map"
+            onConfirm={onDelete}
+          >
+            Delete Map
+          </ConfirmButton>
+        )}
+      </div>
+      {view.grenadeLineup !== undefined && canReadGrenadeLineups && !isGrenadeLineupFormOpen && (
         <GrenadeLineupGuide
           grenadeLineupId={view.grenadeLineup}
           onClose={() => onViewChange({ grenadeLineup: undefined })}
-          onEdit={(grenadeLineupId, edit) => {
-            onViewChange({ grenadeLineup: undefined });
-            onEditGrenadeLineup(grenadeLineupId, edit);
-          }}
+          onEdit={onEditGrenadeLineup}
         />
       )}
     </div>

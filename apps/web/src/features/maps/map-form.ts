@@ -1,6 +1,6 @@
 import type { Map, Radar } from "@cs-grenade/sync";
 
-import { Array, Option, Schema } from "effect";
+import { Array, Equal, Option, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
 
 import {
@@ -62,6 +62,12 @@ export const emptyMapFields = (): MapFields => ({
   logo: Option.none(),
   radars: [newRadar("Main")],
 });
+
+export const replacesRadarImage = (initial: MapFields, radar: RadarFields): boolean =>
+  Array.some(
+    initial.radars,
+    ({ id, image }) => id === radar.id && Option.isSome(image) && !Equal.equals(image, radar.image),
+  );
 
 export const mapFieldsOf = (map: Map & { readonly radars: ReadonlyArray<Radar> }): MapFields => ({
   name: map.name,

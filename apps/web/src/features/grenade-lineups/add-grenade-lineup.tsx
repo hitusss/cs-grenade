@@ -15,14 +15,21 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useAccess } from "@/features/access/access-provider";
 import { MapName } from "@/features/maps/map-name";
+import { noMapsHintOf } from "@/features/maps/no-maps-hint";
 import { viewedRadarOf } from "@/features/maps/viewed-radar";
 import { EmptyReason, emptyReasonOf } from "@/features/sync/empty-reason";
 import { sortedByName } from "@/lib/names";
 import { defaultFilter } from "./grenade-lineup-filter";
 import { useGrenadeLineupEditor } from "./use-grenade-lineup-editor";
 
-export function AddGrenadeLineup() {
+export function AddGrenadeLineup({
+  onAdded,
+}: {
+  onAdded: (added: { readonly grenadeLineupId: string; readonly mapId: string }) => void;
+}) {
+  const access = useAccess();
   const [maps, mapDetails] = useQuery(queries.maps.list());
   const [mapId, setMapId] = useState(Option.none<string>());
   const [landingSpots, landingSpotDetails] = useQuery(
@@ -38,14 +45,20 @@ export function AddGrenadeLineup() {
     landingSpots: landingSpots ?? [],
     requiredData: [landingSpotDetails],
     filter: defaultFilter,
-    onSaved: () => {},
+    onSaved: ({ grenadeLineup: grenadeLineupId }) => {
+      if (Option.isSome(mapId)) {
+        onAdded({ grenadeLineupId, mapId: mapId.value });
+      }
+    },
   });
 
   if (Array.isReadonlyArrayEmpty(maps)) {
     return EmptyReason.$match(emptyReasonOf(mapDetails), {
       Loading: () => null,
       Missing: () => (
-        <p className="text-sm text-muted-foreground">Add a Map before adding a Grenade Lineup.</p>
+        <p className="text-sm text-muted-foreground">
+          {noMapsHintOf(access, { adding: "a Grenade Lineup" })}
+        </p>
       ),
       Failed: ({ retry }) => <LoadFailure subject="Maps" onRetry={retry} />,
     });

@@ -1,3 +1,4 @@
+import type { Permission } from "@cs-grenade/contracts/access";
 import type { MapId } from "@cs-grenade/contracts/maps";
 import type { Transaction } from "@rocicorp/zero";
 import type { Access } from "../access/access.ts";
@@ -24,6 +25,11 @@ const protectedContents = {
   ProtectedContents,
   (map: { readonly mapId: MapId; readonly name: string }) => Rejection
 >;
+
+const permissionToSee = {
+  grenadeLineups: "grenadeLineup.read",
+  tactics: "tactic.read",
+} satisfies globalThis.Record<ProtectedContents, Permission>;
 
 const lockRadarsSql = "select id from radar where map_id = $1 order by id for update";
 
@@ -127,6 +133,10 @@ export const deleteMapOnServer = Effect.fn(syncOperation("Maps.deleteOnServer"))
     const { name, reason } = block.value;
     const conflict = { mapId: id, name };
 
-    return yield* Effect.fail(protectedContents[reason](conflict));
+    return yield* Effect.fail(
+      can(access, permissionToSee[reason])
+        ? protectedContents[reason](conflict)
+        : Rejection.cases.MapHasProtectedContent.make(conflict),
+    );
   }
 });

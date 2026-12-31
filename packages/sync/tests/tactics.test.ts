@@ -357,7 +357,7 @@ describe("Tactics", () => {
       const protectedTactics = yield* rejectionOf("mapper", mutators.maps.delete({ id: "mirage" }));
       assertSome(
         protectedTactics,
-        Rejection.cases.MapHasProtectedTactics.make({ mapId: "mirage", name: "Mirage" }),
+        Rejection.cases.MapHasProtectedContent.make({ mapId: "mirage", name: "Mirage" }),
       );
     }),
   );

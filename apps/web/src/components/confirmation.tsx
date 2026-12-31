@@ -19,11 +19,13 @@ export function ConfirmationContent({
   title,
   description,
   action,
+  cancel = "Cancel",
   onConfirm,
 }: {
   title: string;
   description: string;
   action: string;
+  cancel?: string;
   onConfirm: () => void;
 }) {
   return (
@@ -33,7 +35,7 @@ export function ConfirmationContent({
         <AlertDialogDescription>{description}</AlertDialogDescription>
       </AlertDialogHeader>
       <AlertDialogFooter>
-        <AlertDialogCancel>Cancel</AlertDialogCancel>
+        <AlertDialogCancel>{cancel}</AlertDialogCancel>
         <AlertDialogAction variant="destructive" onClick={onConfirm}>
           {action}
         </AlertDialogAction>

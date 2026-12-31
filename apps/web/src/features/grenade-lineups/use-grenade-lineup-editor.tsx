@@ -43,7 +43,7 @@ export function useGrenadeLineupEditor({
   landingSpots: ReadonlyArray<LandingSpot>;
   requiredData: ReadonlyArray<QueryResultDetails>;
   filter: GrenadeLineupFilter;
-  onSaved: (view: SavedGrenadeLineupView) => void;
+  onSaved?: (view: SavedGrenadeLineupView) => void;
 }) {
   const [editing, setEditing] = useState<Editing>(() => Editing.cases.Closed.make({}));
   const isOpen = !Editing.guards.Closed(editing);
@@ -73,29 +73,20 @@ export function useGrenadeLineupEditor({
       edited: Editing.guards.Edit(editing) ? Option.some(editing) : Option.none(),
       submit: mutateConfirmed,
     });
-    onSaved(savedGrenadeLineupViewOf(draft, { grenadeLineupId, landingSpots, filter }));
+    onSaved?.(savedGrenadeLineupViewOf(draft, { grenadeLineupId, landingSpots, filter }));
   });
 
-  const dialog = (
+  const dialog = isOpen && (
     <GrenadeLineupFormDialog
-      open={isOpen}
-      onOpenChange={(open) => {
-        if (!open) {
-          setEditing(Editing.cases.Closed.make({}));
-        }
-      }}
-      title={isEditing ? "Edit Grenade Lineup" : "Add Grenade Lineup"}
+      title={isEditing ? `Edit ${editing.fields.name}` : "Add Grenade Lineup"}
       description="Place it on the Map, say how to throw it, and show it with images or a video."
       submitLabel={isEditing ? "Save changes" : "Add Grenade Lineup"}
-      initial={Editing.match(editing, {
-        Closed: () => emptyGrenadeLineupFields(filter),
-        Add: ({ fields }) => fields,
-        Edit: ({ fields }) => fields,
-      })}
+      initial={editing.fields}
       radars={radars}
       landingSpots={landingSpots}
       requiredData={requiredData}
       conflict={conflict}
+      onClose={() => setEditing(Editing.cases.Closed.make({}))}
       onSave={save}
     />
   );

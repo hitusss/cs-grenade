@@ -6,7 +6,6 @@ import { useState } from "react";
 
 import { canChangeContent, mutators, queries, versionOf } from "@cs-grenade/sync";
 
-import { ConfirmButton } from "@/components/confirmation";
 import { LoadFailure, LoadingState } from "@/components/content-state";
 import { MarkdownView } from "@/components/markdown/markdown";
 import { SubmitFailure } from "@/components/submit-failure";
@@ -30,6 +29,7 @@ import { sideNames } from "@/features/sides/labels";
 import { EmptyReason, emptyReasonOf } from "@/features/sync/empty-reason";
 import { useMutate } from "@/features/sync/use-mutate";
 import { Deletion, usePendingDelete } from "@/features/sync/use-pending-delete";
+import { DeleteGrenadeLineupButton } from "./delete-grenade-lineup-button";
 import { grenadeLineupFieldsOf, type GrenadeLineupEdit } from "./grenade-lineup-form";
 import { formatAirTime, mouseButtonLabels, formatMovement } from "./labels";
 
@@ -77,11 +77,11 @@ function GuideContent({ grenadeLineupId, onClose, onEdit, onDeleted, showMapLink
   const { deletion, confirmDelete } = usePendingDelete(grenadeLineupId);
   const [pickedTab, setPickedTab] = useState(Option.none<MediaTabValue>());
 
-  if (grenadeLineup === undefined) {
-    if (Deletion.guards.Deleting(deletion)) {
-      return <GuideProgress label={`Deleting ${deletion.name}…`} />;
-    }
+  if (Deletion.guards.Deleting(deletion)) {
+    return <GuideProgress label={`Deleting ${deletion.name}…`} />;
+  }
 
+  if (grenadeLineup === undefined) {
     return EmptyReason.$match(emptyReasonOf(details), {
       Loading: () => <GuideProgress label="Loading Grenade Lineup…" />,
       Missing: () => (
@@ -205,14 +205,12 @@ function GuideContent({ grenadeLineupId, onClose, onEdit, onDeleted, showMapLink
                 })
               }
             >
-              <PencilIcon /> Edit
+              <PencilIcon /> Edit Grenade Lineup
             </Button>
           )}
           {canDelete && (
-            <ConfirmButton
-              title={`Delete ${grenadeLineup.name}?`}
-              description="Its images and video are deleted with it. This can’t be undone."
-              action="Delete Grenade Lineup"
+            <DeleteGrenadeLineupButton
+              grenadeLineup={grenadeLineup}
               onConfirm={() =>
                 void confirmDelete({
                   name: grenadeLineup.name,
@@ -225,9 +223,7 @@ function GuideContent({ grenadeLineupId, onClose, onEdit, onDeleted, showMapLink
                   },
                 })
               }
-            >
-              Delete
-            </ConfirmButton>
+            />
           )}
         </DialogFooter>
       )}

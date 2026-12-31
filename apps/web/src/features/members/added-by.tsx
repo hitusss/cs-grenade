@@ -3,16 +3,17 @@ import { Link } from "@tanstack/react-router";
 
 import { queries } from "@cs-grenade/sync";
 
+import { cn } from "@/lib/utils";
 import { MemberAvatar } from "./member-avatar";
 
-export function AddedBy({ memberId }: { memberId: string }) {
+export function AddedBy({ memberId, className }: { memberId: string; className?: string }) {
   const [member] = useQuery(queries.members.byId({ id: memberId }));
   if (member === undefined) {
     return null;
   }
 
   return (
-    <p className="flex items-center gap-2 text-sm text-muted-foreground">
+    <p className={cn("flex items-center gap-2 text-sm text-muted-foreground", className)}>
       Added by
       <Link
         to="/members/$memberId"

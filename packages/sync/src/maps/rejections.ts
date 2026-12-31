@@ -25,6 +25,7 @@ export const mapRejections = {
   StaleMap: { mapId: Schema.String },
   CannotDeleteMap: { mapId: Schema.String },
   ServerTransactionRequired: { mapId: Schema.String },
+  MapHasProtectedContent: { mapId: Schema.String, name: Schema.String },
   MapHasProtectedGrenadeLineups: { mapId: Schema.String, name: Schema.String },
   MapHasProtectedTactics: { mapId: Schema.String, name: Schema.String },
 };

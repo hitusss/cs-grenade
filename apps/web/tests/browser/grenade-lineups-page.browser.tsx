@@ -100,3 +100,54 @@ test("is restricted without the Permission to view Grenade Lineups", async () =>
   await expect.element(page.getByRole("table")).not.toBeInTheDocument();
   await expect.element(page.getByRole("heading", { name: "Grenade Lineups" })).toBeVisible();
 });
+
+const withoutMaps = { maps: [], grenadeLineups: [] };
+
+test("asks Members who can't add Maps to have one added first", async () => {
+  open(["grenadeLineup.create"], withoutMaps);
+  await expect
+    .element(page.getByText("There are no Maps yet. Ask a Member who can add Maps to add one."))
+    .toBeVisible();
+  root.unmount();
+
+  open(["grenadeLineup.create", "map.create"], withoutMaps);
+  await expect.element(page.getByText("Add a Map before adding a Grenade Lineup.")).toBeVisible();
+});
+
+const storedOn = (map: typeof mirage, name: string) => {
+  const listed = grenadeLineupOn(map, name);
+
+  return {
+    ...listed,
+    createdById: "viewer",
+    version: 1,
+    landingSpotId: listed.landingSpot.id,
+    landingSpot: { ...listed.landingSpot, x: 0.5, y: 0.5 },
+    description: null,
+    throwRadarId: listed.landingSpot.radarId,
+    throwX: 0.2,
+    throwY: 0.8,
+    airTime: null,
+    mouseButton: "left",
+    jumpThrow: false,
+    movement: "standing",
+    otherMovement: null,
+    images: [{ mediaId: mediaId(1) }],
+  };
+};
+
+test("saving an edit returns to the Grenade Lineup's guide", async () => {
+  const window = storedOn(mirage, "Window");
+  zero.show({
+    "maps.byId": mirage,
+    "members.byId": undefined,
+    "grenadeLineups.byId": window,
+  });
+  open(["grenadeLineup.create"], { grenadeLineups: [window] });
+  await page.getByRole("link", { name: /Window/ }).click();
+  await page.getByRole("button", { name: "Edit Grenade Lineup" }).click();
+  await page.getByRole("button", { name: "Save changes" }).click();
+
+  await expect.poll(() => zero.mutate.mock.calls.length).toBe(1);
+  await expect.element(page.getByRole("dialog", { name: "Window", exact: true })).toBeVisible();
+});

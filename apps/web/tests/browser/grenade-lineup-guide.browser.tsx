@@ -57,6 +57,7 @@ const showAs = (permissions: ReadonlyArray<Permission>, shown: unknown) =>
     ...accessResults({ ownerId: "owner", permissions }),
     "members.byId": { id: "author", name: "Author" },
     "grenadeLineups.byId": shown,
+    "tactics.linkingTo": [],
   });
 
 const open = (
@@ -119,8 +120,12 @@ test("shows where it lands, how to throw it, and its images, video and descripti
     .element(page.getByLabelText("Video of Awesome Mid Smoke"))
     .toHaveAttribute("src", `/api/media/${mediaId(9)}`);
 
-  await expect.element(page.getByRole("button", { name: "Edit" })).not.toBeInTheDocument();
-  await expect.element(page.getByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("button", { name: "Edit Grenade Lineup" }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("button", { name: "Delete Grenade Lineup" }))
+    .not.toBeInTheDocument();
 });
 
 test("a late delete confirmation cannot close a different Grenade Lineup", async () => {
@@ -141,8 +146,11 @@ test("a late delete confirmation cannot close a different Grenade Lineup", async
     );
   };
   show({ id: "mid", name: "Mid" });
-  await page.getByRole("button", { name: "Delete" }).click();
   await page.getByRole("button", { name: "Delete Grenade Lineup" }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Delete Grenade Lineup" })
+    .click();
   await expect.poll(() => zero.mutate.mock.calls.length).toBe(1);
   zero.show({ "grenadeLineups.byId": undefined });
   await expect.element(page.getByRole("heading", { name: "Deleting Mid…" })).toBeVisible();
@@ -155,13 +163,15 @@ test("a late delete confirmation cannot close a different Grenade Lineup", async
 
 test("its author, and Members allowed to, edit and delete it", async () => {
   open({ userId: "author", permissions: ["grenadeLineup.create"] });
-  await expect.element(page.getByRole("button", { name: "Edit" })).toBeVisible();
-  await expect.element(page.getByRole("button", { name: "Delete" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Edit Grenade Lineup" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Delete Grenade Lineup" })).toBeVisible();
   root.unmount();
 
   open({ userId: "someone", permissions: ["grenadeLineup.create", "grenadeLineup.update"] });
-  await expect.element(page.getByRole("button", { name: "Edit" })).toBeVisible();
-  await expect.element(page.getByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: "Edit Grenade Lineup" })).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Delete Grenade Lineup" }))
+    .not.toBeInTheDocument();
 });
 
 test("shows its media when they arrive after it, as right after it's saved", async () => {
@@ -179,4 +189,32 @@ test("shows its media when they arrive after it, as right after it's saved", asy
   await expect.element(page.getByRole("img", { name: "Image 1 of 3" })).toBeVisible();
   await page.getByRole("tab", { name: "Video" }).click();
   await expect.element(page.getByLabelText("Video of Awesome Mid Smoke")).toBeVisible();
+});
+
+const deletionWarning = async () => {
+  await page.getByRole("button", { name: "Delete Grenade Lineup" }).click();
+
+  return page.getByRole("alertdialog");
+};
+
+test("deleting it says how many Tactics lose it", async () => {
+  open({ userId: "author", permissions: ["grenadeLineup.create", "tactic.read"] });
+  zero.show({ "tactics.linkingTo": [{ id: "execute" }, { id: "retake" }] });
+
+  const warning = await deletionWarning();
+  await expect.element(warning.getByText(/2 Tactics use it and will lose it\./)).toBeVisible();
+
+  zero.show({ "tactics.linkingTo": [{ id: "execute" }] });
+  await expect.element(warning.getByText(/1 Tactic uses it and will lose it\./)).toBeVisible();
+
+  zero.show({ "tactics.linkingTo": [] });
+  await expect.element(warning.getByText(/No Tactic uses it\./)).toBeVisible();
+});
+
+test("deleting it doesn't say whether Tactics use it to Members who can't view Tactics", async () => {
+  open({ userId: "author", permissions: ["grenadeLineup.create"] });
+  zero.show({ "tactics.linkingTo": [{ id: "execute" }] });
+
+  const warning = await deletionWarning();
+  await expect.element(warning.getByText(/Tactics that use it will lose it\./)).toBeVisible();
 });

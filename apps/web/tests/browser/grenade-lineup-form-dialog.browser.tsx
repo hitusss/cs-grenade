@@ -24,6 +24,7 @@ import {
 import { GrenadeLineupFormDialog } from "@/features/grenade-lineups/grenade-lineup-form-dialog";
 import { saveGrenadeLineup } from "@/features/grenade-lineups/save-grenade-lineup";
 import { picked } from "@/features/media/media-choice";
+import { InRouter } from "./in-router";
 import { radarImage } from "./radar-image";
 import { createTestRoot } from "./test-root";
 import { upload, uploadLayer, uploaded } from "./upload";
@@ -60,27 +61,32 @@ function Harness({
   initial: GrenadeLineupFields;
   onSave: (grenadeLineup: GrenadeLineupDraft) => Mutation;
 }) {
-  const [open, setOpen] = useState(true);
+  const [isOpen, setIsOpen] = useState(true);
   return (
-    <GrenadeLineupFormDialog
-      open={open}
-      onOpenChange={setOpen}
-      title="Add Grenade Lineup"
-      description="Place it."
-      submitLabel="Add Grenade Lineup"
-      initial={initial}
-      radars={radars}
-      landingSpots={[window]}
-      requiredData={[{ type: "complete" }]}
-      conflict={Option.none()}
-      onSave={onSave}
-    />
+    isOpen && (
+      <GrenadeLineupFormDialog
+        title="Add Grenade Lineup"
+        description="Place it."
+        submitLabel="Add Grenade Lineup"
+        initial={initial}
+        radars={radars}
+        landingSpots={[window]}
+        requiredData={[{ type: "complete" }]}
+        conflict={Option.none()}
+        onClose={() => setIsOpen(false)}
+        onSave={onSave}
+      />
+    )
   );
 }
 
 const openForm = (initial = emptyGrenadeLineupFields(defaultFilter)) => {
   const onSave = vi.fn((_grenadeLineup: GrenadeLineupDraft) => Effect.void);
-  root.render(<Harness initial={initial} onSave={onSave} />);
+  root.render(
+    <InRouter>
+      <Harness initial={initial} onSave={onSave} />
+    </InRouter>,
+  );
 
   return onSave;
 };

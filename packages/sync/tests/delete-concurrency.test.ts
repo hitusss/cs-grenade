@@ -296,7 +296,7 @@ it.effect(
       deepStrictEqual(
         rejection,
         Option.some(
-          Rejection.cases.MapHasProtectedTactics.make({ mapId: "mirage", name: "Mirage" }),
+          Rejection.cases.MapHasProtectedContent.make({ mapId: "mirage", name: "Mirage" }),
         ),
       );
 

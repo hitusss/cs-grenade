@@ -79,6 +79,7 @@ beforeEach(() =>
     "maps.list": [],
     "maps.byId": { ...mirage, radars: [mainRadar] },
     "members.byId": undefined,
+    "tactics.linkingTo": [],
     "grenadeLineups.landingSpotsOfMap": [],
   }),
 );
@@ -180,7 +181,7 @@ test("editing a Grenade Lineup continues when synced changes move it to another 
   showGrenadeLineups([window]);
 
   await page.getByRole("link", { name: /Window/ }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Edit" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Edit Grenade Lineup" }).click();
   const name = page.getByRole("dialog").getByRole("textbox", { name: "Name", exact: true });
   await name.fill("Window from T Spawn");
 

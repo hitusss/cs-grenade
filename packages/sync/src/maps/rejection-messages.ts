@@ -32,6 +32,8 @@ export const mapRejectionMessages = {
   CannotDeleteMap: () => "You can't delete this Map. Ask the Owner to review your Permissions.",
   ServerTransactionRequired: () =>
     "The Map could not be deleted because the request was not processed by the server. Reconnect and try again.",
+  MapHasProtectedContent: ({ name }) =>
+    `You can't delete the Map ${name} because it contains content you can't delete. Ask the Owner to review your Permissions.`,
   MapHasProtectedGrenadeLineups: ({ name }) =>
     `You can't delete the Map ${name} because it contains Grenade Lineups you can't delete. Ask the Owner to review your Permissions.`,
   MapHasProtectedTactics: ({ name }) =>

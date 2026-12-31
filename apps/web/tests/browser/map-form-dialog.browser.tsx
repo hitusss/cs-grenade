@@ -2,7 +2,7 @@ import { assert, it } from "@effect/vitest";
 import { Array, Deferred, Effect, Option, Schema } from "effect";
 import { useState } from "react";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
-import { page } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import { Rejection } from "@cs-grenade/sync";
 
@@ -11,6 +11,7 @@ import { MapFormDialog } from "@/features/maps/map-form-dialog";
 import { saveMap, type SavedMap } from "@/features/maps/save-map";
 import { MediaChoice, picked } from "@/features/media/media-choice";
 import { MutationServerError, type Mutation } from "@/features/sync/mutation";
+import { goTo, InRouter, routerPath } from "./in-router";
 import { mediaId } from "./media-id";
 import { createTestRoot } from "./test-root";
 import { upload, uploadLayer, uploaded } from "./upload";
@@ -74,7 +75,11 @@ const openDialog = async (
   initial: () => MapFields,
   onSave = vi.fn((_map: SavedMap): Mutation => Effect.void),
 ) => {
-  root.render(<Harness initial={initial} onSave={onSave} />);
+  root.render(
+    <InRouter>
+      <Harness initial={initial} onSave={onSave} />
+    </InRouter>,
+  );
   await page.getByRole("button", { name: "Edit Map" }).click();
 
   return onSave;
@@ -225,4 +230,92 @@ test("an image finishing after its Radar was removed lands nowhere", async () =>
 
   const saved = onSave.mock.calls[0]?.[0];
   expect(saved?.radars).toEqual([{ id: "lower", name: "Lower", imageMediaId: mediaId(3) }]);
+});
+
+const discardQuestion = page.getByRole("alertdialog", { name: "Discard changes?" });
+
+test("closing an unchanged Map form doesn't ask about changes", async () => {
+  await openDialog(savedMap);
+  await page.getByRole("button", { name: "Cancel" }).click();
+
+  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+  await expect.element(discardQuestion).not.toBeInTheDocument();
+});
+
+test("closing a changed Map form asks first, and can be called off", async () => {
+  await openDialog(savedMap);
+  const name = page.getByLabelText("Name", { exact: true });
+  await name.fill("Nuke 2");
+
+  await userEvent.keyboard("{Escape}");
+  await discardQuestion.getByRole("button", { name: "Keep editing" }).click();
+  await expect.element(discardQuestion).not.toBeInTheDocument();
+  await expect.element(name).toHaveValue("Nuke 2");
+
+  await page.getByRole("button", { name: "Close" }).click();
+  await discardQuestion.getByRole("button", { name: "Discard changes" }).click();
+  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+});
+
+test("a change that was undone doesn't count as a change", async () => {
+  await openDialog(savedMap);
+  const name = page.getByLabelText("Name", { exact: true });
+  await name.fill("Nuke 2");
+  await name.fill("Nuke");
+  await page.getByRole("button", { name: "Cancel" }).click();
+
+  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+});
+
+test("leaving the page with a changed Map form asks first", async () => {
+  await openDialog(savedMap);
+  const name = page.getByLabelText("Name", { exact: true });
+  await name.fill("Nuke 2");
+  const startPath = routerPath();
+
+  goTo("/elsewhere");
+  await discardQuestion.getByRole("button", { name: "Keep editing" }).click();
+  await expect.element(name).toHaveValue("Nuke 2");
+  expect(routerPath()).toBe(startPath);
+
+  goTo("/elsewhere");
+  await discardQuestion.getByRole("button", { name: "Discard changes" }).click();
+  await expect.poll(routerPath).toBe("/elsewhere");
+});
+
+test("closing a changed Map form while it saves asks whether to stop saving", async () => {
+  const confirmation = Deferred.makeUnsafe<void>();
+  const submit = await openDialog(savedMap);
+  submit.mockReturnValueOnce(Deferred.await(confirmation));
+  await page.getByLabelText("Name", { exact: true }).fill("Nuke 2");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect.poll(() => submit.mock.calls.length).toBe(1);
+
+  await page.getByRole("button", { name: "Cancel" }).click();
+  const question = page.getByRole("alertdialog", { name: "Stop saving?" });
+  await expect.element(question.getByRole("button", { name: "Keep saving" })).toBeVisible();
+
+  Deferred.doneUnsafe(confirmation, Effect.void);
+  await expect.element(question).not.toBeInTheDocument();
+  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+});
+
+test("replacing a Radar image warns that what is placed on it stays where it is", async () => {
+  await openDialog(savedMap);
+  const warning = page.getByText(
+    "Landing Spots, Throw Positions and drawings on this Radar keep their positions. Check that the new image lines up with them.",
+  );
+  await expect.element(warning).not.toBeInTheDocument();
+
+  await pickImage("Radar 1 image");
+  await conversionStarted();
+  conversions[0]!(new Uint8Array(42));
+  await expect.element(warning).toBeVisible();
+
+  await page.getByRole("button", { name: "Add Radar" }).click();
+  await pickImage("Radar 3 image");
+  await expect.poll(() => conversions.length).toBe(2);
+  conversions[1]!(new Uint8Array(43));
+  await expect.element(page.getByRole("button", { name: "Save changes" })).toBeEnabled();
+  expect(warning.elements()).toHaveLength(1);
 });

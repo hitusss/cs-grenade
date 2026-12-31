@@ -9,6 +9,7 @@ import { Rejection } from "@cs-grenade/sync";
 import { AccessProvider } from "@/features/access/access-provider";
 import { MapPage } from "@/features/maps/map-page";
 import { failedQuery, zero } from "./fake-zero";
+import { InRouter } from "./in-router";
 import { mediaId } from "./media-id";
 import { createTestRoot } from "./test-root";
 import { accessResults, AsOwner } from "./viewer";
@@ -47,6 +48,7 @@ beforeEach(() => {
   zero.show({
     ...accessResults({ ownerId: "owner" }),
     "grenadeLineups.landingSpotsOfMap": [],
+    "members.byId": undefined,
   });
   zero.mutate.mockImplementation(() => {
     showMap(undefined);
@@ -68,9 +70,11 @@ test("Maps distinguish loading, missing data and denied access", async () => {
   showMap(undefined);
   const render = (userId = "owner") =>
     root.render(
-      <AccessProvider key={userId} userId={userId}>
-        <MapPage mapId="nuke" view={{}} onViewChange={() => {}} />
-      </AccessProvider>,
+      <InRouter>
+        <AccessProvider key={userId} userId={userId}>
+          <MapPage mapId="nuke" view={{}} onViewChange={() => {}} />
+        </AccessProvider>
+      </InRouter>,
     );
   const status = page.getByRole("status");
   zero.setDetails({ "maps.byId": { type: "unknown" } });
@@ -90,9 +94,11 @@ test("a Map that fails to load says why and can be tried again", async () => {
   showMap(undefined);
   zero.setDetails({ "maps.byId": failedQuery(retry) });
   root.render(
-    <AsOwner>
-      <MapPage mapId="nuke" view={{}} onViewChange={() => {}} />
-    </AsOwner>,
+    <InRouter>
+      <AsOwner>
+        <MapPage mapId="nuke" view={{}} onViewChange={() => {}} />
+      </AsOwner>
+    </InRouter>,
   );
 
   await expect
@@ -108,9 +114,11 @@ test("a Map already on this device stays visible when refreshing it fails", asyn
   showMap(nuke);
   zero.setDetails({ "maps.byId": failedQuery() });
   root.render(
-    <AsOwner>
-      <MapPage mapId="nuke" view={{}} onViewChange={() => {}} />
-    </AsOwner>,
+    <InRouter>
+      <AsOwner>
+        <MapPage mapId="nuke" view={{}} onViewChange={() => {}} />
+      </AsOwner>
+    </InRouter>,
   );
 
   await expect.element(page.getByRole("heading", { name: "Nuke" })).toBeVisible();
@@ -120,9 +128,11 @@ test("a Map already on this device stays visible when refreshing it fails", asyn
 const deleteNuke = async () => {
   showMap(nuke);
   root.render(
-    <AsOwner>
-      <MapPage mapId="nuke" view={{}} onViewChange={() => {}} />
-    </AsOwner>,
+    <InRouter>
+      <AsOwner>
+        <MapPage mapId="nuke" view={{}} onViewChange={() => {}} />
+      </AsOwner>
+    </InRouter>,
   );
   await page.getByRole("button", { name: "Delete Map" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete Map" }).click();
@@ -160,9 +170,11 @@ test("leaving a Map during deletion prevents late navigation", async () => {
   await deleteNuke();
   flushSync(() =>
     root.render(
-      <AsOwner>
-        <MapPage mapId="mirage" view={{}} onViewChange={() => {}} />
-      </AsOwner>,
+      <InRouter>
+        <AsOwner>
+          <MapPage mapId="mirage" view={{}} onViewChange={() => {}} />
+        </AsOwner>
+      </InRouter>,
     ),
   );
   expect(page.getByText("Deleting Nuke…").elements()).toHaveLength(0);
@@ -174,9 +186,11 @@ test("leaving a Map during deletion prevents late navigation", async () => {
 
 const openEditor = async (userId = "owner") => {
   root.render(
-    <AccessProvider key={userId} userId={userId}>
-      <MapPage mapId="nuke" view={{}} onViewChange={() => {}} />
-    </AccessProvider>,
+    <InRouter>
+      <AccessProvider key={userId} userId={userId}>
+        <MapPage mapId="nuke" view={{}} onViewChange={() => {}} />
+      </AccessProvider>
+    </InRouter>,
   );
   await page.getByRole("button", { name: "Edit Map" }).click();
 };
@@ -202,6 +216,7 @@ test("warns as soon as someone else's change arrives, and reopening edits the la
   await expect.element(save).toBeDisabled();
 
   await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Discard changes" }).click();
   await page.getByRole("button", { name: "Edit Map" }).click();
   await expect.element(name).toHaveValue("Nuke");
   await expect.element(page.getByRole("listitem", { name: "Radar 2" })).toBeVisible();
@@ -229,15 +244,18 @@ test("a Map deleted while it is edited keeps what the Member typed", async () =>
   await expect.element(save).toBeDisabled();
 
   await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Discard changes" }).click();
   await expect.element(page.getByRole("heading", { name: "Map not found" })).toBeVisible();
 });
 
 test("a Grenade Lineup form stays open with what the Member typed when its Map is deleted", async () => {
   showMap(nuke);
   root.render(
-    <AsOwner>
-      <MapPage mapId="nuke" view={{}} onViewChange={() => {}} />
-    </AsOwner>,
+    <InRouter>
+      <AsOwner>
+        <MapPage mapId="nuke" view={{}} onViewChange={() => {}} />
+      </AsOwner>
+    </InRouter>,
   );
   await page.getByRole("button", { name: "Add Grenade Lineup" }).click();
   await name.fill("My smoke");
@@ -274,9 +292,11 @@ test("Landing Spots that fail to load are explained and block adding a Grenade L
   showMap(nuke);
   zero.setDetails({ "grenadeLineups.landingSpotsOfMap": failedQuery(retry) });
   root.render(
-    <AsOwner>
-      <MapPage mapId="nuke" view={{}} onViewChange={() => {}} />
-    </AsOwner>,
+    <InRouter>
+      <AsOwner>
+        <MapPage mapId="nuke" view={{}} onViewChange={() => {}} />
+      </AsOwner>
+    </InRouter>,
   );
 
   await expect
@@ -299,4 +319,110 @@ test("Members who can add Maps can edit and delete the ones they added", async (
   showMap({ ...nuke, createdById: "someone" });
   await expect.element(page.getByRole("button", { name: "Edit Map" })).not.toBeInTheDocument();
   await expect.element(page.getByRole("button", { name: "Delete Map" })).not.toBeInTheDocument();
+});
+
+const smokeBy = (createdById: string) => ({
+  id: "window",
+  radarId: "upper",
+  name: "Window",
+  x: 0.5,
+  y: 0.5,
+  grenadeLineups: [
+    {
+      id: "smoke",
+      name: "Window smoke",
+      grenade: "smoke",
+      side: "t",
+      createdById,
+      throwRadarId: "upper",
+      throwX: 0.1,
+      throwY: 0.9,
+      images: [],
+      videoMediaId: null,
+    },
+  ],
+});
+
+test("a Map's creator isn't offered to delete it while it holds content they can't delete", async () => {
+  zero.show({
+    ...accessResults({
+      ownerId: "owner",
+      permissions: ["map.create", "grenadeLineup.create", "tactic.create"],
+    }),
+    "grenadeLineups.landingSpotsOfMap": [smokeBy("scout")],
+    "tactics.ofMap": [{ id: "execute", createdById: "scout" }],
+  });
+  showMap({ ...nuke, createdById: "scout" });
+  root.render(
+    <InRouter>
+      <AccessProvider userId="scout">
+        <MapPage mapId="nuke" view={{}} onViewChange={() => {}} />
+      </AccessProvider>
+    </InRouter>,
+  );
+  const deleteMap = page.getByRole("button", { name: "Delete Map" });
+  await expect.element(deleteMap).toBeVisible();
+
+  zero.show({ "tactics.ofMap": [{ id: "execute", createdById: "someone" }] });
+  await expect.element(deleteMap).not.toBeInTheDocument();
+
+  zero.show({ "tactics.ofMap": [] });
+  await expect.element(deleteMap).toBeVisible();
+
+  zero.show({ "grenadeLineups.landingSpotsOfMap": [smokeBy("someone")] });
+  await expect.element(deleteMap).not.toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: "Edit Map" })).toBeVisible();
+});
+
+test("a Map says who added it", async () => {
+  zero.show({ "members.byId": { id: "scout", name: "Scout", image: null } });
+  showMap({ ...nuke, createdById: "scout" });
+  root.render(
+    <InRouter>
+      <AsOwner>
+        <MapPage mapId="nuke" view={{}} onViewChange={() => {}} />
+      </AsOwner>
+    </InRouter>,
+  );
+
+  await expect.element(page.getByRole("link", { name: "Scout" })).toBeVisible();
+});
+
+test("cancelling a Grenade Lineup edit on the Map returns to its guide", async () => {
+  const landingSpot = smokeBy("owner");
+  const grenadeLineup = {
+    ...landingSpot.grenadeLineups[0]!,
+    mouseButton: "left",
+    jumpThrow: false,
+    movement: "standing",
+    otherMovement: null,
+    airTime: null,
+    description: null,
+    landingSpotId: landingSpot.id,
+    version: 1,
+    landingSpot,
+  };
+  zero.show({
+    "grenadeLineups.landingSpotsOfMap": [landingSpot],
+    "grenadeLineups.byId": grenadeLineup,
+    "tactics.linkingTo": [],
+  });
+  showMap(nuke);
+  const onViewChange = vi.fn();
+  root.render(
+    <InRouter>
+      <AsOwner>
+        <MapPage mapId="nuke" view={{ grenadeLineup: "smoke" }} onViewChange={onViewChange} />
+      </AsOwner>
+    </InRouter>,
+  );
+
+  await page.getByRole("button", { name: "Edit Grenade Lineup" }).click();
+  await expect.element(page.getByRole("dialog", { name: "Edit Window smoke" })).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+
+  await expect
+    .element(page.getByRole("dialog", { name: "Window smoke", exact: true }))
+    .toBeVisible();
+  expect(onViewChange).not.toHaveBeenCalled();
 });

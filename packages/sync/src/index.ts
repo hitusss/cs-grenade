@@ -25,6 +25,8 @@ export { hashInviteSecret } from "./invites/hash-secret.ts";
 export { canGiveRoleByInvite, InviteBlock, inviteBlock } from "./invites/invite-block.ts";
 export { findUsableInvite, type UsableInvite } from "./invites/usable.ts";
 
+export { canDeleteMap } from "./maps/can-delete-map.ts";
+
 export { canRemoveMember } from "./members/member-removal.ts";
 export { canGiveRole, canTakeRole } from "./members/role-assignment.ts";
 

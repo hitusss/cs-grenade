@@ -63,7 +63,7 @@ export function MapsPage() {
           onSave={(map) =>
             Effect.flatMap(createMap(map, mutateConfirmed), (mapId) =>
               Effect.sync(() => {
-                void navigate({ to: "/maps/$mapId", params: { mapId } });
+                void navigate({ to: "/maps/$mapId", params: { mapId }, ignoreBlocker: true });
               }),
             )
           }
