@@ -5,17 +5,15 @@ import { Effect, Option } from "effect";
 
 import { MediaId } from "@cs-grenade/contracts/media";
 import { media, mediaDeletion } from "@cs-grenade/db/schema/media";
-import { migratedPGlite } from "@cs-grenade/db/testing";
 
 import { mediaRecordsFromDatabase } from "@/features/media/media-records";
+import { scopedPGlite } from "./scoped-pglite.ts";
 
 it.effect(
   "cleanup atomically enqueues removed uploads and replays them until acknowledged",
   () =>
     Effect.gen(function* () {
-      const client = yield* Effect.acquireRelease(Effect.sync(migratedPGlite), (client) =>
-        Effect.promise(() => client.close()),
-      );
+      const client = yield* scopedPGlite;
       const db = drizzle({ client });
       const records = mediaRecordsFromDatabase(db);
       const id = MediaId.make("00000000-0000-4000-8000-000000000001");
@@ -72,9 +70,7 @@ it.effect(
 
 it.effect("cleanup keeps files still in use, even if they are recorded as unused", () =>
   Effect.gen(function* () {
-    const client = yield* Effect.acquireRelease(Effect.sync(migratedPGlite), (client) =>
-      Effect.promise(() => client.close()),
-    );
+    const client = yield* scopedPGlite;
     const records = mediaRecordsFromDatabase(drizzle({ client }));
     const unused = MediaId.make("00000000-0000-4000-8000-000000000009");
     yield* Effect.tryPromise(() =>

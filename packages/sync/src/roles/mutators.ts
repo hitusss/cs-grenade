@@ -1,7 +1,7 @@
 import { Array, Option, Clock, Effect, Schema } from "effect";
 
 import {
-  Permission,
+  PermissionChanges,
   everyoneRoleId,
   everyoneRoleRank,
   RoleColor,
@@ -11,13 +11,14 @@ import {
   ranksOf,
 } from "@cs-grenade/contracts/access";
 
-import { can, canChangePermissions, canDeleteRole, canEditRole } from "../access/access.ts";
-import { GrantedRole, roleGrant, StoredRole } from "../access/stored-role.ts";
+import { can, permissionsOf } from "../access/access.ts";
+import { GrantedRole, StoredRole } from "../access/stored-role.ts";
 import { operation, query } from "../database.ts";
 import { defineWorkflow } from "../define.ts";
 import { rejectExistingId } from "../reject-existing-id.ts";
 import { Rejection } from "../rejection.ts";
 import { zql } from "../schema.ts";
+import { canChangePermissions, canDeleteRole, canEditRole } from "./can-change-role.ts";
 import { reorderRoles, Reorder } from "./reorder-roles.ts";
 
 const CreateRole = Schema.Struct({ id: RoleId, name: RoleName });
@@ -26,7 +27,7 @@ const UpdateRole = Schema.Struct({
   id: RoleId,
   name: Schema.optionalKey(RoleName),
   color: Schema.optionalKey(RoleColor),
-  permissions: Schema.optionalKey(Schema.Array(Permission)),
+  permissions: Schema.optionalKey(PermissionChanges),
 });
 
 const DeleteRole = Schema.Struct({ id: RoleId });
@@ -44,7 +45,7 @@ export const roleMutators = {
       }
 
       yield* rejectExistingId(tx, {
-        lookup: zql.role.where("id", args.id).one(),
+        lookup: zql.role.where("id", args.id),
         onConflict: Rejection.cases.DuplicateRole.make({ roleId: args.id }),
       });
 
@@ -86,21 +87,21 @@ export const roleMutators = {
       }
 
       const role = storedRole.value;
-      const before = roleGrant(role).permissions;
+      const before = permissionsOf(role);
+      const { added, removed } = args.permissions ?? { added: [], removed: [] };
+      const after = Array.difference(Array.union(before, added), removed);
       if (ctx.location === "server") {
         if (!canEditRole(ctx.access, role)) {
           return yield* Effect.fail(Rejection.cases.RoleTooHighToEdit.make({ roleId: args.id }));
         }
 
-        if (
-          args.permissions !== undefined &&
-          !canChangePermissions(ctx.access, { before, after: args.permissions })
-        ) {
+        if (!canChangePermissions(ctx.access, { before, after })) {
           return yield* Effect.fail(
             Rejection.cases.CannotChangePermissions.make({ roleId: args.id }),
           );
         }
       }
+
       if (role.id === everyoneRoleId && (args.name !== undefined || args.color !== undefined)) {
         return yield* Effect.fail(Rejection.cases.CannotRenameEveryone.make({}));
       }
@@ -116,22 +117,15 @@ export const roleMutators = {
           }),
         );
       }
-      if (args.permissions !== undefined) {
-        const after = new globalThis.Set(args.permissions);
-        for (const { permission } of role.rolePermissions) {
-          if (!after.has(permission)) {
-            yield* operation("Roles.deletePermission", () =>
-              tx.mutate.rolePermission.delete({ roleId: role.id, permission }),
-            );
-          }
-        }
-        for (const permission of after) {
-          if (!Array.contains(before, permission)) {
-            yield* operation("Roles.insertPermission", () =>
-              tx.mutate.rolePermission.insert({ roleId: role.id, permission }),
-            );
-          }
-        }
+      for (const permission of Array.difference(before, after)) {
+        yield* operation("Roles.deletePermission", () =>
+          tx.mutate.rolePermission.delete({ roleId: role.id, permission }),
+        );
+      }
+      for (const permission of Array.difference(after, before)) {
+        yield* operation("Roles.insertPermission", () =>
+          tx.mutate.rolePermission.insert({ roleId: role.id, permission }),
+        );
       }
     },
   }),

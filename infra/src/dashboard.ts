@@ -6,7 +6,7 @@ import { operationField } from "@cs-grenade/observability/dependency";
 import { outcomeField } from "@cs-grenade/observability/outcome";
 import { requestDuration, requestFields } from "@cs-grenade/observability/policy";
 import { fields, metrics, zeroCache } from "@cs-grenade/server/telemetry-names";
-import { browser } from "@cs-grenade/web/telemetry-names";
+import { browser } from "@cs-grenade/web/browser-telemetry-names";
 
 interface Datasets {
   readonly logs: string;
@@ -20,8 +20,8 @@ const chartsOf = (datasets: Datasets) => {
   const sumBy = (tags: ReadonlyArray<string>) =>
     `align to 5m using sum | group by ${pipe(tags, Array.map(quoted), Array.join(", "))} using sum`;
   const requests = `${metric(requestDuration)} | where \`axiom.histogram\` == "count"`;
-  const percentilesOf = (name: string, tag: string) =>
-    `${metric(name)} | bucket by ${quoted(tag)} to 5m using interpolate_delta_histogram(0.75, 0.95)`;
+  const percentilesOf = (name: string, { by }: { readonly by: string }) =>
+    `${metric(name)} | bucket by ${quoted(by)} to 5m using interpolate_delta_histogram(0.75, 0.95)`;
   const countOf = (name: string, tags: ReadonlyArray<string>) => `${metric(name)} | ${sumBy(tags)}`;
   const mutationFailuresWhere = (condition: string, tags: ReadonlyArray<string>) =>
     `${metric(metrics.mutationFailures)} | where ${condition} | ${sumBy(tags)}`;
@@ -45,13 +45,13 @@ const chartsOf = (datasets: Datasets) => {
       id: "request-duration",
       name: "Request duration by route, p75 and p95 (s)",
       type: "TimeSeries",
-      query: { mpl: percentilesOf(requestDuration, requestFields.route) },
+      query: { mpl: percentilesOf(requestDuration, { by: requestFields.route }) },
     },
     {
       id: "database-duration",
       name: "Database duration by operation, p75 and p95 (s)",
       type: "TimeSeries",
-      query: { mpl: percentilesOf(metrics.databaseDuration, operationField) },
+      query: { mpl: percentilesOf(metrics.databaseDuration, { by: operationField }) },
     },
     {
       id: "mutation-failures",
@@ -99,7 +99,7 @@ const chartsOf = (datasets: Datasets) => {
       id: "cold-starts",
       name: "Wait for zero-cache by outcome, p75 and p95 (s)",
       type: "TimeSeries",
-      query: { mpl: percentilesOf(zeroCache.metrics.readiness, outcomeField) },
+      query: { mpl: percentilesOf(zeroCache.metrics.readiness, { by: outcomeField }) },
     },
     {
       id: "container-starts",
@@ -111,7 +111,7 @@ const chartsOf = (datasets: Datasets) => {
       id: "sync-connect-duration",
       name: "Sync connect time in the browser, p75 and p95 (s)",
       type: "TimeSeries",
-      query: { mpl: percentilesOf(browser.metrics.sync, browser.fields.syncPhase) },
+      query: { mpl: percentilesOf(browser.metrics.sync, { by: browser.fields.syncPhase }) },
     },
     {
       id: "browser-exceptions",
@@ -125,25 +125,25 @@ const chartsOf = (datasets: Datasets) => {
       id: "largest-paint",
       name: "Largest Contentful Paint by page, p75 and p95 (s)",
       type: "TimeSeries",
-      query: { mpl: percentilesOf(browser.metrics.LCP, browser.fields.page) },
+      query: { mpl: percentilesOf(browser.metrics.LCP, { by: browser.fields.page }) },
     },
     {
       id: "interaction-delay",
       name: "Interaction to Next Paint by page, p75 and p95 (s)",
       type: "TimeSeries",
-      query: { mpl: percentilesOf(browser.metrics.INP, browser.fields.page) },
+      query: { mpl: percentilesOf(browser.metrics.INP, { by: browser.fields.page }) },
     },
     {
       id: "layout-shift",
       name: "Cumulative Layout Shift by page, p75 and p95",
       type: "TimeSeries",
-      query: { mpl: percentilesOf(browser.metrics.CLS, browser.fields.page) },
+      query: { mpl: percentilesOf(browser.metrics.CLS, { by: browser.fields.page }) },
     },
     {
       id: "media-load-duration",
       name: "Media load time in the browser, p75 and p95 (s)",
       type: "TimeSeries",
-      query: { mpl: percentilesOf(browser.metrics.media, browser.fields.mediaInitiator) },
+      query: { mpl: percentilesOf(browser.metrics.media, { by: browser.fields.mediaInitiator }) },
     },
     {
       id: "problems",

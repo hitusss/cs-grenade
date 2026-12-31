@@ -34,7 +34,7 @@ export const attachMedia = Effect.fn(syncOperation("Media.attach"))(function* (
   yield* lockRow(tx, { table: "media", id: mediaId });
   const upload = yield* query("Media.upload", {
     schema: Schema.OptionFromUndefinedOr(Upload),
-    run: () => tx.run(zql.media.where("id", mediaId).where("uploadedById", ctx.userID).one()),
+    run: () => tx.run(zql.media.where("id", mediaId).where("uploadedById", ctx.userId).one()),
   });
   if (Option.isNone(upload)) {
     return yield* Effect.fail(Rejection.cases.UnavailableUpload.make({ mediaId, expected: kind }));

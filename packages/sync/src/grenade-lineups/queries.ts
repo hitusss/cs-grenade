@@ -1,16 +1,15 @@
 import { Schema } from "effect";
 
-import { UserId } from "@cs-grenade/contracts/auth";
 import { GrenadeLineupId } from "@cs-grenade/contracts/grenade-lineups";
 import { MapId } from "@cs-grenade/contracts/maps";
 
 import { nothing, readable } from "../access/guards.ts";
 import { defineQuery } from "../define.ts";
+import { OptionallyByMember } from "../members/optionally-by-member.ts";
 import { zql } from "../schema.ts";
 
 const ByMap = Schema.Struct({ mapId: MapId });
 const ById = Schema.Struct({ id: GrenadeLineupId });
-const OptionallyByMember = Schema.Struct({ memberId: Schema.optionalKey(UserId) });
 
 const withImages = (grenadeLineups: typeof zql.grenadeLineup) =>
   grenadeLineups.related("images", (image) => image.orderBy("sortOrder", "asc"));

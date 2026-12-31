@@ -4,6 +4,7 @@ import { Array } from "effect";
 import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 
+import { matchesMention } from "@/components/markdown/mention-search";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -19,9 +20,7 @@ export function GrenadeLineupPicker({
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const matches = Array.filter(options, (item) =>
-    `${item.name} ${item.detail}`.toLowerCase().includes(search.trim().toLowerCase()),
-  );
+  const matches = Array.filter(options, (option) => matchesMention(option, search));
 
   return (
     <Popover

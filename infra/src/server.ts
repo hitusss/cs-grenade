@@ -14,13 +14,13 @@ export const serverId = "Server";
 export const apiRequestsPerMinute = 60;
 
 export const ServerWorker = Effect.fn("ServerWorker")(function* (props: {
-  telemetry: ObservabilityBindings;
-  region: Option.Option<CloudflareRegion>;
-  hyperdrive: Cloudflare.Hyperdrive.Connection;
-  media: Cloudflare.R2.Bucket;
-  zeroCacheBindings: Effect.Success<ReturnType<typeof ZeroCacheBindings>>;
-  appOrigin: Output.Output<string>;
-  ownerSetupToken: Output.Output<Redacted.Redacted<string>>;
+  readonly telemetry: ObservabilityBindings;
+  readonly region: Option.Option<CloudflareRegion>;
+  readonly hyperdrive: Cloudflare.Hyperdrive.Connection;
+  readonly media: Cloudflare.R2.Bucket;
+  readonly zeroCacheBindings: Effect.Success<ReturnType<typeof ZeroCacheBindings>>;
+  readonly appOrigin: Output.Output<string>;
+  readonly ownerSetupToken: Output.Output<Redacted.Redacted<string>>;
 }) {
   const betterAuthSecret = yield* Alchemy.makeRandom("BetterAuthSecret");
   const discordClientId = yield* Config.String("DISCORD_CLIENT_ID");

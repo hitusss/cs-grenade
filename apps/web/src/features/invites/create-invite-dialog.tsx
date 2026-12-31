@@ -1,11 +1,13 @@
-import { useQuery } from "@rocicorp/zero/react";
-import { useForm } from "@tanstack/react-form";
-import { Array, Effect, Match, Schema } from "effect";
-import { PlusIcon } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import type { MutationError } from "@/features/sync/mutation";
 
-import { inviteLifetimes, type InviteLifetime, InviteSecret } from "@cs-grenade/contracts/invites";
-import { canGiveRoleByInvite, permissionsOf, queries } from "@cs-grenade/sync";
+import { useQuery } from "@rocicorp/zero/react";
+import { useForm, useStore } from "@tanstack/react-form";
+import { Array, Effect, Match } from "effect";
+import { PlusIcon } from "lucide-react";
+import { useId, useState } from "react";
+
+import { inviteLifetimes, type InviteLifetime } from "@cs-grenade/contracts/invites";
+import { can, canGiveRoleByInvite, queries, roleGrantOf } from "@cs-grenade/sync";
 
 import { CopyButton } from "@/components/copy-button";
 import { SubmitFailure } from "@/components/submit-failure";
@@ -23,6 +25,7 @@ import {
 import {
   Field,
   FieldContent,
+  FieldError,
   FieldGroup,
   FieldLabel,
   FieldLegend,
@@ -38,11 +41,19 @@ import {
 } from "@/components/ui/select";
 import { useAccess } from "@/features/access/access-provider";
 import { RoleDot } from "@/features/roles/role-badge";
-import { mutationDefect, MutationError, type SubmitMutation } from "@/features/sync/mutation";
 import { mutationErrorMessage } from "@/features/sync/mutation-message";
+import { QueryFailure } from "@/features/sync/query-failure";
+import { useMutate } from "@/features/sync/use-mutate";
+import { useLifetime } from "@/hooks/use-lifetime";
 import { submitFailed } from "@/lib/submit-status";
-import { createInvite } from "./invite-actions";
-import { inviteLink } from "./invite-link";
+import { draft, InviteCreation, submitInvite } from "./invite-creation";
+import {
+  emptyInviteFields,
+  type InviteFields,
+  nextRoleIdsOf,
+  unavailableRolesOf,
+} from "./invite-form";
+import { inviteLinkOf } from "./invite-link";
 
 const lifetimeLabels: globalThis.Record<InviteLifetime, string> = {
   "30m": "30 minutes",
@@ -58,25 +69,6 @@ const lifetimeItems = Array.map(inviteLifetimes, (value) => ({
   value,
   label: lifetimeLabels[value],
 }));
-
-interface InviteFields {
-  readonly lifetime: InviteLifetime;
-  readonly roleIds: ReadonlyArray<string>;
-}
-
-const emptyInviteFields: InviteFields = { lifetime: "7d", roleIds: [] };
-
-const Creation = Schema.TaggedUnion({
-  Draft: {},
-  Pending: {},
-  Failed: { error: MutationError },
-  Created: { secret: InviteSecret },
-});
-type Creation = typeof Creation.Type;
-const draft = Creation.cases.Draft.make({});
-
-const creationFailed = (error: MutationError) =>
-  Effect.succeed(Creation.cases.Failed.make({ error }));
 
 const creationErrorMessage = (failure: MutationError) =>
   Match.valueTags(failure, {
@@ -96,20 +88,15 @@ const creationErrorMessage = (failure: MutationError) =>
         : "The server could not confirm Invite creation. Check Invites for the new Invite, revoke it if it is there, then create another.",
   });
 
-const nextRoleIds = (
-  roleIds: ReadonlyArray<string>,
-  { roleId, checked }: { readonly roleId: string; readonly checked: boolean },
-) => (checked ? [...roleIds, roleId] : Array.filter(roleIds, (id) => id !== roleId));
-
-export function CreateInviteDialog({ mutate }: { mutate: SubmitMutation }) {
-  const attempt = useRef<AbortController | null>(null);
-  useEffect(() => () => attempt.current?.abort(), []);
+export function CreateInviteDialog() {
   const access = useAccess();
-  const [roles] = useQuery(queries.roles.list());
+  const { mutateConfirmed } = useMutate();
+  const [roles, roleDetails] = useQuery(queries.roles.list());
   const [open, setOpen] = useState(false);
-  const [creation, setCreation] = useState<Creation>(draft);
-  const created = Creation.guards.Created(creation);
-  const pending = Creation.guards.Pending(creation);
+  const lifetime = useLifetime(open);
+  const [creation, setCreation] = useState<InviteCreation>(draft);
+  const created = InviteCreation.guards.Created(creation);
+  const pending = InviteCreation.guards.Pending(creation);
   const createLabel = pending ? "Creating…" : "Create Invite";
   const id = useId();
   const expiryId = `${id}-expiry`;
@@ -119,44 +106,41 @@ export function CreateInviteDialog({ mutate }: { mutate: SubmitMutation }) {
     onSubmit: ({ value }) => create(value),
   });
 
-  const grantable = Array.filter(roles, (role) =>
-    canGiveRoleByInvite(access, { ...role, permissions: permissionsOf(role) }),
-  );
+  const roleIds = useStore(form.store, ({ values }) => values.roleIds);
+  const grantable = Array.filter(roles, (role) => canGiveRoleByInvite(access, roleGrantOf(role)));
+  const unavailable = pending ? [] : unavailableRolesOf(roleIds, { roles, grantable });
+  const hasUnavailable = Array.isReadonlyArrayNonEmpty(unavailable);
+  const choices = [
+    ...Array.map(grantable, ({ id, name, color }) => ({ id, name, color })),
+    ...Array.map(unavailable, ({ id, name }) => ({
+      id,
+      name: `${name} (unavailable)`,
+      color: null,
+    })),
+  ];
 
   const openFresh = (next: boolean) => {
+    if (pending) {
+      return;
+    }
+
     if (next) {
       form.reset();
       setCreation(draft);
-    } else {
-      attempt.current?.abort();
     }
 
     setOpen(next);
   };
 
   const create = (fields: InviteFields) => {
-    attempt.current?.abort();
-    const controller = new AbortController();
-    attempt.current = controller;
-    setCreation(Creation.cases.Pending.make({}));
+    const signal = lifetime.current;
+    if (!signal) {
+      return;
+    }
 
-    Effect.runFork(
-      createInvite(mutate, fields).pipe(
-        Effect.catchDefect(mutationDefect),
-        Effect.map((secret) => Creation.cases.Created.make({ secret })),
-        Effect.catchTags({
-          MutationSubmissionError: creationFailed,
-          MutationDefect: creationFailed,
-          MutationClientError: creationFailed,
-          MutationServerError: creationFailed,
-          MutationSyncError: creationFailed,
-          MutationTransportError: creationFailed,
-        }),
-        Effect.satisfiesErrorType<never>(),
-        Effect.map(setCreation),
-      ),
-      { signal: controller.signal },
-    );
+    setCreation(InviteCreation.cases.Pending.make({}));
+
+    Effect.runFork(submitInvite(mutateConfirmed, fields).pipe(Effect.map(setCreation)), { signal });
   };
 
   return (
@@ -179,7 +163,7 @@ export function CreateInviteDialog({ mutate }: { mutate: SubmitMutation }) {
             className="flex flex-col gap-4"
             onSubmit={(event) => {
               event.preventDefault();
-              if (!pending) {
+              if (!pending && !hasUnavailable) {
                 void form.handleSubmit();
               }
             }}
@@ -213,13 +197,16 @@ export function CreateInviteDialog({ mutate }: { mutate: SubmitMutation }) {
                   </Field>
                 )}
               </form.Field>
-              {Array.isReadonlyArrayNonEmpty(grantable) && (
+              {can(access, "member.update") && (
+                <QueryFailure details={roleDetails} subject="Roles" />
+              )}
+              {Array.isReadonlyArrayNonEmpty(choices) && (
                 <form.Field name="roleIds">
                   {(field) => (
                     <FieldSet>
                       <FieldLegend variant="label">Roles given on joining</FieldLegend>
                       <FieldGroup data-slot="checkbox-group">
-                        {Array.map(grantable, (role) => {
+                        {Array.map(choices, (role) => {
                           const roleFieldId = `${id}-role-${role.id}`;
                           return (
                             <Field key={role.id} orientation="horizontal" data-disabled={pending}>
@@ -230,7 +217,7 @@ export function CreateInviteDialog({ mutate }: { mutate: SubmitMutation }) {
                                 onBlur={field.handleBlur}
                                 onCheckedChange={(checked) =>
                                   field.handleChange((current) =>
-                                    nextRoleIds(current, { roleId: role.id, checked }),
+                                    nextRoleIdsOf(current, { roleId: role.id, checked }),
                                   )
                                 }
                               />
@@ -244,16 +231,22 @@ export function CreateInviteDialog({ mutate }: { mutate: SubmitMutation }) {
                           );
                         })}
                       </FieldGroup>
+                      {hasUnavailable && (
+                        <FieldError>
+                          You can’t give a Role you chose any more. Clear the unavailable Roles to
+                          create the Invite.
+                        </FieldError>
+                      )}
                     </FieldSet>
                   )}
                 </form.Field>
               )}
             </FieldGroup>
-            {Creation.guards.Failed(creation) && (
+            {InviteCreation.guards.Failed(creation) && (
               <SubmitFailure status={submitFailed(creationErrorMessage(creation.error))} />
             )}
             <DialogFooter>
-              <Button type="submit" disabled={pending}>
+              <Button type="submit" disabled={pending || hasUnavailable}>
                 {createLabel}
               </Button>
             </DialogFooter>
@@ -262,14 +255,15 @@ export function CreateInviteDialog({ mutate }: { mutate: SubmitMutation }) {
           <>
             <Field>
               <FieldLabel htmlFor={linkId}>Invite link</FieldLabel>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Input
                   id={linkId}
+                  className="min-w-0 flex-1"
                   readOnly
-                  value={inviteLink(creation.secret)}
+                  value={inviteLinkOf(creation.secret)}
                   onFocus={(e) => e.target.select()}
                 />
-                <CopyButton text={inviteLink(creation.secret)} label="Copy Invite link" />
+                <CopyButton text={inviteLinkOf(creation.secret)} label="Copy Invite link" />
               </div>
             </Field>
             <DialogFooter>

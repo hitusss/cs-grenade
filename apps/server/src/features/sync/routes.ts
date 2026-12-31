@@ -8,6 +8,7 @@ import { MemberAccess } from "@/features/access/member-access";
 import { Auth } from "@/features/auth/auth";
 import { unavailableResponse } from "@/http/unavailable";
 import { syncMutate, syncQuery } from "./handlers.ts";
+import { syncMutatePath, syncQueryPath } from "./paths.ts";
 
 const QueryServices = Layer.provide(
   Layer.mergeAll(Auth.layer, MemberAccess.layer, ZeroApiKey.layer),
@@ -22,7 +23,7 @@ const MutationServices = Layer.provideMerge(
 export const SyncRoutes = Layer.mergeAll(
   HttpRouter.add(
     "POST",
-    "/api/sync/query",
+    syncQueryPath,
     syncQuery.pipe(
       Effect.provide(QueryServices),
       Effect.catchTag(
@@ -33,7 +34,7 @@ export const SyncRoutes = Layer.mergeAll(
   ),
   HttpRouter.add(
     "POST",
-    "/api/sync/mutate",
+    syncMutatePath,
     syncMutate.pipe(
       Effect.provide(MutationServices),
       Effect.catchTag(

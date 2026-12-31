@@ -9,7 +9,7 @@
   "scripts": {
     "generate": "drizzle-zero generate --output src/zero-schema.gen.ts --skip-declare && vpx scripts/generate-publication.ts",
     "typecheck": "effect-tsgo tsrs --noEmit && effect-tsgo tsrs --noEmit -p scripts/tsconfig.json",
-    "test": "vp test --passWithNoTests"
+    "test": "vp test"
   },
   "dependencies": {
     "@cs-grenade/contracts": "workspace:*",

@@ -1,18 +1,18 @@
 import type { Permission } from "@cs-grenade/contracts/access";
 
-import { Array, Option } from "effect";
-import { createRoot } from "react-dom/client";
+import { Array } from "effect";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
-import { resolveAccess } from "@cs-grenade/sync";
-
+import { AccessProvider } from "@/features/access/access-provider";
 import { MemberProfilePage } from "@/features/members/member-profile-page";
+import { zero } from "./fake-zero";
 import { InRouter } from "./in-router";
+import { mediaId } from "./media-id";
+import { createTestRoot } from "./test-root";
+import { accessResults } from "./viewer";
 
 import "@/styles.css";
-
-const mediaId = (n: number) => `00000000-0000-4000-8000-${globalThis.String(n).padStart(12, "0")}`;
 
 const grenadeLineupOn = ({
   id,
@@ -42,86 +42,57 @@ const grenadeLineupOn = ({
 const mirage = { id: "mirage", name: "Mirage", logoMediaId: mediaId(1) };
 const inferno = { id: "inferno", name: "Inferno", logoMediaId: mediaId(2) };
 
-const shown = vi.hoisted(() => ({
-  member: undefined as unknown,
-  grenadeLineups: [] as unknown[],
-  permissions: [] as string[],
-}));
-
 vi.mock("@/features/media/preload-media", async (original) => ({
   ...(await original<object>()),
   preloadImage: vi.fn(),
   preloadVideos: vi.fn(),
 }));
 
-vi.mock("@rocicorp/zero/react", () => ({
-  useZero: () => ({ mutate: vi.fn() }),
-  useQuery: (request: false | { query: { queryName: string } }) => {
-    if (!request) {
-      return [undefined, { type: "unknown" }];
-    }
+vi.mock("@rocicorp/zero/react", () => import("./fake-zero"));
 
-    const results: globalThis.Record<string, unknown> = {
-      "members.byId": shown.member,
-      "tactics.list": [
-        { id: "early", name: "Early round", map: mirage, side: "ct" },
-        { id: "late", name: "Late round", map: inferno, side: "t" },
-      ],
-      "grenadeLineups.list": shown.grenadeLineups,
-      "grenadeLineups.byId": {
-        ...grenadeLineupOn({ id: "mid", name: "Mid Flash", map: mirage }),
-        createdById: "author",
-        images: [],
-        videoMediaId: mediaId(3),
-        description: null,
-        airTime: null,
-        movement: "standing",
-        mouseButton: "left",
-      },
-      "maps.byId": { ...mirage, radars: [] },
-      "grenadeLineups.landingSpotsOfMap": [],
-    };
-
-    return [results[request.query.queryName], { type: "complete" }];
-  },
-}));
-
-vi.mock("@/features/access/access-provider", () => ({
-  useOwnerID: () => Option.some("author"),
-  useAccess: () =>
-    resolveAccess({
-      userID: "viewer",
-      ownerID: Option.some("owner"),
-      roles: [{ id: "role", rank: 1, permissions: shown.permissions as Permission[] }],
-    }),
-}));
-
-const container = document.body.appendChild(document.createElement("div"));
-let root = createRoot(container);
+const root = createTestRoot();
 
 afterEach(() => {
   vi.clearAllMocks();
-  root.unmount();
-  root = createRoot(container);
 });
 
 const open = (permissions: Permission[]) => {
-  shown.member = {
-    id: "author",
-    name: "Author",
-    image: null,
-    createdAt: 0,
-    memberRoles: [{ role: { id: "awpers", name: "AWPers", color: null, rank: 2 } }],
-  };
-  shown.grenadeLineups = [
-    grenadeLineupOn({ id: "mid", name: "Mid Flash", map: mirage }),
-    grenadeLineupOn({ id: "banana", name: "Banana Flash", map: inferno }),
-    grenadeLineupOn({ id: "window", name: "Window Flash", map: mirage, side: "any" }),
-  ];
-  shown.permissions = permissions;
+  zero.show({
+    ...accessResults({ ownerId: "author", permissions }),
+    "members.byId": {
+      id: "author",
+      name: "Author",
+      image: null,
+      createdAt: 0,
+      memberRoles: [{ role: { id: "awpers", name: "AWPers", color: null, rank: 2 } }],
+    },
+    "tactics.list": [
+      { id: "early", name: "Early round", map: mirage, side: "ct" },
+      { id: "late", name: "Late round", map: inferno, side: "t" },
+    ],
+    "grenadeLineups.list": [
+      grenadeLineupOn({ id: "mid", name: "Mid Flash", map: mirage }),
+      grenadeLineupOn({ id: "banana", name: "Banana Flash", map: inferno }),
+      grenadeLineupOn({ id: "window", name: "Window Flash", map: mirage, side: "any" }),
+    ],
+    "grenadeLineups.byId": {
+      ...grenadeLineupOn({ id: "mid", name: "Mid Flash", map: mirage }),
+      createdById: "author",
+      images: [],
+      videoMediaId: mediaId(3),
+      description: null,
+      airTime: null,
+      movement: "standing",
+      mouseButton: "left",
+    },
+    "maps.byId": { ...mirage, radars: [] },
+    "grenadeLineups.landingSpotsOfMap": [],
+  });
   root.render(
     <InRouter>
-      <MemberProfilePage memberId="author" />
+      <AccessProvider userId="viewer">
+        <MemberProfilePage memberId="author" />
+      </AccessProvider>
     </InRouter>,
   );
 };
@@ -205,13 +176,22 @@ test("leaves out the Grenade Lineups without the Permission to view them", async
     .not.toBeInTheDocument();
 });
 
-test("says so when the Member can't be shown", async () => {
+test("Members who can't view other Members are told so", async () => {
   open([]);
-  shown.member = undefined;
+  await expect
+    .element(page.getByText("You can’t view Members. Ask the Owner to review your Permissions."))
+    .toBeVisible();
+});
+
+test("says so when the Member was removed", async () => {
+  open(["member.read"]);
+  zero.show({ "members.byId": undefined });
 
   root.render(
     <InRouter>
-      <MemberProfilePage memberId="gone" />
+      <AccessProvider userId="viewer">
+        <MemberProfilePage memberId="gone" />
+      </AccessProvider>
     </InRouter>,
   );
   await expect.element(page.getByRole("heading", { name: "Member not found" })).toBeVisible();

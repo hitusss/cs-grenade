@@ -2,28 +2,28 @@ import { useQuery, useZero } from "@rocicorp/zero/react";
 import { Array, Option, Order } from "effect";
 import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from "react";
 
-import { permissionsOf, queries, resolveAccess, type Access } from "@cs-grenade/sync";
+import { queries, resolveAccess, roleGrantOf, type Access } from "@cs-grenade/sync";
 
 const AccessContext = createContext<Access | undefined>(undefined);
 
-export function AccessProvider({ userID, children }: { userID: string; children: ReactNode }) {
+export function AccessProvider({ userId, children }: { userId: string; children: ReactNode }) {
   const [instance] = useQuery(queries.access.instance());
   const [roles] = useQuery(queries.access.viewerRoles());
   const access = useMemo(
     () =>
       resolveAccess({
-        userID,
-        ownerID: Option.fromNullishOr(instance?.ownerId),
-        roles: Array.map(roles, (role) => ({ ...role, permissions: permissionsOf(role) })),
+        userId,
+        ownerId: Option.fromNullishOr(instance?.ownerId),
+        roles: Array.map(roles, roleGrantOf),
       }),
-    [userID, instance?.ownerId, roles],
+    [userId, instance?.ownerId, roles],
   );
   useResyncOnPermissionChange(access);
 
   return <AccessContext value={access}>{children}</AccessContext>;
 }
 
-const accessToken = (access: Access) =>
+const accessTokenOf = (access: Access) =>
   Array.join(
     [
       access.isOwner ? "owner" : "member",
@@ -35,7 +35,7 @@ const accessToken = (access: Access) =>
 
 export function useResyncOnPermissionChange(access: Access) {
   const zero = useZero();
-  const token = accessToken(access);
+  const token = accessTokenOf(access);
   const previous = useRef(token);
   useEffect(() => {
     if (previous.current === token) {
@@ -58,7 +58,7 @@ export function useAccess(): Access {
   return access;
 }
 
-export function useOwnerID(): Option.Option<string> {
+export function useOwnerId(): Option.Option<string> {
   const [instance] = useQuery(queries.access.instance());
   return Option.fromNullishOr(instance?.ownerId);
 }

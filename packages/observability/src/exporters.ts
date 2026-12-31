@@ -28,7 +28,7 @@ const issueMessages = {
   missing_token: "Axiom export requires an ingest token. Set AXIOM_INGEST_TOKEN on the Worker.",
 };
 
-const signalFor = Match.type<unknown>().pipe(
+const signalOf = Match.type<unknown>().pipe(
   Match.withReturnType<Signal>(),
   Match.when("OtlpMetrics", () => "metrics"),
   Match.when("OtlpLogger", () => "logs"),
@@ -128,7 +128,7 @@ export const exporters = (
           const source = fiber.getRef(References.CurrentLogAnnotations).module;
           reportExportIssue(telemetry, {
             stage,
-            signal: signalFor(source),
+            signal: signalOf(source),
             issue: "export_failed",
           });
         }),

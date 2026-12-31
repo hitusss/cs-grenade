@@ -10,6 +10,8 @@ import { $createTextNode, $nodesOfType, type EditorState } from "lexical";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { matchesMention } from "./mention-search";
+
 export interface Mention {
   id: string;
   name: string;
@@ -116,9 +118,7 @@ export function MentionPicker({ mentions }: { mentions: Mentions }) {
         onSome: (query) =>
           pipe(
             options,
-            Array.filter((item) =>
-              `${item.name} ${item.detail}`.toLowerCase().includes(query.toLowerCase()),
-            ),
+            Array.filter((mention) => matchesMention(mention, query)),
             Array.map((item) => new Choice(item)),
           ),
       }),

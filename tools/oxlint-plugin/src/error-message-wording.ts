@@ -24,7 +24,13 @@ const nameOf = (node: ESTree.Node | null): string => {
   return node?.type === "MemberExpression" ? nameOf(node.property) : "";
 };
 
-const passesThrough = (parent: ESTree.Node, child: ESTree.Node) => {
+const passesThrough = ({
+  parent,
+  child,
+}: {
+  readonly parent: ESTree.Node;
+  readonly child: ESTree.Node;
+}) => {
   if (parent.type === "ConditionalExpression" || parent.type === "IfStatement") {
     return parent.test !== child;
   }
@@ -83,7 +89,7 @@ const isShownAsMessage = (node: ESTree.Node, filename: string): boolean => {
     (parent.type === "CallExpression" || parent.type === "NewExpression") && parent.callee === node;
   return (
     (!isCallee && holdsMessages(parent, filename)) ||
-    (passesThrough(parent, node) && isShownAsMessage(parent, filename))
+    (passesThrough({ parent, child: node }) && isShownAsMessage(parent, filename))
   );
 };
 

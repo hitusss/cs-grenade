@@ -9,7 +9,7 @@ import { Effect, Option } from "effect";
 
 import { LocalDatabase } from "./database.local.ts";
 import { migrationHashes, migrationsDir } from "./migrations.ts";
-import { postgresUrl } from "./postgres-url.ts";
+import { postgresUrlOf } from "./postgres-url.ts";
 import { isPersistentStage } from "./stage.ts";
 
 const HostedDatabase = Effect.fn("HostedDatabase")(function* (region: NeonRegion) {
@@ -26,7 +26,7 @@ const HostedDatabase = Effect.fn("HostedDatabase")(function* (region: NeonRegion
     developmentOrigin: project.pooledOrigin,
     // Direct endpoint: Neon's pooler can't carry logical replication.
     replicationUrl: Output.map(project.origin, (origin) =>
-      postgresUrl(origin, { sslmode: "require" }),
+      postgresUrlOf(origin, { sslmode: "require" }),
     ),
   };
 });
@@ -42,7 +42,7 @@ const Postgres = Effect.fn("Postgres")(function* (region: Option.Option<NeonRegi
 });
 
 export const Database = Effect.fn("Database")(function* (props: {
-  region: Option.Option<NeonRegion>;
+  readonly region: Option.Option<NeonRegion>;
 }) {
   const { origin, developmentOrigin, replicationUrl } = yield* Postgres(props.region);
 

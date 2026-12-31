@@ -1,5 +1,5 @@
 import type { MapViewProps, PointSelectHandler } from "./map-view";
-import type { RadarsUpperFloorFirst, ViewedRadar } from "./viewed-radar";
+import type { RadarsUppermostFirst, ViewedRadar } from "./viewed-radar";
 
 import { Array, Option } from "effect";
 import L from "leaflet";
@@ -26,7 +26,7 @@ import { cn } from "@/lib/utils";
 import { boundsOf, radarPointOf, type RadarSpace } from "./radar-space";
 import { RadarSpaceContext } from "./radar-space-context";
 import { RadarImage, useRadarImage } from "./use-radar-image";
-import { radarForView } from "./viewed-radar";
+import { shownRadarOf } from "./viewed-radar";
 
 import "leaflet/dist/leaflet.css";
 
@@ -49,17 +49,17 @@ export default function MapCanvas({
   placingMarker = false,
 }: Omit<MapViewProps, "className">) {
   const [map, setMap] = useState<L.Map | null>(null);
-  const [ownRadarId, setOwnRadarId] = useState<string>();
-  const selectedRadar = radarForView(radars, shownRadarId ?? ownRadarId);
-  const image = useRadarImage(selectedRadar);
-  const space = RadarImage.$is("Ready")(image) ? Option.some(image.space) : Option.none();
+  const [ownRadarId, setOwnRadarId] = useState(Option.none<string>());
+  const selectedRadar = shownRadarOf(radars, shownRadarId ?? Option.getOrUndefined(ownRadarId));
+  const { image, retry } = useRadarImage(selectedRadar);
+  const space = RadarImage.guards.Ready(image) ? Option.some(image.space) : Option.none();
 
   const showRadar = (radarId: string) => {
-    setOwnRadarId(radarId);
+    setOwnRadarId(Option.some(radarId));
     onRadarChange?.(radarId);
   };
 
-  const fit = useFitRadar(map, Option.getOrUndefined(space));
+  const fit = useFitRadar(map, space);
   usePick(map, { radar: selectedRadar, space, onPointSelect });
 
   if (Option.isNone(selectedRadar)) {
@@ -105,7 +105,7 @@ export default function MapCanvas({
           </RadarSpaceContext>
         )}
       </MapContainer>
-      <RadarImageStatus name={radar.name} image={image} />
+      <RadarImageStatus name={radar.name} image={image} onRetry={retry} />
       {radars.length > 1 && <RadarSwitch radars={radars} radar={radar} onChange={showRadar} />}
       <ZoomControls map={map} ready={Option.isSome(space)} onFit={fit} />
     </div>
@@ -149,8 +149,16 @@ function usePick(
   }, [map]);
 }
 
-function RadarImageStatus({ name, image }: { name: string; image: RadarImage }) {
-  return RadarImage.$match(image, {
+function RadarImageStatus({
+  name,
+  image,
+  onRetry,
+}: {
+  name: string;
+  image: RadarImage;
+  onRetry: () => void;
+}) {
+  return RadarImage.match(image, {
     Ready: () => null,
     Loading: () => (
       <p
@@ -161,13 +169,13 @@ function RadarImageStatus({ name, image }: { name: string; image: RadarImage }) 
         <span className="min-w-0 wrap-anywhere">Loading {name}…</span>
       </p>
     ),
-    Failed: ({ retry }) => (
+    Failed: () => (
       <div className="absolute inset-x-0 top-1/2 z-1000 flex -translate-y-1/2 flex-col items-center gap-3 p-4 text-center">
         <p role="alert" className="max-w-full text-sm wrap-anywhere text-neutral-200">
           Could not load {name} because its Radar image did not load. Check your connection and try
           again.
         </p>
-        <Button variant="secondary" size="sm" onClick={retry}>
+        <Button variant="secondary" size="sm" onClick={onRetry}>
           Try again
         </Button>
       </div>
@@ -175,7 +183,8 @@ function RadarImageStatus({ name, image }: { name: string; image: RadarImage }) 
   });
 }
 
-function useFitRadar(map: L.Map | null, space: RadarSpace | undefined): () => void {
+function useFitRadar(map: L.Map | null, shownSpace: Option.Option<RadarSpace>): () => void {
+  const space = Option.getOrUndefined(shownSpace);
   const fittedShape = useRef<RadarSpace>(undefined);
   const fittedView = useRef<{ zoom: number; center: L.LatLng }>(undefined);
 
@@ -259,7 +268,7 @@ function RadarSwitch({
   radar,
   onChange,
 }: {
-  radars: RadarsUpperFloorFirst;
+  radars: RadarsUppermostFirst;
   radar: ViewedRadar;
   onChange: (radarId: string) => void;
 }) {
@@ -320,6 +329,12 @@ function RadarSwitch({
   );
 }
 
+interface ZoomRange {
+  readonly now: number;
+  readonly min: number;
+  readonly max: number;
+}
+
 function ZoomControls({
   map,
   ready,
@@ -329,7 +344,7 @@ function ZoomControls({
   ready: boolean;
   onFit: () => void;
 }) {
-  const [zoom, setZoom] = useState<{ now: number; min: number; max: number }>();
+  const [zoom, setZoom] = useState(Option.none<ZoomRange>());
 
   useEffect(() => {
     if (map === null) {
@@ -337,11 +352,13 @@ function ZoomControls({
     }
 
     const update = () =>
-      setZoom({
-        now: map.getZoom(),
-        min: map.getMinZoom(),
-        max: map.getMaxZoom(),
-      });
+      setZoom(
+        Option.some({
+          now: map.getZoom(),
+          min: map.getMinZoom(),
+          max: map.getMaxZoom(),
+        }),
+      );
     update();
     map.on("zoomend zoomlevelschange", update);
 
@@ -357,7 +374,7 @@ function ZoomControls({
         size="icon-lg"
         className={controlClass}
         aria-label="Zoom in"
-        disabled={!ready || (zoom !== undefined && zoom.now >= zoom.max)}
+        disabled={!ready || Option.exists(zoom, ({ now, max }) => now >= max)}
         onClick={() => map?.zoomIn()}
       >
         <PlusIcon />
@@ -367,7 +384,7 @@ function ZoomControls({
         size="icon-lg"
         className={controlClass}
         aria-label="Zoom out"
-        disabled={!ready || (zoom !== undefined && zoom.now <= zoom.min)}
+        disabled={!ready || Option.exists(zoom, ({ now, min }) => now <= min)}
         onClick={() => map?.zoomOut()}
       >
         <MinusIcon />

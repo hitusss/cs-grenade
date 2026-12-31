@@ -1,51 +1,42 @@
-import type { MutatorResult, MutatorResultDetails } from "@rocicorp/zero";
+import type { MutatorResultDetails } from "@rocicorp/zero";
 
 import { Option } from "effect";
 import { useState } from "react";
-import { flushSync } from "react-dom";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
-import { Rejection, resolveAccess } from "@cs-grenade/sync";
+import { Rejection } from "@cs-grenade/sync";
 
 import { RolesPage } from "@/features/roles/roles-page";
+import { zero } from "./fake-zero";
+import { roleNamed } from "./role-named";
+import { createTestRoot } from "./test-root";
+import { accessResults, AsOwner } from "./viewer";
 
 import "@/styles.css";
 
-const roleNamed = (id: string, name: string, rank: number) => ({
-  id,
-  name,
-  color: null,
-  rank,
-  updatedAt: null,
-  rolePermissions: [],
-});
+vi.mock("@rocicorp/zero/react", () => import("./fake-zero"));
 
-const zero = vi.hoisted(() => ({
-  roles: [] as unknown[],
-  mutate: vi.fn<() => MutatorResult>(),
-}));
-
-vi.mock("@rocicorp/zero/react", () => ({
-  useZero: () => zero,
-  useQuery: () => [zero.roles, { type: "complete" }],
-}));
-
-vi.mock("@/features/access/access-provider", () => ({
-  useAccess: () => resolveAccess({ userID: "owner", ownerID: Option.some("owner"), roles: [] }),
-}));
-
-const root = createRoot(document.body.appendChild(document.createElement("div")));
+const root = createTestRoot();
 
 function Roles() {
-  const [selectedId, setSelectedId] = useState<string | undefined>("players");
+  const [selectedId, setSelectedId] = useState(Option.some("players"));
 
-  return <RolesPage selectedId={selectedId} onSelect={setSelectedId} />;
+  return (
+    <AsOwner>
+      <RolesPage selectedId={selectedId} onSelect={setSelectedId} />
+    </AsOwner>
+  );
 }
 
 const showPlayersNamed = (name: string) => {
-  zero.roles = [roleNamed("players", name, 2), roleNamed("coaches", "Coaches", 1)];
+  zero.show({
+    ...accessResults({ ownerId: "owner" }),
+    "roles.list": [
+      roleNamed({ id: "players", name, rank: 2 }),
+      roleNamed({ id: "coaches", name: "Coaches", rank: 1 }),
+    ],
+  });
   root.render(<Roles />);
 };
 
@@ -88,8 +79,6 @@ const roleName = page.getByRole("textbox", { name: "Role name" });
 const unsavedChanges = page.getByRole("region", { name: "Unsaved changes" });
 
 beforeEach(() => showPlayersNamed("Players"));
-afterEach(() => flushSync(() => root.render(null)));
-
 test("a refused save keeps the Role edits so they can be saved again", async () => {
   const save = await saveOptimistically("Starters");
   await save.refuse();
@@ -166,4 +155,30 @@ test("a missing name on one Role says so and never blocks saving another Role", 
   await expect.element(roleName).toHaveValue("Players");
   await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
   await expect.element(unsavedChanges).not.toBeInTheDocument();
+});
+
+const showCoachesOnly = () =>
+  zero.show({ "roles.list": [roleNamed({ id: "coaches", name: "Coaches", rank: 1 })] });
+
+test("a Role deleted by someone else while it is open says so", async () => {
+  await expect.element(roleName).toHaveValue("Players");
+  showCoachesOnly();
+
+  await expect
+    .element(page.getByRole("alert"))
+    .toHaveTextContent(
+      "The Role “Players” was deleted while you had it open. Choose another Role.",
+    );
+
+  await page.getByRole("button", { name: "Coaches", exact: true }).click();
+  await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
+});
+
+test("a Member who deletes a Role sees no warning about it", async () => {
+  await page.getByRole("button", { name: "Delete Role" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete Role" }).click();
+  showCoachesOnly();
+
+  await expect.element(roleName).toHaveValue("Coaches");
+  await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
 });

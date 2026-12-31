@@ -24,3 +24,5 @@ const loadOverlays = () => import("./map-overlays");
 
 export const MapMarker = lazyRouteComponent(loadOverlays, "MarkerOverlay");
 export const MapLine = lazyRouteComponent(loadOverlays, "LineOverlay");
+
+export const preloadMapOverlays = () => Promise.all([MapMarker.preload?.(), MapLine.preload?.()]);

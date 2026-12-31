@@ -2,15 +2,16 @@ import type { Database } from "@cs-grenade/db";
 
 import { createHmac } from "node:crypto";
 import { drizzle } from "drizzle-orm/pglite";
-import { Array, Context } from "effect";
+import { Array } from "effect";
 import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
 
 import { relations } from "@cs-grenade/db/relations";
 import { migratedPGlite } from "@cs-grenade/db/testing";
 
 import { createAuth, secretsMatch } from "../src/index.ts";
+import { authOptions } from "./discord-signup.ts";
 
-const baseURL = "https://team.example.test";
+const { baseURL, secret } = authOptions;
 
 const client = migratedPGlite();
 
@@ -18,18 +19,9 @@ beforeAll(() => client.waitReady);
 
 afterAll(() => client.close());
 
-const secret = "test-only-secret-851e15991b61d110fbcbdebfc3d2d269";
-
 const auth = createAuth({
   database: drizzle({ client, relations }) as unknown as Database["Service"],
-  baseURL,
-  secret,
-  ownerSetupToken: "test-only-setup-token",
-  discord: {
-    clientId: "discord-test-client",
-    clientSecret: "discord-test-secret",
-  },
-  effectContext: Context.empty(),
+  ...authOptions,
 });
 
 describe("auth factory", () => {
@@ -97,7 +89,7 @@ describe("Media in the browser cache", () => {
         values ('session', '${token}', 'alex', now() + interval '1 day')
     `);
 
-  test("stays while the Member is signed in and is cleared when they log out", async () => {
+  test("stays while the Member is signed in and is cleared when they sign out", async () => {
     await signIn();
     expect(await clearSiteDataOf("get-session", { method: "GET" })).toBeNull();
     expect(await clearSiteDataOf("sign-out", { method: "POST" })).toBe('"cache"');

@@ -26,7 +26,7 @@ export default Alchemy.Stack(
       Neon.providers(),
       Docker.providers(),
       Alchemy.RandomProvider(),
-      RegionProvider(),
+      RegionProvider,
       DomainProvider,
     ),
     state: stageState,

@@ -33,9 +33,9 @@ export function pageTimeline(router: AnyRouter): PageTimeline {
   return {
     current: () => pageOf(router, window.location.pathname),
     at: (timeMs) =>
-      pipe(
+      Option.match(
         Array.findLast(visits, ({ sinceMs }) => sinceMs <= timeMs),
-        Option.match({ onNone: () => landing, onSome: ({ page }) => page }),
+        { onNone: () => landing, onSome: ({ page }) => page },
       ),
   };
 }

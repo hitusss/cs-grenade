@@ -1,13 +1,15 @@
 import { Schema } from "effect";
 
+import { HexColor } from "./hex-color.ts";
 import { RadarId, RadarPoint } from "./maps.ts";
+import { trimmedText } from "./trimmed-text.ts";
 
 export const drawingLimits = { drawings: 256, points: 2048, characters: 100 } as const;
 export const textSize = { minimum: 12, maximum: 160, initial: 30 };
 
 const style = {
   radarId: RadarId,
-  color: Schema.String.check(Schema.isPattern(/^#[a-fA-F0-9]{6}$/)),
+  color: HexColor,
 };
 
 export const Drawing = Schema.TaggedUnion({
@@ -19,7 +21,7 @@ export const Drawing = Schema.TaggedUnion({
   Text: {
     ...style,
     at: RadarPoint,
-    text: Schema.NonEmptyString.check(Schema.isMaxLength(drawingLimits.characters)),
+    text: trimmedText(drawingLimits.characters),
     fontSize: Schema.optionalKey(Schema.Int.check(Schema.isBetween(textSize))),
   },
 });

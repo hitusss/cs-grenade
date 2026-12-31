@@ -1,3 +1,5 @@
+import { Data, Option } from "effect";
+
 const maxHeight = 1080;
 const maxFrameRate = 60;
 
@@ -16,18 +18,27 @@ const maxBitrateOf = ({ height, frameRate }: VideoSource) => {
   }
 };
 
-export const videoEncodingOf = (source: VideoSource) => {
+export type VideoEncoding = Data.TaggedEnum<{
+  Copy: {};
+  Convert: {
+    readonly bitrate: number;
+    readonly frameRate: number;
+    readonly height: Option.Option<number>;
+  };
+}>;
+export const VideoEncoding = Data.taggedEnum<VideoEncoding>();
+
+export const videoEncodingOf = (source: VideoSource): VideoEncoding => {
   const maxBitrate = maxBitrateOf(source);
   const resize = source.height > maxHeight;
   const reduceFrameRate = source.frameRate > maxFrameRate;
   if (source.isH264 && !resize && !reduceFrameRate && source.bitrate <= maxBitrate) {
-    return { copy: true } as const;
+    return VideoEncoding.Copy();
   }
 
-  return {
-    copy: false,
+  return VideoEncoding.Convert({
     bitrate: Math.max(1, Math.round(Math.min(source.bitrate, maxBitrate))),
-    ...(resize ? { height: maxHeight } : {}),
     frameRate: Math.min(source.frameRate, maxFrameRate),
-  } as const;
+    height: resize ? Option.some(maxHeight) : Option.none(),
+  });
 };

@@ -1,13 +1,18 @@
 import type { Permission } from "@cs-grenade/contracts/access";
 
 import { assert, it, afterAll, beforeAll, describe } from "@effect/vitest";
-import { deepStrictEqual } from "@effect/vitest/utils";
+import { assertNone, assertSome, deepStrictEqual } from "@effect/vitest/utils";
+import { InputValidationError } from "@rocicorp/zero";
 import { Array, Effect, Option, pipe } from "effect";
 import { TestClock } from "effect/testing";
 
 import { UserId } from "@cs-grenade/contracts/auth";
-import { Drawing } from "@cs-grenade/contracts/drawing";
-import { LandingSpotId, LandingSpotChoice } from "@cs-grenade/contracts/grenade-lineups";
+import {
+  LandingSpotId,
+  LandingSpotChoice,
+  extraOtherMovementMessage,
+  missingOtherMovementMessage,
+} from "@cs-grenade/contracts/grenade-lineups";
 import { RadarId } from "@cs-grenade/contracts/maps";
 
 import { loadAccess } from "../src/access/load.ts";
@@ -16,10 +21,19 @@ import { mutators } from "../src/mutators.ts";
 import { queries } from "../src/queries.ts";
 import { Rejection } from "../src/rejection.ts";
 import { zql as builder } from "../src/schema.ts";
-import { TacticLineupConflict } from "../src/tactics/rejections.ts";
 import { TransactionAborted, makeZero } from "./zero.ts";
 
-const { client, zql, runTransaction, mutateAs, rejectionOf, upload, attached } = makeZero();
+const {
+  client,
+  zql,
+  runTransaction,
+  mutateAs,
+  rejectionOf,
+  upload,
+  attached,
+  grenadeLineupWithMedia,
+  mapUpdateRejectionOf,
+} = makeZero();
 
 const newLandingSpot = (
   id: string,
@@ -38,48 +52,16 @@ const existingLandingSpot = (id: string): LandingSpotChoice =>
     id: LandingSpotId.make(id),
   });
 
-const grenadeLineupArgs = (
-  id: string,
-  {
-    landingSpot,
-    media = { imageMediaIds: [upload("grenadeLineupImage")], videoMediaId: null },
-  }: {
-    readonly landingSpot: LandingSpotChoice;
-    readonly media?: {
-      readonly imageMediaIds: ReadonlyArray<string>;
-      readonly videoMediaId: string | null;
-    };
-  },
-) => ({
-  id,
-  landingSpot,
-  name: `Grenade Lineup ${id}`,
-  grenade: "smoke" as const,
-  side: "t" as const,
-  throwPosition: {
-    radarId: LandingSpotChoice.guards.New(landingSpot) ? landingSpot.radarId : "mirage-main",
-    x: 0.1,
-    y: 0.9,
-  },
-  mouseButton: "left" as const,
-  jumpThrow: true,
-  movement: "standing" as const,
-  otherMovement: null,
-  airTime: 1.5,
-  description: "**Aim** at the antenna.",
-  media,
-});
-
 const grenadeLineupById = (id: string) =>
   zql.run(
-    queries.grenadeLineups.byId.fn({ args: { id }, ctx: { location: "client", userID: "owner" } }),
+    queries.grenadeLineups.byId.fn({ args: { id }, ctx: { location: "client", userId: "owner" } }),
   );
 
 const landingSpotsOfMirage = () =>
   zql.run(
     queries.grenadeLineups.landingSpotsOfMap.fn({
       args: { mapId: "mirage" },
-      ctx: { location: "client", userID: "owner" },
+      ctx: { location: "client", userId: "owner" },
     }),
   );
 
@@ -106,7 +88,10 @@ beforeAll(() =>
     ];
     for (const [id, permissions, members] of roles) {
       yield* mutateAs("owner", mutators.roles.create({ id, name: id }));
-      yield* mutateAs("owner", mutators.roles.update({ id, permissions }));
+      yield* mutateAs(
+        "owner",
+        mutators.roles.update({ id, permissions: { added: permissions, removed: [] } }),
+      );
       for (const userId of members) {
         yield* mutateAs("owner", mutators.members.addRole({ userId, roleId: id }));
       }
@@ -137,146 +122,16 @@ beforeAll(() =>
 
 afterAll(() => client.close());
 
-it.effect("Tactics persist drawings only for their Map and respect permissions", () =>
-  Effect.gen(function* () {
-    const drawing = Drawing.cases.Text.make({
-      radarId: RadarId.make("mirage-main"),
-      color: "#ffffff",
-      at: { x: 0.25, y: 0.5 },
-      text: "Wait",
-      fontSize: 48,
-    });
-    const args = {
-      id: "round",
-      mapId: "mirage",
-      name: "First round",
-      side: "ct" as const,
-      grenadeLineupIds: ["pinned"],
-      description: "**Wait**",
-      drawings: [drawing],
-    };
-    const createDenied = yield* rejectionOf("viewer", mutators.tactics.create(args));
-    deepStrictEqual(createDenied, Rejection.cases.CannotCreateTactic.make({ tacticId: "round" }));
-
-    const missingLineup = yield* rejectionOf("owner", mutators.tactics.create(args));
-    deepStrictEqual(
-      missingLineup,
-      Rejection.cases.InvalidTacticLineups.make({
-        mapId: "mirage",
-        tacticId: "round",
-        conflict: TacticLineupConflict.cases.UnavailableOnMap.make({ grenadeLineupId: "pinned" }),
-      }),
-    );
-    const repeated = yield* rejectionOf(
-      "owner",
-      mutators.tactics.create({ ...args, grenadeLineupIds: ["pinned", "pinned"] }),
-    );
-    deepStrictEqual(
-      repeated,
-      Rejection.cases.InvalidTacticLineups.make({
-        mapId: "mirage",
-        tacticId: "round",
-        conflict: TacticLineupConflict.cases.Repeated.make({ grenadeLineupId: "pinned" }),
-      }),
-    );
-
-    yield* mutateAs(
-      "owner",
-      mutators.grenadeLineups.create(
-        grenadeLineupArgs("pinned", { landingSpot: newLandingSpot("pinned-landing") }),
-      ),
-    );
-    yield* mutateAs("owner", mutators.tactics.create(args));
-    const details = () =>
-      zql.run(
-        queries.tactics.byId.fn({
-          args: { id: args.id },
-          ctx: { location: "client", userID: "owner" },
-        }),
-      );
-    const tactic = yield* Effect.promise(() => details());
-    assert.strictEqual(tactic?.createdById, "owner");
-    assert.deepEqual(
-      Array.map(tactic?.links ?? [], (link) => link.grenadeLineupId),
-      ["pinned"],
-    );
-
-    const invalidRadar = yield* rejectionOf(
-      "owner",
-      mutators.tactics.update({
-        ...args,
-        expectedVersion: 1,
-        drawings: [{ ...drawing, radarId: "inferno-main" }],
-      }),
-    );
-    deepStrictEqual(
-      invalidRadar,
-      Rejection.cases.DrawingOutsideMap.make({
-        mapId: "mirage",
-        tacticId: "round",
-        radarId: "inferno-main",
-      }),
-    );
-
-    yield* mutateAs(
-      "owner",
-      mutators.tactics.update({
-        ...args,
-        expectedVersion: 1,
-        name: "Revised",
-        grenadeLineupIds: [],
-      }),
-    );
-    const updatedTactic = yield* Effect.promise(() => details());
-    assert.deepInclude(updatedTactic, { links: [] });
-
-    const staleUpdate = yield* rejectionOf(
-      "owner",
-      mutators.tactics.update({ ...args, expectedVersion: 1, name: "Overwritten" }),
-    );
-    deepStrictEqual(staleUpdate, Rejection.cases.StaleTactic.make({ tacticId: "round" }));
-
-    yield* mutateAs("owner", mutators.grenadeLineups.delete({ id: "pinned" }));
-    const protectedTactics = yield* rejectionOf("mapper", mutators.maps.delete({ id: "mirage" }));
-    deepStrictEqual(
-      protectedTactics,
-      Rejection.cases.MapHasProtectedTactics.make({ mapId: "mirage", name: "Mirage" }),
-    );
-
-    const read = (memberId = "owner") =>
-      zql.run(
-        queries.tactics.list.fn({
-          args: { memberId },
-          ctx: { location: "client", userID: "owner" },
-        }),
-      );
-    const revised = yield* Effect.promise(() => read());
-    assert.lengthOf(revised, 1);
-    assert.deepInclude(revised[0], { side: "ct", drawings: [drawing], name: "Revised" });
-    assert.strictEqual(revised[0]?.map?.name, "Mirage");
-
-    const tactics = yield* Effect.promise(() => read("viewer"));
-    assert.deepEqual(tactics, []);
-
-    const deleteDenied = yield* rejectionOf("viewer", mutators.tactics.delete({ id: args.id }));
-    deepStrictEqual(deleteDenied, Rejection.cases.CannotDeleteTactic.make({ tacticId: "round" }));
-
-    yield* mutateAs("owner", mutators.tactics.delete({ id: args.id }));
-    const afterDeletion = yield* Effect.promise(() => read());
-    assert.deepEqual(afterDeletion, []);
-  }),
-);
-
 describe("Grenade Lineups", () => {
   it.effect("only Members who can add Grenade Lineups add them", () =>
     Effect.gen(function* () {
       const playerDenied = yield* rejectionOf(
         "player",
         mutators.grenadeLineups.create(
-          grenadeLineupArgs("a", { landingSpot: newLandingSpot("window") }),
+          grenadeLineupWithMedia("a", { landingSpot: newLandingSpot("window") }),
         ),
       );
-      deepStrictEqual(
+      assertSome(
         playerDenied,
         Rejection.cases.CannotCreateGrenadeLineup.make({ grenadeLineupId: "a" }),
       );
@@ -284,10 +139,10 @@ describe("Grenade Lineups", () => {
       const authorResult = yield* rejectionOf(
         "author",
         mutators.grenadeLineups.create(
-          grenadeLineupArgs("a", { landingSpot: newLandingSpot("window") }),
+          grenadeLineupWithMedia("a", { landingSpot: newLandingSpot("window") }),
         ),
       );
-      assert.isUndefined(authorResult);
+      assertNone(authorResult);
 
       const saved = yield* Effect.promise(() => grenadeLineupById("a"));
       assert.strictEqual(saved?.landingSpot?.name, "Landing Spot window");
@@ -302,7 +157,7 @@ describe("Grenade Lineups", () => {
       yield* mutateAs(
         "other",
         mutators.grenadeLineups.create(
-          grenadeLineupArgs("b", { landingSpot: existingLandingSpot("window") }),
+          grenadeLineupWithMedia("b", { landingSpot: existingLandingSpot("window") }),
         ),
       );
       const landingSpots = yield* Effect.promise(() => landingSpotsOfMirage());
@@ -323,7 +178,7 @@ describe("Grenade Lineups", () => {
       yield* mutateAs(
         "author",
         mutators.grenadeLineups.create(
-          grenadeLineupArgs("ordered", {
+          grenadeLineupWithMedia("ordered", {
             landingSpot: existingLandingSpot("window"),
             media: {
               imageMediaIds: [second, first],
@@ -332,21 +187,21 @@ describe("Grenade Lineups", () => {
           }),
         ),
       );
-      const spots = yield* Effect.promise(() => landingSpotsOfMirage());
+      const landingSpots = yield* Effect.promise(() => landingSpotsOfMirage());
       const listed = yield* Effect.promise(() =>
         zql.run(
           queries.grenadeLineups.list.fn({
             args: {},
-            ctx: { location: "client", userID: "owner" },
+            ctx: { location: "client", userId: "owner" },
           }),
         ),
       );
-      const onMap = Array.flatMap(spots, (landingSpot) => landingSpot.grenadeLineups);
+      const onMap = Array.flatMap(landingSpots, (landingSpot) => landingSpot.grenadeLineups);
       for (const grenadeLineups of [onMap, listed]) {
         const images = pipe(
           grenadeLineups,
-          Array.findFirst((lineup) => lineup.id === "ordered"),
-          Option.map((lineup) => Array.map(lineup.images, (image) => image.mediaId)),
+          Array.findFirst((grenadeLineup) => grenadeLineup.id === "ordered"),
+          Option.map((grenadeLineup) => Array.map(grenadeLineup.images, (image) => image.mediaId)),
         );
         assert.deepEqual(images, Option.some([second, first]));
       }
@@ -357,40 +212,44 @@ describe("Grenade Lineups", () => {
 
   it.effect("a Grenade Lineup needs an image or a video, and at most 8 images", () =>
     Effect.gen(function* () {
-      const noMedia = yield* rejectionOf(
-        "author",
-        mutators.grenadeLineups.create(
-          grenadeLineupArgs("empty", {
-            landingSpot: existingLandingSpot("window"),
-            media: {
-              imageMediaIds: [],
-              videoMediaId: null,
-            },
-          }),
+      const noMedia = yield* Effect.flip(
+        mutateAs(
+          "author",
+          mutators.grenadeLineups.create(
+            grenadeLineupWithMedia("empty", {
+              landingSpot: existingLandingSpot("window"),
+              media: {
+                imageMediaIds: [],
+                videoMediaId: null,
+              },
+            }),
+          ),
         ),
       );
-      assert.isDefined(noMedia);
+      assert.instanceOf(noMedia, InputValidationError);
 
       const nine = Array.makeBy(9, () => upload("grenadeLineupImage"));
-      const tooManyImages = yield* rejectionOf(
-        "author",
-        mutators.grenadeLineups.create(
-          grenadeLineupArgs("many", {
-            landingSpot: existingLandingSpot("window"),
-            media: {
-              imageMediaIds: nine,
-              videoMediaId: null,
-            },
-          }),
+      const tooManyImages = yield* Effect.flip(
+        mutateAs(
+          "author",
+          mutators.grenadeLineups.create(
+            grenadeLineupWithMedia("many", {
+              landingSpot: existingLandingSpot("window"),
+              media: {
+                imageMediaIds: nine,
+                videoMediaId: null,
+              },
+            }),
+          ),
         ),
       );
-      assert.isDefined(tooManyImages);
+      assert.instanceOf(tooManyImages, InputValidationError);
 
       const video = upload("grenadeLineupVideo");
       const videoResult = yield* rejectionOf(
         "author",
         mutators.grenadeLineups.create(
-          grenadeLineupArgs("video", {
+          grenadeLineupWithMedia("video", {
             landingSpot: existingLandingSpot("window"),
             media: {
               imageMediaIds: [],
@@ -399,7 +258,7 @@ describe("Grenade Lineups", () => {
           }),
         ),
       );
-      assert.isUndefined(videoResult);
+      assertNone(videoResult);
 
       const videoAttached = yield* Effect.promise(() => attached(video));
       assert.strictEqual(videoAttached, true);
@@ -412,28 +271,28 @@ describe("Grenade Lineups", () => {
         rejectionOf(
           by,
           mutators.grenadeLineups.update({
-            ...grenadeLineupArgs("a", { landingSpot: existingLandingSpot("window") }),
+            ...grenadeLineupWithMedia("a", { landingSpot: existingLandingSpot("window") }),
             name: `By ${by}`,
             expectedVersion,
           }),
         );
       const otherRename = yield* rename("other", 1);
-      deepStrictEqual(
+      assertSome(
         otherRename,
         Rejection.cases.CannotEditGrenadeLineup.make({ grenadeLineupId: "a" }),
       );
 
       const authorRename = yield* rename("author", 1);
-      assert.isUndefined(authorRename);
+      assertNone(authorRename);
 
       const editorRename = yield* rename("editor", 2);
-      assert.isUndefined(editorRename);
+      assertNone(editorRename);
 
-      const lineup = yield* Effect.promise(() => grenadeLineupById("a"));
-      assert.strictEqual(lineup?.name, "By editor");
+      const grenadeLineup = yield* Effect.promise(() => grenadeLineupById("a"));
+      assert.strictEqual(grenadeLineup?.name, "By editor");
 
       const deleteDenied = yield* rejectionOf("other", mutators.grenadeLineups.delete({ id: "a" }));
-      deepStrictEqual(
+      assertSome(
         deleteDenied,
         Rejection.cases.CannotDeleteGrenadeLineup.make({ grenadeLineupId: "a" }),
       );
@@ -451,7 +310,7 @@ describe("Grenade Lineups", () => {
       yield* mutateAs(
         "author",
         mutators.grenadeLineups.create(
-          grenadeLineupArgs("media", {
+          grenadeLineupWithMedia("media", {
             landingSpot: existingLandingSpot("window"),
             media: {
               imageMediaIds: [first, second],
@@ -463,7 +322,7 @@ describe("Grenade Lineups", () => {
       yield* mutateAs(
         "author",
         mutators.grenadeLineups.update({
-          ...grenadeLineupArgs("media", {
+          ...grenadeLineupWithMedia("media", {
             landingSpot: existingLandingSpot("window"),
             media: {
               imageMediaIds: [third, second],
@@ -473,9 +332,9 @@ describe("Grenade Lineups", () => {
           expectedVersion: 1,
         }),
       );
-      const savedLineup = yield* Effect.promise(() => grenadeLineupById("media"));
+      const savedGrenadeLineup = yield* Effect.promise(() => grenadeLineupById("media"));
       assert.deepEqual(
-        Array.map(savedLineup?.images ?? [], (image) => image.mediaId),
+        Array.map(savedGrenadeLineup?.images ?? [], (image) => image.mediaId),
         [third, second],
       );
 
@@ -504,7 +363,7 @@ describe("Grenade Lineups", () => {
 
   it.effect("saving over someone else's change is refused and keeps that change's images", () =>
     Effect.gen(function* () {
-      const original = grenadeLineupArgs("contested", {
+      const original = grenadeLineupWithMedia("contested", {
         landingSpot: existingLandingSpot("window"),
       });
       const nextImage = upload("grenadeLineupImage");
@@ -522,7 +381,7 @@ describe("Grenade Lineups", () => {
         "editor",
         mutators.grenadeLineups.update({ ...original, name: "Overwritten", expectedVersion: 1 }),
       );
-      deepStrictEqual(
+      assertSome(
         staleUpdate,
         Rejection.cases.StaleGrenadeLineup.make({ grenadeLineupId: "contested" }),
       );
@@ -544,7 +403,7 @@ describe("Grenade Lineups", () => {
       yield* mutateAs(
         "author",
         mutators.grenadeLineups.create(
-          grenadeLineupArgs("first", {
+          grenadeLineupWithMedia("first", {
             landingSpot: existingLandingSpot("window"),
             media: {
               imageMediaIds: [image],
@@ -556,7 +415,7 @@ describe("Grenade Lineups", () => {
       const reusedImage = yield* rejectionOf(
         "author",
         mutators.grenadeLineups.create(
-          grenadeLineupArgs("second", {
+          grenadeLineupWithMedia("second", {
             landingSpot: existingLandingSpot("window"),
             media: {
               imageMediaIds: [image],
@@ -565,7 +424,7 @@ describe("Grenade Lineups", () => {
           }),
         ),
       );
-      deepStrictEqual(
+      assertSome(
         reusedImage,
         Rejection.cases.UploadAlreadyAttached.make({
           mediaId: image,
@@ -577,7 +436,7 @@ describe("Grenade Lineups", () => {
       const wrongMediaKind = yield* rejectionOf(
         "author",
         mutators.grenadeLineups.create(
-          grenadeLineupArgs("video-as-image", {
+          grenadeLineupWithMedia("video-as-image", {
             landingSpot: existingLandingSpot("window"),
             media: {
               imageMediaIds: [video],
@@ -586,7 +445,7 @@ describe("Grenade Lineups", () => {
           }),
         ),
       );
-      deepStrictEqual(
+      assertSome(
         wrongMediaKind,
         Rejection.cases.WrongUploadKind.make({
           mediaId: video,
@@ -602,23 +461,23 @@ describe("Grenade Lineups", () => {
       const roofResult = yield* rejectionOf(
         "author",
         mutators.grenadeLineups.create({
-          ...grenadeLineupArgs("from-roof", { landingSpot: existingLandingSpot("window") }),
+          ...grenadeLineupWithMedia("from-roof", { landingSpot: existingLandingSpot("window") }),
           throwPosition: { radarId: "mirage-roof", x: 0.1, y: 0.9 },
         }),
       );
-      assert.isUndefined(roofResult);
+      assertNone(roofResult);
 
-      const roofLineup = yield* Effect.promise(() => grenadeLineupById("from-roof"));
-      assert.strictEqual(roofLineup?.throwRadarId, "mirage-roof");
+      const roofGrenadeLineup = yield* Effect.promise(() => grenadeLineupById("from-roof"));
+      assert.strictEqual(roofGrenadeLineup?.throwRadarId, "mirage-roof");
 
       const crossMap = yield* rejectionOf(
         "author",
         mutators.grenadeLineups.create({
-          ...grenadeLineupArgs("from-inferno", { landingSpot: newLandingSpot("banana") }),
+          ...grenadeLineupWithMedia("from-inferno", { landingSpot: newLandingSpot("banana") }),
           throwPosition: { radarId: "inferno-main", x: 0.1, y: 0.9 },
         }),
       );
-      deepStrictEqual(
+      assertSome(
         crossMap,
         Rejection.cases.ThrowOnAnotherMap.make({
           landingSpotId: "banana",
@@ -633,35 +492,89 @@ describe("Grenade Lineups", () => {
     }),
   );
 
+  it.effect(
+    "needs a Landing Spot and Radars that exist, and a new Landing Spot needs a new ID",
+    () =>
+      Effect.gen(function* () {
+        const args = grenadeLineupWithMedia("misplaced", {
+          landingSpot: existingLandingSpot("window"),
+        });
+        const missingLandingSpot = yield* rejectionOf(
+          "author",
+          mutators.grenadeLineups.create({ ...args, landingSpot: existingLandingSpot("nowhere") }),
+        );
+        assertSome(
+          missingLandingSpot,
+          Rejection.cases.MissingLandingSpot.make({ landingSpotId: "nowhere" }),
+        );
+
+        const duplicateLandingSpot = yield* rejectionOf(
+          "author",
+          mutators.grenadeLineups.create({ ...args, landingSpot: newLandingSpot("window") }),
+        );
+        assertSome(
+          duplicateLandingSpot,
+          Rejection.cases.DuplicateLandingSpot.make({ landingSpotId: "window" }),
+        );
+
+        const missingRadar = yield* rejectionOf(
+          "author",
+          mutators.grenadeLineups.create({
+            ...args,
+            landingSpot: newLandingSpot("unplaced", { radarId: "nowhere" }),
+          }),
+        );
+        assertSome(missingRadar, Rejection.cases.MissingRadar.make({ radarId: "nowhere" }));
+
+        const missingThrowRadar = yield* rejectionOf(
+          "author",
+          mutators.grenadeLineups.create({
+            ...args,
+            throwPosition: { radarId: "nowhere", x: 0.1, y: 0.9 },
+          }),
+        );
+        assertSome(
+          missingThrowRadar,
+          Rejection.cases.MissingThrowRadar.make({ throwRadarId: "nowhere" }),
+        );
+      }),
+  );
+
   it.effect("describes the movement in the Member's own words with Other only", () =>
     Effect.gen(function* () {
       const other = {
-        ...grenadeLineupArgs("crouch-jump", { landingSpot: existingLandingSpot("window") }),
+        ...grenadeLineupWithMedia("crouch-jump", { landingSpot: existingLandingSpot("window") }),
         movement: "other" as const,
       };
       const describedResult = yield* rejectionOf(
         "author",
         mutators.grenadeLineups.create({ ...other, otherMovement: "Crouch-jumping" }),
       );
-      assert.isUndefined(describedResult);
+      assertNone(describedResult);
 
-      const crouchingLineup = yield* Effect.promise(() => grenadeLineupById("crouch-jump"));
-      assert.strictEqual(crouchingLineup?.otherMovement, "Crouch-jumping");
+      const crouchingGrenadeLineup = yield* Effect.promise(() => grenadeLineupById("crouch-jump"));
+      assert.strictEqual(crouchingGrenadeLineup?.otherMovement, "Crouch-jumping");
 
-      const missingDescription = yield* rejectionOf(
-        "author",
-        mutators.grenadeLineups.create({ ...other, id: "undescribed", otherMovement: null }),
+      const missingDescription = yield* Effect.flip(
+        mutateAs(
+          "author",
+          mutators.grenadeLineups.create({ ...other, id: "undescribed", otherMovement: null }),
+        ),
       );
-      assert.include(missingDescription, "Describe the movement.");
+      assert.instanceOf(missingDescription, InputValidationError);
+      assert.include(missingDescription.message, missingOtherMovementMessage);
 
-      const extraDescription = yield* rejectionOf(
-        "author",
-        mutators.grenadeLineups.create({
-          ...grenadeLineupArgs("standing", { landingSpot: existingLandingSpot("window") }),
-          otherMovement: "Crouch-jumping",
-        }),
+      const extraDescription = yield* Effect.flip(
+        mutateAs(
+          "author",
+          mutators.grenadeLineups.create({
+            ...grenadeLineupWithMedia("standing", { landingSpot: existingLandingSpot("window") }),
+            otherMovement: "Crouch-jumping",
+          }),
+        ),
       );
-      assert.include(extraDescription, "Only describe the movement when it's Other.");
+      assert.instanceOf(extraDescription, InputValidationError);
+      assert.include(extraDescription.message, extraOtherMovementMessage);
     }),
   );
 
@@ -670,13 +583,13 @@ describe("Grenade Lineups", () => {
       yield* mutateAs(
         "author",
         mutators.grenadeLineups.create(
-          grenadeLineupArgs("lonely", { landingSpot: newLandingSpot("jungle") }),
+          grenadeLineupWithMedia("lonely", { landingSpot: newLandingSpot("jungle") }),
         ),
       );
       yield* mutateAs(
         "author",
         mutators.grenadeLineups.update({
-          ...grenadeLineupArgs("lonely", { landingSpot: newLandingSpot("connector") }),
+          ...grenadeLineupWithMedia("lonely", { landingSpot: newLandingSpot("connector") }),
           expectedVersion: 1,
         }),
       );
@@ -691,10 +604,10 @@ describe("Grenade Lineups", () => {
       );
       assert.isUndefined(connector);
 
-      const windowSpot = yield* Effect.promise(() =>
+      const windowLandingSpot = yield* Effect.promise(() =>
         zql.run(builder.landingSpot.where("id", "window").one()),
       );
-      assert.isDefined(windowSpot);
+      assert.isDefined(windowLandingSpot);
     }),
   );
 
@@ -702,15 +615,12 @@ describe("Grenade Lineups", () => {
     "a Radar with Grenade Lineups can't be removed, and deleting its Map deletes them",
     () =>
       Effect.gen(function* () {
-        const hiddenUse = yield* rejectionOf(
-          "mapper",
-          mutators.maps.update({
-            id: "mirage",
-            expectedVersion: 1,
-            radars: [{ id: "mirage-other", name: "Other", imageMediaId: upload("radar") }],
-          }),
-        );
-        deepStrictEqual(
+        const hiddenUse = yield* mapUpdateRejectionOf("mapper", {
+          id: "mirage",
+          expectedVersion: 1,
+          radars: [{ id: "mirage-other", name: "Other", imageMediaId: upload("radar") }],
+        });
+        assertSome(
           hiddenUse,
           Rejection.cases.RadarInUse.make({
             mapId: "mirage",
@@ -719,15 +629,12 @@ describe("Grenade Lineups", () => {
           }),
         );
 
-        const mainRadarInUse = yield* rejectionOf(
-          "owner",
-          mutators.maps.update({
-            id: "mirage",
-            expectedVersion: 1,
-            radars: [{ id: "mirage-other", name: "Other", imageMediaId: upload("radar") }],
-          }),
-        );
-        deepStrictEqual(
+        const mainRadarInUse = yield* mapUpdateRejectionOf("owner", {
+          id: "mirage",
+          expectedVersion: 1,
+          radars: [{ id: "mirage-other", name: "Other", imageMediaId: upload("radar") }],
+        });
+        assertSome(
           mainRadarInUse,
           Rejection.cases.RadarInUse.make({
             mapId: "mirage",
@@ -737,15 +644,12 @@ describe("Grenade Lineups", () => {
           }),
         );
 
-        const roofRadarInUse = yield* rejectionOf(
-          "owner",
-          mutators.maps.update({
-            id: "mirage",
-            expectedVersion: 1,
-            radars: [{ id: "mirage-main", name: "Main", imageMediaId: upload("radar") }],
-          }),
-        );
-        deepStrictEqual(
+        const roofRadarInUse = yield* mapUpdateRejectionOf("owner", {
+          id: "mirage",
+          expectedVersion: 1,
+          radars: [{ id: "mirage-main", name: "Main", imageMediaId: upload("radar") }],
+        });
+        assertSome(
           roofRadarInUse,
           Rejection.cases.RadarInUse.make({
             mapId: "mirage",
@@ -755,23 +659,23 @@ describe("Grenade Lineups", () => {
           }),
         );
 
-        const protectedLineups = yield* rejectionOf(
+        const protectedGrenadeLineups = yield* rejectionOf(
           "mapper",
           mutators.maps.delete({ id: "mirage" }),
         );
-        deepStrictEqual(
-          protectedLineups,
-          Rejection.cases.MapHasProtectedLineups.make({ mapId: "mirage", name: "Mirage" }),
+        assertSome(
+          protectedGrenadeLineups,
+          Rejection.cases.MapHasProtectedGrenadeLineups.make({ mapId: "mirage", name: "Mirage" }),
         );
 
-        const storedLineup = yield* Effect.promise(() => grenadeLineupById("b"));
-        const image = storedLineup!.images[0]!.mediaId;
+        const storedGrenadeLineup = yield* Effect.promise(() => grenadeLineupById("b"));
+        const image = storedGrenadeLineup!.images[0]!.mediaId;
         yield* mutateAs("owner", mutators.maps.delete({ id: "mirage" }));
-        const remainingSpots = yield* Effect.promise(() => zql.run(builder.landingSpot));
-        assert.deepEqual(remainingSpots, []);
+        const remainingLandingSpots = yield* Effect.promise(() => zql.run(builder.landingSpot));
+        assert.deepEqual(remainingLandingSpots, []);
 
-        const remainingLineups = yield* Effect.promise(() => zql.run(builder.grenadeLineup));
-        assert.deepEqual(remainingLineups, []);
+        const remainingGrenadeLineups = yield* Effect.promise(() => zql.run(builder.grenadeLineup));
+        assert.deepEqual(remainingGrenadeLineups, []);
 
         const imageAttached = yield* Effect.promise(() => attached(image));
         assert.strictEqual(imageAttached, false);
@@ -797,7 +701,7 @@ describe("a Grenade Lineup thrown from another Radar than its Landing Spot's", (
       yield* mutateAs(
         "author",
         mutators.grenadeLineups.create({
-          ...grenadeLineupArgs("vent", {
+          ...grenadeLineupWithMedia("vent", {
             landingSpot: newLandingSpot("ramp", { radarId: "nuke-lower" }),
           }),
           throwPosition: { radarId: "nuke-upper", x: 0.4, y: 0.6 },
@@ -806,13 +710,43 @@ describe("a Grenade Lineup thrown from another Radar than its Landing Spot's", (
     }),
   );
 
+  it.effect("can't be moved to another Map, which would break its Tactics' links", () =>
+    Effect.gen(function* () {
+      yield* mutateAs(
+        "owner",
+        mutators.maps.create({
+          id: "train",
+          name: "Train",
+          logoMediaId: upload("mapLogo"),
+          radars: [{ id: "train-main", name: "Main", imageMediaId: upload("radar") }],
+        }),
+      );
+
+      const moved = yield* rejectionOf(
+        "author",
+        mutators.grenadeLineups.update({
+          ...grenadeLineupWithMedia("vent", {
+            landingSpot: newLandingSpot("yard", { radarId: "train-main" }),
+          }),
+          expectedVersion: 1,
+        }),
+      );
+      assertSome(
+        moved,
+        Rejection.cases.GrenadeLineupOnAnotherMap.make({ grenadeLineupId: "vent" }),
+      );
+
+      yield* mutateAs("owner", mutators.maps.delete({ id: "train" }));
+    }),
+  );
+
   it.effect("is deleted with its Map, before the Radar it's thrown from", () =>
     Effect.gen(function* () {
       const deleteResult = yield* rejectionOf("owner", mutators.maps.delete({ id: "nuke" }));
-      assert.isUndefined(deleteResult);
+      assertNone(deleteResult);
 
-      const deletedLineup = yield* Effect.promise(() => grenadeLineupById("vent"));
-      assert.isUndefined(deletedLineup);
+      const deletedGrenadeLineup = yield* Effect.promise(() => grenadeLineupById("vent"));
+      assert.isUndefined(deletedGrenadeLineup);
 
       const ramp = yield* Effect.promise(() =>
         zql.run(builder.landingSpot.where("id", "ramp").one()),
@@ -848,7 +782,7 @@ it.effect(
       yield* mutateAs(
         "mapper",
         mutators.grenadeLineups.create(
-          grenadeLineupArgs("own", {
+          grenadeLineupWithMedia("own", {
             landingSpot: newLandingSpot("stairs", { radarId: "vertigo-main" }),
             media: {
               imageMediaIds: images,
@@ -860,23 +794,23 @@ it.effect(
       yield* mutateAs(
         "other",
         mutators.grenadeLineups.create({
-          ...grenadeLineupArgs("another", { landingSpot: existingLandingSpot("stairs") }),
+          ...grenadeLineupWithMedia("another", { landingSpot: existingLandingSpot("stairs") }),
           throwPosition: { radarId: "vertigo-main", x: 0.1, y: 0.9 },
         }),
       );
       const request = mutators.maps.delete({ id: "vertigo" });
       const otherCreator = yield* rejectionOf("mapper", request);
-      deepStrictEqual(
+      assertSome(
         otherCreator,
-        Rejection.cases.MapHasProtectedLineups.make({ mapId: "vertigo", name: "Vertigo" }),
+        Rejection.cases.MapHasProtectedGrenadeLineups.make({ mapId: "vertigo", name: "Vertigo" }),
       );
       yield* Effect.promise(() =>
         client.query(`update grenade_lineup set created_by_id = null where id = 'another'`),
       );
       const unknownCreator = yield* rejectionOf("mapper", request);
-      deepStrictEqual(
+      assertSome(
         unknownCreator,
-        Rejection.cases.MapHasProtectedLineups.make({ mapId: "vertigo", name: "Vertigo" }),
+        Rejection.cases.MapHasProtectedGrenadeLineups.make({ mapId: "vertigo", name: "Vertigo" }),
       );
 
       yield* mutateAs("owner", mutators.grenadeLineups.delete({ id: "another" }));
@@ -891,8 +825,8 @@ it.effect(
         }),
       );
       deepStrictEqual(aborted, new TransactionAborted());
-      const restoredLineup = yield* Effect.promise(() => grenadeLineupById("own"));
-      assert.strictEqual(restoredLineup?.images.length, 2);
+      const restoredGrenadeLineup = yield* Effect.promise(() => grenadeLineupById("own"));
+      assert.strictEqual(restoredGrenadeLineup?.images.length, 2);
 
       const media = [logo, radar, ...images, video];
       for (const id of media) {
@@ -902,8 +836,8 @@ it.effect(
 
       yield* mutateAs("mapper", request);
       yield* mutateAs("mapper", request);
-      const deletedLineup = yield* Effect.promise(() => grenadeLineupById("own"));
-      assert.isUndefined(deletedLineup);
+      const deletedGrenadeLineup = yield* Effect.promise(() => grenadeLineupById("own"));
+      assert.isUndefined(deletedGrenadeLineup);
       for (const id of media) {
         const deletedAttachment = yield* Effect.promise(() => attached(id));
         assert.strictEqual(deletedAttachment, false);
@@ -922,9 +856,9 @@ describe("viewing Grenade Lineups", () => {
   it.effect("needs View Grenade Lineups, which adding, editing or deleting them implies", () =>
     Effect.gen(function* () {
       const serverQueryAs = Effect.fnUntraced(function* (id: string) {
-        const userID = UserId.make(id);
-        const access = yield* loadAccess(zql, userID);
-        const ctx = { location: "server", userID, access } as const;
+        const userId = UserId.make(id);
+        const access = yield* loadAccess(zql, userId);
+        const ctx = { location: "server", userId, access } as const;
 
         return yield* Effect.promise(() =>
           zql.run(queries.grenadeLineups.byId.fn({ args: { id: "visible" }, ctx })),
@@ -942,15 +876,15 @@ describe("viewing Grenade Lineups", () => {
       yield* mutateAs(
         "author",
         mutators.grenadeLineups.create(
-          grenadeLineupArgs("visible", {
+          grenadeLineupWithMedia("visible", {
             landingSpot: newLandingSpot("outside", { radarId: "nuke-upper" }),
           }),
         ),
       );
       const serverLandingSpotsAs = Effect.fnUntraced(function* (id: string, allowed: boolean) {
-        const userID = UserId.make(id);
-        const access = yield* loadAccess(zql, userID);
-        const ctx = { location: "server", userID, access } as const;
+        const userId = UserId.make(id);
+        const access = yield* loadAccess(zql, userId);
+        const ctx = { location: "server", userId, access } as const;
         const counts = yield* Effect.promise(() =>
           zql.run(queries.grenadeLineups.countsByThrowRadar.fn({ args: undefined, ctx })),
         );
@@ -967,29 +901,29 @@ describe("viewing Grenade Lineups", () => {
 
         return onMap;
       });
-      const hiddenLineup = yield* serverQueryAs("player");
-      assert.isUndefined(hiddenLineup);
+      const hiddenGrenadeLineup = yield* serverQueryAs("player");
+      assert.isUndefined(hiddenGrenadeLineup);
 
-      const hiddenSpots = yield* serverLandingSpotsAs("player", false);
-      assert.deepEqual(hiddenSpots, []);
-      for (const userID of ["viewer", "author", "editor", "owner"]) {
-        const visibleLineup = yield* serverQueryAs(userID);
-        assert.strictEqual(visibleLineup?.name, "Grenade Lineup visible");
+      const hiddenLandingSpots = yield* serverLandingSpotsAs("player", false);
+      assert.deepEqual(hiddenLandingSpots, []);
+      for (const userId of ["viewer", "author", "editor", "owner"]) {
+        const visibleGrenadeLineup = yield* serverQueryAs(userId);
+        assert.strictEqual(visibleGrenadeLineup?.name, "Grenade Lineup visible");
 
-        const visibleSpots = yield* serverLandingSpotsAs(userID, true);
+        const visibleLandingSpots = yield* serverLandingSpotsAs(userId, true);
         assert.include(
-          Array.map(visibleSpots, (landingSpot) => landingSpot.id),
+          Array.map(visibleLandingSpots, (landingSpot) => landingSpot.id),
           "outside",
         );
       }
       const grant = { userId: "viewer", roleId: "viewers" };
       yield* mutateAs("owner", mutators.members.removeRole(grant));
       try {
-        const revokedLineup = yield* serverQueryAs("viewer");
-        assert.isUndefined(revokedLineup);
+        const revokedGrenadeLineup = yield* serverQueryAs("viewer");
+        assert.isUndefined(revokedGrenadeLineup);
 
-        const revokedSpots = yield* serverLandingSpotsAs("viewer", false);
-        assert.deepEqual(revokedSpots, []);
+        const revokedLandingSpots = yield* serverLandingSpotsAs("viewer", false);
+        assert.deepEqual(revokedLandingSpots, []);
       } finally {
         yield* mutateAs("owner", mutators.members.addRole(grant));
       }
@@ -999,10 +933,10 @@ describe("viewing Grenade Lineups", () => {
 
 describe("a Member Profile", () => {
   const serverContextOf = Effect.fnUntraced(function* (id: string) {
-    const userID = UserId.make(id);
-    const access = yield* loadAccess(zql, userID);
+    const userId = UserId.make(id);
+    const access = yield* loadAccess(zql, userId);
 
-    return { location: "server", userID, access } as const;
+    return { location: "server", userId, access } as const;
   });
 
   beforeAll(() =>
@@ -1028,7 +962,7 @@ describe("a Member Profile", () => {
         yield* mutateAs(
           "other",
           mutators.grenadeLineups.create(
-            grenadeLineupArgs("by-other-old", {
+            grenadeLineupWithMedia("by-other-old", {
               landingSpot: newLandingSpot("temple", { radarId: "ancient-main" }),
             }),
           ),
@@ -1037,7 +971,7 @@ describe("a Member Profile", () => {
         yield* mutateAs(
           "other",
           mutators.grenadeLineups.create(
-            grenadeLineupArgs("by-other-new", {
+            grenadeLineupWithMedia("by-other-new", {
               landingSpot: newLandingSpot("canal", { radarId: "anubis-main" }),
             }),
           ),
@@ -1070,8 +1004,8 @@ describe("a Member Profile", () => {
         assert.strictEqual(added[0]?.landingSpot?.radar?.map?.name, "anubis");
         assert.strictEqual(added[0]?.images.length, 1);
 
-        const lineups = yield* byOtherAs("player");
-        assert.deepEqual(lineups, []);
+        const grenadeLineups = yield* byOtherAs("player");
+        assert.deepEqual(grenadeLineups, []);
       }),
   );
 

@@ -4,12 +4,15 @@ import type { Access } from "./access/access.ts";
 
 export interface ServerSyncContext {
   readonly location: "server";
-  readonly userID: UserId;
+  readonly userId: UserId;
   readonly access: Access;
   readonly effectContext?: Context.Context<never>;
   readonly signal?: AbortSignal;
 }
 
-export type SyncContext =
-  | { readonly location: "client"; readonly userID: string }
-  | ServerSyncContext;
+export interface ClientSyncContext {
+  readonly location: "client";
+  readonly userId: string;
+}
+
+export type SyncContext = ClientSyncContext | ServerSyncContext;

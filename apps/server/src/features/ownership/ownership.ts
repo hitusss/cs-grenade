@@ -3,7 +3,7 @@ import type { SetupStatus } from "@cs-grenade/contracts/ownership";
 import { Array, Context, Effect, Layer, Schema } from "effect";
 
 import { Database } from "@cs-grenade/db";
-import { instance } from "@cs-grenade/db/schema";
+import { instance } from "@cs-grenade/db/schema/access";
 
 import { observeOperation } from "@/operation-telemetry";
 import { operations } from "./telemetry-names.ts";

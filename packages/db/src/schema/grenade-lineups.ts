@@ -1,7 +1,4 @@
-import type { MouseButton, Movement } from "@cs-grenade/contracts/grenade-lineups";
-import type { Grenade } from "@cs-grenade/contracts/grenades";
 import type { MediaId } from "@cs-grenade/contracts/media";
-import type { Side } from "@cs-grenade/contracts/sides";
 
 import { sql } from "drizzle-orm";
 import {
@@ -14,10 +11,20 @@ import {
   text,
 } from "drizzle-orm/pg-core";
 
+import {
+  type MouseButton,
+  mouseButtons,
+  type Movement,
+  movements,
+} from "@cs-grenade/contracts/grenade-lineups";
+import { type Grenade, grenades } from "@cs-grenade/contracts/grenades";
+import { type Side, sides } from "@cs-grenade/contracts/sides";
+
 import { user } from "./auth.ts";
 import { timestamps, version } from "./columns.ts";
 import { radar } from "./maps.ts";
 import { media } from "./media.ts";
+import { oneOf } from "./one-of.ts";
 
 export const landingSpot = pgTable(
   "landing_spot",
@@ -73,13 +80,10 @@ export const grenadeLineup = pgTable(
     index("grenade_lineup_videoMediaId_idx")
       .on(table.videoMediaId)
       .where(sql`${table.videoMediaId} is not null`),
-    check("grenade_lineup_grenade", sql`${table.grenade} in ('smoke', 'flash', 'molotov', 'he')`),
-    check("grenade_lineup_side", sql`${table.side} in ('any', 'ct', 't')`),
-    check("grenade_lineup_mouse_button", sql`${table.mouseButton} in ('left', 'right', 'both')`),
-    check(
-      "grenade_lineup_movement",
-      sql`${table.movement} in ('standing', 'crouching', 'walking', 'running', 'other')`,
-    ),
+    check("grenade_lineup_grenade", oneOf(table.grenade, grenades)),
+    check("grenade_lineup_side", oneOf(table.side, sides)),
+    check("grenade_lineup_mouse_button", oneOf(table.mouseButton, mouseButtons)),
+    check("grenade_lineup_movement", oneOf(table.movement, movements)),
     check(
       "grenade_lineup_other_movement",
       sql`(${table.movement} = 'other') = (${table.otherMovement} is not null)`,

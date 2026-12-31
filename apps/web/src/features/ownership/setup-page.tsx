@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { Match, Option } from "effect";
 
 import { Admission } from "@cs-grenade/contracts/auth";
+import { checkRateLimitMessage } from "@cs-grenade/contracts/too-many-requests-messages";
 
 import { LoadingState } from "@/components/content-state";
 import { buttonVariants } from "@/components/ui/button";
@@ -24,24 +25,26 @@ export function SetupPage({
   return (
     <AuthLayout>
       {Match.valueTags(status, {
-        Loading: () => <LoadingState label="Checking setup…" />,
+        Loading: () => <LoadingState label="Checking Setup…" />,
         Failure: ({ error }) => (
-          <p role="alert" className="text-sm text-destructive">
-            {Option.match(error, {
-              onNone: () => "The Setup check stopped unexpectedly. Reload the page.",
-              onSome: (failure) =>
-                Match.valueTags(failure, {
-                  TooManyRequests: () =>
-                    "Could not check Setup because too many requests came from your network. Wait a minute, then reload the page.",
-                  ServiceUnavailable: () =>
-                    "The Setup service is unavailable. Reload the page later.",
-                  HttpClientError: () =>
-                    "Could not get a response to the Setup check. Reload the page to try again.",
-                  SchemaError: () =>
-                    "The Setup check returned an unexpected response. Reload the page.",
-                }),
-            })}
-          </p>
+          <div role="alert">
+            <AuthHeading
+              title="Could not check Setup"
+              description={Option.match(error, {
+                onNone: () => "The Setup check stopped unexpectedly. Reload the page.",
+                onSome: (failure) =>
+                  Match.valueTags(failure, {
+                    TooManyRequests: (error) => checkRateLimitMessage(error, { checked: "Setup" }),
+                    ServiceUnavailable: () =>
+                      "The Setup service is unavailable. Reload the page later.",
+                    HttpClientError: () =>
+                      "Could not get a response to the Setup check. Reload the page to try again.",
+                    SchemaError: () =>
+                      "The Setup check returned an unexpected response. Reload the page.",
+                  }),
+              })}
+            />
+          </div>
         ),
         Success: ({ value }) => {
           if (value.claimed) {
@@ -64,7 +67,7 @@ export function SetupPage({
             return (
               <AuthHeading
                 title="Set up CS-Grenade"
-                description="Open the setup link printed when CS-Grenade was deployed."
+                description="Open the Setup link printed when CS-Grenade was deployed."
               />
             );
           } else {

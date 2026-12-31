@@ -4,8 +4,13 @@ import type { AuthTransaction } from "./auth-transaction.ts";
 import { eq } from "drizzle-orm";
 import { Array, Effect, Layer } from "effect";
 
-import { everyoneRoleId, everyoneRoleName, everyoneRoleRank } from "@cs-grenade/contracts/access";
-import { instance, invite, memberRole, role } from "@cs-grenade/db/schema";
+import {
+  everyoneRoleId,
+  everyoneRoleName,
+  everyoneRoleRank,
+  instanceId,
+} from "@cs-grenade/contracts/access";
+import { instance, invite, memberRole, role } from "@cs-grenade/db/schema/access";
 
 import { admissionQuery } from "./admission-query.ts";
 import {
@@ -50,7 +55,7 @@ export const layerAdmissionWriter = (tx: AuthTransaction) =>
           const claimed = yield* admissionQuery("AdmissionWriter.insertOwner", () =>
             tx
               .insert(instance)
-              .values({ id: "instance", ownerId: userId })
+              .values({ id: instanceId, ownerId: userId })
               .onConflictDoNothing()
               .returning({ id: instance.id }),
           );

@@ -134,7 +134,7 @@ test("an Invite stops working when its creator loses the Role that allowed it du
   const { signup } = await zeroDrizzle(schema, database()).transaction(async (tx) => {
     await Effect.runPromise(
       runMutationWithFreshAccess(tx, {
-        userID: UserId.make("owner"),
+        userId: UserId.make("owner"),
         name: demotion.mutator.mutatorName,
         args: demotion.args,
       }),

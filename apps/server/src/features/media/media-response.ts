@@ -5,7 +5,12 @@ import { HttpServerResponse, type Headers } from "effect/http";
 
 import { MediaNotFound } from "@cs-grenade/contracts/media";
 
-import { needsRangeValidation, rangeRequestOf, servedRange, RangeRequest } from "@/http/byte-range";
+import {
+  needsRangeValidation,
+  rangeRequestOf,
+  servedRangeOf,
+  RangeRequest,
+} from "@/http/byte-range";
 import { MediaStore } from "./media-store.ts";
 
 const servingHeaders = {
@@ -29,11 +34,12 @@ export const mediaResponse = (
     readonly defaultContentType: Option.Option<string>;
   },
 ) => {
-  const { body, size, etag, contentType } = media;
-  const range = servedRange(requestedRange, size);
+  const { body, size, etag } = media;
+  const contentType = Option.orElse(media.contentType, () => defaultContentType);
+  const range = servedRangeOf(requestedRange, size);
   const headers = {
     ...servingHeaders,
-    ...(contentType === "image/svg+xml" ? svgHeaders : {}),
+    ...(Option.contains(media.contentType, "image/svg+xml") ? svgHeaders : {}),
     "cache-control": "private, max-age=31536000, immutable",
     etag,
   };
@@ -48,7 +54,7 @@ export const mediaResponse = (
 
   return HttpServerResponse.raw(body, {
     ...options,
-    contentType: contentType ?? Option.getOrUndefined(defaultContentType),
+    contentType: Option.getOrUndefined(contentType),
   });
 };
 
@@ -86,7 +92,7 @@ export const serveMedia = Effect.fnUntraced(function* (
     if (ifRange !== undefined && ifRange !== info.etag) {
       wanted = RangeRequest.Whole();
     } else {
-      const range = servedRange(wanted, info.size);
+      const range = servedRangeOf(wanted, info.size);
       if (Option.isSome(range) && range.value.length === 0) {
         return unsatisfiableResponse(info);
       }

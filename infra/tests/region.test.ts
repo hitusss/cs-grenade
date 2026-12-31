@@ -1,28 +1,22 @@
-import type { ResourceState } from "alchemy/State";
+import type { DeploySetup, SavedRows } from "./deploy-setup.ts";
 
 import * as Test from "@alchemy.run/test/Vitest";
 import { assert } from "@effect/vitest";
 import * as Alchemy from "alchemy";
 import * as Interaction from "alchemy/Interaction";
-import { Array, Cause, ConfigProvider, Effect, Layer, Option, Record } from "effect";
+import { Array, Cause, Effect, Option, Record } from "effect";
 
 import { RegionProvider, stageRegion } from "../src/region.ts";
+import { deployInputs, terminal } from "./deploy-setup.ts";
 
-type SavedRows = globalThis.Record<
-  string,
-  globalThis.Record<string, globalThis.Record<string, ResourceState>>
->;
-
-const hosted = Test.make({ dev: false, stage: "prod", providers: RegionProvider() });
-const local = Test.make({ dev: true, stage: "prod", providers: RegionProvider() });
+const hosted = Test.make({ dev: false, stage: "prod", providers: RegionProvider });
+const local = Test.make({ dev: true, stage: "prod", providers: RegionProvider });
 const { test } = hosted;
 
 const sydney = {
   neonRegion: "aws-ap-southeast-2",
   cloudflareRegion: { worker: "aws:ap-southeast-2", zeroCache: "oc" },
 };
-
-const terminal = Interaction.makeNonInteractive();
 
 const answering = (select: Interaction.Interaction["Service"]["prompt"]["select"]) =>
   Interaction.Interaction.of({ ...terminal, prompt: { ...terminal.prompt, select } });
@@ -35,19 +29,12 @@ const picksSydney = answering(({ options }) =>
   ),
 );
 
-const stackOf = (setup: {
-  readonly rows?: SavedRows;
-  readonly configured?: string;
-  readonly interaction?: Interaction.Interaction["Service"];
-}) =>
+const stackOf = (setup: DeploySetup) =>
   Alchemy.Stack(
     "RegionTest",
-    { providers: RegionProvider(), state: Alchemy.inMemoryState(setup.rows ?? {}) },
+    { providers: RegionProvider, state: Alchemy.inMemoryState(setup.rows ?? {}) },
     Effect.map(stageRegion, (region) => ({ region: Option.getOrNull(region) })).pipe(
-      Effect.provide([
-        Layer.succeed(Interaction.Interaction, setup.interaction ?? terminal),
-        ConfigProvider.layer(ConfigProvider.fromUnknown({ REGION: setup.configured ?? "" })),
-      ]),
+      Effect.provide(deployInputs(setup, { setting: "REGION" })),
     ),
   );
 

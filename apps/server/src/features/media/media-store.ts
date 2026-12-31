@@ -37,7 +37,7 @@ export class RangeNotSatisfiable extends Schema.TaggedError<
 export interface StoredMediaInfo {
   readonly size: number;
   readonly etag: string;
-  readonly contentType: string | undefined;
+  readonly contentType: Option.Option<string>;
 }
 
 export interface StoredMedia extends StoredMediaInfo {
@@ -66,7 +66,7 @@ interface MediaBucketObject {
 const infoOf = (object: MediaBucketObject): StoredMediaInfo => ({
   size: object.size,
   etag: object.httpEtag,
-  contentType: object.httpMetadata?.contentType,
+  contentType: Option.fromNullishOr(object.httpMetadata?.contentType),
 });
 
 export interface MediaBucket {
@@ -85,7 +85,7 @@ export interface MediaBucket {
   delete(keys: string[]): Promise<void>;
 }
 
-export const mediaKey = (id: MediaId) => `media/${id}`;
+export const mediaKeyOf = (id: MediaId) => `media/${id}`;
 
 export class MediaStore extends Context.Service<MediaStore, MediaStoreService>()(
   "@cs-grenade/server/features/media/MediaStore",

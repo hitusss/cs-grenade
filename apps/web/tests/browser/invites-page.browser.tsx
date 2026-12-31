@@ -1,13 +1,16 @@
 import type { Permission } from "@cs-grenade/contracts/access";
 
-import { Array, Option } from "effect";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import { Array } from "effect";
+import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
-import { resolveAccess } from "@cs-grenade/sync";
+import { Rejection } from "@cs-grenade/sync";
 
+import { AccessProvider } from "@/features/access/access-provider";
 import { InvitesPage } from "@/features/invites/invites-page";
+import { refusedMutation, zero } from "./fake-zero";
+import { createTestRoot } from "./test-root";
+import { accessResults } from "./viewer";
 
 import "@/styles.css";
 
@@ -52,63 +55,43 @@ const memberHolding = (...roleIds: ReadonlyArray<string>) => ({
   memberRoles: Array.map(roleIds, (roleId) => ({ roleId })),
 });
 
-const shown = vi.hoisted(() => ({
-  results: {} as globalThis.Record<string, unknown>,
-  loading: new Set<string>(),
-  viewer: { ownerID: "viewer", permissions: [] as Permission[] },
-}));
+vi.mock("@rocicorp/zero/react", () => import("./fake-zero"));
 
-vi.mock("@rocicorp/zero/react", () => ({
-  useZero: () => ({ mutate: vi.fn() }),
-  useQuery: (request: false | { query: { queryName: string } }) => {
-    if (!request) {
-      return [undefined, { type: "unknown" }];
-    }
+const root = createTestRoot();
 
-    const { queryName } = request.query;
+const showAccess = (access: {
+  readonly ownerId: string;
+  readonly permissions?: ReadonlyArray<Permission>;
+}) => zero.show(accessResults({ ...access, rank: 3 }));
 
-    return [
-      shown.results[queryName],
-      { type: shown.loading.has(queryName) ? "unknown" : "complete" },
-    ];
-  },
-}));
-
-vi.mock("@/features/access/access-provider", () => ({
-  useOwnerID: () => Option.some(shown.viewer.ownerID),
-  useAccess: () =>
-    resolveAccess({
-      userID: "viewer",
-      ownerID: Option.some(shown.viewer.ownerID),
-      roles: [{ id: "viewers", rank: 3, permissions: shown.viewer.permissions }],
-    }),
-}));
-
-const root = createRoot(document.body.appendChild(document.createElement("div")));
+const open = () =>
+  root.render(
+    <AccessProvider userId="viewer">
+      <InvitesPage />
+    </AccessProvider>,
+  );
 
 beforeEach(() => {
-  shown.viewer = { ownerID: "viewer", permissions: [] };
-  shown.loading.clear();
-  shown.results = {
+  showAccess({ ownerId: "viewer" });
+  zero.show({
     "invites.list": [inviteBy("ivy")],
     "roles.list": [inviter, player, everyone],
     "members.list": [memberHolding("inviter")],
-  };
+  });
 });
-afterEach(() => root.render(null));
 
 const notWorking = page.getByText("Not working");
 const neverExpires = page.getByText("Never expires");
 
 test("an Invite its creator can still give is shown with its expiry only", async () => {
-  root.render(<InvitesPage />);
+  open();
   await expect.element(neverExpires).toBeVisible();
   await expect.element(notWorking).not.toBeInTheDocument();
 });
 
 test("an Invite stops working when its creator loses the Role that let them create Invites", async () => {
-  shown.results["members.list"] = [memberHolding()];
-  root.render(<InvitesPage />);
+  zero.show({ "members.list": [memberHolding()] });
+  open();
   await expect.element(notWorking).toBeVisible();
   await expect
     .element(
@@ -121,55 +104,92 @@ test("an Invite stops working when its creator loses the Role that let them crea
 });
 
 test("an Invite stops working when its Role gains a Permission its creator lacks", async () => {
-  shown.results["roles.list"] = [
-    inviter,
-    roleWith({ id: "player", rank: 1, permissions: ["map.read", "map.delete"] }),
-    everyone,
-  ];
-  root.render(<InvitesPage />);
+  zero.show({
+    "roles.list": [
+      inviter,
+      roleWith({ id: "player", rank: 1, permissions: ["map.read", "map.delete"] }),
+      everyone,
+    ],
+  });
+  open();
   await expect
     .element(page.getByText(/This link does not work because Ivy cannot give its Roles now\./))
     .toBeVisible();
 });
 
 test("Permissions that @everyone grants keep an Invite working", async () => {
-  shown.results["members.list"] = [memberHolding()];
-  shown.results["roles.list"] = [
-    player,
-    roleWith({ id: "everyone", rank: 0, permissions: ["invite.create"] }),
-  ];
-  shown.results["invites.list"] = [{ ...inviteBy("ivy"), inviteRoles: [] }];
-  root.render(<InvitesPage />);
+  zero.show({ "members.list": [memberHolding()] });
+  zero.show({
+    "roles.list": [player, roleWith({ id: "everyone", rank: 0, permissions: ["invite.create"] })],
+  });
+  zero.show({ "invites.list": [{ ...inviteBy("ivy"), inviteRoles: [] }] });
+  open();
   await expect.element(neverExpires).toBeVisible();
   await expect.element(notWorking).not.toBeInTheDocument();
 });
 
 test("an expired Invite says Expired even when its creator lost their Permissions", async () => {
-  shown.results["members.list"] = [memberHolding()];
-  shown.results["invites.list"] = [inviteBy("ivy", { expiresAt: 1 })];
-  root.render(<InvitesPage />);
+  zero.show({ "members.list": [memberHolding()] });
+  zero.show({ "invites.list": [inviteBy("ivy", { expiresAt: 1 })] });
+  open();
   await expect.element(page.getByText("Expired", { exact: true })).toBeVisible();
   await expect.element(notWorking).not.toBeInTheDocument();
 });
 
 test("an Invite is not called broken while its creator's Roles load or can't be viewed", async () => {
-  shown.results["members.list"] = [memberHolding()];
-  shown.loading.add("members.list");
-  root.render(<InvitesPage />);
+  zero.show({ "members.list": [memberHolding()] });
+  zero.setDetails({ "members.list": { type: "unknown" } });
+  open();
   await expect.element(neverExpires).toBeVisible();
   await expect.element(notWorking).not.toBeInTheDocument();
 
-  root.render(null);
-  shown.loading.clear();
-  shown.viewer = { ownerID: "owner", permissions: ["invite.read"] };
-  root.render(<InvitesPage />);
+  showAccess({ ownerId: "owner", permissions: ["invite.read"] });
+  zero.setDetails({ "members.list": { type: "complete" } });
   await expect.element(neverExpires).toBeVisible();
   await expect.element(notWorking).not.toBeInTheDocument();
 });
 
 test("Members see that their own Invite stopped working without viewing Roles or Members", async () => {
-  shown.viewer = { ownerID: "owner", permissions: ["invite.create"] };
-  shown.results["invites.list"] = [inviteBy("viewer")];
-  root.render(<InvitesPage />);
+  showAccess({ ownerId: "owner", permissions: ["invite.create"] });
+  zero.show({ "invites.list": [inviteBy("viewer")] });
+  open();
   await expect.element(notWorking).toBeVisible();
+});
+
+const revoke = page.getByRole("button", { name: "Revoke" });
+
+test("revoking a working Invite asks first, because its link can't be restored", async () => {
+  open();
+  await revoke.click();
+  const dialog = page.getByRole("alertdialog");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  expect(zero.mutate).not.toHaveBeenCalled();
+
+  await revoke.click();
+  await dialog.getByRole("button", { name: "Revoke Invite" }).click();
+  expect(zero.mutate).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ args: { id: "by-ivy" } }),
+  );
+});
+
+test("an expired Invite is deleted at once", async () => {
+  zero.show({ "invites.list": [inviteBy("ivy", { expiresAt: 1 })] });
+  open();
+  await page.getByRole("button", { name: "Delete" }).click();
+  expect(zero.mutate).toHaveBeenCalledOnce();
+});
+
+test("a refused Invite is explained in its dialog only", async () => {
+  zero.mutate.mockReturnValueOnce(
+    refusedMutation(Rejection.cases.CannotCreateInvite.make({ inviteId: "refused" })),
+  );
+  open();
+  await page.getByRole("button", { name: "Create Invite" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Create Invite" }).click();
+  await expect.element(dialog.getByRole("alert")).toBeVisible();
+
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  expect(page.getByRole("alert").elements()).toHaveLength(0);
 });

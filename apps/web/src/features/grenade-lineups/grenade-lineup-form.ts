@@ -5,6 +5,7 @@ import { Array, Option, Schema } from "effect";
 
 import {
   AirTime,
+  duplicateImagesMessage,
   GrenadeLineupDescription,
   GrenadeLineupName,
   LandingSpotName,
@@ -14,6 +15,7 @@ import {
   maxGrenadeLineupNameLength,
   maxLandingSpotNameLength,
   maxOtherMovementLength,
+  missingOtherMovementMessage,
   MouseButton,
   Movement,
   OtherMovement,
@@ -24,6 +26,8 @@ import { Grenade } from "@cs-grenade/contracts/grenades";
 import { Side } from "@cs-grenade/contracts/sides";
 
 import { keyOf, MediaChoice } from "@/features/media/media-choice";
+import { formatNumber } from "@/lib/format-number";
+import { checkName, checkText } from "@/lib/text-check";
 import { throwPositionOf } from "./throw-position";
 
 const placement = {
@@ -37,41 +41,26 @@ const placement = {
 export const LandingSpotField = Schema.TaggedUnion({ Existing: placement, New: placement });
 export type LandingSpotField = typeof LandingSpotField.Type;
 
-const savesAs = (
-  schema: Schema.Codec<string>,
-  messages: { readonly empty?: string; readonly invalid: string },
-) => {
-  const isSaved = Schema.is(schema);
-  return (typed: string): true | string => {
-    const trimmed = typed.trim();
-    if (trimmed === "") {
-      return messages.empty ?? true;
-    }
-
-    return isSaved(trimmed) || messages.invalid;
-  };
-};
-
-const checkLandingSpotName = savesAs(LandingSpotName, {
-  empty: "The Landing Spot name is missing. Enter a name.",
-  invalid: `The Landing Spot name is too long. Shorten it to ${maxLandingSpotNameLength} characters or fewer.`,
+const checkLandingSpotName = checkName("Landing Spot", {
+  schema: LandingSpotName,
+  maxLength: maxLandingSpotNameLength,
 });
 
-const checkName = savesAs(GrenadeLineupName, {
-  empty: "The Grenade Lineup name is missing. Enter a name.",
-  invalid: `The Grenade Lineup name is too long. Shorten it to ${maxGrenadeLineupNameLength} characters or fewer.`,
+const checkGrenadeLineupName = checkName("Grenade Lineup", {
+  schema: GrenadeLineupName,
+  maxLength: maxGrenadeLineupNameLength,
 });
 
-const checkDescription = savesAs(GrenadeLineupDescription, {
-  invalid: `The description is too long. Shorten it to ${maxGrenadeLineupDescriptionLength} characters or fewer.`,
+const checkDescription = checkText(GrenadeLineupDescription, {
+  invalid: `The description is too long. Shorten it to ${formatNumber(maxGrenadeLineupDescriptionLength)} characters or fewer.`,
 });
 
-const checkOtherMovement = savesAs(OtherMovement, {
-  empty: "The movement description is missing. Describe the movement.",
+const checkOtherMovement = checkText(OtherMovement, {
+  empty: missingOtherMovementMessage,
   invalid: `The movement description is too long. Shorten it to ${maxOtherMovementLength} characters or fewer.`,
 });
 
-export const describeOtherMovement = (typed: string): string | undefined => {
+export const otherMovementErrorOf = (typed: string): string | undefined => {
   const checked = checkOtherMovement(typed);
   return checked === true ? undefined : checked;
 };
@@ -127,7 +116,7 @@ export const ValidGrenadeLineupFields = Schema.Struct({
         Option.isSome(throwPosition) || "The Throw Position is missing. Place it on the Radar.",
     ),
   ),
-  name: fields.name.check(Schema.makeFilter(checkName)),
+  name: fields.name.check(Schema.makeFilter(checkGrenadeLineupName)),
   airTime: fields.airTime.check(
     Schema.makeFilter(
       (typed: string) =>
@@ -147,7 +136,7 @@ export const ValidGrenadeLineupFields = Schema.Struct({
       Schema.makeFilter(
         (images: ReadonlyArray<MediaChoice>) =>
           new globalThis.Set(Array.map(images, keyOf)).size === images.length ||
-          "The Grenade Lineup contains duplicate images. Remove the duplicates and try again.",
+          duplicateImagesMessage,
       ),
     ),
   }).check(

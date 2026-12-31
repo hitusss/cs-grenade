@@ -15,7 +15,7 @@ export function JoinWithDiscord({
   const { signIn, state } = useDiscordSignIn({ admission, failureUrl });
 
   return (
-    <DiscordSignInButton state={state} onSignIn={() => void signIn()}>
+    <DiscordSignInButton state={state} onSignIn={signIn}>
       {children}
     </DiscordSignInButton>
   );

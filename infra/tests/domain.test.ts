@@ -1,23 +1,17 @@
-import type { ResourceState } from "alchemy/State";
+import type { DeploySetup, SavedRows } from "./deploy-setup.ts";
 
 import * as Test from "@alchemy.run/test/Vitest";
 import { assert } from "@effect/vitest";
 import * as Alchemy from "alchemy";
 import * as Interaction from "alchemy/Interaction";
-import { Cause, ConfigProvider, Effect, Layer, Option } from "effect";
+import { Cause, Effect, Option } from "effect";
 
 import { DomainProvider, stageDomain } from "../src/domain.ts";
-
-type SavedRows = globalThis.Record<
-  string,
-  globalThis.Record<string, globalThis.Record<string, ResourceState>>
->;
+import { deployInputs, terminal } from "./deploy-setup.ts";
 
 const hosted = Test.make({ dev: false, stage: "prod", providers: DomainProvider });
 const local = Test.make({ dev: true, stage: "prod", providers: DomainProvider });
 const { test } = hosted;
-
-const terminal = Interaction.makeNonInteractive();
 
 const asking = (text: Interaction.Interaction["Service"]["prompt"]["text"]) =>
   Interaction.Interaction.of({ ...terminal, prompt: { ...terminal.prompt, text } });
@@ -26,19 +20,12 @@ const answers = (answer: string) => asking(() => Effect.succeed(answer));
 
 const neverAsks = asking(() => Effect.die("The deploy asked for a domain."));
 
-const stackOf = (setup: {
-  readonly rows?: SavedRows;
-  readonly configured?: string;
-  readonly interaction?: Interaction.Interaction["Service"];
-}) =>
+const stackOf = (setup: DeploySetup) =>
   Alchemy.Stack(
     "DomainTest",
     { providers: DomainProvider, state: Alchemy.inMemoryState(setup.rows ?? {}) },
     Effect.map(stageDomain, (domain) => ({ domain: Option.getOrNull(domain) })).pipe(
-      Effect.provide([
-        Layer.succeed(Interaction.Interaction, setup.interaction ?? terminal),
-        ConfigProvider.layer(ConfigProvider.fromUnknown({ APP_DOMAIN: setup.configured ?? "" })),
-      ]),
+      Effect.provide(deployInputs(setup, { setting: "APP_DOMAIN" })),
     ),
   );
 

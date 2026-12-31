@@ -1,5 +1,5 @@
 import { assert, it } from "@effect/vitest";
-import { deepStrictEqual } from "@effect/vitest/utils";
+import { assertNone, deepStrictEqual } from "@effect/vitest/utils";
 import { Array, Effect, Option } from "effect";
 import { beforeEach } from "vite-plus/test";
 
@@ -27,7 +27,7 @@ beforeEach(async () => {
 const { rejectionDuring } = concurrentMutations(database);
 
 const reorderTo = (order: string[]) => ({
-  userID: "owner",
+  userId: "owner",
   request: mutators.roles.reorder({ order }),
 });
 
@@ -44,12 +44,12 @@ it.effect("creating a Role during a reorder keeps the new Role order", () =>
     const rejection = yield* rejectionDuring({
       ongoing: reorderTo(["coaches", "captains", "players"]),
       next: {
-        userID: "owner",
+        userId: "owner",
         request: mutators.roles.create({ id: "analysts", name: "Analysts" }),
       },
     });
 
-    assert.isTrue(Option.isNone(rejection));
+    assertNone(rejection);
 
     const ids = yield* Effect.promise(rolesHighestFirst);
     assert.deepEqual(ids, ["coaches", "captains", "players", "analysts", "everyone"]);
@@ -61,7 +61,7 @@ it.effect("a Member can't move down a Role that was just placed above theirs", (
     const rejection = yield* rejectionDuring({
       ongoing: reorderTo(["coaches", "captains", "players"]),
       next: {
-        userID: "captain",
+        userId: "captain",
         request: mutators.roles.reorder({ order: ["captains", "players", "coaches"] }),
       },
     });

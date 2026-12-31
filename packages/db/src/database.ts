@@ -38,9 +38,11 @@ export class Database extends Context.Service<Database, NodePgDatabase<typeof re
           return pool;
         }),
         (pool) =>
-          Effect.catch(
-            Effect.tryPromise(() => pool.end()),
-            () => Effect.logWarning(databaseMessages.shutdownFailed),
+          Effect.tryPromise(() => pool.end()).pipe(
+            Effect.catchTag("UnknownError", () =>
+              Effect.logWarning(databaseMessages.shutdownFailed),
+            ),
+            Effect.satisfiesErrorType<never>(),
           ),
       );
 

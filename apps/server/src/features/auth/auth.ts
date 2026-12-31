@@ -33,7 +33,7 @@ export class Auth extends Context.Service<
   Auth,
   {
     readonly handler: (request: globalThis.Request) => Promise<Response>;
-    readonly userID: (
+    readonly userId: (
       headers: Headers,
     ) => Effect.Effect<Option.Option<UserId>, AuthError | InvalidSessionUserId>;
   }
@@ -59,7 +59,7 @@ export class Auth extends Context.Service<
         },
       });
 
-      const userID = Effect.fn(operations.session)(
+      const userId = Effect.fn(operations.session)(
         function* (headers: Headers) {
           const session = yield* Effect.tryPromise({
             try: () => auth.api.getSession({ headers }),
@@ -92,7 +92,7 @@ export class Auth extends Context.Service<
         }),
       );
 
-      return Auth.of({ handler: auth.handler, userID });
+      return Auth.of({ handler: auth.handler, userId });
     }),
   ).pipe(Layer.provide(AppOrigin.layer));
 }

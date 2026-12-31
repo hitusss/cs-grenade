@@ -1,4 +1,5 @@
-import type { GrenadeLineup, LandingSpot } from "@cs-grenade/sync";
+import type { GrenadeLineup } from "@cs-grenade/sync";
+import type { LandingSpotWithGrenadeLineups } from "./landing-spot-with-grenade-lineups";
 
 import { Array, pipe } from "effect";
 
@@ -21,20 +22,21 @@ export const matchesFilter = (
   grenadeLineup.grenade === filter.grenade &&
   matchesSide({ filter: filter.side, side: grenadeLineup.side });
 
-export const filterLandingSpots = <
-  T extends LandingSpot & { readonly grenadeLineups: ReadonlyArray<GrenadeLineup> },
->(
+export const keepGrenadeLineups = <T extends LandingSpotWithGrenadeLineups>(
   landingSpots: ReadonlyArray<T>,
-  filter: GrenadeLineupFilter,
+  keeps: (grenadeLineup: GrenadeLineup) => boolean,
 ): ReadonlyArray<T> =>
   pipe(
     landingSpots,
-    Array.map((landingSpot) => {
-      const grenadeLineups = Array.filter(landingSpot.grenadeLineups, (grenadeLineup) =>
-        matchesFilter(grenadeLineup, filter),
-      );
-
-      return { ...landingSpot, grenadeLineups };
-    }),
-    Array.filter((spot) => Array.isReadonlyArrayNonEmpty(spot.grenadeLineups)),
+    Array.map((landingSpot) => ({
+      ...landingSpot,
+      grenadeLineups: Array.filter(landingSpot.grenadeLineups, keeps),
+    })),
+    Array.filter(({ grenadeLineups }) => Array.isReadonlyArrayNonEmpty(grenadeLineups)),
   );
+
+export const filterLandingSpots = <T extends LandingSpotWithGrenadeLineups>(
+  landingSpots: ReadonlyArray<T>,
+  filter: GrenadeLineupFilter,
+): ReadonlyArray<T> =>
+  keepGrenadeLineups(landingSpots, (grenadeLineup) => matchesFilter(grenadeLineup, filter));

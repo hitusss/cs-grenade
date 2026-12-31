@@ -5,7 +5,6 @@ export const invitesOperations = [
   "Invites.insert",
   "Invites.insertRole",
   "Invites.lookup",
-  "Invites.revocable",
   "Invites.revoke",
   "Invites.roles",
 ] as const;

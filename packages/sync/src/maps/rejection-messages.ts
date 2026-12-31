@@ -14,27 +14,26 @@ export const mapRejectionMessages = {
     "The Radar cannot be saved because its ID belongs to another Map. Add it as a new Radar and try again.",
   RadarInUse: ({ name, use }) =>
     use === undefined
-      ? `The Radar ${name} cannot be removed because Grenade Lineups use it. Keep this Radar on the Map and try again.`
+      ? `The Radar ${name} cannot be removed because other content uses it. Keep this Radar on the Map and try again.`
       : RadarUse.match(use, {
           LandingSpot: () =>
             `The Radar ${name} cannot be removed because it has a Landing Spot. Keep this Radar on the Map and try again.`,
           ThrowPosition: () =>
             `The Radar ${name} cannot be removed because it has a Throw Position. Keep this Radar on the Map and try again.`,
+          Drawing: () =>
+            `The Radar ${name} cannot be removed because a Tactic has drawings on it. Keep this Radar on the Map and try again.`,
         }),
-  CannotCreateMap: () =>
-    "Your Roles do not grant Permission to create Maps. Check your Roles with the Owner before trying again.",
+  CannotCreateMap: () => "You can't add Maps. Ask the Owner to review your Permissions.",
   DuplicateMap: () =>
     "A Map with this ID already exists. Check Maps for the saved Map before trying again.",
-  CannotEditMap: () =>
-    "Your Roles do not grant Permission to edit Maps. Check your Roles with the Owner before trying again.",
+  CannotEditMap: () => "You can't edit this Map. Ask the Owner to review your Permissions.",
   StaleMap: () =>
     "This Map changed after you started editing it. Copy anything you want to keep, then cancel and edit the latest version.",
-  CannotDeleteMap: () =>
-    "Your Roles do not grant Permission to delete Maps. Check your Roles with the Owner before trying again.",
+  CannotDeleteMap: () => "You can't delete this Map. Ask the Owner to review your Permissions.",
   ServerTransactionRequired: () =>
     "The Map could not be deleted because the request was not processed by the server. Reconnect and try again.",
-  MapHasProtectedLineups: ({ name }) =>
-    `The Map ${name} cannot be deleted because it contains Grenade Lineups you lack Permission to delete. Check your Roles with the Owner before trying again.`,
+  MapHasProtectedGrenadeLineups: ({ name }) =>
+    `You can't delete the Map ${name} because it contains Grenade Lineups you can't delete. Ask the Owner to review your Permissions.`,
   MapHasProtectedTactics: ({ name }) =>
-    `The Map ${name} cannot be deleted because it contains Tactics you lack Permission to delete. Check your Roles with the Owner before trying again.`,
+    `You can't delete the Map ${name} because it contains Tactics you can't delete. Ask the Owner to review your Permissions.`,
 } satisfies Partial<RejectionMessages>;

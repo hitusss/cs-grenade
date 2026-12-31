@@ -8,4 +8,4 @@ export const matchesSide = ({
   readonly side: Side;
 }): boolean => filter === "any" || side === "any" || side === filter;
 
-export const sideFilterValue = (side: Side): string => (side === "any" ? "" : side);
+export const sideFilterValueOf = (side: Side): string => (side === "any" ? "" : side);

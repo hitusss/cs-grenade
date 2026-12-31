@@ -1,39 +1,43 @@
 import type { SyncStatus } from "./use-sync-status";
 
+import { Option } from "effect";
+
 import { BrowserEvent } from "@cs-grenade/contracts/observability";
 
 export function connectionReporter(record: (event: BrowserEvent) => void) {
-  let previous: SyncStatus | undefined;
+  let previous = Option.none<SyncStatus>();
   let hasConnected = false;
-  let started: number | undefined;
+  let startedAt = Option.none<number>();
 
   return (state: SyncStatus, nowMillis: number) => {
-    if (previous === state) {
+    if (Option.contains(previous, state)) {
       return;
     }
 
-    previous = state;
+    previous = Option.some(state);
     record(BrowserEvent.cases.connection.make({ state }));
 
     if (state === "closed") {
-      started = undefined;
+      startedAt = Option.none();
       return;
     }
 
     if (state !== "connected") {
-      started ??= nowMillis;
+      startedAt = Option.orElseSome(startedAt, () => nowMillis);
       return;
     }
 
-    if (started !== undefined) {
-      const durationMs = nowMillis - started;
-      if (durationMs >= 0 && durationMs <= 3_600_000) {
-        const phase = hasConnected ? "reconnect" : "initial";
-        record(BrowserEvent.cases.sync.make({ phase, durationMs }));
-      }
+    const connected = Option.flatMap(startedAt, (startedMillis) =>
+      BrowserEvent.cases.sync.makeOption({
+        phase: hasConnected ? "reconnect" : "initial",
+        durationMs: nowMillis - startedMillis,
+      }),
+    );
+    if (Option.isSome(connected)) {
+      record(connected.value);
     }
 
     hasConnected = true;
-    started = undefined;
+    startedAt = Option.none();
   };
 }

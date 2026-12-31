@@ -1,4 +1,6 @@
-import { Option } from "effect";
+import type { VideoTooLarge } from "./convert-to-mp4";
+
+import { Match, Option } from "effect";
 import { FilmIcon, LoaderCircleIcon } from "lucide-react";
 import { useRef } from "react";
 
@@ -7,17 +9,31 @@ import { formatBytes } from "@cs-grenade/utils";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
-import {
-  acceptedVideos,
-  convertToMp4,
-  videoConversionMessage,
-  VideoConversionError,
-} from "./convert-to-mp4";
+import { acceptedVideos, convertToMp4, VideoConversionError } from "./convert-to-mp4";
 import { MediaChoice } from "./media-choice";
 import { mediaConversion, useMediaConversion } from "./use-media-conversion";
 import { usePreviewUrl } from "./use-preview-url";
 
 const phases = mediaConversion(VideoConversionError);
+
+const videoConversionMessage = (error: VideoConversionError) =>
+  Match.valueTags(error, {
+    VideoReadFailed: () => "Could not read the video file. Select the file again.",
+    VideoConverterUnavailable: () =>
+      "Could not load the MP4 converter. Check your connection and try again.",
+    VideoInitializationFailed: () =>
+      "Could not prepare the video for conversion. Try another MP4 file.",
+    VideoTrackUnavailable: () =>
+      "The MP4 converter could not use the video track. Choose an MP4 with a playable video track.",
+    VideoOutputMissing: () => "The MP4 converter produced no video file. Try another video.",
+    UnsupportedVideo: () => "This video format isn't supported. Choose an MP4 video.",
+    VideoTooLarge: ({ maxBytes }: VideoTooLarge) =>
+      `This video is larger than ${formatBytes(maxBytes)} after conversion. Trim or shorten it.`,
+    VideoEncodingUnavailable: () =>
+      "This browser can't convert this video. Try another browser, such as Chrome.",
+    VideoConversionFailed: () =>
+      "The MP4 converter could not finish encoding the video. Try another file.",
+  });
 
 export function VideoPicker({
   label,
@@ -64,7 +80,7 @@ export function VideoPicker({
       >
         {converting ? (
           <div className="flex flex-col items-center gap-2 text-xs text-neutral-300">
-            <LoaderCircleIcon className="size-5 animate-spin" />
+            <LoaderCircleIcon className="size-5 motion-safe:animate-spin" />
             <span role="status">Converting… {Math.round(conversion.progress * 100)}%</span>
           </div>
         ) : (
@@ -119,7 +135,7 @@ export function VideoPicker({
 
 function VideoPreview({ video }: { video: MediaChoice }) {
   const url = usePreviewUrl(video, "video/mp4");
-  return url === undefined ? null : (
-    <video src={url} controls playsInline preload="metadata" className="size-full bg-black" />
+  return Option.isNone(url) ? null : (
+    <video src={url.value} controls playsInline preload="metadata" className="size-full bg-black" />
   );
 }

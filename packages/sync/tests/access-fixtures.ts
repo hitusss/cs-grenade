@@ -15,11 +15,11 @@ export const moderator: RoleGrant = {
 
 export const player: RoleGrant = { id: "player", rank: 1, permissions: [] };
 
-export const member = (userID: string, ...memberRoles: ReadonlyArray<RoleGrant>) =>
-  resolveAccess({ userID, ownerID: Option.some("owner"), roles: [everyone, ...memberRoles] });
+export const member = (userId: string, ...memberRoles: ReadonlyArray<RoleGrant>) =>
+  resolveAccess({ userId, ownerId: Option.some("owner"), roles: [everyone, ...memberRoles] });
 
 export const owner = resolveAccess({
-  userID: "owner",
-  ownerID: Option.some("owner"),
+  userId: "owner",
+  ownerId: Option.some("owner"),
   roles: [everyone],
 });

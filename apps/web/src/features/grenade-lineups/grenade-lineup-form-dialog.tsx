@@ -1,14 +1,15 @@
 import type { LandingSpot } from "@cs-grenade/sync";
-import type { RadarsUpperFloorFirst } from "@/features/maps/viewed-radar";
+import type { QueryResultDetails } from "@rocicorp/zero";
+import type { RadarsUppermostFirst } from "@/features/maps/viewed-radar";
 import type { Mutation } from "@/features/sync/mutation";
 
 import { useForm, useStore } from "@tanstack/react-form";
 import { Array, Option, Schema } from "effect";
+import { useId } from "react";
 
 import {
   type GrenadeLineupDraft,
   maxGrenadeLineupImages,
-  maxOtherMovementLength,
   mouseButtons,
   movements,
 } from "@cs-grenade/contracts/grenade-lineups";
@@ -38,17 +39,19 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { GrenadePicker } from "@/features/grenades/grenade-picker";
 import { ImagesPicker } from "@/features/media/images-picker";
+import { withMediaSaveStatus } from "@/features/media/media-save-status";
 import { MediaTab, MediaTabsList } from "@/features/media/media-tabs";
-import { withMediaSaveStatus } from "@/features/media/save-error-message";
 import { usePendingConversions } from "@/features/media/use-pending-conversions";
 import { VideoPicker } from "@/features/media/video-picker";
 import { SidePicker } from "@/features/sides/side-picker";
+import { isConfirmed } from "@/features/sync/is-confirmed";
+import { QueryFailure } from "@/features/sync/query-failure";
 import { useSaveForm } from "@/hooks/use-save-form";
 import { invalidOf } from "@/lib/form";
-import { conflictFailureOf } from "@/lib/submit-status";
+import { conflictFailureOf, SubmitStatus } from "@/lib/submit-status";
 import {
   LandingSpotField,
-  describeOtherMovement,
+  otherMovementErrorOf,
   type GrenadeLineupFields,
   ValidGrenadeLineupFields,
 } from "./grenade-lineup-form";
@@ -67,6 +70,7 @@ export function GrenadeLineupFormDialog({
   initial,
   radars,
   landingSpots,
+  requiredData,
   conflict,
   onSave,
 }: {
@@ -76,8 +80,9 @@ export function GrenadeLineupFormDialog({
   description: string;
   submitLabel: string;
   initial: GrenadeLineupFields;
-  radars: RadarsUpperFloorFirst;
+  radars: RadarsUppermostFirst;
   landingSpots: ReadonlyArray<LandingSpot>;
+  requiredData: ReadonlyArray<QueryResultDetails>;
   conflict: Option.Option<string>;
   onSave: (grenadeLineup: GrenadeLineupDraft) => Mutation;
 }) {
@@ -94,6 +99,7 @@ export function GrenadeLineupFormDialog({
               initial={initial}
               radars={radars}
               landingSpots={landingSpots}
+              requiredData={requiredData}
               submitLabel={submitLabel}
               conflict={conflict}
               onClose={() => onOpenChange(false)}
@@ -110,28 +116,33 @@ function GrenadeLineupForm({
   initial,
   radars,
   landingSpots,
+  requiredData,
   submitLabel,
   conflict,
   onClose,
   onSave,
 }: {
   initial: GrenadeLineupFields;
-  radars: RadarsUpperFloorFirst;
+  radars: RadarsUppermostFirst;
   landingSpots: ReadonlyArray<LandingSpot>;
+  requiredData: ReadonlyArray<QueryResultDetails>;
   submitLabel: string;
   conflict: Option.Option<string>;
   onClose: () => void;
   onSave: (grenadeLineup: GrenadeLineupDraft) => Mutation;
 }) {
+  const id = useId();
   const { save, saveStatus } = useSaveForm(
     withMediaSaveStatus,
     "Saving the Grenade Lineup stopped unexpectedly. Check whether it was saved before trying again.",
   );
   const { pendingConversions, onConvertingChange } = usePendingConversions();
   const isConverting = pendingConversions > 0;
-  const idleLabel = isConverting ? "Converting media…" : submitLabel;
+  const isLoaded = Array.every(requiredData, isConfirmed);
+  const readyLabel = isLoaded ? submitLabel : "Loading the Map…";
+  const idleLabel = isConverting ? "Converting media…" : readyLabel;
   const conflictFailure = conflictFailureOf({ saveStatus, conflict });
-  const canSave = !isConverting && Option.isNone(conflictFailure);
+  const canSave = isLoaded && !isConverting && Option.isNone(conflictFailure);
   const form = useForm({
     defaultValues: initial,
     validators: { onChange: validator, onSubmit: validator },
@@ -153,7 +164,10 @@ function GrenadeLineupForm({
         }
       }}
     >
-      <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pb-4">
+      <div
+        inert={SubmitStatus.guards.Submitting(saveStatus)}
+        className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pb-4"
+      >
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
           <FieldSet>
             <FieldLegend>Where</FieldLegend>
@@ -184,9 +198,11 @@ function GrenadeLineupForm({
                         />
                         {landingSpot !== undefined && LandingSpotField.guards.New(landingSpot) && (
                           <Field data-invalid={invalidOf(landingSpotField.state.meta)}>
-                            <FieldLabel htmlFor="landing-spot-name">Landing Spot name</FieldLabel>
+                            <FieldLabel htmlFor={`${id}-landing-spot-name`}>
+                              Landing Spot name
+                            </FieldLabel>
                             <Input
-                              id="landing-spot-name"
+                              id={`${id}-landing-spot-name`}
                               placeholder="Window"
                               autoComplete="off"
                               value={landingSpot.name}
@@ -226,9 +242,9 @@ function GrenadeLineupForm({
                 const invalid = invalidOf(field.state.meta);
                 return (
                   <Field data-invalid={invalid}>
-                    <FieldLabel htmlFor="grenade-lineup-name">Name</FieldLabel>
+                    <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
                     <Input
-                      id="grenade-lineup-name"
+                      id={`${id}-name`}
                       placeholder="Window from T spawn"
                       autoComplete="off"
                       value={field.state.value}
@@ -254,9 +270,9 @@ function GrenadeLineupForm({
             <form.Field name="mouseButton">
               {(field) => (
                 <Field>
-                  <FieldLabel>Mouse button</FieldLabel>
+                  <FieldLabel>Mouse Button</FieldLabel>
                   <SegmentedControl
-                    label="Mouse button"
+                    label="Mouse Button"
                     options={mouseButtons}
                     names={mouseButtonLabels}
                     value={field.state.value}
@@ -282,8 +298,8 @@ function GrenadeLineupForm({
                     <form.Field
                       name="otherMovement"
                       validators={{
-                        onChange: ({ value }) => describeOtherMovement(value),
-                        onSubmit: ({ value }) => describeOtherMovement(value),
+                        onChange: ({ value }) => otherMovementErrorOf(value),
+                        onSubmit: ({ value }) => otherMovementErrorOf(value),
                       }}
                     >
                       {(otherField) => {
@@ -295,7 +311,6 @@ function GrenadeLineupForm({
                               placeholder="Such as crouch-jumping"
                               autoComplete="off"
                               autoFocus
-                              maxLength={maxOtherMovementLength}
                               value={otherField.state.value}
                               aria-invalid={invalid}
                               onBlur={otherField.handleBlur}
@@ -320,11 +335,11 @@ function GrenadeLineupForm({
               {(field) => (
                 <Field orientation="horizontal" className="w-auto">
                   <Switch
-                    id="grenade-lineup-jump-throw"
+                    id={`${id}-jump-throw`}
                     checked={field.state.value}
                     onCheckedChange={(checked) => field.handleChange(checked)}
                   />
-                  <FieldLabel htmlFor="grenade-lineup-jump-throw">Jump throw</FieldLabel>
+                  <FieldLabel htmlFor={`${id}-jump-throw`}>Jump Throw</FieldLabel>
                 </Field>
               )}
             </form.Field>
@@ -333,11 +348,11 @@ function GrenadeLineupForm({
                 const invalid = invalidOf(field.state.meta);
                 return (
                   <Field data-invalid={invalid}>
-                    <FieldLabel htmlFor="grenade-lineup-air-time">
-                      Air time in seconds (optional)
+                    <FieldLabel htmlFor={`${id}-air-time`}>
+                      Air Time in seconds (optional)
                     </FieldLabel>
                     <Input
-                      id="grenade-lineup-air-time"
+                      id={`${id}-air-time`}
                       inputMode="decimal"
                       placeholder="1.5"
                       autoComplete="off"
@@ -433,9 +448,9 @@ function GrenadeLineupForm({
             const invalid = invalidOf(field.state.meta);
             return (
               <Field data-invalid={invalid}>
-                <FieldLabel htmlFor="grenade-lineup-description">Description (optional)</FieldLabel>
+                <FieldLabel htmlFor={`${id}-description`}>Description (optional)</FieldLabel>
                 <MarkdownEditor
-                  id="grenade-lineup-description"
+                  id={`${id}-description`}
                   label="Description"
                   defaultValue={field.state.value}
                   placeholder="Tips, timing, and what the Grenade Lineup is for."
@@ -450,6 +465,13 @@ function GrenadeLineupForm({
         </form.Field>
       </div>
       <div className="flex flex-col gap-3 border-t p-4">
+        {Array.map(requiredData, (details, index) => (
+          <QueryFailure
+            key={index}
+            details={details}
+            subject="this Map’s Radars and Landing Spots"
+          />
+        ))}
         <SaveDialogFooter
           saveStatus={Option.getOrElse(conflictFailure, () => saveStatus)}
           onClose={onClose}

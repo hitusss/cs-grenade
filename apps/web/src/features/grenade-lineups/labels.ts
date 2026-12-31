@@ -1,5 +1,7 @@
 import type { MouseButton, Movement } from "@cs-grenade/contracts/grenade-lineups";
 
+import { formatNumber } from "@/lib/format-number";
+
 export const mouseButtonLabels: globalThis.Record<MouseButton, string> = {
   left: "Left",
   right: "Right",
@@ -14,7 +16,7 @@ export const movementLabels: globalThis.Record<Movement, string> = {
   other: "Other",
 };
 
-export const movementOf = (grenadeLineup: {
+export const formatMovement = (grenadeLineup: {
   readonly movement: Movement;
   readonly otherMovement: string | null;
 }): string =>
@@ -22,8 +24,19 @@ export const movementOf = (grenadeLineup: {
     ? grenadeLineup.otherMovement
     : movementLabels[grenadeLineup.movement];
 
-export const grenadeLineupCount = (count: number) =>
+export const formatGrenadeLineupCount = (count: number) =>
   count === 1 ? "1 Grenade Lineup" : `${count} Grenade Lineups`;
 
-export const formatAirTime = (seconds: number): string =>
-  `${globalThis.Number(seconds.toFixed(1)).toLocaleString("en")} s`;
+export const formatLandingSpot = ({
+  name,
+  grenadeLineups,
+}: {
+  readonly name: string;
+  readonly grenadeLineups: ReadonlyArray<unknown>;
+}) => `${name}, ${formatGrenadeLineupCount(grenadeLineups.length)}`;
+
+export const formatAirTime = (seconds: number): string => {
+  const roundedSeconds = globalThis.Number(seconds.toFixed(1));
+
+  return roundedSeconds === 0 ? "<0.1 s" : `${formatNumber(roundedSeconds)} s`;
+};

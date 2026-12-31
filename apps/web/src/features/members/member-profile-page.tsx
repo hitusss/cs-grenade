@@ -7,9 +7,10 @@ import { can, queries } from "@cs-grenade/sync";
 import { ContentState } from "@/components/content-state";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useAccess, useOwnerID } from "@/features/access/access-provider";
+import { useAccess, useOwnerId } from "@/features/access/access-provider";
+import { RestrictedPage } from "@/features/access/restricted-page";
 import { GrenadeLineupsTable } from "@/features/grenade-lineups/grenade-lineups-table";
-import { assignedRoles } from "@/features/roles/assigned-roles";
+import { assignedRolesOf } from "@/features/roles/assigned-roles";
 import { RoleBadge } from "@/features/roles/role-badge";
 import { EmptyResult } from "@/features/sync/empty-result";
 import { TacticsTable } from "@/features/tactics/tactics-table";
@@ -18,8 +19,12 @@ import { MemberAvatar } from "./member-avatar";
 
 export function MemberProfilePage({ memberId }: { memberId: string }) {
   const access = useAccess();
-  const ownerId = useOwnerID();
+  const ownerId = useOwnerId();
   const [member, details] = useQuery(queries.members.byId({ id: memberId }));
+
+  if (memberId !== access.userId && !can(access, "member.read")) {
+    return <RestrictedPage title="Member Profile" action="view Members" />;
+  }
 
   if (member === undefined) {
     return (
@@ -32,14 +37,14 @@ export function MemberProfilePage({ memberId }: { memberId: string }) {
           icon={UserIcon}
           heading="h1"
           title="Member not found"
-          hint="They may have been removed, or you don’t have permission to view Members. Check the Member link with the Owner."
+          hint="They may have been removed. Check the Member link with the Owner."
         />
       </EmptyResult>
     );
   }
 
-  const roles = assignedRoles(member.memberRoles);
-  const isSelf = member.id === access.userID;
+  const roles = assignedRolesOf(member.memberRoles);
+  const isSelf = member.id === access.userId;
   const emptyTacticsHint = isSelf
     ? "Tactics you add show up here."
     : `Tactics ${member.name} adds show up here.`;

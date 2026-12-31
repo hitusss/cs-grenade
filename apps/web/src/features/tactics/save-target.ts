@@ -2,7 +2,9 @@ import type { CurrentTactic } from "./tactic-draft";
 
 import { Option, Schema } from "effect";
 
-import { Rejection, rejectionMessage } from "@cs-grenade/sync";
+import { Rejection } from "@cs-grenade/sync";
+
+import { versionConflictOf } from "@/features/sync/version-conflict";
 
 export const SaveTarget = Schema.TaggedUnion({
   New: {},
@@ -19,24 +21,50 @@ export const saveConflictOf = (
     deleted,
     canSaveAsNew,
   }: {
-    readonly current: CurrentTactic | undefined;
+    readonly current: Option.Option<CurrentTactic>;
     readonly deleted: boolean;
     readonly canSaveAsNew: boolean;
   },
 ): Option.Option<string> =>
   SaveTarget.match(target, {
     New: () => Option.none(),
-    Existing: ({ tacticId, expectedVersion }) => {
-      if (deleted) {
-        return Option.some(
-          canSaveAsNew
-            ? "This Tactic was deleted after you started editing it. Save your draft as a new Tactic to keep it."
-            : "This Tactic was deleted after you started editing it. Copy anything you want to keep, then cancel.",
-        );
-      }
-
-      return current !== undefined && current.version !== expectedVersion
-        ? Option.some(rejectionMessage(Rejection.cases.StaleTactic.make({ tacticId })))
-        : Option.none();
-    },
+    Existing: ({ tacticId, expectedVersion }) =>
+      versionConflictOf(expectedVersion, {
+        latest: current,
+        isComplete: deleted,
+        deleted: canSaveAsNew
+          ? "This Tactic was deleted after you started editing it. Save your draft as a new Tactic to keep it."
+          : "This Tactic was deleted after you started editing it. Copy anything you want to keep, then cancel.",
+        stale: Rejection.cases.StaleTactic.make({ tacticId }),
+      }),
   });
+
+interface NextSave {
+  readonly mapId: string;
+  readonly target: SaveTarget;
+}
+
+export const nextSaveOf = (
+  target: SaveTarget,
+  {
+    map,
+    saving,
+    hasConflict,
+    savesAsNew,
+    hasDeletedContent,
+  }: {
+    readonly map: Option.Option<{ readonly id: string }>;
+    readonly saving: boolean;
+    readonly hasConflict: boolean;
+    readonly savesAsNew: boolean;
+    readonly hasDeletedContent: boolean;
+  },
+): Option.Option<NextSave> => {
+  const conflictBlocksSaving = hasConflict && !savesAsNew;
+
+  if (saving || conflictBlocksSaving || hasDeletedContent) {
+    return Option.none();
+  }
+
+  return Option.map(map, ({ id }) => ({ mapId: id, target: savesAsNew ? newTarget : target }));
+};

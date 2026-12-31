@@ -3,16 +3,23 @@ import type { RadarPoint } from "@cs-grenade/contracts/maps";
 import type { MouseEvent, PointerEvent } from "react";
 import type { Tool } from "./use-drawing";
 
-import { Array, pipe } from "effect";
+import { Array, Option, pipe } from "effect";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { SVGOverlay, useMap, useMapEvent } from "react-leaflet";
 
-import { Drawing, drawingLimits, textSize } from "@cs-grenade/contracts/drawing";
+import { Drawing, drawingLimits } from "@cs-grenade/contracts/drawing";
 import { RadarId } from "@cs-grenade/contracts/maps";
 
 import { boundsOf } from "@/features/maps/radar-space";
 import { useRadarSpaceContext } from "@/features/maps/radar-space-context";
-import { fraction, translated, gripRadius, handleAt } from "./drawing-geometry";
+import {
+  draggedDrawingOf,
+  editedLabelOf,
+  extendStroke,
+  replaceDrawing,
+  saveLabel,
+} from "./drawing-changes";
+import { fontSizeOf, fraction, gripRadius, handleAt } from "./drawing-geometry";
 import { Gesture, idle, type LabelDraft } from "./drawing-gesture";
 import { useGesture } from "./use-gesture";
 
@@ -164,7 +171,7 @@ function Label({
   onFinish?: (text: string) => void;
   handleScale?: number | undefined;
 }) {
-  const size = drawing.fontSize ?? textSize.initial;
+  const size = fontSizeOf(drawing);
   const { width, height } = useRadarSpaceContext();
   const ref = useRef<HTMLDivElement>(null);
   const editing = onFinish !== undefined;
@@ -259,17 +266,20 @@ export function DrawingCanvas({
   tool,
   color,
   onChange,
+  onLineAtLimitChange,
 }: {
   radarId: string;
   drawings: Drawings;
   tool: Tool;
   color: string;
   onChange: (drawings: Drawings) => void;
+  onLineAtLimitChange: (atLimit: boolean) => void;
 }) {
   const map = useMap();
   const [zoom, setZoom] = useState(() => map.getZoom());
   useMapEvent("zoomend", () => setZoom(map.getZoom()));
-  const [selected, setSelected] = useState<Drawing>();
+  const [selected, setSelected] = useState(Option.none<Drawing>());
+  const isSelected = (drawing: Drawing) => Option.exists(selected, (item) => item === drawing);
   const selectable = tool === "Select";
   const handleScale = map.getZoomScale(0, zoom);
   const space = useRadarSpaceContext();
@@ -277,7 +287,7 @@ export function DrawingCanvas({
   const editingLabel = Gesture.guards.EditingLabel(gesture);
 
   useEffect(() => {
-    if (!selectable || !selected || editingLabel) {
+    if (!selectable || Option.isNone(selected) || editingLabel) {
       return;
     }
 
@@ -286,8 +296,8 @@ export function DrawingCanvas({
         return;
       }
 
-      endGesture("Dragging");
-      setSelected(undefined);
+      endGesture(Gesture.guards.Dragging);
+      setSelected(Option.none());
     };
 
     document.addEventListener("keydown", clear);
@@ -307,13 +317,7 @@ export function DrawingCanvas({
       return;
     }
 
-    const nextDrawing = translated(current.original, {
-      handle: current.handle,
-      offsetX:
-        (event.clientX - current.x) / (typeof current.handle === "object" ? 1 : bounds.width),
-      offsetY:
-        (event.clientY - current.y) / (typeof current.handle === "object" ? 1 : bounds.height),
-    });
+    const nextDrawing = draggedDrawingOf(current, { pointer: event, canvas: bounds });
 
     if (!finish) {
       setGesture(Gesture.cases.Dragging.make({ ...current, next: nextDrawing }));
@@ -321,8 +325,8 @@ export function DrawingCanvas({
       setGesture(idle);
 
       if (nextDrawing !== current.original) {
-        setSelected(nextDrawing);
-        onChange(Array.map(drawings, (item) => (item === current.original ? nextDrawing : item)));
+        setSelected(Option.some(nextDrawing));
+        onChange(replaceDrawing(drawings, { previous: current.original, next: nextDrawing }));
       }
     }
   }
@@ -338,21 +342,16 @@ export function DrawingCanvas({
     }
 
     setGesture(idle);
-    const editing = current.label;
-    if (!text || text === editing.text) {
+    const nextLabel = editedLabelOf(current.label, text);
+    if (Option.isNone(nextLabel)) {
       return;
     }
 
-    const nextLabel = Drawing.cases.Text.make({ ...editing, text });
     if (selectable) {
       setSelected(nextLabel);
     }
 
-    if (Array.some(drawings, (item) => item === editing)) {
-      onChange(Array.map(drawings, (item) => (item === editing ? nextLabel : item)));
-    } else {
-      onChange([...drawings, nextLabel]);
-    }
+    onChange(saveLabel(drawings, { label: current.label, next: nextLabel.value }));
   }
 
   const active = tool !== "Pan";
@@ -384,15 +383,11 @@ export function DrawingCanvas({
       return;
     }
 
-    const to = pointOf(event);
-    const points =
-      current.points.length < drawingLimits.points
-        ? Array.append(current.points, to)
-        : current.points;
-    const drawing: Drawing =
-      tool === "Arrow"
-        ? Drawing.cases.Arrow.make({ ...style, from: points[0], to })
-        : Drawing.cases.Pen.make({ ...style, points });
+    const { points, drawing } = extendStroke(current.points, { to: pointOf(event), tool, style });
+
+    if (tool === "Pen" && points.length >= drawingLimits.points) {
+      onLineAtLimitChange(true);
+    }
 
     if (finish) {
       setGesture(idle);
@@ -408,9 +403,7 @@ export function DrawingCanvas({
     drawings,
     Array.map((drawing, index) => ({ drawing, index })),
     Array.filter(
-      ({ drawing }) =>
-        drawing.radarId === radarId &&
-        !(Gesture.guards.EditingLabel(gesture) && gesture.label === drawing),
+      ({ drawing }) => drawing.radarId === radarId && !(editingLabel && gesture.label === drawing),
     ),
   );
 
@@ -425,7 +418,7 @@ export function DrawingCanvas({
           height="100%"
           fill="transparent"
           style={{ pointerEvents: "all", cursor: "default" }}
-          onPointerDown={() => setSelected(undefined)}
+          onPointerDown={() => setSelected(Option.none())}
         />
       )}
       {tool === "Text" && (
@@ -444,7 +437,7 @@ export function DrawingCanvas({
       {Array.map(visibleDrawings, ({ drawing, index: i }) => (
         <g
           key={i}
-          style={drawingStyle(drawing, { tool, selected: drawing === selected })}
+          style={drawingStyle(drawing, { tool, selected: isSelected(drawing) })}
           onClick={() => {
             if (tool === "Text" && Drawing.guards.Text(drawing)) {
               editLabel(drawing);
@@ -467,10 +460,13 @@ export function DrawingCanvas({
               return;
             }
 
-            setSelected(drawing);
+            setSelected(Option.some(drawing));
             event.currentTarget.setPointerCapture(event.pointerId);
 
-            const handle = handleAt(event, { drawing, selected: drawing === selected });
+            const handle = handleAt(event, {
+              drawing,
+              selected: isSelected(drawing),
+            });
 
             setGesture(
               Gesture.cases.Dragging.make({
@@ -485,11 +481,11 @@ export function DrawingCanvas({
           }}
           onPointerMove={(event) => dragDrawing(event, false)}
           onPointerUp={(event) => dragDrawing(event, true)}
-          onLostPointerCapture={() => endGesture("Dragging")}
+          onLostPointerCapture={() => endGesture(Gesture.guards.Dragging)}
         >
           <Shape
             selectable={selectable}
-            handleScale={selected === drawing ? handleScale : undefined}
+            handleScale={isSelected(drawing) ? handleScale : undefined}
             drawing={
               Gesture.guards.Dragging(gesture) && gesture.original === drawing
                 ? gesture.next
@@ -517,13 +513,14 @@ export function DrawingCanvas({
               return;
             }
 
+            onLineAtLimitChange(false);
             const at = pointOf(event);
             event.currentTarget.setPointerCapture(event.pointerId);
             setGesture(Gesture.cases.Stroking.make({ pointerId: event.pointerId, points: [at] }));
           }}
           onPointerMove={(event) => move(event, false)}
           onPointerUp={(event) => move(event, true)}
-          onLostPointerCapture={() => endGesture("Stroking")}
+          onLostPointerCapture={() => endGesture(Gesture.guards.Stroking)}
         />
       )}
     </SVGOverlay>

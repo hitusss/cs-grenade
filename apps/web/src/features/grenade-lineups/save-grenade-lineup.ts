@@ -35,6 +35,7 @@ export const saveGrenadeLineup = Effect.fn("GrenadeLineups.save")(function* (
     otherMovement: fields.movement === "other" ? fields.otherMovement.trim() : null,
     description: fields.description.trim() || null,
   });
+
   const [imageMediaIds, video] = yield* Effect.all(
     [
       Effect.forEach(draft.media.images, (image) => mediaIdOf(image, "grenadeLineupImage"), {
@@ -46,6 +47,7 @@ export const saveGrenadeLineup = Effect.fn("GrenadeLineups.save")(function* (
     ],
     { concurrency: 2 },
   );
+
   const saved = yield* Schema.decodeEffect(GrenadeLineupDraft)({
     ...draft,
     media: { imageMediaIds, videoMediaId: Option.getOrNull(video) },

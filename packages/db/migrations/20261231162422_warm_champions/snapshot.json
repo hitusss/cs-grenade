@@ -1,0 +1,96 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "e7025895-0e4d-444d-bac2-048bb9b0b2c7",
+  "prevIds": [
+    "d5b1fa13-f7b2-477f-8ec4-01981c4c21f9"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "tactic",
+        "side"
+      ],
+      "writes": [
+        "s|colprop|public.tactic.side.default"
+      ],
+      "reads": [
+        "n|tbl|public.tactic",
+        "n|sch|public",
+        "n|col|public.tactic.side"
+      ],
+      "sqlHash": "d5b3eb1fbcf05064"
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "media"
+      ],
+      "writes": [
+        "s|ck|public.media.media_kind",
+        "n|ck|public.media.media_kind",
+        "e|ck|public.media.media_kind",
+        "n|con|public.media.media_kind"
+      ],
+      "reads": [
+        "n|tbl|public.media",
+        "n|sch|public",
+        "n|col|public.media.kind"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "tactic"
+      ],
+      "writes": [
+        "s|ck|public.tactic.tactic_side",
+        "n|ck|public.tactic.tactic_side",
+        "e|ck|public.tactic.tactic_side",
+        "n|con|public.tactic.tactic_side"
+      ],
+      "reads": [
+        "n|tbl|public.tactic",
+        "n|sch|public",
+        "n|col|public.tactic.side"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "media",
+        "name": "media_kind",
+        "value": "\"kind\" in ('mapLogo', 'radar', 'grenadeLineupImage', 'grenadeLineupVideo')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tactic",
+        "name": "tactic_side",
+        "value": "\"side\" in ('any', 'ct', 't')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"tactic\",\"side\"]",
+      "set": {
+        "default": null
+      }
+    }
+  ]
+}

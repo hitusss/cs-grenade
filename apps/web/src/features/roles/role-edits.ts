@@ -1,54 +1,103 @@
-import type { Permission, RoleColor } from "@cs-grenade/contracts/access";
-import type { Role, RolePermission } from "@cs-grenade/sync";
+import type { Permission, PermissionChanges, RoleColor } from "@cs-grenade/contracts/access";
 
 import { Array, Equal, Option, Schema, Struct } from "effect";
 
-interface Draft {
-  readonly name: string;
-  readonly color: Option.Option<string>;
-  readonly permissions: ReadonlyArray<Permission>;
+import { maxRoleNameLength, RoleName } from "@cs-grenade/contracts/access";
+import { permissionsOf } from "@cs-grenade/sync";
+
+import { checkName } from "@/lib/text-check";
+
+export interface RoleEdits {
+  readonly name?: string | undefined;
+  readonly color?: Option.Option<string> | undefined;
+  readonly permissions?: PermissionChanges | undefined;
 }
 
-export type RoleEdits = { readonly [Field in keyof Draft]?: Draft[Field] | undefined };
+const checkRoleName = checkName("Role", { schema: RoleName, maxLength: maxRoleNameLength });
 
 export const EditedRoleName = Schema.UndefinedOr(Schema.String).check(
-  Schema.makeFilter(
-    (name: string | undefined) =>
-      name === undefined || name.trim() !== "" || "The Role name is missing. Enter a name.",
-  ),
+  Schema.makeFilter((name: string | undefined) => name === undefined || checkRoleName(name)),
 );
 
 export interface RoleChanges {
   readonly name?: string;
   readonly color?: RoleColor;
-  readonly permissions?: ReadonlyArray<Permission>;
+  readonly permissions?: PermissionChanges;
 }
 
-const samePermissions = (left: ReadonlyArray<Permission>, right: ReadonlyArray<Permission>) =>
-  left.length === right.length &&
-  Array.every(left, (permission) => Array.contains(right, permission));
+export const noPermissionChanges: PermissionChanges = { added: [], removed: [] };
 
-export const editsAfterSave = (
-  { name, color, permissions }: RoleEdits,
-  saved: RoleEdits,
-): RoleEdits => ({
-  ...(name === undefined || name.trim() === saved.name?.trim() ? {} : { name }),
-  ...(color === undefined || Equal.equals(color, saved.color) ? {} : { color }),
-  ...(permissions === undefined ||
-  (saved.permissions !== undefined && samePermissions(permissions, saved.permissions))
-    ? {}
-    : { permissions }),
+const isUnchanged = ({ added, removed }: PermissionChanges) =>
+  Array.isReadonlyArrayEmpty(added) && Array.isReadonlyArrayEmpty(removed);
+
+export const nextPermissionChangesOf = (
+  { added, removed }: PermissionChanges,
+  {
+    permission,
+    on,
+    saved,
+  }: {
+    readonly permission: Permission;
+    readonly on: boolean;
+    readonly saved: ReadonlyArray<Permission>;
+  },
+): PermissionChanges => {
+  const otherAdded = Array.difference(added, [permission]);
+  const otherRemoved = Array.difference(removed, [permission]);
+
+  if (on === Array.contains(saved, permission)) {
+    return { added: otherAdded, removed: otherRemoved };
+  }
+
+  return on
+    ? { added: [...otherAdded, permission], removed: otherRemoved }
+    : { added: otherAdded, removed: [...otherRemoved, permission] };
+};
+
+const unsavedPermissionsOf = (
+  edited: PermissionChanges,
+  saved: PermissionChanges,
+): PermissionChanges => ({
+  added: Array.difference(edited.added, saved.added),
+  removed: Array.difference(edited.removed, saved.removed),
 });
 
-export function editRole(
-  role: Role & { readonly rolePermissions: ReadonlyArray<RolePermission> },
-  edits: RoleEdits,
-) {
-  const saved = Array.map(role.rolePermissions, ({ permission }) => permission);
-  const draft: Draft = {
+export const editsAfterSave = ({
+  edits: { name, color, permissions = noPermissionChanges },
+  saved,
+}: {
+  readonly edits: RoleEdits;
+  readonly saved: RoleEdits;
+}): RoleEdits => {
+  const unsavedPermissions = unsavedPermissionsOf(
+    permissions,
+    saved.permissions ?? noPermissionChanges,
+  );
+
+  return {
+    ...(name === undefined || name.trim() === saved.name?.trim() ? {} : { name }),
+    ...(color === undefined || Equal.equals(color, saved.color) ? {} : { color }),
+    ...(isUnchanged(unsavedPermissions) ? {} : { permissions: unsavedPermissions }),
+  };
+};
+
+interface SavedRole {
+  readonly name: string;
+  readonly color: string | null;
+  readonly rolePermissions: ReadonlyArray<{ readonly permission: string }>;
+}
+
+export function editRole(role: SavedRole, edits: RoleEdits) {
+  const saved = permissionsOf(role);
+  const edited = edits.permissions ?? noPermissionChanges;
+  const permissions: PermissionChanges = {
+    added: Array.difference(edited.added, saved),
+    removed: Array.intersection(edited.removed, saved),
+  };
+  const draft = {
     name: edits.name ?? role.name,
     color: edits.color ?? Option.fromNullishOr(role.color),
-    permissions: edits.permissions ?? saved,
+    permissions: [...Array.difference(saved, permissions.removed), ...permissions.added],
   };
   const nextName = draft.name.trim();
   const changes: RoleChanges = {
@@ -56,10 +105,11 @@ export function editRole(
     ...(!Equal.equals(draft.color, Option.fromNullishOr(role.color))
       ? { color: Option.getOrNull(draft.color) }
       : {}),
-    ...(samePermissions(draft.permissions, saved) ? {} : { permissions: draft.permissions }),
+    ...(isUnchanged(permissions) ? {} : { permissions }),
   };
 
   return {
+    saved,
     draft,
     changes,
     dirty: Array.isReadonlyArrayNonEmpty(Struct.keys(changes)),

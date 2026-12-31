@@ -74,6 +74,7 @@ export async function collectBrowserTelemetry(
       BatchUnreadable: () => Effect.succeed(empty(400)),
       SchemaError: () => Effect.succeed(empty(400)),
     }),
+    Effect.satisfiesErrorType<never>(),
     Effect.runPromise,
   );
   if (batch instanceof Response) {

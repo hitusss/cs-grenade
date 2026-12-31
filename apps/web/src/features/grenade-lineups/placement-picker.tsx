@@ -1,9 +1,9 @@
 import type { ThrowPosition } from "@cs-grenade/contracts/grenade-lineups";
 import type { RadarPoint } from "@cs-grenade/contracts/maps";
 import type { LandingSpot } from "@cs-grenade/sync";
-import type { RadarsUpperFloorFirst } from "@/features/maps/viewed-radar";
+import type { RadarsUppermostFirst } from "@/features/maps/viewed-radar";
 
-import { Array, Option, pipe, Schema } from "effect";
+import { Array, Option, pipe, Schema, Struct } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { useState } from "react";
 
@@ -13,26 +13,26 @@ import { RadarId } from "@cs-grenade/contracts/maps";
 import { SegmentedControl } from "@/components/segmented-control";
 import { MapLine } from "@/features/maps/map-marker";
 import { MapView } from "@/features/maps/map-view";
-import { radarForView } from "@/features/maps/viewed-radar";
+import { formatRadarName, shownRadarOf } from "@/features/maps/viewed-radar";
 import { cn } from "@/lib/utils";
 import { LandingSpotField } from "./grenade-lineup-form";
 import { LandingSpotMarker, ThrowPositionMarker } from "./markers";
 
 const Placement = Schema.TaggedUnion({
-  landingSpot: { landingSpot: Schema.UndefinedOr(LandingSpotField) },
+  landingSpot: { landingSpot: Schema.Option(LandingSpotField) },
   throwPosition: { landingSpot: LandingSpotField },
 });
 type Placement = typeof Placement.Type;
 type Step = Placement["_tag"];
 
-const steps = ["landingSpot", "throwPosition"] as const;
+const steps = Struct.keys(Placement.cases);
 
 const stepNames: globalThis.Record<Step, string> = {
   landingSpot: "1. Landing Spot",
   throwPosition: "2. Throw Position",
 };
 
-const nameOf = (landingSpot: LandingSpotField) =>
+const formatLandingSpotName = (landingSpot: LandingSpotField) =>
   landingSpot.name.trim() === "" ? "New Landing Spot" : landingSpot.name;
 
 const instructions: globalThis.Record<Step, string> = {
@@ -44,13 +44,13 @@ const instructions: globalThis.Record<Step, string> = {
 export function PlacementPicker({
   radars,
   landingSpots,
-  landingSpot: landingSpotField,
-  throwPosition: throwPositionField,
+  landingSpot,
+  throwPosition,
   invalid,
   onLandingSpotChange,
   onThrowPositionChange,
 }: {
-  radars: RadarsUpperFloorFirst;
+  radars: RadarsUppermostFirst;
   landingSpots: ReadonlyArray<LandingSpot>;
   landingSpot: Option.Option<LandingSpotField>;
   throwPosition: Option.Option<ThrowPosition>;
@@ -59,49 +59,42 @@ export function PlacementPicker({
   onThrowPositionChange: (throwPosition: ThrowPosition) => void;
 }) {
   const [reselecting, setReselecting] = useState(false);
-  const selected = Option.getOrUndefined(landingSpotField);
-  const placement =
-    selected === undefined || reselecting
-      ? Placement.cases.landingSpot.make({ landingSpot: selected })
-      : Placement.cases.throwPosition.make({ landingSpot: selected });
-  const { _tag: step, landingSpot } = placement;
-  const throwPosition = Option.getOrUndefined(throwPositionField);
-  const [radarId, setRadarId] = useState(
-    landingSpot?.radarId ?? Option.getOrUndefined(radarForView(radars))?.id,
+  const placement = pipe(
+    landingSpot,
+    Option.filter(() => !reselecting),
+    Option.match({
+      onNone: (): Placement => Placement.cases.landingSpot.make({ landingSpot }),
+      onSome: (landingSpot) => Placement.cases.throwPosition.make({ landingSpot }),
+    }),
   );
-  const radarNameOf = (id: string) =>
+  const step = placement._tag;
+  const [radarId, setRadarId] = useState(() =>
     pipe(
-      radars,
-      Array.findFirst((radar) => radar.id === id),
-      Option.map((radar) => radar.name),
-      Option.getOrElse(() => "another Radar"),
-    );
+      landingSpot,
+      Option.map((placed) => placed.radarId),
+      Option.orElse(() => Option.map(shownRadarOf(radars), ({ id }) => id)),
+    ),
+  );
 
   const chooseLandingSpot = (chosen: LandingSpotField) => {
     onLandingSpotChange(chosen);
     setReselecting(false);
   };
 
-  const pick = (pickedRadarId: string, point: RadarPoint) => {
-    if (step === "landingSpot") {
-      const draft =
-        landingSpot !== undefined && LandingSpotField.guards.New(landingSpot)
-          ? landingSpot
-          : undefined;
+  const pick = (pickedRadarId: string, { x, y }: RadarPoint) =>
+    Placement.match(placement, {
+      landingSpot: ({ landingSpot }) => {
+        const { id, name } = Option.getOrElse(
+          Option.filter(landingSpot, LandingSpotField.guards.New),
+          () => ({ id: LandingSpotId.make(SecureRandom.uuidV4Unsafe()), name: "" }),
+        );
 
-      chooseLandingSpot(
-        LandingSpotField.cases.New.make({
-          id: draft?.id ?? LandingSpotId.make(SecureRandom.uuidV4Unsafe()),
-          name: draft?.name ?? "",
-          radarId: pickedRadarId,
-          x: point.x,
-          y: point.y,
-        }),
-      );
-    } else {
-      onThrowPositionChange({ radarId: RadarId.make(pickedRadarId), x: point.x, y: point.y });
-    }
-  };
+        chooseLandingSpot(
+          LandingSpotField.cases.New.make({ id, name, radarId: pickedRadarId, x, y }),
+        );
+      },
+      throwPosition: () => onThrowPositionChange({ radarId: RadarId.make(pickedRadarId), x, y }),
+    });
 
   return (
     <div className="flex flex-col gap-2">
@@ -110,7 +103,7 @@ export function PlacementPicker({
           label="Place"
           appearance="outline"
           options={steps}
-          disabledOptions={landingSpot === undefined ? ["throwPosition"] : []}
+          disabledOptions={Option.isNone(landingSpot) ? ["throwPosition"] : []}
           names={stepNames}
           value={step}
           onChange={(next) => setReselecting(next === "landingSpot")}
@@ -120,64 +113,93 @@ export function PlacementPicker({
       <MapView
         className={cn("mx-auto w-full max-w-md", invalid && "ring-2 ring-destructive")}
         radars={radars}
-        radarId={radarId}
-        onRadarChange={setRadarId}
+        radarId={Option.getOrUndefined(radarId)}
+        onRadarChange={(shown) => setRadarId(Option.some(shown))}
         placingMarker
         onPointSelect={pick}
-        overlays={(shownRadarId) => (
-          <>
-            {step === "landingSpot" &&
-              pipe(
-                landingSpots,
-                Array.filter(
-                  (existing) =>
-                    existing.radarId === shownRadarId && existing.id !== landingSpot?.id,
-                ),
-                Array.map((existing) => (
-                  <LandingSpotMarker
-                    key={existing.id}
-                    compact
-                    point={existing}
-                    label={existing.name}
-                    faded={landingSpot !== undefined}
-                    onSelect={() =>
-                      chooseLandingSpot(
-                        LandingSpotField.cases.Existing.make({
-                          id: existing.id,
-                          radarId: existing.radarId,
-                          name: existing.name,
-                          x: existing.x,
-                          y: existing.y,
-                        }),
-                      )
-                    }
-                  />
-                )),
-              )}
-            {landingSpot !== undefined && (
-              <>
-                {throwPosition?.radarId === shownRadarId && (
-                  <MapLine from={throwPosition} to={landingSpot} />
+        overlays={(shownRadarId) => {
+          const throwPositionHere = Option.filter(
+            throwPosition,
+            (placed) => placed.radarId === shownRadarId,
+          );
+
+          return (
+            <>
+              {Placement.guards.landingSpot(placement) &&
+                pipe(
+                  landingSpots,
+                  Array.filter(
+                    (existing) =>
+                      existing.radarId === shownRadarId &&
+                      !Option.exists(landingSpot, ({ id }) => id === existing.id),
+                  ),
+                  Array.map((existing) => (
+                    <LandingSpotMarker
+                      key={existing.id}
+                      compact
+                      point={existing}
+                      label={existing.name}
+                      faded={Option.isSome(landingSpot)}
+                      onSelect={() =>
+                        chooseLandingSpot(
+                          LandingSpotField.cases.Existing.make({
+                            id: existing.id,
+                            radarId: existing.radarId,
+                            name: existing.name,
+                            x: existing.x,
+                            y: existing.y,
+                          }),
+                        )
+                      }
+                    />
+                  )),
                 )}
-                <LandingSpotMarker
-                  compact
-                  point={landingSpot}
-                  label={
-                    landingSpot.radarId === shownRadarId
-                      ? nameOf(landingSpot)
-                      : `${nameOf(landingSpot)}, on ${radarNameOf(landingSpot.radarId)}`
-                  }
-                  selected={landingSpot.radarId === shownRadarId}
-                  faded={landingSpot.radarId !== shownRadarId}
+              {Option.isSome(landingSpot) && (
+                <>
+                  {Option.isSome(throwPositionHere) && (
+                    <MapLine from={throwPositionHere.value} to={landingSpot.value} />
+                  )}
+                  <PlacedLandingSpot
+                    landingSpot={landingSpot.value}
+                    radars={radars}
+                    shownRadarId={shownRadarId}
+                  />
+                </>
+              )}
+              {Option.isSome(throwPositionHere) && (
+                <ThrowPositionMarker
+                  point={throwPositionHere.value}
+                  label="Throw Position"
+                  selected
                 />
-              </>
-            )}
-            {throwPosition?.radarId === shownRadarId && (
-              <ThrowPositionMarker point={throwPosition} label="Throw Position" selected />
-            )}
-          </>
-        )}
+              )}
+            </>
+          );
+        }}
       />
     </div>
+  );
+}
+
+function PlacedLandingSpot({
+  landingSpot,
+  radars,
+  shownRadarId,
+}: {
+  landingSpot: LandingSpotField;
+  radars: RadarsUppermostFirst;
+  shownRadarId: string;
+}) {
+  const isHere = landingSpot.radarId === shownRadarId;
+  const name = formatLandingSpotName(landingSpot);
+
+  return (
+    <LandingSpotMarker
+      compact
+      point={landingSpot}
+      label={isHere ? name : `${name}, on ${formatRadarName(radars, landingSpot.radarId)}`}
+      selected={isHere}
+      faded={!isHere}
+    />
   );
 }

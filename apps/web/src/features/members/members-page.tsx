@@ -6,17 +6,9 @@ import { useState } from "react";
 
 import { can, queries, type Role } from "@cs-grenade/sync";
 
+import { ConfirmationContent } from "@/components/confirmation";
 import { ContentState } from "@/components/content-state";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { AlertDialog } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,20 +18,39 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { useAccess, useOwnerID } from "@/features/access/access-provider";
+import { useAccess, useOwnerId } from "@/features/access/access-provider";
+import { canOpenMembers } from "@/features/access/page-access";
 import { RoleBadge, RoleDot } from "@/features/roles/role-badge";
-import { SettingsPage } from "@/features/shell/settings-page";
+import { SettingsPage } from "@/features/settings/settings-page";
 import { EmptyResult } from "@/features/sync/empty-result";
+import { QueryFailure } from "@/features/sync/query-failure";
 import { useMutate } from "@/features/sync/use-mutate";
 import { formatDate } from "@/lib/format-time";
-import { confirmMemberChange, memberActions, Confirmation } from "./member-actions";
+import { sortedByName } from "@/lib/names";
+import { confirmMemberChange, memberActionsOf, Confirmation } from "./member-actions";
 import { MemberAvatar } from "./member-avatar";
+
+const confirmationTextOf = (confirmation: Confirmation) =>
+  Confirmation.match(confirmation, {
+    Transfer: ({ name }) => ({
+      title: `Make ${name} the Owner?`,
+      description:
+        "They will be able to manage everything, including you. You keep only the Permissions your Roles give you.",
+      action: "Transfer ownership",
+    }),
+    Remove: ({ name }) => ({
+      title: `Remove ${name}?`,
+      description:
+        "They are removed from CS-Grenade and signed out. They can only come back with a new Invite.",
+      action: "Remove Member",
+    }),
+  });
 
 export function MembersPage() {
   const access = useAccess();
-  const ownerId = useOwnerID();
+  const ownerId = useOwnerId();
   const [members, details] = useQuery(queries.members.list());
-  const [roles] = useQuery(queries.roles.list());
+  const [roles, roleDetails] = useQuery(queries.roles.list());
   const { optimistic, status } = useMutate();
   const [confirmation, setConfirmation] = useState<Option.Option<Confirmation>>(Option.none);
   const closeConfirmation = () => setConfirmation(Option.none());
@@ -57,9 +68,10 @@ export function MembersPage() {
     <SettingsPage
       title="Members"
       description="Everyone who has joined. Give them Roles to decide what they can do."
-      allowed={can(access, "member.read")}
+      allowed={canOpenMembers(access)}
       status={status}
     >
+      {can(access, "role.read") && <QueryFailure details={roleDetails} subject="Roles" />}
       {Array.match(members, {
         onEmpty: () => (
           <EmptyResult details={details} loadingLabel="Loading Members…" subject="Members">
@@ -72,7 +84,7 @@ export function MembersPage() {
         ),
         onNonEmpty: (members) => (
           <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
-            {Array.map(members, (member) => {
+            {Array.map(sortedByName(members), (member) => {
               const {
                 memberRoles,
                 isOwner,
@@ -82,7 +94,7 @@ export function MembersPage() {
                 canTakeRole,
                 giveRole,
                 takeRole,
-              } = memberActions(access, { ownerId, member, roles });
+              } = memberActionsOf(access, { ownerId, member, roles });
               const change = { userId: member.id, name: member.name };
 
               return (
@@ -102,7 +114,7 @@ export function MembersPage() {
                           <CrownIcon /> Owner
                         </Badge>
                       )}
-                      {member.id === access.userID && <Badge variant="outline">You</Badge>}
+                      {member.id === access.userId && <Badge variant="outline">You</Badge>}
                       {member.createdAt !== null && (
                         <span className="text-xs text-muted-foreground">
                           Joined {formatDate(member.createdAt)}
@@ -185,48 +197,10 @@ export function MembersPage() {
         }}
       >
         {Option.isSome(confirmation) && (
-          <ConfirmationContent confirmation={confirmation.value} onConfirm={confirm} />
+          <ConfirmationContent {...confirmationTextOf(confirmation.value)} onConfirm={confirm} />
         )}
       </AlertDialog>
     </SettingsPage>
-  );
-}
-
-function ConfirmationContent({
-  confirmation,
-  onConfirm,
-}: {
-  confirmation: Confirmation;
-  onConfirm: () => void;
-}) {
-  const { title, description, action } = Confirmation.match(confirmation, {
-    Transfer: ({ name }) => ({
-      title: `Make ${name} the Owner?`,
-      description:
-        "They will be able to manage everything, including you. You keep only the Permissions your Roles give you.",
-      action: "Transfer ownership",
-    }),
-    Remove: ({ name }) => ({
-      title: `Remove ${name}?`,
-      description:
-        "Their account is deleted and they are signed out. They can only come back with a new Invite.",
-      action: "Remove Member",
-    }),
-  });
-
-  return (
-    <AlertDialogContent>
-      <AlertDialogHeader>
-        <AlertDialogTitle>{title}</AlertDialogTitle>
-        <AlertDialogDescription>{description}</AlertDialogDescription>
-      </AlertDialogHeader>
-      <AlertDialogFooter>
-        <AlertDialogCancel>Cancel</AlertDialogCancel>
-        <AlertDialogAction variant="destructive" onClick={onConfirm}>
-          {action}
-        </AlertDialogAction>
-      </AlertDialogFooter>
-    </AlertDialogContent>
   );
 }
 

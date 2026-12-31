@@ -8,7 +8,7 @@ import { eq } from "drizzle-orm";
 import { Array, Effect, Option } from "effect";
 
 import { InviteId } from "@cs-grenade/contracts/invites";
-import { invite } from "@cs-grenade/db/schema";
+import { invite } from "@cs-grenade/db/schema/access";
 import { findUsableInvite, hashInviteSecret, schema } from "@cs-grenade/sync";
 
 import { admissionQuery } from "./admission-query.ts";

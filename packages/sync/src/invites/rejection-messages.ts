@@ -1,10 +1,11 @@
 import type { RejectionMessages } from "../rejection-message.ts";
 
 export const inviteRejectionMessages = {
-  CannotCreateInvite: () =>
-    "Your Roles do not grant Permission to create Invites. Ask the Owner to review your Permissions.",
+  CannotCreateInvite: () => "You can't create Invites. Ask the Owner to review your Permissions.",
+  CannotRevokeInvite: () =>
+    "You can't revoke this Invite, so its link still works. Ask the Owner to review your Permissions.",
   CannotGrantInviteRoles: () =>
-    "Your Roles do not grant Permission to give Roles to new Members. Create the Invite without Roles.",
+    "You can't give Roles to new Members. Create the Invite without Roles.",
   MissingInviteRoles: () =>
     "One or more Roles on the Invite no longer exist. Refresh the Roles and try again.",
   InvalidInviteRoles: () =>

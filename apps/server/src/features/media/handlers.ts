@@ -35,12 +35,14 @@ export const upload = Effect.fn(operations.uploadRequest)(function* (
   kind: MediaKind,
 ) {
   if (request.headers["content-type"] !== uploadContentType) {
-    return yield* new UnsupportedMediaType({});
+    return yield* new UnsupportedMediaType({
+      reason: UnsupportedMediaReason.cases.ContentTypeNotAllowed.make({ kind }),
+    });
   }
 
-  const userID = yield* signedInUser(request);
+  const userId = yield* signedInUser(request);
 
-  return yield* uploadMedia(userID, { kind, request }).pipe(
+  return yield* uploadMedia(userId, { kind, request }).pipe(
     Effect.provide(SecureRandom.layerWebCrypto),
     Effect.catchTags({
       UnrecognizedMediaType: ({ kind }) =>
@@ -72,12 +74,12 @@ const isMediaId = Schema.is(MediaId);
 
 export const download = Effect.fn(operations.download)(
   function* (request: HttpServerRequest.HttpServerRequest, mediaId: string) {
-    const userID = yield* signedInUser(request);
+    const userId = yield* signedInUser(request);
     if (!isMediaId(mediaId)) {
       return yield* new InvalidMediaId({ id: mediaId });
     }
 
-    const media = yield* visibleMedia(userID, mediaId);
+    const media = yield* visibleMedia(userId, mediaId);
 
     return yield* serveMedia(request.headers, media);
   },

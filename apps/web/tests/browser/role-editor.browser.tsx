@@ -3,26 +3,20 @@ import type { Access } from "@cs-grenade/sync";
 import type { ComponentProps } from "react";
 
 import { Array } from "effect";
-import { createRoot } from "react-dom/client";
-import { afterEach, expect, test, vi } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import { permissions } from "@cs-grenade/contracts/access";
 
 import { RoleEditor } from "@/features/roles/role-editor";
+import { createTestRoot } from "./test-root";
 
 import "@/styles.css";
 
-const container = document.body.appendChild(document.createElement("div"));
-let root = createRoot(container);
-
-afterEach(() => {
-  root.unmount();
-  root = createRoot(container);
-});
+const root = createTestRoot();
 
 const owner: Access = {
-  userID: "owner",
+  userId: "owner",
   isOwner: true,
   rank: globalThis.Number.POSITIVE_INFINITY,
   permissions: new globalThis.Set(permissions),
@@ -71,7 +65,7 @@ test("switching off a Permission unlocks the ones it implied and saves none of t
 
   await page.getByRole("button", { name: "Save changes" }).click();
   expect(onSave).toHaveBeenCalledExactlyOnceWith(
-    expect.objectContaining({ changes: { permissions: [] } }),
+    expect.objectContaining({ changes: { permissions: { added: [], removed: ["tactic.read"] } } }),
   );
 });
 

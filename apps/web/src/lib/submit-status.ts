@@ -14,6 +14,9 @@ export const submitting = SubmitStatus.cases.Submitting.make({});
 
 export const submitFailed = (message: string) => SubmitStatus.cases.Failed.make({ message });
 
+export const saveLabelOf = (saveStatus: SubmitStatus, idleLabel: string) =>
+  SubmitStatus.guards.Submitting(saveStatus) ? "Saving…" : idleLabel;
+
 export const conflictFailureOf = ({
   saveStatus,
   conflict,

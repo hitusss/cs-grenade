@@ -19,11 +19,11 @@ export const originOf = (url: string | undefined) => {
 };
 
 export const WebSite = Effect.fn("WebSite")(function* (props: {
-  telemetry: ObservabilityBindings;
-  server: Cloudflare.Worker;
-  developmentPort: number;
-  workerName: Option.Option<string>;
-  domain: Option.Option<string>;
+  readonly telemetry: ObservabilityBindings;
+  readonly server: Cloudflare.Worker;
+  readonly developmentPort: number;
+  readonly workerName: Option.Option<string>;
+  readonly domain: Option.Option<string>;
 }) {
   return yield* Cloudflare.Website.Vite("Web", {
     ...Option.match(props.workerName, { onNone: () => ({}), onSome: (name) => ({ name }) }),

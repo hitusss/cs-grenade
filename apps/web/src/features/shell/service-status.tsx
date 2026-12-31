@@ -28,7 +28,7 @@ const syncStates = {
 
 const dotColors = {
   ok: "bg-emerald-500",
-  pending: "animate-pulse bg-amber-500",
+  pending: "motion-safe:animate-pulse bg-amber-500",
   down: "bg-destructive",
 } satisfies globalThis.Record<Tone, string>;
 

@@ -1,7 +1,7 @@
 import { SubmitFailure } from "@/components/submit-failure";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
-import { SubmitStatus } from "@/lib/submit-status";
+import { saveLabelOf, SubmitStatus } from "@/lib/submit-status";
 
 export function SaveDialogFooter({
   saveStatus,
@@ -23,7 +23,7 @@ export function SaveDialogFooter({
           Cancel
         </Button>
         <Button type="submit" disabled={isSubmitting || !canSave}>
-          {isSubmitting ? "Saving…" : idleLabel}
+          {saveLabelOf(saveStatus, idleLabel)}
         </Button>
       </DialogFooter>
     </>

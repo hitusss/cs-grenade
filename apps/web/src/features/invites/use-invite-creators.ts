@@ -1,21 +1,19 @@
-import type { QueryResultDetails } from "@rocicorp/zero";
 import type { InviteCreators } from "./invite-status";
 
 import { useQuery } from "@rocicorp/zero/react";
 import { Array, Option } from "effect";
 
 import { everyoneRoleId } from "@cs-grenade/contracts/access";
-import { can, permissionsOf, queries, resolveAccess } from "@cs-grenade/sync";
+import { can, queries, resolveAccess, roleGrantOf } from "@cs-grenade/sync";
 
-import { AccessCheck, useAccessCheck } from "@/features/access/access-check";
-import { useAccess, useOwnerID } from "@/features/access/access-provider";
-
-const isConfirmed = ({ type }: QueryResultDetails) => type === "complete" || type === "cached";
+import { useAccess, useOwnerId } from "@/features/access/access-provider";
+import { AccessCheck, useAccessCheck } from "@/features/access/use-access-check";
+import { isConfirmed } from "@/features/sync/is-confirmed";
 
 export function useInviteCreators(): InviteCreators {
   const access = useAccess();
   const accessCheck = useAccessCheck();
-  const ownerID = useOwnerID();
+  const ownerId = useOwnerId();
   const canReadRoles = can(access, "role.read");
   const canReadMembers = can(access, "member.read");
   const [listedRoles, roleDetails] = useQuery(canReadRoles && queries.roles.list());
@@ -32,7 +30,7 @@ export function useInviteCreators(): InviteCreators {
       return Option.none();
     }
 
-    if (creatorId === access.userID) {
+    if (creatorId === access.userId) {
       return rolesConfirmed || !canReadRoles ? Option.some(access) : Option.none();
     }
 
@@ -50,9 +48,9 @@ export function useInviteCreators(): InviteCreators {
         const heldRoles = Array.filter(roles, (role) => heldIds.has(role.id));
 
         return resolveAccess({
-          userID: creatorId,
-          ownerID,
-          roles: Array.map(heldRoles, (role) => ({ ...role, permissions: permissionsOf(role) })),
+          userId: creatorId,
+          ownerId,
+          roles: Array.map(heldRoles, roleGrantOf),
         });
       },
     );

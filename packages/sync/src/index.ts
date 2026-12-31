@@ -1,59 +1,47 @@
 export {
   can,
-  canGiveRole,
-  canGiveRoleByInvite,
-  canTakeRole,
-  holdsPermissionsOf,
-  canChangePermissions,
-  canDeleteRole,
-  canEditRole,
-  canRemoveMember,
-  effectivePermissions,
-  permissionsImplying,
   memberRankOf,
-  outranksMember,
-  outranksRole,
+  permissionsImplying,
   permissionsOf,
-  rankOf,
   resolveAccess,
+  roleGrantOf,
   type Access,
-  type MemberRank,
   type RoleGrant,
 } from "./access/access.ts";
 
-export { loadAccess, findMemberRank as loadMemberRank, type QueryRunner } from "./access/load.ts";
+export { canChangeContent } from "./access/can-change-content.ts";
+
+export type { RoleWithPermissions } from "./access/role-with-permissions.ts";
+
+export { loadAccess } from "./access/load.ts";
+
+export { StoredRole } from "./access/stored-role.ts";
 
 export type { ServerSyncContext, SyncContext } from "./context.ts";
 
-export { defineMutator, defineQuery } from "./define.ts";
-
 export { MutationRejected, SyncOperationError, syncOperationErrors } from "./errors.ts";
 
-export { canChangeGrenadeLineup } from "./grenade-lineups/can-change.ts";
-
+export { canRevokeInvite } from "./invites/can-revoke-invite.ts";
 export { hashInviteSecret } from "./invites/hash-secret.ts";
-export { InviteBlock, inviteBlock } from "./invites/invite-block.ts";
+export { canGiveRoleByInvite, InviteBlock, inviteBlock } from "./invites/invite-block.ts";
 export { findUsableInvite, type UsableInvite } from "./invites/usable.ts";
 
-export {
-  radarSortOrder,
-  radarsUppermostFirst,
-  uppermostRadarSortOrder,
-} from "./maps/radar-order.ts";
+export { canRemoveMember } from "./members/member-removal.ts";
+export { canGiveRole, canTakeRole } from "./members/role-assignment.ts";
 
 export { mutatorNameOf } from "./mutator-name.ts";
 
 export { mutators } from "./mutators.ts";
 
-export { reorderRoles, Reorder } from "./roles/reorder-roles.ts";
+export { canChangePermissions, canDeleteRole, canEditRole } from "./roles/can-change-role.ts";
 
 export { Rejection } from "./rejection.ts";
 
-export { rejectionMessage, type RejectionMessages } from "./rejection-message.ts";
+export { rejectionMessage } from "./rejection-message.ts";
 
 export { queries } from "./queries.ts";
 
-export { runMutation as runMutationWithFreshAccess } from "./run-mutation.ts";
+export { runMutationWithFreshAccess } from "./run-mutation.ts";
 
 export { versionOf } from "./version.ts";
 
@@ -61,19 +49,12 @@ export { syncOperations } from "./telemetry-names.ts";
 
 export {
   schema,
-  zql,
   type GrenadeLineup,
   type GrenadeLineupImage,
-  type Instance,
-  type Invite,
-  type InviteRole,
   type LandingSpot,
   type Map,
-  type MemberRole,
   type Radar,
   type Role,
-  type RolePermission,
   type Tactic,
   type SyncSchema,
-  type User,
 } from "./schema.ts";

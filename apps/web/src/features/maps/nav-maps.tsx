@@ -17,6 +17,7 @@ import {
   SidebarMenuSubItem,
 } from "@/components/ui/sidebar";
 import { useAccess } from "@/features/access/access-provider";
+import { sortedByName } from "@/lib/names";
 import { MapLogo } from "./map-logo";
 
 export function NavMaps() {
@@ -33,7 +34,6 @@ export function NavMaps() {
       <SidebarMenu>
         <Collapsible defaultOpen render={<SidebarMenuItem />}>
           <SidebarMenuButton
-            tooltip="Maps"
             isActive={globalThis.Boolean(matchRoute({ to: "/maps" }))}
             render={<Link to="/maps" />}
           >
@@ -50,7 +50,7 @@ export function NavMaps() {
               </CollapsibleTrigger>
               <CollapsibleContent>
                 <SidebarMenuSub>
-                  {Array.map(maps, (map) => (
+                  {Array.map(sortedByName(maps), (map) => (
                     <SidebarMenuSubItem key={map.id}>
                       <SidebarMenuSubButton
                         isActive={globalThis.Boolean(

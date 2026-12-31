@@ -1,13 +1,11 @@
 import type { RadarPoint } from "@cs-grenade/contracts/maps";
 
-import { Option } from "effect";
+import { Option, Schema } from "effect";
 
 export const sharedRadarWidth = 1024;
 
-export interface RadarSpace {
-  readonly width: number;
-  readonly height: number;
-}
+export const RadarSpace = Schema.Struct({ width: Schema.Finite, height: Schema.Finite });
+export type RadarSpace = typeof RadarSpace.Type;
 
 export const radarSpaceOf = (image: { readonly width: number; readonly height: number }) => ({
   width: sharedRadarWidth,

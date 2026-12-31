@@ -3,6 +3,7 @@ import type { MediaId } from "@cs-grenade/contracts/media";
 import { sql } from "drizzle-orm";
 import { index, integer, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core";
 
+import { user } from "./auth.ts";
 import { timestamps, version } from "./columns.ts";
 import { media } from "./media.ts";
 
@@ -15,10 +16,14 @@ export const map = pgTable(
       .$type<MediaId>()
       .notNull()
       .references(() => media.id),
+    createdById: text("created_by_id").references(() => user.id, { onDelete: "set null" }),
     version,
     ...timestamps,
   },
-  (table) => [uniqueIndex("map_name_unique").on(sql`lower(${table.name})`)],
+  (table) => [
+    uniqueIndex("map_name_unique").on(sql`lower(${table.name})`),
+    index("map_createdById_idx").on(table.createdById),
+  ],
 );
 
 export const radar = pgTable(

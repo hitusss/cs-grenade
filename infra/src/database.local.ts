@@ -10,8 +10,10 @@ import * as Alchemy from "alchemy";
 import * as Output from "alchemy/Output";
 import { Data, Effect, Redacted } from "effect";
 
+import { postgresImage } from "@cs-grenade/db/postgres-image";
+
 import { migrationsDir } from "./migrations.ts";
-import { postgresUrl } from "./postgres-url.ts";
+import { postgresUrlOf } from "./postgres-url.ts";
 
 const database = "cs_grenade";
 const user = "cs_grenade";
@@ -27,9 +29,9 @@ class PostgresPortNotPublished extends Data.TaggedError("PostgresPortNotPublishe
 const MigrateLocalPostgres = Alchemy.Action(
   "MigrateLocalPostgres",
   (input: {
-    origin: PostgresOrigin;
-    containerId: string;
-    migrations: globalThis.Record<string, string>;
+    readonly origin: PostgresOrigin;
+    readonly containerId: string;
+    readonly migrations: globalThis.Record<string, string>;
   }) =>
     runMigrations({
       input: normalizeMigrationsInput(migrationsDir),
@@ -56,7 +58,7 @@ export const LocalDatabase = Effect.fn("LocalDatabase")(function* (
   const data = yield* Docker.Volume("PostgresData");
   const password = yield* Alchemy.makeRandom("PostgresPassword");
   const postgres = yield* Docker.Container("Postgres", {
-    image: "postgres:17-alpine",
+    image: postgresImage,
     command: ["postgres", "-c", "wal_level=logical", "-c", "max_slot_wal_keep_size=1GB"],
     environment: { POSTGRES_DB: database, POSTGRES_USER: user, POSTGRES_PASSWORD: password },
     ports: [{ external: "127.0.0.1:", internal: 5432 }],
@@ -95,6 +97,6 @@ export const LocalDatabase = Effect.fn("LocalDatabase")(function* (
       ...origin,
       sslmode: "disable" as const,
     })),
-    replicationUrl: Output.map(migrated, (origin) => postgresUrl(origin)),
+    replicationUrl: Output.map(migrated, (origin) => postgresUrlOf(origin)),
   };
 });

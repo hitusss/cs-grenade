@@ -1,29 +1,10 @@
 import type { MediaId } from "@cs-grenade/contracts/media";
 import type { MediaStoreError } from "./media-store.ts";
 
-import {
-  Array,
-  Cause,
-  DateTime,
-  Duration,
-  Effect,
-  Exit,
-  Layer,
-  Match,
-  Metric,
-  Option,
-  pipe,
-  Record,
-  Schedule,
-} from "effect";
+import { Array, DateTime, Duration, Effect, Metric, Option, pipe, Schedule } from "effect";
 
-import { Database } from "@cs-grenade/db";
-import { requestFields } from "@cs-grenade/observability";
-import { outcomeField, outcomeOf } from "@cs-grenade/observability/outcome";
-
-import { telemetry } from "@/observability";
 import { MediaRecords } from "./media-records.ts";
-import { isTransientMediaStoreError, MediaStore, mediaKey } from "./media-store.ts";
+import { isTransientMediaStoreError, MediaStore, mediaKeyOf } from "./media-store.ts";
 import { fields, messages, metrics, operations } from "./telemetry-names.ts";
 
 export const unusedMediaKeptFor = Duration.days(1);
@@ -49,7 +30,7 @@ const deletePage = Effect.fn(operations.deletePage)(function* (page: ReadonlyArr
   let deleted = 0;
 
   for (const ids of batches) {
-    const keys = Array.map(ids, mediaKey);
+    const keys = Array.map(ids, mediaKeyOf);
     const deferredFailure = yield* store.delete(keys).pipe(
       Effect.retry(transientDeletionRetry),
       Effect.as(Option.none<MediaStoreError>()),
@@ -63,9 +44,7 @@ const deletePage = Effect.fn(operations.deletePage)(function* (page: ReadonlyArr
         const middle = Math.floor(ids.length / 2);
         batches.push(...Array.splitAt(ids, middle));
       } else {
-        if (Option.isNone(failure)) {
-          failure = deferredFailure;
-        }
+        failure = Option.orElse(failure, () => deferredFailure);
         yield* Metric.update(deferred, ids.length);
       }
       continue;
@@ -100,9 +79,7 @@ export const cleanUpUnusedMedia = Effect.fn(operations.cleanup)(function* () {
 
       const result = yield* deletePage(ids);
       deleted += result.deleted;
-      if (Option.isNone(failure)) {
-        failure = result.failure;
-      }
+      failure = Option.orElse(failure, () => result.failure);
 
       if (ids.length < batchSize) {
         break;
@@ -122,51 +99,3 @@ export const cleanUpUnusedMedia = Effect.fn(operations.cleanup)(function* () {
 
   return deleted;
 });
-
-const cleanupRuns = Metric.counter(metrics.cleanupRuns, { incremental: true });
-
-const recordsFailureMessages: globalThis.Record<string, string> = {
-  [operations.pendingDeletions]: messages.pendingDeletionsFailed,
-  [operations.forgetUnused]: messages.forgetUnusedFailed,
-  [operations.acknowledgeDeletion]: messages.acknowledgmentFailed,
-};
-
-export const scheduledCleanup = cleanUpUnusedMedia().pipe(
-  Effect.provide(Layer.provide(MediaRecords.layer, Database.layer)),
-  Effect.onExit((exit) =>
-    Effect.gen(function* () {
-      const runs = Metric.withAttributes(cleanupRuns, { [outcomeField]: outcomeOf(exit) });
-      yield* Metric.update(runs, 1);
-
-      if (Exit.isFailure(exit)) {
-        const errorType = telemetry.errorType(exit.cause);
-        const message = pipe(
-          exit.cause,
-          Cause.findErrorOption,
-          Option.match({
-            onNone: () =>
-              Cause.hasInterruptsOnly(exit.cause)
-                ? messages.cleanupInterrupted
-                : messages.cleanupFailed,
-            onSome: Match.valueTags({
-              ConfigError: () => messages.cleanupConfigurationFailed,
-              MediaRecordsError: ({ operation }) =>
-                Option.getOrElse(
-                  Record.get(recordsFailureMessages, operation),
-                  () => messages.cleanupRecordsFailed,
-                ),
-              MediaStoreError: (error) =>
-                isTransientMediaStoreError(error)
-                  ? messages.deletionRetriesExhausted
-                  : messages.deletionFailed,
-            }),
-          }),
-        );
-        yield* Effect.annotateLogs(Effect.logError(message), {
-          [requestFields.errorType]: errorType,
-        });
-      }
-    }),
-  ),
-  Effect.withSpan(operations.scheduledCleanup, { kind: "consumer" }),
-);

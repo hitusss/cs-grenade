@@ -32,5 +32,6 @@ export const Gesture = Schema.TaggedUnion({
   EditingLabel: { label: SameLabelDraft },
 });
 export type Gesture = typeof Gesture.Type;
+export type DraggingGesture = typeof Gesture.cases.Dragging.Type;
 
 export const idle = Gesture.cases.Idle.make({});

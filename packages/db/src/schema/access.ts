@@ -3,19 +3,21 @@ import type { Permission } from "@cs-grenade/contracts/access";
 import { sql } from "drizzle-orm";
 import { check, index, integer, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
 
+import { instanceId } from "@cs-grenade/contracts/access";
+
 import { user } from "./auth.ts";
 import { timestamps } from "./columns.ts";
 
 export const instance = pgTable(
   "instance",
   {
-    id: text("id").primaryKey().default("instance"),
+    id: text("id").primaryKey().default(instanceId),
     ownerId: text("owner_id")
       .notNull()
       .references(() => user.id, { onDelete: "restrict" }),
     ...timestamps,
   },
-  (table) => [check("instance_singleton", sql`${table.id} = 'instance'`)],
+  (table) => [check("instance_singleton", sql`${table.id} = ${sql.raw(`'${instanceId}'`)}`)],
 );
 
 export const role = pgTable(

@@ -1,21 +1,13 @@
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, expect, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import { MapLine, MapMarker } from "@/features/maps/map-marker";
 import { MapView, preloadMapCanvas } from "@/features/maps/map-view";
+import { holdImages } from "./hold-images";
+import { radarImage } from "./radar-image";
+import { createTestRoot } from "./test-root";
 
 import "@/styles.css";
-
-const radarImage = (color: string) => {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 256;
-  const context = canvas.getContext("2d")!;
-  context.fillStyle = color;
-  context.fillRect(0, 0, 256, 256);
-
-  return canvas.toDataURL("image/png");
-};
 
 let imageNumber = 0;
 const failingImage = () => `/missing-radar-${++imageNumber}.png`;
@@ -25,9 +17,9 @@ const radars = [
   { id: "lower", name: "Lower", imageUrl: radarImage("#3a2a4a") },
 ];
 
-const container = document.body.appendChild(document.createElement("div"));
+const root = createTestRoot();
+const { container } = root;
 container.style.cssText = "width: 400px; height: 400px; display: flex;";
-let root = createRoot(container);
 
 beforeAll(async () => {
   await preloadMapCanvas();
@@ -35,13 +27,11 @@ beforeAll(async () => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  root.unmount();
-  root = createRoot(container);
 });
 
-const shown = (name: string) => expect.poll(shownRadar, { timeout: 5_000 }).toBe(name);
+const radarNamed = (name: string) => page.getByRole("img", { name, exact: true });
 
-const shownRadar = () => container.querySelector("img.leaflet-image-layer")?.getAttribute("alt");
+const shown = (name: string) => expect.element(radarNamed(name), { timeout: 5_000 }).toBeVisible();
 
 test("shows one Radar at a time, switching up and down", async () => {
   root.render(<MapView className="flex-1" radars={radars} />);
@@ -50,13 +40,13 @@ test("shows one Radar at a time, switching up and down", async () => {
 
   await page.getByRole("button", { name: "Show the Radar below" }).click();
   await shown("Lower");
-  expect(container.querySelectorAll("img.leaflet-image-layer")).toHaveLength(1);
+  await expect.element(radarNamed("Upper")).not.toBeInTheDocument();
   await expect.element(page.getByRole("button", { name: "Show the Radar below" })).toBeDisabled();
   const radarSelect = page.getByRole("combobox", { name: "Radar" }).element();
   expect(radarSelect.textContent).toContain("Lower");
 });
 
-const radarRect = () => container.querySelector("img.leaflet-image-layer")!.getBoundingClientRect();
+const radarRect = () => radarNamed("Upper").element().getBoundingClientRect();
 
 const fractionOf = (element: Element) => {
   const box = element.getBoundingClientRect();
@@ -141,24 +131,6 @@ test("clicking the Radar picks a point as fractions of its size, but not through
   expect(onSelect).toHaveBeenCalledTimes(1);
   expect(onPointSelect).toHaveBeenCalledTimes(1);
 });
-
-const holdImages = () => {
-  const images: HTMLImageElement[] = [];
-  vi.stubGlobal(
-    "Image",
-    class {
-      constructor() {
-        const image = document.createElement("img");
-        Object.defineProperty(image, "src", { writable: true });
-        images.push(image);
-
-        return image;
-      }
-    },
-  );
-
-  return images;
-};
 
 const finishLoading = (image: HTMLImageElement) => {
   Object.defineProperties(image, { naturalWidth: { value: 256 }, naturalHeight: { value: 256 } });

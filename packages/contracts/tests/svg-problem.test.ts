@@ -1,7 +1,8 @@
 import { Option } from "effect";
 import { expect, test } from "vite-plus/test";
 
-import { storedTypeOf, SvgProblem } from "../src/media.ts";
+import { storedTypeOf } from "../src/media-type.ts";
+import { SvgProblem } from "../src/media.ts";
 import { svgProblemOf } from "../src/svg-problem.ts";
 
 const bytesOf = (text: string) => new TextEncoder().encode(text);

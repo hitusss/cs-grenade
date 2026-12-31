@@ -1,0 +1,158 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "ba2403e7-6a66-4c5e-a564-2f87a2343038",
+  "prevIds": [
+    "3a0276fc-0081-44a3-9003-10c17e02bcd5"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "map",
+        "created_by_id"
+      ],
+      "writes": [
+        "s|col|public.map.created_by_id",
+        "n|col|public.map.created_by_id",
+        "e|col|public.map.created_by_id"
+      ],
+      "reads": [
+        "n|tbl|public.map",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "tactic",
+        "description"
+      ],
+      "writes": [
+        "s|colprop|public.tactic.description.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.tactic",
+        "n|sch|public",
+        "n|col|public.tactic.description"
+      ],
+      "sqlHash": "8c97d0a9223eef23"
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "map",
+        "map_createdById_idx"
+      ],
+      "writes": [
+        "s|idx|public.map_createdById_idx",
+        "n|idx|public.map_createdById_idx",
+        "e|idx|public.map_createdById_idx",
+        "n|rel|public.map_createdById_idx"
+      ],
+      "reads": [
+        "n|tbl|public.map",
+        "n|sch|public",
+        "n|col|public.map.created_by_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "map"
+      ],
+      "writes": [
+        "s|fk|public.map.map_created_by_id_user_id_fkey",
+        "n|fk|public.map.map_created_by_id_user_id_fkey",
+        "e|fk|public.map.map_created_by_id_user_id_fkey",
+        "n|con|public.map.map_created_by_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.map",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.map.created_by_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "map",
+        "name": "created_by_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "map",
+        "name": "map_createdById_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "created_by_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "map",
+        "name": "map_created_by_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "created_by_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"tactic\",\"description\"]",
+      "set": {
+        "notNull": false
+      }
+    }
+  ]
+}

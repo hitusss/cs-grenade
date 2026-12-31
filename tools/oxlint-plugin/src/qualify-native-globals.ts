@@ -1,17 +1,20 @@
 import type { ESTree } from "vite-plus/lint/plugins";
 
 import * as EffectExports from "effect";
+import { Array, Record } from "effect";
 import { defineRule } from "vite-plus/lint/plugins";
 
-const effectExports = new Set(Object.keys(EffectExports));
+const effectExports = new globalThis.Set<string>(Record.keys(EffectExports));
 
-const runtimeGlobals = new Map(
-  Object.entries(Object.getOwnPropertyDescriptors(globalThis)).map(([name, { value }]) => [
-    name,
-    value,
-  ]),
+const nativeCollections = ["Set", "Map"];
+
+const runtimeGlobals = new globalThis.Map(
+  Array.map(
+    Record.toEntries(Object.getOwnPropertyDescriptors(globalThis)),
+    ([name, { value }]) => [name, value] as const,
+  ),
 );
-const nativeTypes = new Set([
+const nativeTypes = new globalThis.Set([
   ...runtimeGlobals.keys(),
   "Cache",
   "Console",
@@ -20,7 +23,7 @@ const nativeTypes = new Set([
   "Record",
   "Scheduler",
 ]);
-const nativeNames = new Set([...nativeTypes, "Option"]);
+const nativeNames = new globalThis.Set([...nativeTypes, "Option"]);
 
 const isNativeValue = (node: ESTree.Node, name: string) => {
   if (!runtimeGlobals.has(name)) {
@@ -56,6 +59,7 @@ export const qualifyNativeGlobals = defineRule({
     messages: {
       unqualified:
         "`{{name}}` names the Effect module. Write `globalThis.{{name}}` for the native one, or import `{{name}}` from effect.",
+      collection: "Write `globalThis.{{name}}` for the native collection.",
       aliased: "Import `{{name}}` from effect under its own name.",
     },
   },
@@ -74,8 +78,9 @@ export const qualifyNativeGlobals = defineRule({
     "Program:exit"() {
       for (const scope of context.sourceCode.scopeManager.scopes) {
         for (const { identifier, resolved } of scope.references) {
-          const isDeclaredInFile = resolved !== null && resolved.defs.length > 0;
-          if (isDeclaredInFile || !effectExports.has(identifier.name)) {
+          const isDeclaredInFile = resolved !== null && Array.isArrayNonEmpty(resolved.defs);
+          const isCollection = Array.contains(nativeCollections, identifier.name);
+          if (isDeclaredInFile || !(isCollection || effectExports.has(identifier.name))) {
             continue;
           }
 
@@ -83,7 +88,7 @@ export const qualifyNativeGlobals = defineRule({
           const qualifier = isShorthand ? `${identifier.name}: globalThis.` : "globalThis.";
           context.report({
             node: identifier,
-            messageId: "unqualified",
+            messageId: isCollection ? "collection" : "unqualified",
             data: { name: identifier.name },
             fix: (fixer) =>
               isNative(identifier, identifier.name)

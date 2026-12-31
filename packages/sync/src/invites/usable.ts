@@ -5,8 +5,9 @@ import { Array, Effect, Option, Schema } from "effect";
 import { UserId } from "@cs-grenade/contracts/auth";
 import { InviteId } from "@cs-grenade/contracts/invites";
 
+import { roleGrantOf } from "../access/access.ts";
 import { loadAccess, type QueryRunner } from "../access/load.ts";
-import { GrantedRole, roleGrant } from "../access/stored-role.ts";
+import { GrantedRole } from "../access/stored-role.ts";
 import { query } from "../database.ts";
 import { zql } from "../schema.ts";
 import { syncOperation } from "../telemetry-names.ts";
@@ -15,13 +16,13 @@ import { inviteBlock } from "./invite-block.ts";
 const StoredInvite = Schema.Struct({
   id: InviteId,
   createdById: UserId,
-  expiresAt: Schema.NullOr(Schema.Finite),
+  expiresAt: Schema.OptionFromNullOr(Schema.Finite),
   inviteRoles: Schema.Array(Schema.Struct({ role: GrantedRole })),
 });
 
 export interface UsableInvite {
   readonly id: InviteId;
-  readonly expiresAt: number | null;
+  readonly expiresAt: Option.Option<number>;
   readonly roleIds: ReadonlyArray<RoleId>;
 }
 
@@ -48,7 +49,7 @@ export const findUsableInvite = Effect.fn(syncOperation("Invites.findUsable"))(f
 
   const invite = storedInvite.value;
   const creator = yield* loadAccess(db, invite.createdById);
-  const roles = Array.map(invite.inviteRoles, ({ role }) => roleGrant(role));
+  const roles = Array.map(invite.inviteRoles, ({ role }) => roleGrantOf(role));
   if (Option.isSome(inviteBlock(creator, roles))) {
     return Option.none<UsableInvite>();
   }
@@ -56,6 +57,6 @@ export const findUsableInvite = Effect.fn(syncOperation("Invites.findUsable"))(f
   return Option.some<UsableInvite>({
     id: invite.id,
     expiresAt: invite.expiresAt,
-    roleIds: Array.map(roles, (role) => role.id),
+    roleIds: Array.map(invite.inviteRoles, ({ role }) => role.id),
   });
 });

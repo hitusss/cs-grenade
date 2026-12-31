@@ -13,6 +13,7 @@ import { SecureRandom } from "effect/crypto";
 import { beforeAll, expect } from "vite-plus/test";
 
 import { pgliteTemplateVariable } from "./pglite-template.ts";
+import { postgresImage } from "./postgres-image.ts";
 import { relations } from "./relations.ts";
 
 class PGliteTemplateMissing extends Data.TaggedError("PGliteTemplateMissing") {
@@ -86,7 +87,7 @@ export function postgresForSuite() {
       "host",
       "-e",
       `POSTGRES_PASSWORD=${password}`,
-      "postgres:17-alpine",
+      postgresImage,
       "-c",
       `port=${port}`,
       "-c",

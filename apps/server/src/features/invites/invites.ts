@@ -22,7 +22,7 @@ export const inviteErrors = {
   [InvalidInvitePreview.identifier]: "database",
 } as const;
 
-const decodePreview = Schema.decodeUnknownEffect(InvitePreview);
+const decodePreview = Schema.decodeEffect(InvitePreview);
 
 export class InviteRepository extends Context.Service<
   InviteRepository,
@@ -50,7 +50,7 @@ export class InviteRepository extends Context.Service<
         }
 
         const preview = yield* Effect.mapError(
-          decodePreview(invite.value),
+          decodePreview({ expiresAt: Option.getOrNull(invite.value.expiresAt) }),
           (cause) => new InvalidInvitePreview({ cause }),
         );
 

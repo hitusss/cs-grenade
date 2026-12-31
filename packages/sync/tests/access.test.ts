@@ -4,27 +4,23 @@ import { describe, expect, test } from "vite-plus/test";
 import { permissions } from "@cs-grenade/contracts/access";
 
 import {
-  canGiveRole,
-  canGiveRoleByInvite,
-  canTakeRole,
-  canChangePermissions,
-  canDeleteRole,
-  canEditRole,
-  canRemoveMember,
   permissionsImplying,
   permissionsOf,
   resolveAccess,
   type RoleGrant,
 } from "../src/access/access.ts";
-import { InviteBlock, inviteBlock } from "../src/invites/invite-block.ts";
+import { canGiveRoleByInvite, InviteBlock, inviteBlock } from "../src/invites/invite-block.ts";
+import { canRemoveMember } from "../src/members/member-removal.ts";
+import { canGiveRole, canTakeRole } from "../src/members/role-assignment.ts";
+import { canChangePermissions, canDeleteRole, canEditRole } from "../src/roles/can-change-role.ts";
 import { admin, everyone, member, moderator, owner, player } from "./access-fixtures.ts";
 
-const rankOfMember = (userID: string, ...memberRoles: ReadonlyArray<RoleGrant>) => {
-  const access = member(userID, ...memberRoles);
-  return { userID, isOwner: access.isOwner, rank: access.rank };
+const rankOfMember = (userId: string, ...memberRoles: ReadonlyArray<RoleGrant>) => {
+  const access = member(userId, ...memberRoles);
+  return { userId, isOwner: access.isOwner, rank: access.rank };
 };
 
-const ownerRank = { userID: "owner", isOwner: true, rank: owner.rank };
+const ownerRank = { userId: "owner", isOwner: true, rank: owner.rank };
 
 describe("resolving Access", () => {
   test("the Owner holds every Permission and outranks every Role", () => {
@@ -45,8 +41,8 @@ describe("resolving Access", () => {
 
   test("Members combine their Roles' Permissions with @everyone's and what those imply", () => {
     const access = resolveAccess({
-      userID: "mo",
-      ownerID: Option.some("owner"),
+      userId: "mo",
+      ownerId: Option.some("owner"),
       roles: [{ ...everyone, permissions: ["invite.create"] }, moderator],
     });
     expect(Array.sort(access.permissions, Order.String)).toEqual([

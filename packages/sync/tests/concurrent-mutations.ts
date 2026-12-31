@@ -11,11 +11,11 @@ import { UserId } from "@cs-grenade/contracts/auth";
 import { waitForBlockedTransaction } from "@cs-grenade/db/testing";
 
 import { MutationRejected } from "../src/errors.ts";
-import { runMutation } from "../src/run-mutation.ts";
+import { runMutationWithFreshAccess } from "../src/run-mutation.ts";
 import { schema } from "../src/schema.ts";
 
 interface MemberRequest {
-  readonly userID: string;
+  readonly userId: string;
   readonly request: Request;
 }
 
@@ -32,10 +32,10 @@ export const concurrentMutations = (database: ReturnType<typeof postgresForSuite
 
     return yield* Effect.promise(async (signal) => {
       const zql = zeroDrizzle(schema, database());
-      const mutate = (tx: Transaction<SyncSchema>, { userID, request }: MemberRequest) =>
+      const mutate = (tx: Transaction<SyncSchema>, { userId, request }: MemberRequest) =>
         run(
-          runMutation(tx, {
-            userID: UserId.make(userID),
+          runMutationWithFreshAccess(tx, {
+            userId: UserId.make(userId),
             name: request.mutator.mutatorName,
             args: request.args,
           }),

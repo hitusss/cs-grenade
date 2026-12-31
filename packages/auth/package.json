@@ -7,7 +7,7 @@
   },
   "scripts": {
     "typecheck": "effect-tsgo tsrs --noEmit",
-    "test": "vp test --passWithNoTests"
+    "test": "vp test"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "catalog:",
@@ -21,8 +21,7 @@
     "effect": "catalog:"
   },
   "devDependencies": {
-    "@better-auth/core": "1.7.30",
-    "@effect/vitest": "catalog:",
+    "@better-auth/core": "catalog:",
     "@electric-sql/pglite": "catalog:",
     "@types/node": "catalog:",
     "pg": "catalog:",

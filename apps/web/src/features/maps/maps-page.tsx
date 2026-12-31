@@ -1,21 +1,23 @@
 import { useQuery } from "@rocicorp/zero/react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Array, Effect, Option } from "effect";
-import { SecureRandom } from "effect/crypto";
 import { MapIcon, PlusIcon } from "lucide-react";
+import { useState } from "react";
 
-import { MapId } from "@cs-grenade/contracts/maps";
-import { can, mutators, queries } from "@cs-grenade/sync";
+import { can, queries } from "@cs-grenade/sync";
 
 import { ContentState } from "@/components/content-state";
 import { Button } from "@/components/ui/button";
 import { useAccess } from "@/features/access/access-provider";
-import { grenadeLineupCount } from "@/features/grenade-lineups/labels";
+import { RestrictedPage } from "@/features/access/restricted-page";
+import { formatGrenadeLineupCount } from "@/features/grenade-lineups/labels";
 import { useGrenadeLineupCounts } from "@/features/grenade-lineups/use-grenade-lineup-counts";
-import { RestrictedPage } from "@/features/shell/restricted-page";
 import { EmptyResult } from "@/features/sync/empty-result";
+import { QueryFailure } from "@/features/sync/query-failure";
 import { useMutate } from "@/features/sync/use-mutate";
-import { emptyMapFields } from "./map-form";
+import { sortedByName } from "@/lib/names";
+import { createMap } from "./create-map";
+import { emptyMapFields, type MapFields } from "./map-form";
 import { MapFormDialog } from "./map-form-dialog";
 import { MapLogo } from "./map-logo";
 
@@ -23,9 +25,10 @@ export function MapsPage() {
   const access = useAccess();
   const [maps, details] = useQuery(queries.maps.list());
   const canReadGrenadeLineups = can(access, "grenadeLineup.read");
-  const countsByRadar = useGrenadeLineupCounts(canReadGrenadeLineups);
+  const { countsByRadar, details: countDetails } = useGrenadeLineupCounts(canReadGrenadeLineups);
   const { mutateConfirmed } = useMutate();
   const navigate = useNavigate();
+  const [newMap, setNewMap] = useState(Option.none<MapFields>());
 
   if (!can(access, "map.read")) {
     return <RestrictedPage title="Maps" />;
@@ -33,7 +36,7 @@ export function MapsPage() {
 
   const emptyHint = can(access, "map.create")
     ? "Add the first Map your team plays."
-    : "Ask a Member who can create Maps to add one.";
+    : "Ask a Member who can add Maps to add one.";
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
@@ -45,28 +48,28 @@ export function MapsPage() {
           </p>
         </div>
         {can(access, "map.create") && (
-          <MapFormDialog
-            title="Add Map"
-            description="Give the Map a name, a logo and at least one Radar."
-            submitLabel="Add Map"
-            trigger={
-              <Button>
-                <PlusIcon /> Add Map
-              </Button>
-            }
-            initial={emptyMapFields}
-            onSave={(map) =>
-              Effect.gen(function* () {
-                const random = yield* SecureRandom.SecureRandom;
-                const uuid = yield* random.uuidV4();
-                const id = MapId.make(uuid);
-                yield* mutateConfirmed(mutators.maps.create({ id, ...map }));
-                void navigate({ to: "/maps/$mapId", params: { mapId: id } });
-              }).pipe(Effect.provide(SecureRandom.layerWebCrypto))
-            }
-          />
+          <Button onClick={() => setNewMap(Option.some(emptyMapFields()))}>
+            <PlusIcon /> Add Map
+          </Button>
         )}
       </div>
+      {Option.isSome(newMap) && (
+        <MapFormDialog
+          title="Add Map"
+          description="Give the Map a name, a logo and at least one Radar."
+          submitLabel="Add Map"
+          initial={newMap.value}
+          onClose={() => setNewMap(Option.none())}
+          onSave={(map) =>
+            Effect.flatMap(createMap(map, mutateConfirmed), (mapId) =>
+              Effect.sync(() => {
+                void navigate({ to: "/maps/$mapId", params: { mapId } });
+              }),
+            )
+          }
+        />
+      )}
+      <QueryFailure details={countDetails} subject="Grenade Lineup counts" />
       {Array.match(maps, {
         onEmpty: () => (
           <EmptyResult details={details} loadingLabel="Loading Maps…" subject="Maps">
@@ -75,7 +78,7 @@ export function MapsPage() {
         ),
         onNonEmpty: () => (
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-3">
-            {Array.map(maps, (map) => (
+            {Array.map(sortedByName(maps), (map) => (
               <li key={map.id}>
                 <Link
                   to="/maps/$mapId"
@@ -89,7 +92,7 @@ export function MapsPage() {
                       <span className="text-xs text-muted-foreground">
                         {Option.isNone(countsByRadar)
                           ? "…"
-                          : grenadeLineupCount(
+                          : formatGrenadeLineupCount(
                               Array.reduce(
                                 map.radars,
                                 0,

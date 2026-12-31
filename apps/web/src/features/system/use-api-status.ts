@@ -22,6 +22,7 @@ export function useApiStatus(): ApiStatus {
         HttpClientError: () => Effect.succeed(ApiStatus.cases.Unreachable.make({})),
         SchemaError: () => Effect.succeed(ApiStatus.cases.InvalidResponse.make({})),
       }),
+      Effect.satisfiesErrorType<never>(),
       Effect.map(setStatus),
       Effect.repeat(Schedule.spaced("30 seconds")),
       Effect.tapDefect((defect) => Effect.sync(() => recordBrowserException("error", defect))),

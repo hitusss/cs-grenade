@@ -1,8 +1,11 @@
 import { assert, describe, it } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
-import { Array, Clock, Effect, Fiber, Layer, Option, Order, pipe } from "effect";
+import { eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/pglite";
+import { Array, Clock, Effect, Fiber, Layer, Option, Order } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { TestClock } from "effect/testing";
+import { afterAll, beforeAll } from "vite-plus/test";
 
 import { SignInRequired, UserId } from "@cs-grenade/contracts/auth";
 import {
@@ -13,24 +16,30 @@ import {
   MediaNotFound,
   mediaKindRules,
   SvgProblem,
-  type MediaId,
+  MediaId,
   type MediaKind,
 } from "@cs-grenade/contracts/media";
+import { user } from "@cs-grenade/db/schema/auth";
+import { media as mediaTable, mediaDeletion } from "@cs-grenade/db/schema/media";
+import { migratedPGlite } from "@cs-grenade/db/testing";
 import { resolveAccess, type RoleGrant } from "@cs-grenade/sync";
 
 import { MemberAccess } from "@/features/access/member-access";
 import { Auth } from "@/features/auth/auth";
 import { cleanUpUnusedMedia } from "@/features/media/clean-up";
 import { download, upload } from "@/features/media/handlers";
-import { MediaRecords, MediaRecordsError, type MediaRecord } from "@/features/media/media-records";
+import {
+  mediaRecordsFromDatabase,
+  MediaRecords,
+  MediaRecordsError,
+} from "@/features/media/media-records";
 import {
   MediaStore,
   MediaStoreError,
-  mediaKey,
+  mediaKeyOf,
   mediaStoreFromBucket,
   type MediaBucket,
 } from "@/features/media/media-store";
-import { RangeRequest, servedRange } from "@/http/byte-range";
 import { operations } from "@/telemetry-names";
 import { streamedBody } from "./streamed-body.ts";
 
@@ -62,6 +71,9 @@ const rangeVideo = () => {
 
   return video;
 };
+
+const uploadedAt = new Date("2026-01-01T00:00:00Z");
+const twoDaysLater = new Date("2026-01-03T00:00:00Z");
 
 const mapper: RoleGrant = { id: "mappers", rank: 1, permissions: ["map.update"] };
 const viewer: RoleGrant = { id: "viewers", rank: 1, permissions: ["map.read"] };
@@ -99,56 +111,53 @@ const requestFor = ({ range, ifRange }: RangeHeaders) => {
   );
 };
 
-const memoryMedia = () => {
+const client = migratedPGlite();
+const database = drizzle({ client });
+
+beforeAll(() =>
+  database.insert(user).values(
+    Array.map(["owner", "mapper", "author", "player"], (id) => ({
+      id,
+      name: id,
+      email: `${id}@server.test`,
+    })),
+  ),
+);
+
+afterAll(() => client.close());
+
+const storedMedia = Effect.gen(function* () {
+  yield* Effect.promise(() => client.exec("truncate media, media_deletion cascade"));
+
   const files = new globalThis.Map<string, { bytes: Uint8Array; contentType: string }>();
-  const pending = new globalThis.Set<MediaId>();
-  const rows = new globalThis.Map<MediaId, MediaRecord & { readonly createdAt: number }>();
   const bucket: MediaBucket = {
     put: async (key, bytes, { httpMetadata }) => {
       files.set(key, { bytes, contentType: httpMetadata.contentType });
     },
     head: async (key) => {
       const file = files.get(key);
-      if (!file) {
-        return null;
-      }
-
-      return {
-        size: file.bytes.byteLength,
-        httpEtag: '"etag"',
-        httpMetadata: { contentType: file.contentType },
-      };
+      return file
+        ? {
+            size: file.bytes.byteLength,
+            httpEtag: '"etag"',
+            httpMetadata: { contentType: file.contentType },
+          }
+        : null;
     },
     get: async (key, options) => {
+      if (options?.range !== undefined) {
+        throw new Error("The test storage has no answer for this range. Use storeAnsweringRange.");
+      }
+
       const file = files.get(key);
-      if (!file) {
-        return null;
-      }
-
-      const { bytes, contentType } = file;
-      const size = bytes.byteLength;
-      const range = options?.range;
-      let body = bytes;
-      if (range) {
-        const requested = "suffix" in range ? RangeRequest.Last(range) : RangeRequest.From(range);
-        if (RangeRequest.$is("From")(requested)) {
-          assert.isTrue(globalThis.Number.isSafeInteger(requested.offset));
-        }
-        const requestedPart = servedRange(requested, size);
-        const part = Option.getOrThrow(requestedPart);
-        if (part.length === 0) {
-          throw new Error("Requested range cannot be satisfied (10039)");
-        }
-
-        body = bytes.slice(part.offset, part.offset + part.length);
-      }
-
-      return {
-        body: new Blob([Uint8Array.from(body)]).stream(),
-        size,
-        httpEtag: '"etag"',
-        httpMetadata: { contentType },
-      };
+      return file
+        ? {
+            body: new Blob([Uint8Array.from(file.bytes)]).stream(),
+            size: file.bytes.byteLength,
+            httpEtag: '"etag"',
+            httpMetadata: { contentType: file.contentType },
+          }
+        : null;
     },
     delete: async (keys) => {
       for (const key of keys) {
@@ -156,109 +165,55 @@ const memoryMedia = () => {
       }
     },
   };
-  const store = mediaStoreFromBucket(bucket);
-  const records = MediaRecords.of({
-    record: Effect.fnUntraced(function* ({ id, kind, uploadedById }) {
-      const createdAt = yield* Clock.currentTimeMillis;
-      rows.set(id, {
-        id,
-        kind,
-        uploadedById: Option.some(uploadedById),
-        attached: false,
-        createdAt,
-      });
-    }),
-    find: (id) => Effect.sync(() => Option.fromNullishOr(rows.get(id))),
-    pendingDeletions: (after, limit) =>
-      Effect.sync(() =>
-        pipe(
-          pending,
-          Array.fromIterable,
-          Array.sort(Order.String),
-          Array.filter((id) => Option.isNone(after) || id > after.value),
-          Array.take(limit),
-        ),
-      ),
-    forgetUnused: (before, limit) =>
-      Effect.sync(() => {
-        const ids = pipe(
-          rows.values(),
-          Array.filter((row) => !row.attached && row.createdAt < before.getTime()),
-          Array.take(limit),
-          Array.map((row) => row.id),
-        );
-
-        for (const id of ids) {
-          rows.delete(id);
-          pending.add(id);
-        }
-
-        return ids;
-      }),
-    acknowledgeDeletion: (ids) =>
-      Effect.sync(() => {
-        const before = pending.size;
-        for (const id of ids) {
-          pending.delete(id);
-        }
-
-        return before - pending.size;
-      }),
+  const records = mediaRecordsFromDatabase(database);
+  const rows = Effect.promise(() => database.select().from(mediaTable));
+  const pending = Effect.promise(async () => {
+    const deletions = await database.select().from(mediaDeletion);
+    return Array.map(deletions, ({ id }) => id);
   });
-  const attach = (id: MediaId) => {
-    const row = rows.get(id);
-    if (!row) {
-      throw new Error(`Unknown media: ${id}`);
-    }
-
-    rows.set(id, {
-      id,
-      kind: row.kind,
-      uploadedById: row.uploadedById,
-      createdAt: row.createdAt,
-      attached: true,
-    });
-  };
+  const attach = (id: MediaId) =>
+    Effect.promise(() =>
+      database.update(mediaTable).set({ attachedAt: uploadedAt }).where(eq(mediaTable.id, id)),
+    );
+  const setUploadTime = (id: MediaId, createdAt: Date) =>
+    Effect.promise(() =>
+      database.update(mediaTable).set({ createdAt }).where(eq(mediaTable.id, id)),
+    );
 
   return {
     bucket,
     files,
     rows,
     attach,
+    setUploadTime,
     pending,
     records,
     layer: Layer.succeed(MediaRecords, records),
-    store,
+    store: mediaStoreFromBucket(bucket),
   };
-};
+});
 
-type MemoryMedia = ReturnType<typeof memoryMedia>;
+type StoredMedia = Effect.Success<typeof storedMedia>;
 
 interface Actor {
-  readonly userID: string | undefined;
+  readonly userId: Option.Option<string>;
   readonly roles?: ReadonlyArray<RoleGrant>;
 }
 
-const as = (media: MemoryMedia, { userID, roles = [] }: Actor) =>
+const as = (media: StoredMedia, { userId, roles = [] }: Actor) =>
   Layer.mergeAll(
     Layer.succeed(
       Auth,
       Auth.of({
         handler: () => Promise.reject(new Error("Not used by media")),
-        userID: () =>
-          pipe(
-            userID,
-            Option.fromNullishOr,
-            Option.map((id) => UserId.make(id)),
-            Effect.succeed,
-          ),
+        userId: () => Effect.succeed(Option.map(userId, (id) => UserId.make(id))),
       }),
     ),
     Layer.succeed(
       MemberAccess,
       MemberAccess.of({
         load: (id) =>
-          Effect.succeed(resolveAccess({ userID: id, ownerID: Option.some("owner"), roles })),
+          Effect.succeed(resolveAccess({ userId: id, ownerId: Option.some("owner"), roles })),
       }),
     ),
     media.layer,
@@ -271,23 +226,23 @@ interface UploadInput {
   readonly bytes: Uint8Array;
 }
 
-const uploadAs = (media: MemoryMedia, { userID, roles = [], kind, bytes }: Actor & UploadInput) =>
-  Effect.provide(upload(uploadOf(bytes), kind), as(media, { userID, roles }));
+const uploadAs = (media: StoredMedia, { userId, roles = [], kind, bytes }: Actor & UploadInput) =>
+  Effect.provide(upload(uploadOf(bytes), kind), as(media, { userId, roles }));
 
-const uploaded = (media: MemoryMedia, kind: MediaKind = "mapLogo") =>
+const uploaded = (media: StoredMedia, kind: MediaKind = "mapLogo") =>
   upload(uploadOf(webp()), kind).pipe(
-    Effect.provide(as(media, { userID: "mapper", roles: [mapper] })),
+    Effect.provide(as(media, { userId: Option.some("mapper"), roles: [mapper] })),
     Effect.map(({ id }) => id),
   );
 
 describe("uploading media", () => {
   it.effect("follows its kind's upload Permissions, and records who uploaded it", () =>
     Effect.gen(function* () {
-      const media = memoryMedia();
+      const media = yield* storedMedia;
 
       const signedOut = yield* Effect.flip(
         uploadAs(media, {
-          userID: undefined,
+          userId: Option.none(),
           roles: [],
           kind: "mapLogo",
           bytes: webp(),
@@ -297,7 +252,7 @@ describe("uploading media", () => {
 
       const denied = yield* Effect.flip(
         uploadAs(media, {
-          userID: "player",
+          userId: Option.some("player"),
           roles: [],
           kind: "mapLogo",
           bytes: webp(),
@@ -306,29 +261,31 @@ describe("uploading media", () => {
       deepStrictEqual(denied, new UploadNotAllowed());
 
       const accepted = yield* uploadAs(media, {
-        userID: "mapper",
+        userId: Option.some("mapper"),
         roles: [mapper],
         kind: "mapLogo",
         bytes: webp(),
       });
       assert.isDefined(accepted.id);
-      assert.strictEqual(media.rows.size, 1);
 
-      const [row] = media.rows.values();
+      const rows = yield* media.rows;
+      assert.lengthOf(rows, 1);
+
+      const [row] = rows;
       assert.isDefined(row);
       assert.deepInclude(row, {
         kind: "mapLogo",
-        uploadedById: Option.some(UserId.make("mapper")),
-        attached: false,
+        uploadedById: "mapper",
+        attachedAt: null,
       });
-      assert.strictEqual(media.files.get(mediaKey(row.id))?.contentType, "image/webp");
+      assert.strictEqual(media.files.get(mediaKeyOf(accepted.id))?.contentType, "image/webp");
     }),
   );
 
   it.effect("keeps a Radar's SVG as it is, and serves it so that no script in it can run", () =>
     Effect.gen(function* () {
-      const media = memoryMedia();
-      const mapperServices = as(media, { userID: "mapper", roles: [mapper] });
+      const media = yield* storedMedia;
+      const mapperServices = as(media, { userId: Option.some("mapper"), roles: [mapper] });
       const bytes = svg("<path d='M0 0h9'/>");
       const { id } = yield* upload(uploadOf(bytes), "radar").pipe(Effect.provide(mapperServices));
       const downloaded = yield* download(request, id).pipe(Effect.provide(mapperServices));
@@ -346,10 +303,10 @@ describe("uploading media", () => {
 
   it.effect("refuses a Radar's SVG that contains a script", () =>
     Effect.gen(function* () {
-      const media = memoryMedia();
+      const media = yield* storedMedia;
       const refused = yield* Effect.flip(
         uploadAs(media, {
-          userID: "mapper",
+          userId: Option.some("mapper"),
           roles: [mapper],
           kind: "radar",
           bytes: svg("<script>alert(1)</script>"),
@@ -366,18 +323,20 @@ describe("uploading media", () => {
         }),
       );
       assert.strictEqual(media.files.size, 0);
-      assert.strictEqual(media.rows.size, 0);
+
+      const rows = yield* media.rows;
+      assert.deepEqual(rows, []);
     }),
   );
 
   it.effect("refuses SVG for anything but Radars", () =>
     Effect.gen(function* () {
-      const media = memoryMedia();
+      const media = yield* storedMedia;
 
       for (const kind of ["mapLogo", "grenadeLineupImage"] as const) {
         const rejected = yield* Effect.flip(
           uploadAs(media, {
-            userID: "author",
+            userId: Option.some("author"),
             roles: [mapper, author],
             kind,
             bytes: svg(),
@@ -401,7 +360,7 @@ describe("uploading media", () => {
     "records an upload before storing its file, so a failed store still gets cleaned up",
     () =>
       Effect.gen(function* () {
-        const media = memoryMedia();
+        const media = yield* storedMedia;
         const cause = new Error("R2 is down");
         const failingStore = mediaStoreFromBucket({
           ...media.bucket,
@@ -410,32 +369,41 @@ describe("uploading media", () => {
 
         const error = yield* upload(uploadOf(webp()), "mapLogo").pipe(
           Effect.provide(
-            as({ ...media, store: failingStore }, { userID: "mapper", roles: [mapper] }),
+            as(
+              { ...media, store: failingStore },
+              { userId: Option.some("mapper"), roles: [mapper] },
+            ),
           ),
           Effect.flip,
         );
         deepStrictEqual(error, new MediaStoreError({ operation: operations.put, cause }));
-        assert.strictEqual(media.rows.size, 1);
 
-        yield* TestClock.adjust("2 days");
+        const [recorded] = yield* media.rows;
+        assert.isDefined(recorded);
+
+        yield* media.setUploadTime(MediaId.make(recorded.id), uploadedAt);
+        yield* TestClock.setTime(twoDaysLater.getTime());
         const cleaned = yield* cleanUpUnusedMedia().pipe(
           Effect.provide(media.layer),
           Effect.provideService(MediaStore, media.store),
         );
         assert.strictEqual(cleaned, 1);
-        assert.strictEqual(media.rows.size, 0);
+
+        const remaining = yield* media.rows;
+        assert.deepEqual(remaining, []);
       }),
   );
 
   it.effect("takes Grenade Lineup images as WebP up to 2 MiB, and videos as MP4 up to 50 MiB", () =>
     Effect.gen(function* () {
-      const media = memoryMedia();
+      const media = yield* storedMedia;
       const { grenadeLineupImage, grenadeLineupVideo } = mediaKindRules;
       assert.deepEqual(
         [grenadeLineupImage.maxBytes, grenadeLineupVideo.maxBytes],
         [2 * 1024 * 1024, 50 * 1024 * 1024],
       );
-      const by = (input: UploadInput) => uploadAs(media, { userID: "author", ...input });
+      const by = (input: UploadInput) =>
+        uploadAs(media, { userId: Option.some("author"), ...input });
 
       const denied = yield* Effect.flip(
         by({ roles: [mapper], kind: "grenadeLineupImage", bytes: webp() }),
@@ -494,22 +462,25 @@ describe("uploading media", () => {
 
 describe("an upload's file", () => {
   const mebibyte = 1024 * 1024;
-  const send = (init: RequestInit, actor: Actor) =>
-    upload(uploadRequest(init), "mapLogo").pipe(
-      Effect.provide(as(memoryMedia(), actor)),
+  const send = Effect.fnUntraced(function* (init: RequestInit, actor: Actor) {
+    const media = yield* storedMedia;
+
+    return yield* upload(uploadRequest(init), "mapLogo").pipe(
+      Effect.provide(as(media, actor)),
       Effect.flip,
     );
+  });
 
   it.effect("is not read before the session and Permission are checked", () =>
     Effect.gen(function* () {
       const { init, sent } = streamedBody({ chunk: webp(mebibyte), chunks: 100 });
 
-      const signedOut = yield* send(init, { userID: undefined });
+      const signedOut = yield* send(init, { userId: Option.none() });
       deepStrictEqual(signedOut, new SignInRequired());
       assert.strictEqual(sent(), 0);
 
       const other = streamedBody({ chunk: webp(mebibyte), chunks: 100 });
-      const denied = yield* send(other.init, { userID: "player" });
+      const denied = yield* send(other.init, { userId: Option.some("player") });
       deepStrictEqual(denied, new UploadNotAllowed());
       assert.strictEqual(other.sent(), 0);
     }),
@@ -520,7 +491,10 @@ describe("an upload's file", () => {
       const { init, sent } = streamedBody({ chunk: webp(mebibyte), chunks: 100 });
       const headers = { "content-length": `${100 * mebibyte}` };
 
-      const refused = yield* send({ ...init, headers }, { userID: "mapper", roles: [mapper] });
+      const refused = yield* send(
+        { ...init, headers },
+        { userId: Option.some("mapper"), roles: [mapper] },
+      );
       deepStrictEqual(refused, new MediaTooLarge({ maxBytes: mebibyte }));
       assert.strictEqual(sent(), 0);
     }),
@@ -530,7 +504,10 @@ describe("an upload's file", () => {
     Effect.gen(function* () {
       for (const headers of [{}, { "content-length": "1000" }]) {
         const { init, sent } = streamedBody({ chunk: webp(mebibyte), chunks: 100 });
-        const refused = yield* send({ ...init, headers }, { userID: "mapper", roles: [mapper] });
+        const refused = yield* send(
+          { ...init, headers },
+          { userId: Option.some("mapper"), roles: [mapper] },
+        );
         deepStrictEqual(refused, new MediaTooLarge({ maxBytes: mebibyte }));
         assert.isAtMost(sent(), 2);
       }
@@ -541,56 +518,75 @@ describe("an upload's file", () => {
     Effect.gen(function* () {
       const refused = yield* send(
         { body: webp(), headers: { "content-type": "text/plain" } },
-        { userID: "mapper", roles: [mapper] },
+        { userId: Option.some("mapper"), roles: [mapper] },
       );
-      deepStrictEqual(refused, new UnsupportedMediaType({}));
+      deepStrictEqual(
+        refused,
+        new UnsupportedMediaType({
+          reason: UnsupportedMediaReason.cases.ContentTypeNotAllowed.make({ kind: "mapLogo" }),
+        }),
+      );
     }),
   );
 });
 
 describe("downloading media", () => {
   const downloadAs = (
-    media: MemoryMedia,
+    media: StoredMedia,
     { mediaId, ...actor }: Actor & { readonly mediaId: string },
   ) => Effect.provide(download(request, mediaId), as(media, actor));
 
   it.effect("shows an unused upload only to its uploader", () =>
     Effect.gen(function* () {
-      const media = memoryMedia();
+      const media = yield* storedMedia;
       const id = yield* uploaded(media);
-      const downloaded = yield* downloadAs(media, { userID: "mapper", mediaId: id });
+      const downloaded = yield* downloadAs(media, { userId: Option.some("mapper"), mediaId: id });
       const response = HttpServerResponse.toWeb(downloaded);
       assert.strictEqual(response.headers.get("content-type"), "image/webp");
       assert.strictEqual(response.headers.get("x-content-type-options"), "nosniff");
       const bytes = yield* Effect.tryPromise(() => response.arrayBuffer());
       assert.deepEqual(new Uint8Array(bytes), webp());
 
-      const hidden = yield* Effect.flip(downloadAs(media, { userID: "owner", mediaId: id }));
+      const hidden = yield* Effect.flip(
+        downloadAs(media, { userId: Option.some("owner"), mediaId: id }),
+      );
       deepStrictEqual(hidden, new MediaNotFound());
     }),
   );
 
   it.effect("once used, shows it to Members its kind lets see it", () =>
     Effect.gen(function* () {
-      const media = memoryMedia();
+      const media = yield* storedMedia;
       const id = yield* uploaded(media);
-      media.attach(id);
+      yield* media.attach(id);
 
-      const visible = yield* downloadAs(media, { userID: "player", mediaId: id, roles: [viewer] });
+      const visible = yield* downloadAs(media, {
+        userId: Option.some("player"),
+        mediaId: id,
+        roles: [viewer],
+      });
       assert.isDefined(visible);
 
-      const signedOut = yield* Effect.flip(downloadAs(media, { userID: undefined, mediaId: id }));
+      const signedOut = yield* Effect.flip(
+        downloadAs(media, { userId: Option.none(), mediaId: id }),
+      );
       deepStrictEqual(signedOut, new SignInRequired());
 
-      const denied = yield* Effect.flip(downloadAs(media, { userID: "player", mediaId: id }));
+      const denied = yield* Effect.flip(
+        downloadAs(media, { userId: Option.some("player"), mediaId: id }),
+      );
       deepStrictEqual(denied, new MediaNotFound());
       const invalid = yield* Effect.flip(
-        downloadAs(media, { userID: "player", mediaId: "../secrets", roles: [viewer] }),
+        downloadAs(media, {
+          userId: Option.some("player"),
+          mediaId: "../secrets",
+          roles: [viewer],
+        }),
       );
       deepStrictEqual(invalid, new MediaNotFound());
       const missing = yield* Effect.flip(
         downloadAs(media, {
-          userID: "player",
+          userId: Option.some("player"),
           mediaId: "00000000-0000-4000-8000-000000000001",
           roles: [viewer],
         }),
@@ -601,33 +597,56 @@ describe("downloading media", () => {
 });
 
 describe("downloading parts of media", () => {
-  const video = Effect.gen(function* () {
-    const media = memoryMedia();
+  const storedVideo = Effect.gen(function* () {
+    const media = yield* storedMedia;
     const { id } = yield* Effect.provide(
       upload(uploadOf(rangeVideo()), "grenadeLineupVideo"),
-      as(media, { userID: "author", roles: [author] }),
+      as(media, { userId: Option.some("author"), roles: [author] }),
     );
 
     return { media, id };
   });
 
+  type RangeAnswer = () => Promise<ReadonlyArray<number>>;
+
+  const bytesFromStorage =
+    (bytes: ReadonlyArray<number>): RangeAnswer =>
+    () =>
+      Promise.resolve(bytes);
+
+  const storeAnsweringRange = (media: StoredMedia, answer: RangeAnswer) => {
+    const requested: unknown[] = [];
+    const store = mediaStoreFromBucket({
+      ...media.bucket,
+      get: async (_key, options) => {
+        requested.push(options?.range);
+        const bytes = await answer();
+
+        return {
+          body: new Blob([Uint8Array.from(bytes)]).stream(),
+          size: 100,
+          httpEtag: '"etag"',
+          httpMetadata: { contentType: "video/mp4" },
+        };
+      },
+    });
+
+    return { store, requested };
+  };
+
   it.effect("keeps full and partial video responses private to the session", () =>
     Effect.gen(function* () {
-      const { media, id } = yield* video;
-      const direct = as(
-        {
-          ...media,
-          store: mediaStoreFromBucket({
-            ...media.bucket,
-            head: () => Promise.reject(new Error("Unexpected metadata read")),
-          }),
-        },
-        { userID: "author", roles: [author] },
-      );
-      for (const [req, length] of [
-        [request, 100],
-        [requestFor({ range: "bytes=0-1" }), 2],
-      ] as const) {
+      const { media, id } = yield* storedVideo;
+      const bucket: MediaBucket = {
+        ...media.bucket,
+        head: () => Promise.reject(new Error("Unexpected metadata read")),
+      };
+      for (const { req, length, body } of [
+        { req: request, length: 100, body: [...rangeVideo()] },
+        { req: requestFor({ range: "bytes=0-1" }), length: 2, body: [0, 0] },
+      ]) {
+        const { store } = storeAnsweringRange({ ...media, bucket }, bytesFromStorage(body));
+        const direct = as({ ...media, store }, { userId: Option.some("author"), roles: [author] });
         const downloaded = yield* Effect.provide(download(req, id), direct);
         const response = HttpServerResponse.toWeb(downloaded);
         assert.strictEqual(
@@ -645,12 +664,13 @@ describe("downloading parts of media", () => {
 
   it.effect("rechecks the attached video's read Permission before serving another range", () =>
     Effect.gen(function* () {
-      const { media, id } = yield* video;
-      media.attach(id);
+      const { media, id } = yield* storedVideo;
+      yield* media.attach(id);
       const reader: RoleGrant = { id: "readers", rank: 1, permissions: ["grenadeLineup.read"] };
+      const { store } = storeAnsweringRange(media, bytesFromStorage([0, 0]));
       const first = yield* Effect.provide(
         download(requestFor({ range: "bytes=0-1" }), id),
-        as(media, { userID: "author", roles: [reader] }),
+        as({ ...media, store }, { userId: Option.some("author"), roles: [reader] }),
       );
       assert.strictEqual(first.status, 206);
       const revoked = as(
@@ -662,7 +682,7 @@ describe("downloading parts of media", () => {
             head: () => Promise.reject(new Error("Unexpected metadata read")),
           }),
         },
-        { userID: "author", roles: [viewer] },
+        { userId: Option.some("author"), roles: [viewer] },
       );
       for (const req of [
         request,
@@ -675,15 +695,15 @@ describe("downloading parts of media", () => {
     }),
   );
 
-  const downloadRange = Effect.fnUntraced(function* (headers: RangeHeaders) {
-    const { media, id } = yield* video;
+  const downloadRange = Effect.fnUntraced(function* (headers: RangeHeaders, answer: RangeAnswer) {
+    const { media, id } = yield* storedVideo;
+    const { store, requested } = storeAnsweringRange(media, answer);
     const downloaded = yield* Effect.provide(
       download(requestFor(headers), id),
-      as(media, { userID: "author", roles: [author] }),
+      as({ ...media, store }, { userId: Option.some("author"), roles: [author] }),
     );
     const response = HttpServerResponse.toWeb(downloaded);
     const bytes = yield* Effect.tryPromise(() => response.arrayBuffer());
-    const body = new Uint8Array(bytes);
 
     if (response.status === 416) {
       assert.strictEqual(response.headers.get("cache-control"), "private, no-store");
@@ -692,49 +712,67 @@ describe("downloading parts of media", () => {
     return {
       status: response.status,
       contentRange: response.headers.get("content-range"),
-      body: [...body],
+      body: [...new Uint8Array(bytes)],
+      requested,
     };
   });
 
   it.effect("serves the bytes a video player asks for", () =>
     Effect.gen(function* () {
-      const middle = yield* downloadRange({ range: "bytes=10-13" });
-      assert.deepEqual(middle, {
-        status: 206,
-        contentRange: "bytes 10-13/100",
-        body: [10, 11, 12, 13],
-      });
-      const tail = yield* downloadRange({ range: "bytes=97-" });
-      assert.deepInclude(tail, {
-        status: 206,
-        contentRange: "bytes 97-99/100",
-        body: [97, 98, 99],
-      });
-      const suffix = yield* downloadRange({ range: "bytes=-2" });
-      assert.deepInclude(suffix, {
-        contentRange: "bytes 98-99/100",
-        body: [98, 99],
-      });
-      const clamped = yield* downloadRange({ range: "bytes=90-500" });
-      assert.deepInclude(clamped, {
-        contentRange: "bytes 90-99/100",
-      });
+      for (const { range, requested, contentRange, body } of [
+        {
+          range: "bytes=10-13",
+          requested: { offset: 10, length: 4 },
+          contentRange: "bytes 10-13/100",
+          body: [10, 11, 12, 13],
+        },
+        {
+          range: "bytes=97-",
+          requested: { offset: 97 },
+          contentRange: "bytes 97-99/100",
+          body: [97, 98, 99],
+        },
+        {
+          range: "bytes=-2",
+          requested: { suffix: 2 },
+          contentRange: "bytes 98-99/100",
+          body: [98, 99],
+        },
+        {
+          range: "bytes=95-500",
+          requested: { offset: 95, length: 406 },
+          contentRange: "bytes 95-99/100",
+          body: [95, 96, 97, 98, 99],
+        },
+      ]) {
+        const part = yield* downloadRange({ range }, bytesFromStorage(body));
+        assert.deepEqual(part, { status: 206, contentRange, body, requested: [requested] });
+      }
     }),
   );
 
   it.effect("resumes only when If-Range matches the strong video ETag", () =>
     Effect.gen(function* () {
-      const resumed = yield* downloadRange({ range: "Bytes=10-11", ifRange: '"etag"' });
-      assert.deepInclude(resumed, {
+      const resumed = yield* downloadRange(
+        { range: "Bytes=10-11", ifRange: '"etag"' },
+        bytesFromStorage([10, 11]),
+      );
+      assert.deepEqual(resumed, {
         status: 206,
+        contentRange: "bytes 10-11/100",
         body: [10, 11],
+        requested: [{ offset: 10, length: 2 }],
       });
       for (const validator of ['"old"', 'W/"etag"']) {
-        const whole = yield* downloadRange({ range: "bytes=10-", ifRange: validator });
+        const whole = yield* downloadRange(
+          { range: "bytes=10-", ifRange: validator },
+          bytesFromStorage([...rangeVideo()]),
+        );
         assert.deepEqual(whole, {
           status: 200,
           contentRange: null,
           body: [...rangeVideo()],
+          requested: [undefined],
         });
       }
     }),
@@ -742,17 +780,31 @@ describe("downloading parts of media", () => {
 
   it.effect("answers a range past the end with 416, and ignores ranges it can't read", () =>
     Effect.gen(function* () {
-      for (const range of ["bytes=100-", "bytes=-0", `bytes=${"9".repeat(400)}-`]) {
-        const unsatisfiable = yield* downloadRange({ range });
-        assert.deepInclude(unsatisfiable, {
+      const refusedByStorage = () =>
+        Promise.reject(new Error("Requested range cannot be satisfied (10039)"));
+      for (const { range, requested } of [
+        { range: "bytes=100-", requested: [{ offset: 100 }] },
+        { range: "bytes=-0", requested: [] },
+        {
+          range: `bytes=${"9".repeat(400)}-`,
+          requested: [{ offset: globalThis.Number.MAX_SAFE_INTEGER - 1 }],
+        },
+      ]) {
+        const unsatisfiable = yield* downloadRange({ range }, refusedByStorage);
+        assert.deepEqual(unsatisfiable, {
           status: 416,
           contentRange: "bytes */100",
           body: [],
+          requested,
         });
       }
       for (const unreadable of ["bytes=0-1,5-6", "bytes=5-3", "items=0-1"]) {
-        const whole = yield* downloadRange({ range: unreadable });
+        const whole = yield* downloadRange(
+          { range: unreadable },
+          bytesFromStorage([...rangeVideo()]),
+        );
         assert.strictEqual(whole.status, 200);
+        assert.deepEqual(whole.requested, [undefined]);
         assert.lengthOf(whole.body, 100);
       }
     }),
@@ -760,7 +812,7 @@ describe("downloading parts of media", () => {
 });
 
 describe("cleaning up media", () => {
-  const cleanUp = (media: MemoryMedia) =>
+  const cleanUp = (media: StoredMedia) =>
     cleanUpUnusedMedia().pipe(
       Effect.provide(media.layer),
       Effect.provideService(MediaStore, media.store),
@@ -768,32 +820,60 @@ describe("cleaning up media", () => {
 
   it.effect("deletes uploads unused for a day, and keeps used ones", () =>
     Effect.gen(function* () {
-      const media = memoryMedia();
+      const media = yield* storedMedia;
       const used = yield* uploaded(media);
       const abandoned = yield* uploaded(media, "radar");
-      media.attach(used);
+      yield* media.attach(used);
+      yield* media.setUploadTime(used, uploadedAt);
+      yield* media.setUploadTime(abandoned, uploadedAt);
 
+      yield* TestClock.setTime(uploadedAt.getTime());
       yield* TestClock.adjust("23 hours");
-      const recent = yield* uploaded(media);
       const stillRecent = yield* cleanUp(media);
       assert.strictEqual(stillRecent, 0);
 
+      const recent = yield* uploaded(media);
+      const now = yield* Clock.currentTimeMillis;
+      yield* media.setUploadTime(recent, new Date(now));
       yield* TestClock.adjust("2 hours");
       const expired = yield* cleanUp(media);
       assert.strictEqual(expired, 1);
-      assert.sameMembers([...media.rows.keys()], [used, recent]);
-      assert.strictEqual(media.files.has(mediaKey(abandoned)), false);
-      assert.strictEqual(media.files.has(mediaKey(used)), true);
+
+      const rows = yield* media.rows;
+      assert.sameMembers(
+        Array.map(rows, (row) => row.id),
+        [used, recent],
+      );
+      assert.strictEqual(media.files.has(mediaKeyOf(abandoned)), false);
+      assert.strictEqual(media.files.has(mediaKeyOf(used)), true);
     }),
   );
 
   const expiredUpload = Effect.gen(function* () {
-    const media = memoryMedia();
+    const media = yield* storedMedia;
     const id = yield* uploaded(media);
-
-    yield* TestClock.adjust("2 days");
+    yield* media.setUploadTime(id, uploadedAt);
+    yield* TestClock.setTime(twoDaysLater.getTime());
 
     return { media, id };
+  });
+
+  const expiredUploads = Effect.fnUntraced(function* (count: number) {
+    const media = yield* storedMedia;
+    const ids = Array.makeBy(count, (n) =>
+      MediaId.make(`00000000-0000-4000-8000-${globalThis.String(n).padStart(12, "0")}`),
+    );
+    for (const id of ids) {
+      media.files.set(mediaKeyOf(id), { bytes: webp(), contentType: "image/webp" });
+    }
+    yield* Effect.promise(() =>
+      database
+        .insert(mediaTable)
+        .values(Array.map(ids, (id) => ({ id, kind: "mapLogo" as const, createdAt: uploadedAt }))),
+    );
+    yield* TestClock.setTime(twoDaysLater.getTime());
+
+    return media;
   });
 
   it.effect(
@@ -801,42 +881,52 @@ describe("cleaning up media", () => {
     () =>
       Effect.gen(function* () {
         const { media, id } = yield* expiredUpload;
-        let attempts = 0;
         const failure = new MediaStoreError({
           operation: operations.delete,
           cause: { status: 403 },
         });
+        const deletion = Effect.all({ rows: media.rows, pending: media.pending });
+        const context = yield* Effect.context<never>();
+        const run = Effect.runPromiseWith(context);
+        const recordedDuringDeletion: Effect.Success<typeof deletion>[] = [];
 
         const store = mediaStoreFromBucket({
           ...media.bucket,
-          delete: () => {
-            attempts++;
-            assert.strictEqual(media.rows.has(id), false);
-            assert.strictEqual(media.pending.has(id), true);
+          delete: async () => {
+            const recorded = await run(deletion);
+            recordedDuringDeletion.push(recorded);
 
-            return Promise.reject(failure.cause);
+            throw failure.cause;
           },
         });
 
         const error = yield* Effect.flip(cleanUp({ ...media, store }));
         deepStrictEqual(error, failure);
-        assert.strictEqual(attempts, 1);
-        assert.throws(() => media.attach(id), "Unknown media");
-        assert.strictEqual(media.files.has(mediaKey(id)), true);
+        assert.deepEqual(recordedDuringDeletion, [{ rows: [], pending: [id] }]);
+        assert.strictEqual(media.files.has(mediaKeyOf(id)), true);
 
         const replayed = yield* cleanUp(media);
         assert.strictEqual(replayed, 1);
-        assert.strictEqual(media.pending.size, 0);
+
+        const pending = yield* media.pending;
+        assert.deepEqual(pending, []);
         assert.strictEqual(media.files.size, 0);
       }),
   );
 
-  it.effect("bounds transient retries and resumes the same batch on a later run", () =>
+  it.effect("bounds transient retries and fails the run, leaving the batch unacknowledged", () =>
     Effect.gen(function* () {
-      const { media, id } = yield* expiredUpload;
+      const media = yield* storedMedia;
+      const id = MediaId.make("00000000-0000-4000-8000-000000000001");
       const attempts: ReadonlyArray<string>[] = [];
       const failure = new MediaStoreError({ operation: operations.delete, cause: { status: 503 } });
-
+      const unexpectedWrite = () => Effect.die(new Error("Unexpected write to the media records"));
+      const layer = Layer.succeed(MediaRecords, {
+        ...media.records,
+        pendingDeletions: () => Effect.succeed([id]),
+        forgetUnused: unexpectedWrite,
+        acknowledgeDeletion: unexpectedWrite,
+      });
       const store = mediaStoreFromBucket({
         ...media.bucket,
         delete: (keys) => {
@@ -846,16 +936,11 @@ describe("cleaning up media", () => {
         },
       });
 
-      const run = yield* cleanUp({ ...media, store }).pipe(Effect.flip, Effect.forkScoped);
+      const run = yield* cleanUp({ ...media, layer, store }).pipe(Effect.flip, Effect.forkScoped);
       yield* TestClock.adjust("1 second");
       const error = yield* Fiber.join(run);
       deepStrictEqual(error, failure);
-      assert.deepEqual(attempts, Array.replicate([mediaKey(id)], 4));
-      assert.deepEqual([...media.pending], [id]);
-
-      const replayed = yield* cleanUp(media);
-      assert.strictEqual(replayed, 1);
-      assert.strictEqual(media.files.size, 0);
+      assert.deepEqual(attempts, Array.replicate([mediaKeyOf(id)], 4));
     }),
   );
 
@@ -874,29 +959,23 @@ describe("cleaning up media", () => {
       const error = yield* Effect.flip(cleanUp({ ...media, layer }));
       deepStrictEqual(error, failure);
       assert.strictEqual(media.files.size, 0);
-      assert.deepEqual([...media.pending], [id]);
+
+      const unacknowledged = yield* media.pending;
+      assert.deepEqual(unacknowledged, [id]);
 
       const retried = yield* cleanUp(media);
       assert.strictEqual(retried, 1);
 
       const repeated = yield* cleanUp(media);
       assert.strictEqual(repeated, 0);
-      assert.strictEqual(media.pending.size, 0);
     }),
   );
 
   it.effect("isolates a rejected key and still processes later pages and fresh uploads", () =>
     Effect.gen(function* () {
-      const media = memoryMedia();
-      for (let n = 0; n < 502; n++) {
-        yield* uploaded(media);
-      }
-
-      yield* TestClock.adjust("2 days");
-      const now = yield* Clock.currentTimeMillis;
-      yield* media.records.forgetUnused(new Date(now), 501);
-
-      const [rejected] = Array.sort(media.pending, Order.String);
+      const media = yield* expiredUploads(502);
+      const enqueued = yield* media.records.forgetUnused(twoDaysLater, 501);
+      const [rejected] = Array.sort(enqueued, Order.String);
       assert.isDefined(rejected);
 
       const failure = new MediaStoreError({ operation: operations.delete, cause: { status: 403 } });
@@ -906,7 +985,7 @@ describe("cleaning up media", () => {
         delete: (keys) => {
           attempts.push(keys.length);
 
-          return keys.includes(mediaKey(rejected))
+          return keys.includes(mediaKeyOf(rejected))
             ? Promise.reject(failure.cause)
             : media.bucket.delete(keys);
         },
@@ -915,8 +994,10 @@ describe("cleaning up media", () => {
       const error = yield* Effect.flip(cleanUp({ ...media, store }));
       deepStrictEqual(error, failure);
       assert.isAtMost(attempts.length, 21);
-      assert.deepEqual([...media.pending], [rejected]);
-      assert.deepEqual([...media.files.keys()], [mediaKey(rejected)]);
+
+      const pending = yield* media.pending;
+      assert.deepEqual(pending, [rejected]);
+      assert.deepEqual([...media.files.keys()], [mediaKeyOf(rejected)]);
 
       const retried = yield* cleanUp(media);
       assert.strictEqual(retried, 1);
@@ -925,12 +1006,7 @@ describe("cleaning up media", () => {
 
   it.effect("works through any number of unused uploads", () =>
     Effect.gen(function* () {
-      const media = memoryMedia();
-      for (let n = 0; n < 1_200; n++) {
-        yield* uploaded(media);
-      }
-
-      yield* TestClock.adjust("2 days");
+      const media = yield* expiredUploads(1_200);
       const removed = yield* cleanUp(media);
       assert.strictEqual(removed, 1_200);
       assert.strictEqual(media.files.size, 0);

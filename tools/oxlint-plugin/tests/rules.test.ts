@@ -1,3 +1,4 @@
+import { Array } from "effect";
 import { RuleTester } from "vite-plus/lint/plugins-dev";
 import { describe, it } from "vite-plus/test";
 
@@ -22,13 +23,16 @@ ruleTester.run("no-switch", noSwitch, {
 
 ruleTester.run("no-nested-ternary", noNestedTernary, {
   valid: ["const a = b ? 1 : 2;", "const a = [b ? 1 : 2, c ? 1 : 2];"],
-  invalid: [
-    "const a = b ? (c ? 1 : 2) : 3;",
-    "const a = b ? 1 : c ? 2 : 3;",
-    "const a = (b ? c : d) ? 1 : 2;",
-    "const a = b ? f(c ? 1 : 2) : 3;",
-    "const a = b ? list.map((c) => (c ? 1 : 2)) : [];",
-  ].map((code) => ({ code, errors: [{ messageId: "nested" }] })),
+  invalid: Array.map(
+    [
+      "const a = b ? (c ? 1 : 2) : 3;",
+      "const a = b ? 1 : c ? 2 : 3;",
+      "const a = (b ? c : d) ? 1 : 2;",
+      "const a = b ? f(c ? 1 : 2) : 3;",
+      "const a = b ? list.map((c) => (c ? 1 : 2)) : [];",
+    ],
+    (code) => ({ code, errors: [{ messageId: "nested" }] }),
+  ),
 });
 
 ruleTester.run("no-inline-yield", noInlineYield, {
@@ -44,21 +48,24 @@ ruleTester.run("no-inline-yield", noInlineYield, {
     "function* f() { yield* (yield* a).pipe(b); }",
     "function* f() { a(function* () { yield* b; }); }",
   ],
-  invalid: [
-    "function* f() { a(yield* b); }",
-    "function* f() { new A(yield* b); }",
-    "function* f() { a((yield* b) as C); }",
-    "function* f() { a((yield* b)!); }",
-    "function* f() { a(...(yield* b)); }",
-    "function* f() { const a = [yield* b]; }",
-    "function* f() { const a = { b: yield* b }; }",
-    "function* f() { const a = b ? c : yield* d; }",
-    "function* f() { a((yield* b).id); }",
-    "function* f() { a((yield* b).c()); }",
-    "function* f() { a(`${yield* b}`); }",
-    "function* f() { a((yield* b) + 1); }",
-    "function* f() { a((yield* b) ? 1 : 2); }",
-  ].map((code) => ({ code, errors: [{ messageId: "inline" }] })),
+  invalid: Array.map(
+    [
+      "function* f() { a(yield* b); }",
+      "function* f() { new A(yield* b); }",
+      "function* f() { a((yield* b) as C); }",
+      "function* f() { a((yield* b)!); }",
+      "function* f() { a(...(yield* b)); }",
+      "function* f() { const a = [yield* b]; }",
+      "function* f() { const a = { b: yield* b }; }",
+      "function* f() { const a = b ? c : yield* d; }",
+      "function* f() { a((yield* b).id); }",
+      "function* f() { a((yield* b).c()); }",
+      "function* f() { a(`${yield* b}`); }",
+      "function* f() { a((yield* b) + 1); }",
+      "function* f() { a((yield* b) ? 1 : 2); }",
+    ],
+    (code) => ({ code, errors: [{ messageId: "inline" }] }),
+  ),
 });
 
 ruleTester.run("blank-line-before-return", blankLineBeforeReturn, {
@@ -111,25 +118,28 @@ ruleTester.run("no-ambient-time-or-randomness", noAmbientTimeOrRandomness, {
     "performance.now();",
     "Date[now]();",
   ],
-  invalid: [
-    "new Date();",
-    "new globalThis.Date();",
-    "Date();",
-    "Date.now();",
-    "globalThis.Date.now();",
-    "const now = Date.now;",
-    "Math.random();",
-    "crypto.randomUUID();",
-    "globalThis.crypto.randomUUID();",
-    "crypto.randomBytes(16);",
-    "import { randomUUID } from 'node:crypto';",
-    "import * as nodeCrypto from 'node:crypto'; nodeCrypto.randomUUID();",
-    "import nodeCrypto from 'node:crypto'; nodeCrypto.randomInt(6);",
-    "crypto.getRandomValues(bytes);",
-    "Date['now']();",
-    "const { now } = Date;",
-    "const { random: roll } = Math;",
-  ].map((code) => ({ code, errors: [{ messageId: "ambient" }] })),
+  invalid: Array.map(
+    [
+      "new Date();",
+      "new globalThis.Date();",
+      "Date();",
+      "Date.now();",
+      "globalThis.Date.now();",
+      "const now = Date.now;",
+      "Math.random();",
+      "crypto.randomUUID();",
+      "globalThis.crypto.randomUUID();",
+      "crypto.randomBytes(16);",
+      "import { randomUUID } from 'node:crypto';",
+      "import * as nodeCrypto from 'node:crypto'; nodeCrypto.randomUUID();",
+      "import nodeCrypto from 'node:crypto'; nodeCrypto.randomInt(6);",
+      "crypto.getRandomValues(bytes);",
+      "Date['now']();",
+      "const { now } = Date;",
+      "const { random: roll } = Math;",
+    ],
+    (code) => ({ code, errors: [{ messageId: "ambient" }] }),
+  ),
 });
 
 ruleTester.run("qualify-native-globals", qualifyNativeGlobals, {
@@ -140,7 +150,8 @@ ruleTester.run("qualify-native-globals", qualifyNativeGlobals, {
     "const a: globalThis.Record<string, number> = {};",
     "type Request = { id: string }; const a: Request = b;",
     "const a: ReadonlyArray<string> = [];",
-    "new Date(0); new Map();",
+    "new Date(0); new globalThis.Map();",
+    "import type { Map } from './maps'; const a: Map = b;",
   ],
   invalid: [
     {
@@ -163,13 +174,26 @@ ruleTester.run("qualify-native-globals", qualifyNativeGlobals, {
       output: "const a: globalThis.Array<string> = [];",
       errors: [{ messageId: "unqualified" }],
     },
-    ...[
-      "Effect.succeed(1);",
-      "Option.none();",
-      "Record.map(a, b);",
-      "Array.map(a, b);",
-      "const a: Option.Option<string> = b;",
-    ].map((code) => ({ code, output: null, errors: [{ messageId: "unqualified" }] })),
+    {
+      code: "new Map();",
+      output: "new globalThis.Map();",
+      errors: [{ messageId: "collection" }],
+    },
+    {
+      code: "const a: Set<string> = b;",
+      output: "const a: globalThis.Set<string> = b;",
+      errors: [{ messageId: "collection" }],
+    },
+    ...Array.map(
+      [
+        "Effect.succeed(1);",
+        "Option.none();",
+        "Record.map(a, b);",
+        "Array.map(a, b);",
+        "const a: Option.Option<string> = b;",
+      ],
+      (code) => ({ code, output: null, errors: [{ messageId: "unqualified" }] }),
+    ),
     {
       code: "import { Array as Arr } from 'effect';",
       errors: [{ messageId: "aliased" }],
@@ -178,7 +202,7 @@ ruleTester.run("qualify-native-globals", qualifyNativeGlobals, {
 });
 
 const reported = (messageId: string, codes: ReadonlyArray<string>) =>
-  codes.map((code) => ({ code, errors: [{ messageId }] }));
+  Array.map(codes, (code) => ({ code, errors: [{ messageId }] }));
 
 ruleTester.run("tagged-error-carries-data", taggedErrorCarriesData, {
   valid: [

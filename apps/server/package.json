@@ -3,11 +3,12 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./sync-paths": "./src/features/sync/paths.ts",
     "./telemetry-names": "./src/telemetry-names.ts"
   },
   "scripts": {
     "typecheck": "effect-tsgo tsrs --noEmit -p tsconfig.json",
-    "test": "vp test --passWithNoTests"
+    "test": "vp test"
   },
   "dependencies": {
     "@cs-grenade/auth": "workspace:*",

@@ -2,10 +2,12 @@ import type { Query, Transaction } from "@rocicorp/zero";
 import type { Rejection } from "./rejection.ts";
 import type { SyncSchema, TableName } from "./schema.ts";
 
-import { Array, Effect } from "effect";
+import { Array, Effect, Schema } from "effect";
 
-import { operation } from "./database.ts";
+import { query } from "./database.ts";
 import { syncOperation } from "./telemetry-names.ts";
+
+const ExistingRows = Schema.Array(Schema.Struct({ id: Schema.String }));
 
 // Zero's server-side insert is `INSERT ... ON CONFLICT (pk) DO NOTHING`
 // (see @rocicorp/zero/out/zero-server/src/custom.js), so inserting an id that exists
@@ -20,12 +22,11 @@ export const rejectExistingId = Effect.fn(syncOperation("Sync.rejectExistingId")
     onConflict,
   }: { readonly lookup: Query<TTable, SyncSchema, TReturn>; readonly onConflict: Rejection },
 ) {
-  const found: unknown = yield* operation("Sync.existingId", () => tx.run(lookup));
-  const exists = globalThis.Array.isArray(found)
-    ? Array.isReadonlyArrayNonEmpty(found)
-    : found !== undefined;
-
-  if (exists) {
+  const existing = yield* query("Sync.existingId", {
+    schema: ExistingRows,
+    run: () => tx.run(lookup),
+  });
+  if (Array.isReadonlyArrayNonEmpty(existing)) {
     return yield* Effect.fail(onConflict);
   }
 });

@@ -1,4 +1,4 @@
-import type { InviteLifetime } from "@cs-grenade/contracts/invites";
+import type { InviteFields } from "./invite-form";
 import type { MutationWorkflow, SubmitMutation } from "@/features/sync/mutation";
 
 import { Effect } from "effect";
@@ -10,10 +10,7 @@ import { hashInviteSecret, mutators } from "@cs-grenade/sync";
 
 export const createInvite = Effect.fn("Invites.create")(function* (
   submit: SubmitMutation,
-  {
-    lifetime,
-    roleIds,
-  }: { readonly lifetime: InviteLifetime; readonly roleIds: ReadonlyArray<string> },
+  { lifetime, roleIds }: InviteFields,
 ) {
   const random = yield* SecureRandom.SecureRandom;
   const uuid = yield* random.uuidV4();

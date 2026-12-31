@@ -2,6 +2,7 @@ import { Effect, Exit, Option, Result, Schema } from "effect";
 import { useEffect, useRef, useState } from "react";
 
 import { picked, type MediaChoice } from "./media-choice";
+import { useReportConverting } from "./use-report-converting";
 
 export const mediaConversion = <E>(error: Schema.Schema<E>) =>
   Schema.TaggedUnion({
@@ -31,15 +32,7 @@ export function useMediaConversion<E>({
 
   useEffect(() => () => conversion.current?.abort(), []);
 
-  useEffect(() => {
-    if (!converting) {
-      return;
-    }
-
-    onConvertingChange(true);
-
-    return () => onConvertingChange(false);
-  }, [converting, onConvertingChange]);
+  useReportConverting(converting, onConvertingChange);
 
   const pick = async (file: File) => {
     conversion.current?.abort();

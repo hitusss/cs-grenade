@@ -1,18 +1,15 @@
 import { Zero } from "@rocicorp/zero";
 import { Array } from "effect";
-import { createRoot } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
 import { schema } from "@cs-grenade/sync";
 
 import { useForgetSyncedData } from "@/features/sync/use-forget-synced-data";
+import { createTestRoot } from "./test-root";
 
-const container = document.body.appendChild(document.createElement("div"));
-let root = createRoot(container);
+const root = createTestRoot();
 
 afterEach(() => {
-  root.unmount();
-  root = createRoot(container);
   vi.restoreAllMocks();
 });
 
@@ -21,10 +18,10 @@ function Harness({ signedOut }: { signedOut: boolean }) {
   return null;
 }
 
-const databasesOf = async (userID: string) => {
+const databasesOf = async (userId: string) => {
   const databases = await indexedDB.databases();
 
-  return Array.filter(databases, ({ name }) => name?.includes(userID) ?? false);
+  return Array.filter(databases, ({ name }) => name?.includes(userId) ?? false);
 };
 
 test("once signed out, every Member's synced data is removed, even while it is still open", async () => {

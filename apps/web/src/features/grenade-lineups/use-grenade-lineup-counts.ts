@@ -3,25 +3,29 @@ import { Array, Option } from "effect";
 
 import { queries } from "@cs-grenade/sync";
 
+import { isConfirmed } from "@/features/sync/is-confirmed";
+
 export function useGrenadeLineupCounts(enabled: boolean) {
   const [counts, details] = useQuery(enabled && queries.grenadeLineups.countsByThrowRadar());
-  const hasCounts = details.type === "complete" || details.type === "cached";
+  const hasCounts = isConfirmed(details);
   const [grenadeLineups, listDetails] = useQuery(
     enabled && !hasCounts && queries.grenadeLineups.list({}),
   );
 
   if (hasCounts && counts) {
-    return Option.some(
+    const countsByRadar = Option.some(
       new globalThis.Map(
         Array.map(counts, ({ throwRadarId, count }) => [throwRadarId, count] as const),
       ),
     );
+
+    return { countsByRadar, details };
   } else {
-    if (!grenadeLineups || (listDetails.type !== "cached" && listDetails.type !== "complete")) {
-      return Option.none();
+    if (!grenadeLineups || !isConfirmed(listDetails)) {
+      return { countsByRadar: Option.none(), details: listDetails };
     }
 
-    return Option.some(
+    const countsByRadar = Option.some(
       Array.reduce(
         grenadeLineups,
         new globalThis.Map<string, number>(),
@@ -29,5 +33,7 @@ export function useGrenadeLineupCounts(enabled: boolean) {
           byRadar.set(throwRadarId, (byRadar.get(throwRadarId) ?? 0) + 1),
       ),
     );
+
+    return { countsByRadar, details: listDetails };
   }
 }

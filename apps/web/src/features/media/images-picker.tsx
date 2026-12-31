@@ -1,6 +1,6 @@
 import type { ImageKind } from "./image-formats";
 
-import { Array, Effect, Exit, Result, Schema } from "effect";
+import { Array, Effect, Option } from "effect";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -13,30 +13,18 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
-import { convertToWebp, ImageConversionError, imageConversionMessage } from "./convert-to-webp";
-import { acceptedImages } from "./image-formats";
-import { keyOf, picked, type MediaChoice } from "./media-choice";
+import { imageFormatsOf } from "./image-formats";
+import {
+  conversionErrorsOf,
+  convertInOrder,
+  type ImageSelectionError,
+  limitErrorOf,
+  SelectedImage,
+  selectionErrorMessage,
+} from "./image-selection";
+import { keyOf, type MediaChoice } from "./media-choice";
 import { usePreviewUrl } from "./use-preview-url";
-
-const ImageSelectionError = Schema.TaggedUnion({
-  ImageLimitExceeded: { maxImages: Schema.Finite, skipped: Schema.Finite },
-  ConversionInterrupted: { fileName: Schema.String },
-  ConversionFailed: { fileName: Schema.String, error: ImageConversionError },
-});
-type ImageSelectionError = typeof ImageSelectionError.Type;
-
-const conversionErrorsOf = (errors: ReadonlyArray<ImageSelectionError>) =>
-  Array.filter(errors, (error) => !ImageSelectionError.guards.ImageLimitExceeded(error));
-
-const selectionErrorMessage = (error: ImageSelectionError) =>
-  ImageSelectionError.match(error, {
-    ConversionFailed: ({ fileName, error }) =>
-      `Could not add ${fileName}. ${imageConversionMessage(error)}`,
-    ImageLimitExceeded: ({ maxImages, skipped }) =>
-      `Could not add all images because the limit is ${maxImages}. Files skipped: ${skipped}. Remove an image and select a skipped file again.`,
-    ConversionInterrupted: ({ fileName }) =>
-      `Could not add ${fileName} because its conversion stopped unexpectedly. Try another file.`,
-  });
+import { useReportConverting } from "./use-report-converting";
 
 export function ImagesPicker({
   kind,
@@ -59,6 +47,7 @@ export function ImagesPicker({
   onMove: (move: { readonly from: number; readonly to: number }) => void;
   onConvertingChange: (converting: boolean) => void;
 }) {
+  const formats = imageFormatsOf(kind);
   const input = useRef<HTMLInputElement>(null);
   const conversions = useRef(new globalThis.Set<AbortController>());
   const [converting, setConverting] = useState(0);
@@ -74,69 +63,35 @@ export function ImagesPicker({
   }, []);
 
   const busy = converting > 0;
-  useEffect(() => {
-    if (!busy) {
-      return;
-    }
-
-    onConvertingChange(true);
-
-    return () => onConvertingChange(false);
-  }, [busy, onConvertingChange]);
+  useReportConverting(busy, onConvertingChange);
 
   const room = Math.max(0, maxImages - value.length - converting);
 
-  const convert = async (file: File, controller: AbortController) => {
-    const exit = await Effect.runPromiseExit(Effect.result(convertToWebp(file, kind)), {
-      signal: controller.signal,
-    });
-    if (controller.signal.aborted) {
-      return;
-    }
-
+  const showConverted = (selected: SelectedImage) => {
     setConverting((count) => count - 1);
-    if (Exit.isFailure(exit)) {
-      setErrors((current) => [
-        ...current,
-        ImageSelectionError.cases.ConversionInterrupted.make({ fileName: file.name }),
-      ]);
-    } else if (Result.isFailure(exit.value)) {
-      const failure = ImageSelectionError.cases.ConversionFailed.make({
-        fileName: file.name,
-        error: exit.value.failure,
-      });
-      setErrors((current) => [...current, failure]);
-    } else {
-      onAdd(picked(exit.value.success));
-    }
-  };
-
-  const convertInOrder = async (files: ReadonlyArray<File>) => {
-    const controller = new AbortController();
-    conversions.current.add(controller);
-    setConverting((count) => count + files.length);
-    for (const file of files) {
-      if (controller.signal.aborted) {
-        break;
-      }
-
-      await convert(file, controller);
-    }
-    conversions.current.delete(controller);
+    SelectedImage.match(selected, {
+      Added: ({ image }) => onAdd(image),
+      Refused: ({ error }) => setErrors((current) => [...current, error]),
+    });
   };
 
   const pick = (files: ReadonlyArray<File>) => {
-    const limitErrors =
-      files.length > room
-        ? [
-            ImageSelectionError.cases.ImageLimitExceeded.make({
-              maxImages,
-              skipped: files.length - room,
-            }),
-          ]
-        : [];
-    setErrors((current) => [...(busy ? conversionErrorsOf(current) : []), ...limitErrors]);
-    void convertInOrder(Array.take(files, room));
+    const limitError = limitErrorOf({ selected: files.length, room, maxImages });
+    setErrors((current) => [
+      ...(busy ? conversionErrorsOf(current) : []),
+      ...Option.toArray(limitError),
+    ]);
+
+    const accepted = Array.take(files, room);
+    const controller = new AbortController();
+    conversions.current.add(controller);
+    setConverting((count) => count + accepted.length);
+    Effect.runFork(
+      convertInOrder(accepted, { kind, onConverted: showConverted }).pipe(
+        Effect.ensuring(Effect.sync(() => conversions.current.delete(controller))),
+      ),
+      { signal: controller.signal },
+    );
   };
 
   return (
@@ -193,7 +148,7 @@ export function ImagesPicker({
             aria-label="Converting image"
             className="grid aspect-video place-items-center rounded-md border border-dashed border-border"
           >
-            <LoaderCircleIcon className="size-4 animate-spin text-muted-foreground" />
+            <LoaderCircleIcon className="size-4 motion-safe:animate-spin text-muted-foreground" />
           </li>
         ))}
         {room > 0 && (
@@ -217,7 +172,7 @@ export function ImagesPicker({
         ref={input}
         type="file"
         multiple
-        accept={acceptedImages}
+        accept={formats.accept}
         aria-label={label}
         className="sr-only"
         onChange={(event) => {
@@ -227,7 +182,7 @@ export function ImagesPicker({
         }}
       />
       <span className="text-[0.625rem] text-muted-foreground">
-        Up to {maxImages} images. JPEG, PNG or WebP.
+        Up to {maxImages} images. {formats.label}.
       </span>
       <FieldError
         errors={Array.map(errors, (error) => ({ message: selectionErrorMessage(error) }))}
@@ -238,9 +193,9 @@ export function ImagesPicker({
 
 function ImageThumbnail({ image }: { image: MediaChoice }) {
   const url = usePreviewUrl(image, "image/webp");
-  return url === undefined ? (
+  return Option.isNone(url) ? (
     <div className="aspect-video" />
   ) : (
-    <img src={url} alt="" className="aspect-video w-full object-cover" />
+    <img src={url.value} alt="" className="aspect-video w-full object-cover" />
   );
 }

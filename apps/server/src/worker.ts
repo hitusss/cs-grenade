@@ -5,11 +5,11 @@ import { ConfigProvider, Context, Effect, Layer, Option } from "effect";
 import { HttpMiddleware, HttpRouter, HttpServerResponse } from "effect/http";
 
 import { Database } from "@cs-grenade/db";
-import { requestFields, runRequest, runWorker, traceparent } from "@cs-grenade/observability";
+import { requestFields, runRequest, runWorker, traceparentOf } from "@cs-grenade/observability";
 
 import { Auth } from "@/features/auth/auth";
-import { scheduledCleanup } from "@/features/media/clean-up";
 import { MediaStore, mediaStoreFromBucket } from "@/features/media/media-store";
+import { scheduledCleanup } from "@/features/media/scheduled-clean-up";
 import { routeToZeroCache } from "@/features/sync/zero-route";
 import { ApiRateLimiter } from "@/http/limit-requests";
 import { ServerRoutes } from "@/http/router";
@@ -52,7 +52,7 @@ export default {
           const zeroRoute = routeToZeroCache(request, {
             zeroCache: env.ZERO_CACHE,
             region: env.ZERO_CACHE_REGION,
-            traceparent: traceparent(span),
+            traceparent: traceparentOf(span),
           });
           if (Option.isSome(zeroRoute)) {
             yield* Effect.annotateCurrentSpan(requestFields.route, "/api/sync/:version/connect");

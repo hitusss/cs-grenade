@@ -2,7 +2,7 @@ import { Array, pipe } from "effect";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
-const initials = (name: string): string =>
+const formatInitials = (name: string): string =>
   pipe(
     name.trim().split(/\s+/),
     Array.take(2),
@@ -20,7 +20,7 @@ export function MemberAvatar({
   return (
     <Avatar aria-hidden className={className}>
       <AvatarImage src={member.image ?? undefined} alt="" />
-      <AvatarFallback>{initials(member.name)}</AvatarFallback>
+      <AvatarFallback>{formatInitials(member.name)}</AvatarFallback>
     </Avatar>
   );
 }

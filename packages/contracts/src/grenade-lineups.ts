@@ -5,6 +5,7 @@ import { Grenade } from "./grenades.ts";
 import { RadarId, RadarPoint } from "./maps.ts";
 import { MediaId } from "./media.ts";
 import { Side } from "./sides.ts";
+import { trimmedText } from "./trimmed-text.ts";
 
 export const mouseButtons = ["left", "right", "both"] as const;
 export const MouseButton = Schema.Literals(mouseButtons);
@@ -21,32 +22,23 @@ export const maxGrenadeLineupDescriptionLength = 5000;
 export const maxGrenadeLineupImages = 8;
 export const maxAirTime = 30;
 
-export const LandingSpotName = Schema.String.check(
-  Schema.isTrimmed(),
-  Schema.isBetweenLength(1, maxLandingSpotNameLength),
-);
+export const LandingSpotName = trimmedText(maxLandingSpotNameLength);
 
-export const GrenadeLineupName = Schema.String.check(
-  Schema.isTrimmed(),
-  Schema.isBetweenLength(1, maxGrenadeLineupNameLength),
-);
+export const GrenadeLineupName = trimmedText(maxGrenadeLineupNameLength);
 
-export const GrenadeLineupDescription = Schema.String.check(
-  Schema.isTrimmed(),
-  Schema.isBetweenLength(1, maxGrenadeLineupDescriptionLength),
-);
+export const GrenadeLineupDescription = trimmedText(maxGrenadeLineupDescriptionLength);
 
-export const OtherMovement = Schema.String.check(
-  Schema.isTrimmed(),
-  Schema.isBetweenLength(1, maxOtherMovementLength),
-);
+export const OtherMovement = trimmedText(maxOtherMovementLength);
+
+export const missingOtherMovementMessage =
+  "The movement description is missing. Describe the movement.";
+export const extraOtherMovementMessage =
+  "The movement has a description but isn't Other. Remove the description or choose Other.";
 
 export const describesOtherMovement = Schema.makeFilter(
   (grenadeLineup: { readonly movement: Movement; readonly otherMovement: string | null }) =>
     (grenadeLineup.movement === "other") === (grenadeLineup.otherMovement !== null) ||
-    (grenadeLineup.movement === "other"
-      ? "Describe the movement."
-      : "Only describe the movement when it's Other."),
+    (grenadeLineup.movement === "other" ? missingOtherMovementMessage : extraOtherMovementMessage),
 );
 
 export const AirTime = Schema.Finite.check(
@@ -79,6 +71,9 @@ export const showsHowToThrow = (images: ReadonlyArray<unknown>, hasVideo: boolea
   hasVideo ||
   "The Grenade Lineup has no image or video. Add at least one.";
 
+export const duplicateImagesMessage =
+  "The Grenade Lineup contains duplicate images. Remove the duplicates and try again.";
+
 export const GrenadeLineupMedia = Schema.Struct({
   imageMediaIds: Schema.Array(MediaId).check(Schema.isMaxLength(maxGrenadeLineupImages)),
   videoMediaId: Schema.NullOr(MediaId),
@@ -87,7 +82,7 @@ export const GrenadeLineupMedia = Schema.Struct({
   Schema.makeFilter(
     (media) =>
       Array.dedupe(media.imageMediaIds).length === media.imageMediaIds.length ||
-      "An image appears more than once. Remove the duplicate image.",
+      duplicateImagesMessage,
   ),
 );
 export type GrenadeLineupMedia = typeof GrenadeLineupMedia.Type;

@@ -10,8 +10,8 @@ export function useGesture() {
     setRendered(next);
   }, []);
   const endGesture = useCallback(
-    (tag: Exclude<Gesture["_tag"], "Idle">) => {
-      if (latest.current._tag === tag) {
+    (ends: (gesture: Gesture) => boolean) => {
+      if (ends(latest.current)) {
         setGesture(idle);
       }
     },

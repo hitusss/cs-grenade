@@ -1,7 +1,7 @@
 import { LockKeyholeIcon } from "lucide-react";
 
 import { ContentState, FailedState, LoadingState } from "@/components/content-state";
-import { AccessCheck, useAccessCheck } from "./access-check";
+import { AccessCheck, useAccessCheck } from "./use-access-check";
 
 export function PermissionState({ action }: { action: string }) {
   return AccessCheck.$match(useAccessCheck(), {
@@ -10,7 +10,7 @@ export function PermissionState({ action }: { action: string }) {
       <ContentState
         icon={LockKeyholeIcon}
         title="Access restricted"
-        hint={`You don’t have permission to ${action}. Ask the Owner to grant access, then try again.`}
+        hint={`You can’t ${action}. Ask the Owner to review your Permissions.`}
       />
     ),
     Failed: ({ retry }) => <FailedState subject="your Permissions" onRetry={retry} />,

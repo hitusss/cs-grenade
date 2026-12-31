@@ -24,11 +24,11 @@ function ConnectionTelemetry() {
   return null;
 }
 
-export function SyncProvider({ userID, children }: { userID: string; children: ReactNode }) {
-  const context = useMemo<SyncContext>(() => ({ location: "client", userID }), [userID]);
+export function SyncProvider({ userId, children }: { userId: string; children: ReactNode }) {
+  const context = useMemo<SyncContext>(() => ({ location: "client", userId }), [userId]);
   return (
     <ZeroProvider
-      userID={userID}
+      userID={userId}
       context={context}
       cacheURL={`${window.location.origin}/api`}
       schema={schema}

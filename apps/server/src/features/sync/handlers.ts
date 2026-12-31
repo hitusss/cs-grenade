@@ -31,16 +31,16 @@ const signedInRequest = Effect.fnUntraced(function* () {
   }
 
   const auth = yield* Auth;
-  const userID = yield* auth.userID(request.headers);
-  if (Option.isNone(userID)) {
+  const userId = yield* auth.userId(request.headers);
+  if (Option.isNone(userId)) {
     return yield* new SyncSessionMissing();
   }
 
-  return { request, userID: userID.value };
+  return { request, userId: userId.value };
 });
 
 const respondToSignedIn = <A, E, R>(
-  handle: (request: globalThis.Request, userID: UserId) => Effect.Effect<A, E, R>,
+  handle: (request: globalThis.Request, userId: UserId) => Effect.Effect<A, E, R>,
 ) =>
   Effect.gen(function* () {
     const input = yield* Effect.catchTags(signedInRequest(), {
@@ -67,7 +67,7 @@ const respondToSignedIn = <A, E, R>(
       return input;
     }
 
-    const result = yield* handle(input.request, input.userID);
+    const result = yield* handle(input.request, input.userId);
 
     return yield* HttpServerResponse.json(result);
   });

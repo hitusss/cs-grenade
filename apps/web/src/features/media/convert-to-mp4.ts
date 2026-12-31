@@ -1,12 +1,12 @@
 import type { Input } from "mediabunny";
 
-import { Array, Duration, Effect, Exit, Match, Option, Schema } from "effect";
+import { Array, Duration, Effect, Exit, Option, Schema } from "effect";
 
-import { mediaKindRules, videoTypeOf } from "@cs-grenade/contracts/media";
-import { formatBytes } from "@cs-grenade/utils";
+import { mediaKindRules } from "@cs-grenade/contracts/media";
+import { videoTypeOf } from "@cs-grenade/contracts/media-type";
 
 import { observeConversion } from "./conversion-telemetry";
-import { videoEncodingOf } from "./video-encoding";
+import { VideoEncoding, videoEncodingOf } from "./video-encoding";
 
 export class UnsupportedVideo extends Schema.TaggedError<
   UnsupportedVideo,
@@ -104,16 +104,17 @@ const convertInput = Effect.fnUntraced(function* (
             frameRate: stats.averagePacketRate,
             bitrate: stats.averageBitrate,
           });
-          if (encoding.copy) {
-            return { codec: "avc" };
-          }
 
-          return {
-            codec: "avc",
-            ...(encoding.height === undefined ? {} : { height: encoding.height }),
-            frameRate: encoding.frameRate,
-            quality: new mediabunny.Quality({ bitrate: encoding.bitrate }),
-          };
+          return VideoEncoding.$match(encoding, {
+            Copy: () => ({ codec: "avc" }) as const,
+            Convert: ({ height, frameRate, bitrate }) =>
+              ({
+                codec: "avc",
+                ...(Option.isSome(height) ? { height: height.value } : {}),
+                frameRate,
+                quality: new mediabunny.Quality({ bitrate }),
+              }) as const,
+          });
         },
         audio: async (track) => {
           if ((await track.getCodec()) === "aac") {
@@ -145,6 +146,7 @@ const convertInput = Effect.fnUntraced(function* (
   if (onProgress !== undefined) {
     conversion.onProgress = onProgress;
   }
+
   yield* Effect.tryPromise({
     try: (signal) => {
       signal.addEventListener("abort", () => void conversion.cancel(), { once: true });
@@ -152,6 +154,7 @@ const convertInput = Effect.fnUntraced(function* (
     },
     catch: (cause) => new VideoConversionFailed({ cause }),
   });
+
   const buffer = output.target.buffer;
   if (buffer === null) {
     return yield* new VideoOutputMissing();
@@ -204,22 +207,3 @@ export const VideoConversionError = Schema.Union([
   VideoOutputMissing,
 ]);
 export type VideoConversionError = typeof VideoConversionError.Type;
-
-export const videoConversionMessage = (error: VideoConversionError) =>
-  Match.valueTags(error, {
-    VideoReadFailed: () => "Could not read the video file. Select the file again.",
-    VideoConverterUnavailable: () =>
-      "Could not load the MP4 converter. Check your connection and try again.",
-    VideoInitializationFailed: () =>
-      "Could not prepare the video for conversion. Try another MP4 file.",
-    VideoTrackUnavailable: () =>
-      "The MP4 converter could not use the video track. Choose an MP4 with a playable video track.",
-    VideoOutputMissing: () => "The MP4 converter produced no video file. Try another video.",
-    UnsupportedVideo: () => "This video format isn't supported. Choose an MP4 video.",
-    VideoTooLarge: ({ maxBytes }: VideoTooLarge) =>
-      `This video is larger than ${formatBytes(maxBytes)} after conversion. Trim or shorten it.`,
-    VideoEncodingUnavailable: () =>
-      "This browser can't convert this video. Try another browser, such as Chrome.",
-    VideoConversionFailed: () =>
-      "The MP4 converter could not finish encoding the video. Try another file.",
-  });

@@ -2,7 +2,7 @@ import type { Radar } from "@cs-grenade/sync";
 
 import { Array, Option, pipe } from "effect";
 
-import { mediaUrl } from "@cs-grenade/contracts/media";
+import { mediaUrlOf } from "@cs-grenade/contracts/media";
 
 export interface ViewedRadar {
   readonly id: string;
@@ -13,12 +13,22 @@ export interface ViewedRadar {
 export const viewedRadarOf = (radar: Pick<Radar, "id" | "name" | "imageMediaId">): ViewedRadar => ({
   id: radar.id,
   name: radar.name,
-  imageUrl: mediaUrl(radar.imageMediaId),
+  imageUrl: mediaUrlOf(radar.imageMediaId),
 });
 
-export type RadarsUpperFloorFirst = ReadonlyArray<ViewedRadar>;
+export type RadarsUppermostFirst = ReadonlyArray<ViewedRadar>;
 
-export const radarForView = (radars: RadarsUpperFloorFirst, id?: string) =>
+export const formatRadarName = (
+  radars: ReadonlyArray<{ readonly id: string; readonly name: string }>,
+  id: string,
+): string =>
+  pipe(
+    radars,
+    Array.findFirst((radar) => radar.id === id),
+    Option.match({ onNone: () => "another Radar", onSome: ({ name }) => name }),
+  );
+
+export const shownRadarOf = (radars: RadarsUppermostFirst, id?: string) =>
   pipe(
     radars,
     Array.findFirst((radar) => radar.id === id),

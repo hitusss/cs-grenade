@@ -18,6 +18,10 @@ export class SyncForwardFailed extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("SyncForwardFailed", { cause: Schema.Defect() }) {}
 
+export const syncForwardErrors = {
+  [SyncForwardFailed.identifier]: "sync",
+} as const;
+
 const connectPath = /^\/api\/sync\/v\d+\/connect$/;
 
 interface ZeroCacheNamespace {
@@ -49,15 +53,15 @@ const forward = Effect.fn(operations.forward)(
     }
 
     const auth = yield* Auth;
-    const userID = yield* auth.userID(request.headers);
-    if (Option.isNone(userID)) {
+    const userId = yield* auth.userId(request.headers);
+    if (Option.isNone(userId)) {
       yield* recordRefusal("signed_out");
 
       return refuseSignedOut(request);
     }
 
     const headers = new Headers(request.headers);
-    setConnectingUser(headers, userID.value);
+    setConnectingUser(headers, userId.value);
     if (traceparent) {
       headers.set("traceparent", traceparent);
     }

@@ -23,15 +23,15 @@ const queuedBytesOf = ({ upstream }: Connection) =>
 export class ConnectionLimits {
   private readonly connectionsByUser = new globalThis.Map<UserId, globalThis.Set<Connection>>();
 
-  reserve(userID: UserId): Option.Option<ConnectionSlot> {
-    const connections = this.connectionsByUser.get(userID) ?? new globalThis.Set<Connection>();
+  reserve(userId: UserId): Option.Option<ConnectionSlot> {
+    const connections = this.connectionsByUser.get(userId) ?? new globalThis.Set<Connection>();
     if (connections.size >= maxConnections) {
       return Option.none();
     }
 
     const connection: Connection = { upstream: Option.none() };
     connections.add(connection);
-    this.connectionsByUser.set(userID, connections);
+    this.connectionsByUser.set(userId, connections);
 
     return Option.some({
       attach: (upstream) => {
@@ -49,7 +49,7 @@ export class ConnectionLimits {
       release: () => {
         const released = connections.delete(connection);
         if (released && connections.size === 0) {
-          this.connectionsByUser.delete(userID);
+          this.connectionsByUser.delete(userId);
         }
       },
     });

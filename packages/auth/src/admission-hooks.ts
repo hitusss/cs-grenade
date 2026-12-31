@@ -23,6 +23,11 @@ class OAuthStateError extends Schema.TaggedError<
   cause: Schema.Defect(),
 }) {}
 
+export const admissionHookErrors = {
+  [MissingSignupTransaction.identifier]: "auth",
+  [OAuthStateError.identifier]: "auth",
+} as const;
+
 const currentState = Effect.fn(authOperation("Admission.getOAuthState"))(function* () {
   return yield* Effect.tryPromise({
     try: () => getOAuthState(),

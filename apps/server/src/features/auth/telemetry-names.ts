@@ -1,4 +1,4 @@
-export const databaseOperations = { session: "Auth.userID" } as const;
+export const databaseOperations = { session: "Auth.userId" } as const;
 
 export const operations = {
   ...databaseOperations,

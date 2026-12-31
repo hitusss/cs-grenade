@@ -1,20 +1,21 @@
-import { Array, Option } from "effect";
-import { createRoot } from "react-dom/client";
-import { afterEach, expect, test, vi } from "vite-plus/test";
+import { Array } from "effect";
+import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
-import { resolveAccess } from "@cs-grenade/sync";
-
-import { GrenadeLineupsPage } from "@/features/grenade-lineups/grenade-lineups-table";
-import { TacticsPage } from "@/features/tactics/tactics-table";
+import { GrenadeLineupsPage } from "@/features/grenade-lineups/grenade-lineups-page";
+import { TacticsPage } from "@/features/tactics/tactics-page";
+import { zero } from "./fake-zero";
 import { InRouter } from "./in-router";
+import { mediaId } from "./media-id";
+import { createTestRoot } from "./test-root";
+import { accessResults, AsOwner } from "./viewer";
 
 import "@/styles.css";
 
 const mirage = {
   id: "mirage",
   name: "Mirage",
-  logoMediaId: "00000000-0000-4000-8000-000000000001",
+  logoMediaId: mediaId(1),
 };
 
 const mainRadar = { id: "mirage-main", name: "Mirage Main", imageMediaId: mirage.logoMediaId };
@@ -57,71 +58,49 @@ const grenadeLineupNamed = (name: string) => ({
   },
 });
 
-const shown = vi.hoisted(() => ({
-  tactics: [] as unknown[],
-  grenadeLineups: [] as unknown[],
-  openGrenadeLineup: undefined as unknown,
-}));
-
 vi.mock("@/features/media/preload-media", async (original) => ({
   ...(await original<object>()),
   preloadImage: vi.fn(),
   preloadVideos: vi.fn(),
 }));
 
-vi.mock("@rocicorp/zero/react", () => ({
-  useZero: () => ({ mutate: vi.fn() }),
-  useQuery: (request: false | { query: { queryName: string } }) => {
-    if (!request) {
-      return [undefined, { type: "unknown" }];
-    }
+vi.mock("@rocicorp/zero/react", () => import("./fake-zero"));
 
-    const results: globalThis.Record<string, unknown> = {
-      "maps.list": [],
-      "maps.byId": { ...mirage, radars: [mainRadar] },
-      "tactics.list": shown.tactics,
-      "grenadeLineups.list": shown.grenadeLineups,
-      "grenadeLineups.byId": shown.openGrenadeLineup,
-      "grenadeLineups.landingSpotsOfMap": [],
-    };
-
-    return [results[request.query.queryName], { type: "complete" }];
-  },
-}));
-
-vi.mock("@/features/access/access-provider", () => ({
-  useOwnerID: () => Option.some("owner"),
-  useAccess: () => resolveAccess({ userID: "owner", ownerID: Option.some("owner"), roles: [] }),
-}));
-
-const container = document.body.appendChild(document.createElement("div"));
-let root = createRoot(container);
-
-const closePage = () => {
-  root.unmount();
-  root = createRoot(container);
-};
+const root = createTestRoot();
 
 afterEach(() => {
-  closePage();
   localStorage.clear();
   vi.clearAllMocks();
 });
 
+beforeEach(() =>
+  zero.show({
+    ...accessResults({ ownerId: "owner" }),
+    "maps.list": [],
+    "maps.byId": { ...mirage, radars: [mainRadar] },
+    "members.byId": undefined,
+    "grenadeLineups.landingSpotsOfMap": [],
+  }),
+);
+
 const showTactics = (count: number) => {
-  shown.tactics = tacticsNumbered(count);
+  zero.show({ "tactics.list": tacticsNumbered(count) });
   root.render(
     <InRouter>
-      <TacticsPage />
+      <AsOwner>
+        <TacticsPage />
+      </AsOwner>
     </InRouter>,
   );
 };
 
 const showGrenadeLineups = (grenadeLineups: unknown[]) => {
-  shown.grenadeLineups = grenadeLineups;
+  zero.show({ "grenadeLineups.list": grenadeLineups });
   root.render(
     <InRouter>
-      <GrenadeLineupsPage />
+      <AsOwner>
+        <GrenadeLineupsPage />
+      </AsOwner>
     </InRouter>,
   );
 };
@@ -157,11 +136,11 @@ test("the chosen page size is remembered for every table", async () => {
   await pickPageSize("10");
   await expect.element(page.getByText("Page 1 of 6")).toBeVisible();
 
-  closePage();
+  root.unmount();
   showTactics(60);
   await expect.element(page.getByText("Page 1 of 6")).toBeVisible();
 
-  closePage();
+  root.unmount();
   showGrenadeLineups(Array.makeBy(30, (index) => grenadeLineupNamed(numbered("Smoke", index + 1))));
   await expect.element(page.getByText("Page 1 of 3")).toBeVisible();
 });
@@ -197,7 +176,7 @@ test("synced changes keep the current page until it no longer exists", async () 
 test("editing a Grenade Lineup continues when synced changes move it to another page", async () => {
   const window = grenadeLineupNamed("Window");
   const added = Array.makeBy(25, (index) => grenadeLineupNamed(numbered("Added", index + 1)));
-  shown.openGrenadeLineup = window;
+  zero.show({ "grenadeLineups.byId": window });
   showGrenadeLineups([window]);
 
   await page.getByRole("link", { name: /Window/ }).click();
@@ -208,4 +187,27 @@ test("editing a Grenade Lineup continues when synced changes move it to another 
   showGrenadeLineups([...added, window]);
   await expect.element(page.getByText("Page 1 of 2")).toBeInTheDocument();
   await expect.element(name).toHaveValue("Window from T Spawn");
+});
+
+test("sorting names ignores case", async () => {
+  zero.show({
+    "tactics.list": Array.map(["Zoe", "alex", "Bo"], (name) => ({
+      id: name,
+      name,
+      map: mirage,
+      side: "t",
+    })),
+  });
+  root.render(
+    <InRouter>
+      <AsOwner>
+        <TacticsPage />
+      </AsOwner>
+    </InRouter>,
+  );
+
+  const table = page.getByRole("table", { name: "Tactics" });
+  await expect
+    .poll(() => Array.map(table.getByRole("link").elements(), (link) => link.textContent))
+    .toEqual(["alex", "Bo", "Zoe"]);
 });

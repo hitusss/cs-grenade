@@ -1,9 +1,10 @@
 import type { Transaction } from "@rocicorp/zero";
 import type { SyncSchema } from "../src/schema.ts";
 
+import { it } from "@effect/vitest";
+import { deepStrictEqual } from "@effect/vitest/utils";
 import { zeroDrizzle } from "@rocicorp/zero/server/adapters/drizzle";
-import { Array, Effect, Option } from "effect";
-import { expect, test } from "vite-plus/test";
+import { Array, Effect, Option, Record } from "effect";
 
 import { postgresForSuite } from "@cs-grenade/db/testing";
 
@@ -22,8 +23,8 @@ const seed = `
   insert into grenade_lineup
     (id, landing_spot_id, name, grenade, side, throw_radar_id, throw_x, throw_y, mouse_button, jump_throw, movement)
     values ('contested', 'window', 'Window', 'smoke', 't', 'main', 0.1, 0.9, 'left', false, 'standing');
-  insert into tactic (id, map_id, name, description, drawings)
-    values ('contested', 'contested', 'Round', '', '[]')`;
+  insert into tactic (id, map_id, name, side, description, drawings)
+    values ('contested', 'contested', 'Round', 'any', '', '[]')`;
 
 const onStale = Rejection.cases.StaleTactic.make({ tacticId: "contested" });
 
@@ -33,34 +34,42 @@ const bumpVersionSql = {
   tactic: "update tactic set version = version + 1 where id = 'contested'",
 };
 
-test("two simultaneous saves of the same version let only one through", async () => {
-  const pool = database().$client;
-  await pool.query(seed);
-  const zql = zeroDrizzle(schema, database());
+it.effect("two simultaneous saves of the same version let only one through", () =>
+  Effect.gen(function* () {
+    yield* Effect.promise(() => database().$client.query(seed));
+    const zql = zeroDrizzle(schema, database());
+    const context = yield* Effect.context();
+    const run = Effect.runPromiseWith(context);
 
-  const saveOver = (table: keyof typeof bumpVersionSql) =>
-    zql.transaction(async (tx) => {
-      const transaction: Transaction<SyncSchema> = tx;
-      const refusal = await Effect.runPromise(
-        rejectStaleVersion(transaction, {
-          table,
-          id: "contested",
-          currentVersion: 1,
-          expectedVersion: 1,
-          onStale,
-        }).pipe(Effect.flip, Effect.option),
+    const saveOver = (table: keyof typeof bumpVersionSql) =>
+      Effect.promise((signal) =>
+        zql.transaction(async (tx) => {
+          const transaction: Transaction<SyncSchema> = tx;
+          const refusal = await run(
+            rejectStaleVersion(transaction, {
+              table,
+              id: "contested",
+              currentVersion: 1,
+              expectedVersion: 1,
+              onStale,
+            }).pipe(Effect.flip, Effect.option),
+            { signal },
+          );
+          if (Option.isNone(refusal)) {
+            await tx.dbTransaction.query("select pg_sleep(0.3)", []);
+            await tx.dbTransaction.query(bumpVersionSql[table], []);
+          }
+
+          return refusal;
+        }),
       );
-      if (Option.isNone(refusal)) {
-        await tx.dbTransaction.query("select pg_sleep(0.3)", []);
-        await tx.dbTransaction.query(bumpVersionSql[table], []);
-      }
 
-      return refusal;
-    });
+    for (const table of Record.keys(bumpVersionSql)) {
+      const refusals = yield* Effect.all([saveOver(table), saveOver(table)], {
+        concurrency: "unbounded",
+      });
 
-  for (const table of ["grenadeLineup", "map", "tactic"] as const) {
-    const refusals = await Promise.all([saveOver(table), saveOver(table)]);
-
-    expect(Array.getSomes(refusals)).toEqual([onStale]);
-  }
-});
+      deepStrictEqual(Array.getSomes(refusals), [onStale]);
+    }
+  }),
+);

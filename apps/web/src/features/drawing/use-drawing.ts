@@ -16,6 +16,7 @@ export interface DrawingControls {
   undo: (() => void) | undefined;
   redo: (() => void) | undefined;
   atLimit: boolean;
+  lineAtLimit: boolean;
 }
 
 export function useDrawing(drawings: Drawings, onChange?: (next: Drawings) => void) {
@@ -23,6 +24,7 @@ export function useDrawing(drawings: Drawings, onChange?: (next: Drawings) => vo
   const [color, setColor] = useState("#ffffff");
   const [past, setPast] = useState<Drawings[]>([]);
   const [future, setFuture] = useState<Drawings[]>([]);
+  const [lineAtLimit, setLineAtLimit] = useState(false);
   const activeTool = onChange ? tool : "Pan";
 
   function change(next: Drawings) {
@@ -33,6 +35,11 @@ export function useDrawing(drawings: Drawings, onChange?: (next: Drawings) => vo
     setPast([...Array.takeRight(past, 49), drawings]);
     setFuture([]);
     onChange(next);
+  }
+
+  function chooseTool(next: Tool) {
+    setTool(next);
+    setLineAtLimit(false);
   }
 
   function undo() {
@@ -59,15 +66,22 @@ export function useDrawing(drawings: Drawings, onChange?: (next: Drawings) => vo
 
   return {
     panning: activeTool === "Pan",
-    overlay: { drawings, tool: activeTool, color, onChange: change },
+    overlay: {
+      drawings,
+      tool: activeTool,
+      color,
+      onChange: change,
+      onLineAtLimitChange: setLineAtLimit,
+    },
     toolbar: onChange && {
       tool,
-      setTool,
+      setTool: chooseTool,
       color,
       setColor,
       undo: Array.isArrayNonEmpty(past) ? undo : undefined,
       redo: Array.isArrayNonEmpty(future) ? redo : undefined,
       atLimit: drawings.length >= drawingLimits.drawings,
+      lineAtLimit,
     },
   };
 }

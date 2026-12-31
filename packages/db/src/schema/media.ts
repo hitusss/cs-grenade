@@ -1,9 +1,10 @@
-import type { MediaId, MediaKind } from "@cs-grenade/contracts/media";
-
 import { sql } from "drizzle-orm";
-import { index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { check, index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+
+import { mediaKinds, type MediaId, type MediaKind } from "@cs-grenade/contracts/media";
 
 import { user } from "./auth.ts";
+import { oneOf } from "./one-of.ts";
 
 export const mediaDeletion = pgTable("media_deletion", {
   id: text("id").$type<MediaId>().primaryKey(),
@@ -22,5 +23,6 @@ export const media = pgTable(
     index("media_unattached_idx")
       .on(table.createdAt)
       .where(sql`${table.attachedAt} is null`),
+    check("media_kind", oneOf(table.kind, mediaKinds)),
   ],
 );

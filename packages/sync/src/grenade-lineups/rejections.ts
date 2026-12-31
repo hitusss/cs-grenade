@@ -6,6 +6,7 @@ export const grenadeLineupRejections = {
   MissingRadar: { radarId: Schema.String },
   MissingThrowRadar: { throwRadarId: Schema.String },
   ThrowOnAnotherMap: { landingSpotId: Schema.String, throwRadarId: Schema.String },
+  GrenadeLineupOnAnotherMap: { grenadeLineupId: Schema.String },
   CannotCreateGrenadeLineup: { grenadeLineupId: Schema.String },
   DuplicateGrenadeLineup: { grenadeLineupId: Schema.String },
   MissingGrenadeLineup: { grenadeLineupId: Schema.String },

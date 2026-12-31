@@ -39,7 +39,7 @@ export const noAmbientTimeOrRandomness = defineRule({
     },
   },
   create(context) {
-    const cryptoModuleNames = new Set<string>();
+    const cryptoModuleNames = new globalThis.Set<string>();
 
     const globalPathOf = (node: ESTree.Node) => {
       const [root = "", ...rest] = pathOf(node)

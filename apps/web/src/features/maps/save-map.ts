@@ -18,6 +18,7 @@ export const saveMap = Effect.fn("Maps.save")(function* (
   submit: (map: SavedMap) => Mutation,
 ) {
   const map = yield* Schema.decodeEffect(MapFields)(fields);
+
   const [logoMediaId, radars] = yield* Effect.all(
     [
       mediaIdOf(map.logo.value, "mapLogo"),
@@ -34,5 +35,6 @@ export const saveMap = Effect.fn("Maps.save")(function* (
     ],
     { concurrency: 2 },
   );
+
   yield* submit({ name: map.name.trim(), logoMediaId, radars });
 });

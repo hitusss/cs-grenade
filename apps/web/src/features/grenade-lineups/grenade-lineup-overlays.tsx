@@ -1,16 +1,14 @@
-import type { GrenadeLineup, LandingSpot } from "@cs-grenade/sync";
+import type { GrenadeLineup } from "@cs-grenade/sync";
 import type { GrenadeLineupFilter } from "./grenade-lineup-filter";
+import type { LandingSpotWithGrenadeLineups } from "./landing-spot-with-grenade-lineups";
 
 import { Array, Option } from "effect";
 
 import { MapLine } from "@/features/maps/map-marker";
-import { grenadeLineupCount } from "./labels";
+import { formatRadarName } from "@/features/maps/viewed-radar";
+import { formatGrenadeLineupCount, formatLandingSpot } from "./labels";
 import { LandingSpotMarker, ThrowPositionMarker } from "./markers";
 import { groupByThrowPosition, throwPositionOf } from "./throw-position";
-
-export type LandingSpotWithGrenadeLineups = LandingSpot & {
-  readonly grenadeLineups: ReadonlyArray<GrenadeLineup>;
-};
 
 export function GrenadeLineupOverlays({
   radarId,
@@ -26,29 +24,31 @@ export function GrenadeLineupOverlays({
   radars: ReadonlyArray<{ readonly id: string; readonly name: string }>;
   landingSpots: ReadonlyArray<LandingSpotWithGrenadeLineups>;
   filter: GrenadeLineupFilter;
-  selectedLandingSpotId: string | undefined;
-  onSelectLandingSpot: (landingSpotId: string | undefined) => void;
+  selectedLandingSpotId: Option.Option<string>;
+  onSelectLandingSpot: (landingSpotId: Option.Option<string>) => void;
   onShowRadar: (radarId: string) => void;
   onOpenGrenadeLineup: (grenadeLineupId: string) => void;
 }) {
-  const selectedSpot = Array.findFirst(
-    landingSpots,
-    (landingSpot) => landingSpot.id === selectedLandingSpotId,
+  const selectedLandingSpot = Array.findFirst(landingSpots, ({ id }) =>
+    Option.contains(selectedLandingSpotId, id),
   );
-  if (Option.isNone(selectedSpot)) {
-    const spotsHere = Array.filter(landingSpots, (spot) => spot.radarId === radarId);
+  if (Option.isNone(selectedLandingSpot)) {
+    const landingSpotsHere = Array.filter(
+      landingSpots,
+      (landingSpot) => landingSpot.radarId === radarId,
+    );
 
-    return Array.map(spotsHere, (landingSpot) => (
+    return Array.map(landingSpotsHere, (landingSpot) => (
       <LandingSpotMarker
         key={landingSpot.id}
         point={landingSpot}
         grenade={filter.grenade}
-        label={`${landingSpot.name}, ${grenadeLineupCount(landingSpot.grenadeLineups.length)}`}
-        onSelect={() => onSelectLandingSpot(landingSpot.id)}
+        label={formatLandingSpot(landingSpot)}
+        onSelect={() => onSelectLandingSpot(Option.some(landingSpot.id))}
       />
     ));
   } else {
-    const selected = selectedSpot.value;
+    const selected = selectedLandingSpot.value;
 
     const throwsHere = Array.filter(
       selected.grenadeLineups,
@@ -56,7 +56,6 @@ export function GrenadeLineupOverlays({
     );
     const throwGroups = groupByThrowPosition(throwsHere);
     const onThisRadar = selected.radarId === radarId;
-    const selectedRadar = Array.findFirst(radars, (radar) => radar.id === selected.radarId);
 
     return (
       <>
@@ -68,13 +67,15 @@ export function GrenadeLineupOverlays({
           grenade={filter.grenade}
           label={
             onThisRadar
-              ? `${selected.name}, ${grenadeLineupCount(selected.grenadeLineups.length)}`
-              : `${selected.name}, on ${Option.getOrUndefined(selectedRadar)?.name ?? "another Radar"}`
+              ? formatLandingSpot(selected)
+              : `${selected.name}, on ${formatRadarName(radars, selected.radarId)}`
           }
           selected={onThisRadar}
           faded={!onThisRadar}
           onSelect={
-            onThisRadar ? () => onSelectLandingSpot(undefined) : () => onShowRadar(selected.radarId)
+            onThisRadar
+              ? () => onSelectLandingSpot(Option.none())
+              : () => onShowRadar(selected.radarId)
           }
         />
         <ThrowPositionMarkers groups={throwGroups} onOpenGrenadeLineup={onOpenGrenadeLineup} />
@@ -97,7 +98,9 @@ export function ThrowPositionMarkers({
         key={first.id}
         point={throwPositionOf(first)}
         label={
-          group.length > 1 ? `${grenadeLineupCount(group.length)} thrown from here` : first.name
+          group.length > 1
+            ? `${formatGrenadeLineupCount(group.length)} thrown from here`
+            : first.name
         }
         grenadeLineups={group}
         disabled={!onOpenGrenadeLineup}

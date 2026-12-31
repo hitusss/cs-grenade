@@ -1,15 +1,15 @@
 import type { MediaId } from "@cs-grenade/contracts/media";
-import type { GrenadeLineup, LandingSpot, Map as GameMap } from "@cs-grenade/sync";
+import type { GrenadeLineup, LandingSpot, Map } from "@cs-grenade/sync";
 
 import { useQuery } from "@rocicorp/zero/react";
 import { Link } from "@tanstack/react-router";
 import { useTable } from "@tanstack/react-table";
 import { Array, Option, pipe } from "effect";
-import { CrosshairIcon, RotateCcwIcon } from "lucide-react";
+import { CrosshairIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { type Side } from "@cs-grenade/contracts/sides";
-import { can, canChangeGrenadeLineup, queries } from "@cs-grenade/sync";
+import { can, canChangeContent, queries } from "@cs-grenade/sync";
 
 import { ContentState } from "@/components/content-state";
 import {
@@ -19,40 +19,27 @@ import {
   dataTableFeatures,
   useTablePages,
 } from "@/components/data-table";
-import { Button } from "@/components/ui/button";
+import { MatchCount, ResetFiltersButton } from "@/components/data-table-filters";
 import { Input } from "@/components/ui/input";
 import { useAccess } from "@/features/access/access-provider";
 import { GrenadeIcon } from "@/features/grenades/grenade-icon";
 import { GrenadePicker, type GrenadeChoice } from "@/features/grenades/grenade-picker";
 import { grenadeLabels } from "@/features/grenades/labels";
 import { MapName } from "@/features/maps/map-name";
+import { grenadeLineupViewOf } from "@/features/maps/map-page-view";
 import { MapPicker } from "@/features/maps/map-picker";
 import { useMapFilter } from "@/features/maps/use-map-filter";
 import { viewedRadarOf } from "@/features/maps/viewed-radar";
-import { usePreloadGrenadeLineupMedia } from "@/features/preloading/use-preload-grenade-lineup-media";
-import { RestrictedPage } from "@/features/shell/restricted-page";
 import { sideNames } from "@/features/sides/labels";
-import { matchesSide, sideFilterValue } from "@/features/sides/side-filter";
+import { matchesSide, sideFilterValueOf } from "@/features/sides/side-filter";
 import { SideIcon } from "@/features/sides/side-icon";
 import { SidePicker } from "@/features/sides/side-picker";
 import { EmptyResult } from "@/features/sync/empty-result";
+import { cn } from "@/lib/utils";
 import { AddGrenadeLineup } from "./add-grenade-lineup";
 import { GrenadeLineupGuide } from "./grenade-lineup-guide";
 import { useGrenadeLineupEditor } from "./use-grenade-lineup-editor";
-
-export function GrenadeLineupsPage() {
-  const access = useAccess();
-
-  if (!can(access, "grenadeLineup.read")) {
-    return <RestrictedPage title="Grenade Lineups" />;
-  }
-
-  return (
-    <div className="mx-auto w-full max-w-5xl">
-      <GrenadeLineupsTable />
-    </div>
-  );
-}
+import { usePreloadGrenadeLineupMedia } from "./use-preload-grenade-lineup-media";
 
 interface GrenadeLineupWithImages extends GrenadeLineup {
   readonly images: ReadonlyArray<{ readonly mediaId: MediaId }>;
@@ -61,7 +48,7 @@ interface GrenadeLineupWithImages extends GrenadeLineup {
 interface GrenadeLineupRow {
   entry: GrenadeLineupWithImages;
   landingSpot: LandingSpot;
-  map: GameMap;
+  map: Map;
 }
 
 interface Filters {
@@ -82,17 +69,19 @@ function GuideDialog({
   mapId: string;
   onClose: () => void;
 }) {
-  const canEdit = canChangeGrenadeLineup(useAccess(), {
-    grenadeLineup: entry,
-    permission: "grenadeLineup.update",
+  const canEdit = canChangeContent(useAccess(), {
+    content: "grenadeLineup",
+    action: "update",
+    createdById: entry.createdById,
   });
-  const [map] = useQuery(queries.maps.byId({ id: mapId }), { enabled: canEdit });
-  const [landingSpots] = useQuery(queries.grenadeLineups.landingSpotsOfMap({ mapId }), {
-    enabled: canEdit,
-  });
+  const [map, mapDetails] = useQuery(canEdit && queries.maps.byId({ id: mapId }));
+  const [landingSpots, landingSpotDetails] = useQuery(
+    canEdit && queries.grenadeLineups.landingSpotsOfMap({ mapId }),
+  );
   const editor = useGrenadeLineupEditor({
     radars: Array.map(map?.radars ?? [], viewedRadarOf),
-    landingSpots,
+    landingSpots: landingSpots ?? [],
+    requiredData: [mapDetails, landingSpotDetails],
     filter: entry,
     onSaved: onClose,
   });
@@ -137,13 +126,7 @@ function NameLink({
       }}
       to="/maps/$mapId"
       params={{ mapId: map.id }}
-      search={{
-        radar: landingSpot.radarId,
-        landingSpot: landingSpot.id,
-        grenadeLineup: entry.id,
-        side: entry.side,
-        grenade: entry.grenade,
-      }}
+      search={grenadeLineupViewOf(entry, landingSpot)}
       className="block font-medium after:absolute after:inset-0"
     >
       <span className="block truncate">{entry.name}</span>
@@ -229,8 +212,8 @@ export function GrenadeLineupsTable({
     queries.grenadeLineups.list(memberId === undefined ? {} : { memberId }),
   );
   const [filters, setFilters] = useState(defaults);
-  const [guide, setGuide] = useState<GrenadeLineupRow>();
-  const columns = useMemo(() => columnsOf(setGuide), []);
+  const [guide, setGuide] = useState(Option.none<GrenadeLineupRow>());
+  const columns = useMemo(() => columnsOf((row) => setGuide(Option.some(row))), []);
   const { search, side, grenade } = filters;
   const available = useMemo(
     () =>
@@ -253,7 +236,7 @@ export function GrenadeLineupsTable({
       activeColumnFilters({
         name: search.trim().toLowerCase(),
         map: mapId,
-        side: sideFilterValue(side),
+        side: sideFilterValueOf(side),
         grenade: grenade === "all" ? "" : grenade,
       }),
     [search, mapId, side, grenade],
@@ -273,7 +256,7 @@ export function GrenadeLineupsTable({
     () => Array.map(pages.rows, (row) => row.original.entry),
     [pages.rows],
   );
-  usePreloadGrenadeLineupMedia(pageGrenadeLineups);
+  usePreloadGrenadeLineupMedia(Option.some(pageGrenadeLineups));
 
   const canAdd = memberId === undefined && can(access, "grenadeLineup.create");
   const emptyHint = canAdd
@@ -284,13 +267,14 @@ export function GrenadeLineupsTable({
   return (
     <section className="space-y-3" aria-labelledby="grenade-lineups">
       <div className="flex items-center gap-3">
-        <Heading id="grenade-lineups" className="mr-auto text-lg font-semibold">
+        <Heading
+          id="grenade-lineups"
+          className={cn("mr-auto", profile ? "text-lg font-semibold" : "text-2xl font-bold")}
+        >
           Grenade Lineups
         </Heading>
         {hasCount && (
-          <span role="status" className="text-sm tabular-nums text-muted-foreground">
-            {table.getRowModel().rows.length} of {available.length}
-          </span>
+          <MatchCount matching={table.getRowModel().rows.length} total={available.length} />
         )}
         {canAdd && <AddGrenadeLineup />}
       </div>
@@ -331,17 +315,10 @@ export function GrenadeLineupsTable({
                 value={grenade}
                 onChange={(grenade) => setFilters({ ...filters, grenade })}
               />
-              <Button
-                variant="outline"
-                size="icon"
-                className="size-10"
-                aria-label="Reset filters"
-                title="Reset filters"
+              <ResetFiltersButton
                 disabled={Array.isReadonlyArrayEmpty(columnFilters)}
-                onClick={() => setFilters(defaults)}
-              >
-                <RotateCcwIcon className="size-4" />
-              </Button>
+                onReset={() => setFilters(defaults)}
+              />
             </div>
             <DataTable
               table={table}
@@ -353,8 +330,12 @@ export function GrenadeLineupsTable({
           </>
         ),
       })}
-      {guide && (
-        <GuideDialog entry={guide.entry} mapId={guide.map.id} onClose={() => setGuide(undefined)} />
+      {Option.isSome(guide) && (
+        <GuideDialog
+          entry={guide.value.entry}
+          mapId={guide.value.map.id}
+          onClose={() => setGuide(Option.none())}
+        />
       )}
     </section>
   );

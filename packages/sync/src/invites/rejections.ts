@@ -4,6 +4,7 @@ const inviteRoles = { inviteId: Schema.String, roleIds: Schema.Array(Schema.Stri
 
 export const inviteRejections = {
   CannotCreateInvite: { inviteId: Schema.String },
+  CannotRevokeInvite: { inviteId: Schema.String },
   CannotGrantInviteRoles: inviteRoles,
   MissingInviteRoles: inviteRoles,
   InvalidInviteRoles: inviteRoles,

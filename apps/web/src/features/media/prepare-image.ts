@@ -1,6 +1,7 @@
 import { Effect, Option, Schema } from "effect";
 
-import { isSvg, mediaKindRules, svgHeaderBytes, SvgProblem } from "@cs-grenade/contracts/media";
+import { mediaKindRules, SvgProblem } from "@cs-grenade/contracts/media";
+import { isSvg, svgHeaderBytes } from "@cs-grenade/contracts/media-type";
 
 import { convertToWebp, ImageConversionError, ImageReadFailed } from "./convert-to-webp";
 import { acceptsSvg, type ImageKind } from "./image-formats";

@@ -3,7 +3,8 @@ import type { Admission } from "@cs-grenade/contracts/auth";
 import { Effect, Schema } from "effect";
 import { useState } from "react";
 
-import { SignInError, signInWithDiscord } from "./actions";
+import { useLifetime } from "@/hooks/use-lifetime";
+import { SignInError, signInWithDiscord } from "./auth-actions";
 
 export const DiscordSignIn = Schema.TaggedUnion({
   Idle: {},
@@ -22,26 +23,32 @@ export function useDiscordSignIn({
   readonly admission?: Admission;
   readonly callbackFailed?: boolean;
 }) {
+  const lifetime = useLifetime();
   const [state, setState] = useState<DiscordSignIn>(() =>
     callbackFailed
       ? DiscordSignIn.cases.CallbackFailed.make({})
       : DiscordSignIn.cases.Idle.make({}),
   );
 
-  async function signIn() {
+  function signIn() {
+    const signal = lifetime.current;
+    if (!signal) {
+      return;
+    }
+
     setState(DiscordSignIn.cases.Connecting.make({}));
 
     const failed = (error: SignInError) =>
       Effect.sync(() => setState(DiscordSignIn.cases.Failed.make({ error })));
 
-    await signInWithDiscord(failureUrl, admission).pipe(
+    signInWithDiscord(failureUrl, admission).pipe(
       Effect.catchTags({
         AuthRequestFailed: failed,
         AuthRequestRejected: failed,
         MissingDiscordRedirect: failed,
       }),
       Effect.satisfiesErrorType<never>(),
-      Effect.runPromise,
+      (effect) => Effect.runFork(effect, { signal }),
     );
   }
 

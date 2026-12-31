@@ -1,28 +1,33 @@
 import type { LandingSpotChoice } from "@cs-grenade/contracts/grenade-lineups";
 
+export interface GrenadeLineupMediaArgs {
+  readonly imageMediaIds: ReadonlyArray<string>;
+  readonly videoMediaId: string | null;
+}
+
 export const grenadeLineupArgs = (
   id: string,
   {
     landingSpot,
-    videoMediaId,
-    imageMediaIds = [],
+    throwRadarId,
+    media,
   }: {
     readonly landingSpot: LandingSpotChoice;
-    readonly videoMediaId: string;
-    readonly imageMediaIds?: ReadonlyArray<string>;
+    readonly throwRadarId: string;
+    readonly media: GrenadeLineupMediaArgs;
   },
 ) => ({
   id,
   landingSpot,
-  name: id,
+  name: `Grenade Lineup ${id}`,
   grenade: "smoke" as const,
   side: "t" as const,
-  throwPosition: { radarId: "main", x: 0.1, y: 0.9 },
+  throwPosition: { radarId: throwRadarId, x: 0.1, y: 0.9 },
   mouseButton: "left" as const,
-  jumpThrow: false,
+  jumpThrow: true,
   movement: "standing" as const,
   otherMovement: null,
-  airTime: null,
-  description: null,
-  media: { videoMediaId, imageMediaIds },
+  airTime: 1.5,
+  description: "**Aim** at the antenna.",
+  media,
 });

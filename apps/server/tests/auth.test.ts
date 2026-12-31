@@ -19,7 +19,7 @@ const send = Effect.fnUntraced(function* (init: RequestInit) {
 
   const response = yield* respondToAuth.pipe(
     Effect.provideService(HttpServerRequest.HttpServerRequest, HttpServerRequest.fromWeb(request)),
-    Effect.provideService(Auth, Auth.of({ handler, userID: () => Effect.succeed(Option.none()) })),
+    Effect.provideService(Auth, Auth.of({ handler, userId: () => Effect.succeed(Option.none()) })),
   );
 
   return { response: HttpServerResponse.toWeb(response), handler };

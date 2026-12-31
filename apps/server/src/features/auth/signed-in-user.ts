@@ -11,10 +11,10 @@ export const signedInUser = Effect.fn(operations.signedInUser)(function* (
   request: HttpServerRequest.HttpServerRequest,
 ) {
   const auth = yield* Auth;
-  const userID = yield* auth.userID(new Headers(request.headers));
-  if (Option.isNone(userID)) {
+  const userId = yield* auth.userId(new Headers(request.headers));
+  if (Option.isNone(userId)) {
     return yield* new SignInRequired();
   }
 
-  return userID.value;
+  return userId.value;
 });

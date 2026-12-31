@@ -11,7 +11,7 @@ import { MediaChoice } from "@/features/media/media-choice";
 
 import "@/styles.css";
 
-const conversions = vi.hoisted(() => new Map<string, unknown>());
+const conversions = vi.hoisted(() => new globalThis.Map<string, unknown>());
 
 const conversionOf = (fileName: string) => {
   const existing = conversions.get(fileName) as

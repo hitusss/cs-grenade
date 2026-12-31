@@ -1,26 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { sessionEndpoint, signedInSession } from "./session";
+
 const appHeading = /^Maps$/;
 const signInHeading = "Sign in to CS-Grenade";
-const sessionEndpoint = "**/api/auth/get-session";
-
-const user = {
-  id: "user-1",
-  name: "Alex Example",
-  email: "alex@example.com",
-  emailVerified: true,
-  image: null,
-  createdAt: "2026-01-01T00:00:00.000Z",
-  updatedAt: "2026-01-01T00:00:00.000Z",
-};
-
-const session = {
-  id: "session-1",
-  userId: user.id,
-  createdAt: "2026-01-01T00:00:00.000Z",
-  updatedAt: "2026-01-01T00:00:00.000Z",
-  expiresAt: "2099-01-08T00:00:00.000Z",
-};
 
 test("signed-out visitors can start Discord sign-in without seeing the app", async ({ page }) => {
   await page.route(sessionEndpoint, async (route) => {
@@ -52,16 +35,16 @@ test("signed-out visitors can start Discord sign-in without seeing the app", asy
 });
 
 const syncedDatabaseCount = (page: Page) =>
-  page.evaluate(async (userID) => {
+  page.evaluate(async (userId) => {
     const databases = await indexedDB.databases();
 
-    return databases.filter(({ name }) => name?.includes(userID)).length;
-  }, user.id);
+    return databases.filter(({ name }) => name?.includes(userId)).length;
+  }, signedInSession.user.id);
 
-test("signed-in visitors land on Maps, see service status and can log out", async ({ page }) => {
+test("signed-in visitors land on Maps, see service status and can sign out", async ({ page }) => {
   let signedIn = true;
   await page.route(sessionEndpoint, (route) =>
-    route.fulfill({ json: signedIn ? { user, session } : null }),
+    route.fulfill({ json: signedIn ? signedInSession : null }),
   );
   await page.route("**/api/auth/sign-out", (route) => {
     expect(route.request().method()).toBe("POST");
@@ -80,8 +63,8 @@ test("signed-in visitors land on Maps, see service status and can log out", asyn
   await expect.poll(() => syncedDatabaseCount(page)).toBeGreaterThan(0);
 
   await page.getByRole("button", { name: /Alex Example/ }).click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Profile", "Log out"]);
-  await page.getByRole("menuitem", { name: "Log out" }).click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Profile", "Sign out"]);
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page.getByRole("heading", { name: signInHeading })).toBeVisible();
   await expect(page.getByRole("heading", { name: appHeading })).toHaveCount(0);
   await expect.poll(() => syncedDatabaseCount(page)).toBe(0);
@@ -96,13 +79,13 @@ test("a failed session check can be retried", async ({ page }) => {
   await page.goto("/");
   await sessionChecked;
   await expect(page.getByRole("alert")).toHaveText(
-    "Could not check your session. Please try again.",
+    "Could not check your session because the server did not confirm it. Try again.",
   );
   await expect(page.getByRole("heading", { name: appHeading })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: signInHeading })).toHaveCount(0);
 
   await page.unroute(sessionEndpoint);
   await page.route(sessionEndpoint, (route) => route.fulfill({ json: null }));
-  await page.getByRole("button", { name: "Retry" }).click();
+  await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("heading", { name: signInHeading })).toBeVisible();
 });

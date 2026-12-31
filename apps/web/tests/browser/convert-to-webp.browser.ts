@@ -1,7 +1,7 @@
 import { assert, it } from "@effect/vitest";
 import { Effect, Option } from "effect";
 
-import { imageTypeOf } from "@cs-grenade/contracts/media";
+import { imageTypeOf } from "@cs-grenade/contracts/media-type";
 
 import { convertToWebp, UnsupportedImage } from "@/features/media/convert-to-webp";
 

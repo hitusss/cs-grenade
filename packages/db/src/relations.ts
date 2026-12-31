@@ -88,7 +88,6 @@ const grenadeLineupRelations = (r: Builder) => ({
       from: r.grenadeLineup.id,
       to: r.grenadeLineupImage.grenadeLineupId,
     }),
-    createdBy: r.one.user({ from: r.grenadeLineup.createdById, to: r.user.id }),
   },
   grenadeLineupImage: {
     grenadeLineup: r.one.grenadeLineup({

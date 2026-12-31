@@ -1,6 +1,8 @@
 import { Array, Option, pipe } from "effect";
 
-const relative = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+import { locale } from "./locale";
+
+const relative = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
 
 const units = [
   ["day", 24 * 60 * 60_000],
@@ -21,7 +23,7 @@ export const formatRelative = (time: number, { now }: { readonly now: number }):
   );
 };
 
-const date = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium" });
 
 export const formatDate = (time: number): string => date.format(time);
 

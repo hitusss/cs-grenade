@@ -54,6 +54,7 @@ const maps = {
     id: true,
     name: true,
     logoMediaId: true,
+    createdById: true,
     version: true,
     createdAt: true,
     updatedAt: true,

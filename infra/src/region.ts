@@ -76,13 +76,12 @@ type SavedRegion = Alchemy.Resource<"CSGrenade.Region", { region: Region }, { re
 
 const SavedRegion = Alchemy.Resource<SavedRegion>("CSGrenade.Region");
 
-export const RegionProvider = () =>
-  Provider.succeed(SavedRegion, {
-    reconcile: ({ news }) => Effect.succeed({ region: news.region }),
-    read: ({ output }) => Effect.succeed(output),
-    delete: () => Effect.void,
-    list: () => Effect.succeed([]),
-  });
+export const RegionProvider = Provider.succeed(SavedRegion, {
+  reconcile: ({ news }) => Effect.succeed({ region: news.region }),
+  read: ({ output }) => Effect.succeed(output),
+  delete: () => Effect.void,
+  list: () => Effect.succeed([]),
+});
 
 const RegionAnswer = Schema.Struct({ region: Schema.Literals(regionNames) });
 

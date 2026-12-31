@@ -16,9 +16,9 @@ import {
 import { NavUser } from "@/features/auth/nav-user";
 import { NavGrenadeLineups } from "@/features/grenade-lineups/nav-grenade-lineups";
 import { NavMaps } from "@/features/maps/nav-maps";
+import { NavSettings } from "@/features/settings/nav-settings";
 import { NavTactics } from "@/features/tactics/nav-tactics";
 import { ModeToggle } from "@/features/theme/mode-toggle";
-import { NavSettings } from "./nav-settings";
 import { ServiceStatus } from "./service-status";
 
 export function AppSidebar({ user, ...props }: ComponentProps<typeof Sidebar> & { user: User }) {

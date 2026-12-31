@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Option, Schema } from "effect";
 import { HttpApiEndpoint, HttpApiError, HttpApiGroup } from "effect/http-api";
 
 import { ClientChosenId } from "./client-chosen-id.ts";
@@ -28,21 +28,18 @@ export const inviteLifetimes = ["30m", "1h", "6h", "12h", "1d", "7d", "never"] a
 export const InviteLifetime = Schema.Literals(inviteLifetimes);
 export type InviteLifetime = typeof InviteLifetime.Type;
 
-const lifetimeMillis: globalThis.Record<InviteLifetime, number | null> = {
-  "30m": 30 * 60_000,
-  "1h": 60 * 60_000,
-  "6h": 6 * 60 * 60_000,
-  "12h": 12 * 60 * 60_000,
-  "1d": 24 * 60 * 60_000,
-  "7d": 7 * 24 * 60 * 60_000,
-  never: null,
+const lifetimeMillis: globalThis.Record<InviteLifetime, Option.Option<number>> = {
+  "30m": Option.some(30 * 60_000),
+  "1h": Option.some(60 * 60_000),
+  "6h": Option.some(6 * 60 * 60_000),
+  "12h": Option.some(12 * 60 * 60_000),
+  "1d": Option.some(24 * 60 * 60_000),
+  "7d": Option.some(7 * 24 * 60 * 60_000),
+  never: Option.none(),
 };
 
-export const inviteExpiresAt = (lifetime: InviteLifetime, now: number): number | null => {
-  const millis = lifetimeMillis[lifetime];
-
-  return millis === null ? null : now + millis;
-};
+export const inviteExpirationOf = (lifetime: InviteLifetime, now: number): Option.Option<number> =>
+  Option.map(lifetimeMillis[lifetime], (millis) => now + millis);
 
 export const InvitePreview = Schema.Struct({
   expiresAt: Schema.NullOr(Schema.DateTimeUtcFromMillis),

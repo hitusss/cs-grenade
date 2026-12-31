@@ -25,9 +25,7 @@ const causesOf = (error: unknown) =>
 export const errorCodeOf = (error: unknown): Option.Option<string> =>
   pipe(
     causesOf(error),
-    Array.map((cause) => decodeCode(cause)),
-    Array.getSomes,
-    Array.head,
+    Array.findFirst((cause) => decodeCode(cause)),
     Option.map(({ code }) => code),
   );
 

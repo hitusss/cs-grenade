@@ -3,6 +3,7 @@ import { Schema } from "effect";
 export const RadarUse = Schema.TaggedUnion({
   LandingSpot: {},
   ThrowPosition: {},
+  Drawing: {},
 });
 export type RadarUse = typeof RadarUse.Type;
 
@@ -24,6 +25,6 @@ export const mapRejections = {
   StaleMap: { mapId: Schema.String },
   CannotDeleteMap: { mapId: Schema.String },
   ServerTransactionRequired: { mapId: Schema.String },
-  MapHasProtectedLineups: { mapId: Schema.String, name: Schema.String },
+  MapHasProtectedGrenadeLineups: { mapId: Schema.String, name: Schema.String },
   MapHasProtectedTactics: { mapId: Schema.String, name: Schema.String },
 };

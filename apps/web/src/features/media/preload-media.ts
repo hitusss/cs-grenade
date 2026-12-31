@@ -1,6 +1,6 @@
 import { Cache, Duration, Effect, Exit, Fiber, Schema, Semaphore, pipe } from "effect";
 
-import { mediaUrl, MediaId } from "@cs-grenade/contracts/media";
+import { mediaUrlOf, MediaId } from "@cs-grenade/contracts/media";
 
 import { imagePriority, measureImage } from "./measure-image";
 
@@ -43,12 +43,12 @@ export function loadImageSize(url: string, priority: "auto" | "low" = "auto") {
 }
 
 export function preloadImage(mediaId: MediaId, priority: "auto" | "low" = "low") {
-  void loadImageSize(mediaUrl(mediaId), priority);
+  void loadImageSize(mediaUrlOf(mediaId), priority);
 }
 
 const fetchVideo = Effect.fn("Media.preloadVideo")(function* (mediaId: MediaId) {
   const response = yield* Effect.tryPromise({
-    try: (signal) => fetch(mediaUrl(mediaId), { priority: "low", signal }),
+    try: (signal) => fetch(mediaUrlOf(mediaId), { priority: "low", signal }),
     catch: (cause) => new VideoRequestFailed({ mediaId, cause }),
   });
   if (!response.ok) {

@@ -40,21 +40,21 @@ _Avoid_: Strat, Strategy, Play
 
 ## Access
 
-**Installation**: One team's deployment of CS-Grenade, with its own **Members**, **Roles** and data.
-_Avoid_: Instance, Workspace, Tenant
+**Instance**: One team's deployment of CS-Grenade, with its own **Members**, **Roles** and data.
+_Avoid_: Installation, Workspace, Tenant
 
-**Member**: A person who has joined an **Installation**.
+**Member**: A person who has joined an **Instance**.
 _Avoid_: User, account
 
 **Profile**: A **Member**'s page showing who they are and what they've added: their **Grenade Lineups** and **Tactics**. Anyone who can view **Members** sees it, and every **Member** sees their own.
 _Avoid_: User profile, account page
 
-**Setup**: The one-time claiming of a new **Installation** by the person who becomes its **Owner**.
+**Setup**: The one-time claiming of a new **Instance** by the person who becomes its **Owner**.
 
-**Owner**: The one **Member** who claimed the **Installation** at **Setup**, or received it through an **Ownership Transfer**. The Owner can do everything and can't be removed. Holding **Administrator** doesn't make a **Member** the Owner.
+**Owner**: The one **Member** who claimed the **Instance** at **Setup**, or received it through an **Ownership Transfer**. The Owner can do everything and can't be removed. Holding **Administrator** doesn't make a **Member** the Owner.
 _Avoid_: Admin, superuser
 
-**Ownership Transfer**: The **Owner** handing the **Installation** to another **Member**, who becomes the new **Owner**.
+**Ownership Transfer**: The **Owner** handing the **Instance** to another **Member**, who becomes the new **Owner**.
 
 **Invite**: A single-use link that lets one person join as a **Member**, optionally with **Roles**. It can expire.
 

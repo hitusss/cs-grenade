@@ -1,11 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Schema } from "effect";
+import { Option, Schema } from "effect";
 
-import { joinErrorFromCode } from "@/features/auth/join-error";
+import { joinErrorOf } from "@/features/auth/join-error";
 import { AcceptInvitePage } from "@/features/invites/accept-invite-page";
+import { ignoredWhenInvalid } from "@/lib/ignored-when-invalid";
 
 const InviteSearch = Schema.Struct({
-  error: Schema.optional(Schema.String),
+  error: ignoredWhenInvalid(Schema.String),
 });
 
 export const Route = createFileRoute("/invite/$secret")({
@@ -21,7 +22,7 @@ function Invite() {
   return (
     <AcceptInvitePage
       secret={secret}
-      error={error === undefined ? undefined : joinErrorFromCode(error)}
+      error={Option.map(Option.fromUndefinedOr(error), joinErrorOf)}
     />
   );
 }

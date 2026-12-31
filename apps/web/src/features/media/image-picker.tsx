@@ -1,21 +1,38 @@
-import { Option } from "effect";
+import { Match, Option } from "effect";
 import { ImageIcon, LoaderCircleIcon } from "lucide-react";
 import { useId, useRef } from "react";
 
-import { storedTypeOf } from "@cs-grenade/contracts/media";
+import { svgProblemMessage } from "@cs-grenade/contracts/media-messages";
+import { storedTypeOf } from "@cs-grenade/contracts/media-type";
 import { formatBytes } from "@cs-grenade/utils";
 
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
+import { imageConversionMessage } from "./image-conversion-message";
 import { imageFormatsOf, type ImageKind } from "./image-formats";
 import { MediaChoice } from "./media-choice";
 import { prepareImage, PrepareImageError } from "./prepare-image";
-import { prepareImageMessage } from "./prepare-image-message";
 import { mediaConversion, useMediaConversion } from "./use-media-conversion";
 import { usePreviewUrl } from "./use-preview-url";
 
 const phases = mediaConversion(PrepareImageError);
+
+const prepareImageMessage = (error: PrepareImageError) =>
+  Match.value(error).pipe(
+    Match.tag("UnusableSvg", ({ problem }) => svgProblemMessage(problem)),
+    Match.tag(
+      "SvgTooLarge",
+      ({ maxBytes }) =>
+        `Could not use this SVG because it is larger than ${formatBytes(maxBytes)}. Simplify it and export it again.`,
+    ),
+    Match.tag(
+      "SvgCheckUnavailable",
+      () =>
+        "Could not check this SVG because the SVG checker did not load. Check your connection and try again.",
+    ),
+    Match.orElse(imageConversionMessage),
+  );
 
 export function ImagePicker({
   kind,
@@ -71,7 +88,7 @@ export function ImagePicker({
           )}
         >
           {converting ? (
-            <LoaderCircleIcon className="size-4 animate-spin text-neutral-400" />
+            <LoaderCircleIcon className="size-4 motion-safe:animate-spin text-neutral-400" />
           ) : (
             preview
           )}
@@ -122,5 +139,7 @@ function ImagePreview({ image }: { image: MediaChoice }) {
     Option.getOrElse(mimeType, () => "image/webp"),
   );
 
-  return url === undefined ? null : <img src={url} alt="" className="size-full object-contain" />;
+  return Option.isNone(url) ? null : (
+    <img src={url.value} alt="" className="size-full object-contain" />
+  );
 }

@@ -8,13 +8,13 @@ import {
   canTakeRole,
   memberRankOf,
   mutators,
-  permissionsOf,
+  roleGrantOf,
   type Access,
   type Role,
-  type RolePermission,
+  type RoleWithPermissions,
 } from "@cs-grenade/sync";
 
-import { assignedRoles } from "@/features/roles/assigned-roles";
+import { assignedRolesOf } from "@/features/roles/assigned-roles";
 
 const memberChange = { userId: Schema.String, name: Schema.String };
 
@@ -29,7 +29,7 @@ export const confirmMemberChange =
       Transfer: ({ userId }) => submit(mutators.ownership.transfer({ userId })),
     });
 
-export function memberActions(
+export function memberActionsOf(
   access: Access,
   {
     ownerId,
@@ -41,29 +41,26 @@ export function memberActions(
       readonly id: string;
       readonly memberRoles: ReadonlyArray<{ readonly role: Role | undefined }>;
     };
-    readonly roles: ReadonlyArray<
-      Role & { readonly rolePermissions: ReadonlyArray<RolePermission> }
-    >;
+    readonly roles: ReadonlyArray<RoleWithPermissions>;
   },
 ) {
   const userId = member.id;
-  const memberRoles = assignedRoles(member.memberRoles);
+  const memberRoles = assignedRolesOf(member.memberRoles);
   const isOwner = Option.contains(ownerId, userId);
 
-  const rank = memberRankOf({ userID: userId, isOwner, roles: memberRoles });
+  const rank = memberRankOf({ userId, isOwner, roles: memberRoles });
 
   const held = new globalThis.Set(Array.map(memberRoles, (role) => role.id));
 
   return {
     isOwner,
     canRemoveMember: canRemoveMember(access, rank),
-    canTransferOwnership: access.isOwner && userId !== access.userID,
+    canTransferOwnership: access.isOwner && userId !== access.userId,
     memberRoles,
     assignable: Array.filter(
       roles,
       (role) =>
-        !held.has(role.id) &&
-        canGiveRole(access, { member: rank, role: { ...role, permissions: permissionsOf(role) } }),
+        !held.has(role.id) && canGiveRole(access, { member: rank, role: roleGrantOf(role) }),
     ),
     canTakeRole: (role: Role) => canTakeRole(access, { member: rank, role }),
     giveRole:

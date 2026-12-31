@@ -4,7 +4,7 @@ import { createContext, useContext } from "react";
 
 export const RadarSpaceContext = createContext<RadarSpace | undefined>(undefined);
 
-export const useRadarSpaceContext = (): RadarSpace => {
+export function useRadarSpaceContext(): RadarSpace {
   const space = useContext(RadarSpaceContext);
   if (space === undefined) {
     throw new Error(
@@ -13,4 +13,4 @@ export const useRadarSpaceContext = (): RadarSpace => {
   }
 
   return space;
-};
+}

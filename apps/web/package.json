@@ -3,14 +3,14 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./telemetry-names": "./src/telemetry-names.ts"
+    "./browser-telemetry-names": "./src/features/observability/telemetry-names.ts"
   },
   "scripts": {
     "dev": "vp dev --port 3000",
     "build": "vp build",
     "preview": "vp preview",
     "typecheck": "effect-tsgo tsrs --noEmit",
-    "test": "vp test --passWithNoTests && playwright test",
+    "test": "vp test && playwright test",
     "test:e2e": "playwright test"
   },
   "dependencies": {

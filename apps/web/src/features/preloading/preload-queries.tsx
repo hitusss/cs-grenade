@@ -21,9 +21,9 @@ export function PreloadQueries() {
       return;
     }
 
-    let active = true;
+    const controller = new AbortController();
     const settle = () => {
-      if (active) {
+      if (!controller.signal.aborted) {
         setGrenadeLineupsSettled(true);
       }
     };
@@ -31,7 +31,7 @@ export function PreloadQueries() {
     void complete.then(settle, settle);
 
     return () => {
-      active = false;
+      controller.abort();
       setGrenadeLineupsSettled(false);
       cleanup();
     };

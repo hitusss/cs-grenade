@@ -1,7 +1,7 @@
 import { Array, pipe, Predicate, Record, SchemaAST } from "effect";
 import { HttpApi } from "effect/http-api";
 
-import { authOperations } from "@cs-grenade/auth";
+import { admissionErrors, authOperations } from "@cs-grenade/auth";
 import { ServerApi } from "@cs-grenade/contracts/api";
 import { databaseMessages } from "@cs-grenade/db";
 import { workerTelemetry } from "@cs-grenade/observability";
@@ -15,6 +15,7 @@ import { mediaRecordsErrors } from "@/features/media/media-records";
 import { mediaStoreErrors, RangeNotSatisfiable } from "@/features/media/media-store";
 import { ownershipErrors } from "@/features/ownership/ownership";
 import { syncErrors } from "@/features/sync/zero-adapter";
+import { syncForwardErrors } from "@/features/sync/zero-route";
 import { failureMessages, fields, messages, metrics, operations } from "./telemetry-names.ts";
 
 const expectedErrors = new globalThis.Set<string>([
@@ -49,9 +50,9 @@ export const telemetry = workerTelemetry("server", {
   fields: Record.values(fields),
   failureMessages,
   errors: {
-    SyncForwardFailed: "sync",
     ConfigError: "configuration",
     ...accessErrors,
+    ...admissionErrors,
     ...authErrors,
     ...inviteErrors,
     ...mediaRecordsErrors,
@@ -59,6 +60,7 @@ export const telemetry = workerTelemetry("server", {
     ...ownershipErrors,
     ...rateLimitErrors,
     ...syncErrors,
+    ...syncForwardErrors,
     ...syncOperationErrors,
   },
   expectedErrors,

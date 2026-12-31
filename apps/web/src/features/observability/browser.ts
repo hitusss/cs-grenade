@@ -10,8 +10,8 @@ import {
   ExceptionName,
 } from "@cs-grenade/contracts/observability";
 
-import { observeMedia } from "@/features/media/load-telemetry";
 import { makeBrowserBatcher } from "./batching";
+import { observeMedia } from "./media-timing";
 
 interface Recorder {
   readonly record: (event: BrowserEvent) => void;

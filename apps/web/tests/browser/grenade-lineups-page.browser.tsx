@@ -1,24 +1,23 @@
 import type { Permission } from "@cs-grenade/contracts/access";
 
-import { Option } from "effect";
-import { createRoot } from "react-dom/client";
-import { afterEach, expect, test, vi } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
-import { resolveAccess } from "@cs-grenade/sync";
-
-import { GrenadeLineupsPage } from "@/features/grenade-lineups/grenade-lineups-table";
+import { AccessProvider } from "@/features/access/access-provider";
+import { GrenadeLineupsPage } from "@/features/grenade-lineups/grenade-lineups-page";
+import { zero } from "./fake-zero";
 import { InRouter } from "./in-router";
+import { mediaId } from "./media-id";
+import { createTestRoot } from "./test-root";
+import { accessResults } from "./viewer";
 
 import "@/styles.css";
-
-const mediaId = "00000000-0000-4000-8000-000000000001";
 
 const mapNamed = (name: string) => ({
   id: name.toLowerCase(),
   name,
-  logoMediaId: mediaId,
-  radars: [{ id: `${name}-main`, name: `${name} Main`, imageMediaId: mediaId }],
+  logoMediaId: mediaId(1),
+  radars: [{ id: `${name}-main`, name: `${name} Main`, imageMediaId: mediaId(1) }],
 });
 
 const mirage = mapNamed("Mirage");
@@ -39,50 +38,9 @@ const grenadeLineupOn = (map: typeof mirage, name: string) => ({
   },
 });
 
-const shown = vi.hoisted(() => ({
-  permissions: [] as string[],
-  maps: [] as unknown[],
-  grenadeLineups: [] as unknown[],
-  landingSpotsOf: [] as string[],
-}));
+vi.mock("@rocicorp/zero/react", () => import("./fake-zero"));
 
-vi.mock("@rocicorp/zero/react", () => ({
-  useZero: () => ({ mutate: vi.fn() }),
-  useQuery: (request: false | { query: { queryName: string }; args: { mapId: string } }) => {
-    if (!request) {
-      return [undefined, { type: "unknown" }];
-    }
-
-    if (request.query.queryName === "grenadeLineups.landingSpotsOfMap") {
-      shown.landingSpotsOf.push(request.args.mapId);
-    }
-
-    const results: globalThis.Record<string, unknown> = {
-      "maps.list": shown.maps,
-      "grenadeLineups.list": shown.grenadeLineups,
-      "grenadeLineups.landingSpotsOfMap": [],
-    };
-
-    return [results[request.query.queryName], { type: "complete" }];
-  },
-}));
-
-vi.mock("@/features/access/access-provider", () => ({
-  useAccess: () =>
-    resolveAccess({
-      userID: "viewer",
-      ownerID: Option.some("owner"),
-      roles: [{ id: "role", rank: 1, permissions: shown.permissions as Permission[] }],
-    }),
-}));
-
-const container = document.body.appendChild(document.createElement("div"));
-let root = createRoot(container);
-
-afterEach(() => {
-  root.unmount();
-  root = createRoot(container);
-});
+const root = createTestRoot();
 
 const open = (
   permissions: Permission[],
@@ -91,10 +49,17 @@ const open = (
     grenadeLineups = [grenadeLineupOn(mirage, "Window"), grenadeLineupOn(inferno, "Coffins")],
   }: { maps?: unknown[]; grenadeLineups?: unknown[] } = {},
 ) => {
-  Object.assign(shown, { permissions, maps, grenadeLineups, landingSpotsOf: [] });
+  zero.show({
+    ...accessResults({ ownerId: "owner", permissions }),
+    "maps.list": maps,
+    "grenadeLineups.list": grenadeLineups,
+    "grenadeLineups.landingSpotsOfMap": [],
+  });
   root.render(
     <InRouter>
-      <GrenadeLineupsPage />
+      <AccessProvider userId="viewer">
+        <GrenadeLineupsPage />
+      </AccessProvider>
     </InRouter>,
   );
 };
@@ -122,7 +87,12 @@ test("adds a Grenade Lineup on the chosen Map", async () => {
   await expect
     .element(page.getByRole("dialog").getByRole("heading", { name: "Add Grenade Lineup" }))
     .toBeVisible();
-  expect(new globalThis.Set(shown.landingSpotsOf)).toEqual(new globalThis.Set(["mirage"]));
+  expect(zero.onQuery).toHaveBeenCalledWith(
+    expect.objectContaining({
+      query: expect.objectContaining({ queryName: "grenadeLineups.landingSpotsOfMap" }),
+      args: { mapId: "mirage" },
+    }),
+  );
 });
 
 test("is restricted without the Permission to view Grenade Lineups", async () => {

@@ -1,29 +1,32 @@
 import type { ViewedRadar } from "./viewed-radar";
 
-import { Data, Option, pipe } from "effect";
+import { Option, pipe, Schema } from "effect";
 import { useEffect, useMemo, useState } from "react";
 
 import { cachedImageSize, loadImageSize } from "@/features/media/preload-media";
-import { radarSpaceOf, type RadarSpace } from "./radar-space";
+import { RadarSpace, radarSpaceOf } from "./radar-space";
 
-export type RadarImage = Data.TaggedEnum<{
-  Loading: {};
-  Ready: { readonly space: RadarSpace };
-  Failed: { readonly retry: () => void };
-}>;
-export const RadarImage = Data.taggedEnum<RadarImage>();
+export const RadarImage = Schema.TaggedUnion({
+  Loading: {},
+  Ready: { space: RadarSpace },
+  Failed: {},
+});
+export type RadarImage = typeof RadarImage.Type;
 
-export function useRadarImage(radar: Option.Option<ViewedRadar>): RadarImage {
-  const url = Option.isSome(radar) ? radar.value.imageUrl : undefined;
+interface SettledImage {
+  readonly url: string;
+  readonly image: RadarImage;
+}
+
+const readyOf = (size: { readonly width: number; readonly height: number }) =>
+  RadarImage.cases.Ready.make({ space: radarSpaceOf(size) });
+
+export function useRadarImage(radar: Option.Option<ViewedRadar>) {
+  const url = Option.getOrUndefined(Option.map(radar, ({ imageUrl }) => imageUrl));
   const [attempt, setAttempt] = useState(0);
-  const [settled, setSettled] = useState<{ url: string; image: RadarImage }>();
+  const [settled, setSettled] = useState(Option.none<SettledImage>());
   const cachedImage = useMemo(
-    () =>
-      pipe(
-        Option.fromNullishOr(url),
-        Option.flatMap(cachedImageSize),
-        Option.map((size) => RadarImage.Ready({ space: radarSpaceOf(size) })),
-      ),
+    () => pipe(Option.fromNullishOr(url), Option.flatMap(cachedImageSize), Option.map(readyOf)),
     [url],
   );
 
@@ -33,24 +36,33 @@ export function useRadarImage(radar: Option.Option<ViewedRadar>): RadarImage {
     }
 
     const controller = new AbortController();
-    const retry = () => setAttempt((current) => current + 1);
     void loadImageSize(url).then((imageSize) => {
       if (!controller.signal.aborted) {
-        const image = Option.match(imageSize, {
-          onNone: () => RadarImage.Failed({ retry }),
-          onSome: (size) => RadarImage.Ready({ space: radarSpaceOf(size) }),
+        const image: RadarImage = Option.match(imageSize, {
+          onNone: () => RadarImage.cases.Failed.make({}),
+          onSome: readyOf,
         });
-        setSettled({ url, image });
+        setSettled(Option.some({ url, image }));
       }
     });
 
     return () => {
       controller.abort();
-      setSettled(undefined);
+      setSettled(Option.none());
     };
   }, [url, cachedImage, attempt]);
 
-  return Option.getOrElse(cachedImage, () =>
-    settled !== undefined && settled.url === url ? settled.image : RadarImage.Loading(),
+  const image = pipe(
+    cachedImage,
+    Option.orElse(() =>
+      pipe(
+        settled,
+        Option.filter((loaded) => loaded.url === url),
+        Option.map((loaded) => loaded.image),
+      ),
+    ),
+    Option.getOrElse((): RadarImage => RadarImage.cases.Loading.make({})),
   );
+
+  return { image, retry: () => setAttempt((current) => current + 1) };
 }

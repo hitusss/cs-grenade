@@ -1,57 +1,20 @@
-import { createFileRoute, Outlet } from "@tanstack/react-router";
-import { Effect, Schema } from "effect";
+import { createFileRoute } from "@tanstack/react-router";
+import { Schema } from "effect";
 
-import { Separator } from "@/components/ui/separator";
-import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
-import { TooltipProvider } from "@/components/ui/tooltip";
-import { AccessProvider } from "@/features/access/access-provider";
-import { SessionGate } from "@/features/auth/session-gate";
-import { Preload } from "@/features/preloading/preload";
-import { AppBreadcrumb } from "@/features/shell/app-breadcrumb";
-import { AppSidebar } from "@/features/shell/app-sidebar";
-import { SyncProvider } from "@/features/sync/sync-provider";
+import { AppLayout } from "@/features/shell/app-layout";
+import { ignoredWhenInvalid } from "@/lib/ignored-when-invalid";
 
 const AppSearch = Schema.Struct({
-  signIn: Schema.Literal("failed").pipe(
-    Schema.catchDecoding(() => Effect.succeedNone),
-    Schema.optional,
-  ),
+  signIn: ignoredWhenInvalid(Schema.Literal("failed")),
 });
 
 export const Route = createFileRoute("/_app")({
   validateSearch: Schema.toStandardSchemaV1(AppSearch),
-  component: AppLayout,
+  component: App,
 });
 
-function AppLayout() {
+function App() {
   const { signIn } = Route.useSearch();
-  return (
-    <SessionGate signInFailed={signIn === "failed"}>
-      {(user) => (
-        <SyncProvider userID={user.id}>
-          <AccessProvider userID={user.id}>
-            <Preload />
-            <TooltipProvider>
-              <SidebarProvider>
-                <AppSidebar user={user} />
-                <SidebarInset>
-                  <header className="flex h-16 shrink-0 items-center gap-2 px-4">
-                    <SidebarTrigger className="-ml-1" />
-                    <Separator
-                      orientation="vertical"
-                      className="mr-2 data-vertical:h-4 data-vertical:self-center"
-                    />
-                    <AppBreadcrumb />
-                  </header>
-                  <div className="flex flex-1 flex-col gap-4 p-4 pt-0">
-                    <Outlet />
-                  </div>
-                </SidebarInset>
-              </SidebarProvider>
-            </TooltipProvider>
-          </AccessProvider>
-        </SyncProvider>
-      )}
-    </SessionGate>
-  );
+
+  return <AppLayout signInFailed={signIn === "failed"} />;
 }

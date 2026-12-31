@@ -30,10 +30,20 @@ export class InvalidSetupToken extends Data.TaggedError("InvalidSetupToken") {}
 
 const account = Schema.Struct({ userId: UserId });
 
+const ValidatedAdmission = Schema.TaggedUnion({
+  Setup: { token: Schema.String },
+  Invite: { secret: InviteSecret },
+});
+type ValidatedAdmission = typeof ValidatedAdmission.Type;
+
 export class InvalidSignupAccount extends Schema.TaggedError<
   InvalidSignupAccount,
   { readonly brand: unique symbol }
 >()("InvalidSignupAccount", {}) {}
+
+export const signupAccountErrors = {
+  [InvalidSignupAccount.identifier]: "auth",
+} as const;
 
 export const decodeAdmission = Effect.fn(authOperation("Admission.decode"))(function* (
   state: unknown,
@@ -49,7 +59,7 @@ export const decodeAdmission = Effect.fn(authOperation("Admission.decode"))(func
   );
 
   if (Admission.guards.setup(admission)) {
-    return admission;
+    return ValidatedAdmission.cases.Setup.make({ token: admission.token });
   } else {
     const secret = yield* Effect.catchTag(
       Schema.decodeEffect(InviteSecret)(admission.secret),
@@ -57,11 +67,9 @@ export const decodeAdmission = Effect.fn(authOperation("Admission.decode"))(func
       () => Effect.fail(new InvalidInviteSecret()),
     );
 
-    return { kind: admission.kind, secret };
+    return ValidatedAdmission.cases.Invite.make({ secret });
   }
 });
-
-type ValidatedAdmission = Effect.Success<ReturnType<typeof decodeAdmission>>;
 
 const requireInvite = Effect.fn(authOperation("Admission.requireInvite"))(function* (
   secret: InviteSecret,
@@ -86,7 +94,7 @@ export const admissionPolicy = (ownerSetupToken: string) => {
   const check = Effect.fn(authOperation("Admission.check"))(function* (
     admission: ValidatedAdmission,
   ) {
-    if (Admission.guards.setup(admission)) {
+    if (ValidatedAdmission.guards.Setup(admission)) {
       yield* requireSetupToken(admission.token);
 
       const reader = yield* AdmissionReader;
@@ -110,7 +118,7 @@ export const admissionPolicy = (ownerSetupToken: string) => {
     );
 
     const writer = yield* AdmissionWriter;
-    if (Admission.guards.setup(admission)) {
+    if (ValidatedAdmission.guards.Setup(admission)) {
       yield* requireSetupToken(admission.token);
 
       const claimed = yield* writer.claimOwnership(userId);

@@ -3,7 +3,7 @@ import { Array, Effect, Layer, Metric, pipe, Schema } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
-import { makeWorkerRuntime, traceparent, workerTelemetry } from "../src/index.ts";
+import { makeWorkerRuntime, traceparentOf, workerTelemetry } from "../src/index.ts";
 
 class MediaStoreError extends Schema.TaggedError<
   MediaStoreError,
@@ -89,7 +89,7 @@ test("Web rejects public trace context; internal hops, Effect functions and erro
         expect(web.traceId).not.toBe(publicId);
 
         const forwarded = new globalThis.Request(request.url, {
-          headers: { traceparent: traceparent(web) },
+          headers: { traceparent: traceparentOf(web) },
         });
         const response = await runRequest(serverTelemetry, {
           env,

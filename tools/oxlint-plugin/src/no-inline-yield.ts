@@ -2,7 +2,13 @@ import type { ESTree } from "vite-plus/lint/plugins";
 
 import { defineRule } from "vite-plus/lint/plugins";
 
-const isPartOf = (parent: ESTree.Node, value: ESTree.Node) =>
+const isPartOf = ({
+  parent,
+  value,
+}: {
+  readonly parent: ESTree.Node;
+  readonly value: ESTree.Node;
+}) =>
   parent.type === "TSAsExpression" ||
   parent.type === "TSSatisfiesExpression" ||
   parent.type === "TSNonNullExpression" ||
@@ -22,7 +28,7 @@ const isInline = (value: ESTree.Node): boolean => {
   }
 
   return (
-    (isPartOf(parent, value) && isInline(parent)) ||
+    (isPartOf({ parent, value }) && isInline(parent)) ||
     parent.type === "ArrayExpression" ||
     parent.type === "SpreadElement" ||
     (parent.type === "Property" && parent.value === value) ||

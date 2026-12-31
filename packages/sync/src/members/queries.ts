@@ -15,7 +15,7 @@ export const memberQueries = {
       .orderBy("name", "asc"),
   ),
   byId: defineQuery(Schema.toStandardSchemaV1(ById), ({ args, ctx }) =>
-    (args.id === ctx.userID || readable(ctx, "member.read") ? zql.user : nothing.user())
+    (args.id === ctx.userId || readable(ctx, "member.read") ? zql.user : nothing.user())
       .where("id", args.id)
       .related("memberRoles", (memberRole) => memberRole.related("role"))
       .one(),

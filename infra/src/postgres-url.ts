@@ -2,7 +2,7 @@ import type { PostgresOrigin } from "@alchemy.run/neon";
 
 import { Record, Redacted } from "effect";
 
-export const postgresUrl = (
+export const postgresUrlOf = (
   origin: PostgresOrigin,
   queryParameters: globalThis.Record<string, string> = {},
 ) => {

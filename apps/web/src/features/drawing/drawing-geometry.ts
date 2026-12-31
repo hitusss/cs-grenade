@@ -7,13 +7,17 @@ import { Drawing, textSize } from "@cs-grenade/contracts/drawing";
 
 export const gripRadius = 22;
 
-export const Handle = Schema.Union([
-  Schema.Literals(["from", "to", "whole"]),
-  Schema.Struct({ width: Schema.Finite, height: Schema.Finite }),
-]);
+export const Handle = Schema.TaggedUnion({
+  Whole: {},
+  ArrowEnd: { end: Schema.Literals(["from", "to"]) },
+  Resize: { width: Schema.Finite, height: Schema.Finite },
+});
 export type Handle = typeof Handle.Type;
 
 export const fraction = (n: number) => Math.min(1, Math.max(0, n));
+
+export const fontSizeOf = ({ fontSize }: { readonly fontSize?: number }) =>
+  fontSize ?? textSize.initial;
 
 export function translated(
   drawing: Drawing,
@@ -25,10 +29,10 @@ export function translated(
 ): Drawing {
   return Drawing.match(drawing, {
     Text: (label) => {
-      if (typeof handle === "object") {
+      if (Handle.guards.Resize(handle)) {
         const { width, height } = handle;
         const factor = 1 + (offsetX * width - offsetY * height) / (width * width + height * height);
-        const size = label.fontSize ?? textSize.initial;
+        const size = fontSizeOf(label);
         const nextFontSize = Math.max(
           textSize.minimum,
           Math.min(textSize.maximum, Math.round(size * factor)),
@@ -58,12 +62,13 @@ export function translated(
       };
     },
     Arrow: (arrow) => {
-      if (handle === "from" || handle === "to") {
-        const point = arrow[handle];
+      if (Handle.guards.ArrowEnd(handle)) {
+        const { end } = handle;
+        const point = arrow[end];
         const x = fraction(point.x + offsetX);
         const y = fraction(point.y + offsetY);
 
-        return x === point.x && y === point.y ? arrow : { ...arrow, [handle]: { x, y } };
+        return x === point.x && y === point.y ? arrow : { ...arrow, [end]: { x, y } };
       } else {
         const { from, to } = arrow;
         const x = Math.max(-Math.min(from.x, to.x), Math.min(offsetX, 1 - Math.max(from.x, to.x)));
@@ -84,7 +89,7 @@ export function handleAt(
   event: PointerEvent<SVGGElement>,
   { drawing, selected }: { readonly drawing: Drawing; readonly selected: boolean },
 ): Handle {
-  let handle: Handle = "whole";
+  let handle: Handle = Handle.cases.Whole.make({});
   const bounds = event.currentTarget.ownerSVGElement?.getBoundingClientRect();
   if (
     Drawing.guards.Text(drawing) &&
@@ -93,7 +98,7 @@ export function handleAt(
   ) {
     const box = event.target.parentElement?.getBoundingClientRect();
     if (box?.width && box.height) {
-      handle = { width: box.width, height: box.height };
+      handle = Handle.cases.Resize.make({ width: box.width, height: box.height });
     }
   }
 
@@ -111,7 +116,7 @@ export function handleAt(
     });
 
     if (Math.min(start, end) <= gripRadius && Math.min(start, end) < middle) {
-      handle = start < end ? "from" : "to";
+      handle = Handle.cases.ArrowEnd.make({ end: start < end ? "from" : "to" });
     }
   }
 

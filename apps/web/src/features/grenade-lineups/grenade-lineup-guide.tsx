@@ -1,25 +1,15 @@
 import { useQuery } from "@rocicorp/zero/react";
 import { Link } from "@tanstack/react-router";
-import { Array, pipe, Predicate } from "effect";
-import { PencilIcon, TrashIcon } from "lucide-react";
+import { Array, Option, pipe, Predicate } from "effect";
+import { PencilIcon } from "lucide-react";
 import { useState } from "react";
 
-import { canChangeGrenadeLineup, mutators, queries, versionOf } from "@cs-grenade/sync";
+import { canChangeContent, mutators, queries, versionOf } from "@cs-grenade/sync";
 
-import { LoadFailure } from "@/components/content-state";
+import { ConfirmButton } from "@/components/confirmation";
+import { LoadFailure, LoadingState } from "@/components/content-state";
 import { MarkdownView } from "@/components/markdown/markdown";
 import { SubmitFailure } from "@/components/submit-failure";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
@@ -32,6 +22,7 @@ import {
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useAccess } from "@/features/access/access-provider";
 import { grenadeLabels } from "@/features/grenades/labels";
+import { grenadeLineupViewOf } from "@/features/maps/map-page-view";
 import { ImageGallery, VideoPlayer } from "@/features/media/media-gallery";
 import { MediaTab, MediaTabsList, type MediaTabValue } from "@/features/media/media-tabs";
 import { AddedBy } from "@/features/members/added-by";
@@ -40,7 +31,7 @@ import { EmptyReason, emptyReasonOf } from "@/features/sync/empty-reason";
 import { useMutate } from "@/features/sync/use-mutate";
 import { Deletion, usePendingDelete } from "@/features/sync/use-pending-delete";
 import { grenadeLineupFieldsOf, type GrenadeLineupEdit } from "./grenade-lineup-form";
-import { formatAirTime, mouseButtonLabels, movementOf } from "./labels";
+import { formatAirTime, mouseButtonLabels, formatMovement } from "./labels";
 
 interface GuideProps {
   grenadeLineupId: string;
@@ -61,31 +52,38 @@ export function GrenadeLineupGuide(props: GuideProps) {
 }
 
 const shownTabOf = (
-  pickedTab: MediaTabValue | undefined,
+  pickedTab: Option.Option<MediaTabValue>,
   has: globalThis.Record<MediaTabValue, boolean>,
-): MediaTabValue => {
-  const defaultTab = has.images ? "images" : "video";
-  return pickedTab !== undefined && has[pickedTab] ? pickedTab : defaultTab;
-};
+): MediaTabValue =>
+  pipe(
+    pickedTab,
+    Option.filter((tab) => has[tab]),
+    Option.getOrElse(() => (has.images ? "images" : "video")),
+  );
+
+function GuideProgress({ label }: { label: string }) {
+  return (
+    <DialogHeader>
+      <DialogTitle className="sr-only">{label}</DialogTitle>
+      <LoadingState label={label} />
+    </DialogHeader>
+  );
+}
 
 function GuideContent({ grenadeLineupId, onClose, onEdit, onDeleted, showMapLink }: GuideProps) {
   const access = useAccess();
   const [grenadeLineup, details] = useQuery(queries.grenadeLineups.byId({ id: grenadeLineupId }));
   const { mutateConfirmed, status } = useMutate();
   const { deletion, confirmDelete } = usePendingDelete(grenadeLineupId);
-  const [pickedTab, setPickedTab] = useState<MediaTabValue>();
+  const [pickedTab, setPickedTab] = useState(Option.none<MediaTabValue>());
 
   if (grenadeLineup === undefined) {
-    const reason = Deletion.guards.Deleting(deletion)
-      ? EmptyReason.Loading()
-      : emptyReasonOf(details);
+    if (Deletion.guards.Deleting(deletion)) {
+      return <GuideProgress label={`Deleting ${deletion.name}…`} />;
+    }
 
-    return EmptyReason.$match(reason, {
-      Loading: () => (
-        <DialogHeader>
-          <DialogTitle>Loading…</DialogTitle>
-        </DialogHeader>
-      ),
+    return EmptyReason.$match(emptyReasonOf(details), {
+      Loading: () => <GuideProgress label="Loading Grenade Lineup…" />,
       Missing: () => (
         <DialogHeader>
           <DialogTitle>Grenade Lineup not found</DialogTitle>
@@ -122,21 +120,17 @@ function GuideContent({ grenadeLineupId, onClose, onEdit, onDeleted, showMapLink
     video: video !== null,
   });
   const throwDetails: ReadonlyArray<readonly [string, string]> = [
-    ["Mouse button", mouseButtonLabels[grenadeLineup.mouseButton]],
-    ["Jump throw", grenadeLineup.jumpThrow ? "Yes" : "No"],
-    ["Movement", movementOf(grenadeLineup)],
+    ["Mouse Button", mouseButtonLabels[grenadeLineup.mouseButton]],
+    ["Jump Throw", grenadeLineup.jumpThrow ? "Yes" : "No"],
+    ["Movement", formatMovement(grenadeLineup)],
     ...(grenadeLineup.airTime === null
       ? []
-      : [["Air time", formatAirTime(grenadeLineup.airTime)] as const]),
+      : [["Air Time", formatAirTime(grenadeLineup.airTime)] as const]),
   ];
-  const canEdit = canChangeGrenadeLineup(access, {
-    grenadeLineup,
-    permission: "grenadeLineup.update",
-  });
-  const canDelete = canChangeGrenadeLineup(access, {
-    grenadeLineup,
-    permission: "grenadeLineup.delete",
-  });
+  const { createdById } = grenadeLineup;
+  const content = "grenadeLineup";
+  const canEdit = canChangeContent(access, { content, action: "update", createdById });
+  const canDelete = canChangeContent(access, { content, action: "delete", createdById });
 
   return (
     <div className="flex flex-col gap-6">
@@ -147,12 +141,12 @@ function GuideContent({ grenadeLineupId, onClose, onEdit, onDeleted, showMapLink
         <DialogDescription className="text-sm font-medium text-foreground">
           {subtitle}
         </DialogDescription>
-        {grenadeLineup.createdById !== null && <AddedBy memberId={grenadeLineup.createdById} />}
+        {createdById !== null && <AddedBy memberId={createdById} />}
       </DialogHeader>
       <SubmitFailure status={status} />
       <Tabs
         value={shownTab}
-        onValueChange={(next: MediaTabValue) => setPickedTab(next)}
+        onValueChange={(next: MediaTabValue) => setPickedTab(Option.some(next))}
         className="gap-4"
       >
         {Array.isReadonlyArrayNonEmpty(imageIds) && video !== null && (
@@ -196,13 +190,7 @@ function GuideContent({ grenadeLineupId, onClose, onEdit, onDeleted, showMapLink
               className={buttonVariants({ variant: "outline", className: "sm:mr-auto" })}
               to="/maps/$mapId"
               params={{ mapId: map.id }}
-              search={{
-                radar: landingSpot.radarId,
-                landingSpot: landingSpot.id,
-                grenadeLineup: grenadeLineup.id,
-                side: grenadeLineup.side,
-                grenade: grenadeLineup.grenade,
-              }}
+              search={grenadeLineupViewOf(grenadeLineup, landingSpot)}
             >
               View on Map
             </Link>
@@ -221,39 +209,25 @@ function GuideContent({ grenadeLineupId, onClose, onEdit, onDeleted, showMapLink
             </Button>
           )}
           {canDelete && (
-            <AlertDialog>
-              <AlertDialogTrigger render={<Button variant="destructive" />}>
-                <TrashIcon /> Delete
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Delete {grenadeLineup.name}?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    Its images and video are deleted with it. This can’t be undone.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction
-                    variant="destructive"
-                    onClick={() =>
-                      void confirmDelete({
-                        name: grenadeLineup.name,
-                        mutation: mutateConfirmed(
-                          mutators.grenadeLineups.delete({ id: grenadeLineup.id }),
-                        ),
-                        onDeleted: () => {
-                          onDeleted?.();
-                          onClose();
-                        },
-                      })
-                    }
-                  >
-                    Delete Grenade Lineup
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
+            <ConfirmButton
+              title={`Delete ${grenadeLineup.name}?`}
+              description="Its images and video are deleted with it. This can’t be undone."
+              action="Delete Grenade Lineup"
+              onConfirm={() =>
+                void confirmDelete({
+                  name: grenadeLineup.name,
+                  mutation: mutateConfirmed(
+                    mutators.grenadeLineups.delete({ id: grenadeLineup.id }),
+                  ),
+                  onDeleted: () => {
+                    onDeleted?.();
+                    onClose();
+                  },
+                })
+              }
+            >
+              Delete
+            </ConfirmButton>
           )}
         </DialogFooter>
       )}

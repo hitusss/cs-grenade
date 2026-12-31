@@ -6,8 +6,8 @@ const userHeader = "x-cs-grenade-user-id";
 
 const decodeUserId = Schema.decodeUnknownOption(UserId);
 
-export const setConnectingUser = (headers: Headers, userID: UserId) =>
-  headers.set(userHeader, userID);
+export const setConnectingUser = (headers: Headers, userId: UserId) =>
+  headers.set(userHeader, userId);
 
 export const connectingUserOf = (request: globalThis.Request) =>
   pipe(Option.fromNullishOr(request.headers.get(userHeader)), Option.flatMap(decodeUserId));

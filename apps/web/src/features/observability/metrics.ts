@@ -4,7 +4,7 @@ import { BrowserEvent } from "@cs-grenade/contracts/observability";
 import { requestFields, workerTelemetry } from "@cs-grenade/observability";
 import { outcomeField } from "@cs-grenade/observability/outcome";
 
-import { browser } from "@/telemetry-names";
+import { browser } from "./telemetry-names";
 
 const { metrics, fields, messages } = browser;
 

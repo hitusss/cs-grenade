@@ -5,7 +5,7 @@ import * as Neon from "@alchemy.run/neon";
 import * as Test from "@alchemy.run/test/Vitest";
 import { assert } from "@effect/vitest";
 import * as Alchemy from "alchemy";
-import { Array, ConfigProvider, Data, Effect, Layer, Option, pipe, Schema } from "effect";
+import { Array, ConfigProvider, Data, Effect, Layer, Option, pipe, Record, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { FetchHttpClient } from "effect/http";
 import { vi, afterAll as onFinish } from "vite-plus/test";
@@ -222,11 +222,10 @@ test(
     const { body: token } = yield* Effect.fromOption(tokenCreation);
 
     assert.isUndefined(token.orgCapabilities);
-    const capabilities = pipe(
-      signals,
-      Array.map((signal) => [`${prefix}-${signal}`, { ingest: ["create"] }] as const),
-      Object.fromEntries,
-    );
+    const capabilities = Record.fromIterableWith(signals, (signal) => [
+      `${prefix}-${signal}`,
+      { ingest: ["create"] },
+    ]);
     assert.deepStrictEqual(token.datasetCapabilities, capabilities);
 
     assert.lengthOf(axiom.dashboards, 1);
@@ -341,7 +340,7 @@ test(
 );
 
 test(
-  "an unclaimed installation offers its setup link, and unknown Invites are not found",
+  "an unclaimed Instance offers its setup link, and unknown Invites are not found",
   Effect.gen(function* () {
     const { url, setupUrl } = yield* stack;
     const link = new URL(setupUrl);

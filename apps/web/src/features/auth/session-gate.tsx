@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button";
 import { useForgetSyncedData } from "@/features/sync/use-forget-synced-data";
 import { AuthHeading, AuthLayout } from "./auth-layout";
 import { DiscordSignInButton } from "./discord-sign-in-button";
-import { SessionCheck, useSessionCheck } from "./session-check";
 import { useDiscordSignIn } from "./use-discord-sign-in";
+import { SessionCheck, useSessionCheck } from "./use-session-check";
 
 export function SessionGate({
   children,
@@ -29,9 +29,9 @@ export function SessionGate({
     Unavailable: () => (
       <AuthLayout>
         <p role="alert" className="text-sm text-destructive">
-          Could not check your session. Please try again.
+          Could not check your session because the server did not confirm it. Try again.
         </p>
-        <Button onClick={() => void refetch()}>Retry</Button>
+        <Button onClick={() => void refetch()}>Try again</Button>
       </AuthLayout>
     ),
     SignedOut: () => (
@@ -54,7 +54,7 @@ function SignIn({ signInFailed }: { signInFailed: boolean }) {
         title="Sign in to CS-Grenade"
         description="Use the Discord account you joined with. New here? Ask a Member for an Invite."
       />
-      <DiscordSignInButton state={state} onSignIn={() => void signIn()}>
+      <DiscordSignInButton state={state} onSignIn={signIn}>
         Continue with Discord
       </DiscordSignInButton>
     </>

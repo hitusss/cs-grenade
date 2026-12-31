@@ -8,19 +8,19 @@ import {
   MediaId,
   mediaKindRules,
   MediaTooLarge,
-  storedTypeOf,
   UploadNotAllowed,
   type MediaKind,
   type StoredType,
   type SvgProblem,
 } from "@cs-grenade/contracts/media";
+import { storedTypeOf } from "@cs-grenade/contracts/media-type";
 import { svgProblemOf } from "@cs-grenade/contracts/svg-problem";
 import { can } from "@cs-grenade/sync";
 
 import { MemberAccess } from "@/features/access/member-access";
 import { readBody } from "@/http/read-body";
 import { MediaRecords } from "./media-records.ts";
-import { MediaStore, mediaKey } from "./media-store.ts";
+import { MediaStore, mediaKeyOf } from "./media-store.ts";
 import { fields, operations } from "./telemetry-names.ts";
 
 class UnrecognizedMediaType extends Data.TaggedError("UnrecognizedMediaType")<{
@@ -38,7 +38,7 @@ class UnusableSvg extends Data.TaggedError("UnusableSvg")<{
 }> {}
 
 export const uploadMedia = Effect.fn(operations.upload)(function* (
-  userID: UserId,
+  userId: UserId,
   {
     kind,
     request,
@@ -48,8 +48,7 @@ export const uploadMedia = Effect.fn(operations.upload)(function* (
 
   const rules = mediaKindRules[kind];
   const members = yield* MemberAccess;
-  const access = yield* members.load(userID);
-
+  const access = yield* members.load(userId);
   if (!Array.some(rules.upload, (permission) => can(access, permission))) {
     return yield* new UploadNotAllowed();
   }
@@ -79,9 +78,9 @@ export const uploadMedia = Effect.fn(operations.upload)(function* (
   const uuid = yield* random.uuidV4();
   const id = MediaId.make(uuid);
   const records = yield* MediaRecords;
-  yield* records.record({ id, kind, uploadedById: userID });
+  yield* records.record({ id, kind, uploadedById: userId });
   const store = yield* MediaStore;
-  yield* store.put(mediaKey(id), { bytes, contentType: contentType.value });
+  yield* store.put(mediaKeyOf(id), { bytes, contentType: contentType.value });
 
   return { id };
 });
@@ -95,7 +94,7 @@ class UnusedMediaNotOwned extends Data.TaggedError("UnusedMediaNotOwned")<{
 }> {}
 
 export const visibleMedia = Effect.fn(operations.visibleMedia)(function* (
-  userID: UserId,
+  userId: UserId,
   id: MediaId,
 ) {
   const records = yield* MediaRecords;
@@ -108,13 +107,13 @@ export const visibleMedia = Effect.fn(operations.visibleMedia)(function* (
   const rules = mediaKindRules[record.kind];
   if (record.attached) {
     const members = yield* MemberAccess;
-    const access = yield* members.load(userID);
+    const access = yield* members.load(userId);
     if (!can(access, rules.read)) {
       return yield* new MediaReadDenied({ id });
     }
-  } else if (!Option.contains(record.uploadedById, userID)) {
+  } else if (!Option.contains(record.uploadedById, userId)) {
     return yield* new UnusedMediaNotOwned({ id });
   }
 
-  return { key: mediaKey(id), defaultContentType: Array.head(rules.types) };
+  return { key: mediaKeyOf(id), defaultContentType: Array.head(rules.types) };
 });

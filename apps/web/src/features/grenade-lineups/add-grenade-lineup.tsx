@@ -18,23 +18,25 @@ import {
 import { MapName } from "@/features/maps/map-name";
 import { viewedRadarOf } from "@/features/maps/viewed-radar";
 import { EmptyReason, emptyReasonOf } from "@/features/sync/empty-reason";
+import { sortedByName } from "@/lib/names";
 import { defaultFilter } from "./grenade-lineup-filter";
 import { useGrenadeLineupEditor } from "./use-grenade-lineup-editor";
 
 export function AddGrenadeLineup() {
   const [maps, mapDetails] = useQuery(queries.maps.list());
-  const [mapId, setMapId] = useState<string>();
-  const [landingSpots] = useQuery(
-    mapId !== undefined && queries.grenadeLineups.landingSpotsOfMap({ mapId }),
+  const [mapId, setMapId] = useState(Option.none<string>());
+  const [landingSpots, landingSpotDetails] = useQuery(
+    Option.isSome(mapId) && queries.grenadeLineups.landingSpotsOfMap({ mapId: mapId.value }),
   );
   const radars = pipe(
     maps,
-    Array.findFirst((map) => map.id === mapId),
+    Array.findFirst((map) => Option.contains(mapId, map.id)),
     Option.match({ onNone: () => [], onSome: (map) => Array.map(map.radars, viewedRadarOf) }),
   );
   const editor = useGrenadeLineupEditor({
     radars,
     landingSpots: landingSpots ?? [],
+    requiredData: [landingSpotDetails],
     filter: defaultFilter,
     onSaved: () => {},
   });
@@ -59,11 +61,11 @@ export function AddGrenadeLineup() {
         <DropdownMenuContent align="end" className="w-56">
           <DropdownMenuGroup>
             <DropdownMenuLabel>Choose a Map</DropdownMenuLabel>
-            {Array.map(maps, (map) => (
+            {Array.map(sortedByName(maps), (map) => (
               <DropdownMenuItem
                 key={map.id}
                 onClick={() => {
-                  setMapId(map.id);
+                  setMapId(Option.some(map.id));
                   editor.add();
                 }}
               >

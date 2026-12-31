@@ -48,13 +48,13 @@ export type ErrorCategory =
   | "upstream";
 
 interface TelemetryPolicy {
-  operations?: readonly string[];
-  fields?: readonly string[];
-  messages?: readonly string[];
-  metrics?: readonly string[];
-  expectedErrors?: ReadonlySet<string>;
-  failureMessages?: Readonly<globalThis.Record<string, string>>;
-  errors?: Readonly<globalThis.Record<string, ErrorCategory>>;
+  readonly operations?: readonly string[];
+  readonly fields?: readonly string[];
+  readonly messages?: readonly string[];
+  readonly metrics?: readonly string[];
+  readonly expectedErrors?: ReadonlySet<string>;
+  readonly failureMessages?: Readonly<globalThis.Record<string, string>>;
+  readonly errors?: Readonly<globalThis.Record<string, ErrorCategory>>;
 }
 
 export const workerTelemetry = (

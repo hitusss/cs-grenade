@@ -1,5 +1,5 @@
 import type { Drawings } from "@cs-grenade/contracts/drawing";
-import type { LandingSpotWithGrenadeLineups } from "@/features/grenade-lineups/grenade-lineup-overlays";
+import type { LandingSpotWithGrenadeLineups } from "@/features/grenade-lineups/landing-spot-with-grenade-lineups";
 import type { ViewedRadar } from "@/features/maps/viewed-radar";
 
 import { Array, Option, pipe } from "effect";
@@ -8,13 +8,13 @@ import { DrawingOverlay } from "@/features/drawing/drawing-overlay";
 import { DrawingToolbar } from "@/features/drawing/drawing-toolbar";
 import { useDrawing } from "@/features/drawing/use-drawing";
 import { ThrowPositionMarkers } from "@/features/grenade-lineups/grenade-lineup-overlays";
-import { grenadeLineupCount } from "@/features/grenade-lineups/labels";
+import { formatLandingSpot } from "@/features/grenade-lineups/labels";
 import { LandingSpotMarker } from "@/features/grenade-lineups/markers";
 import { groupByThrowPosition, throwPositionOf } from "@/features/grenade-lineups/throw-position";
 import { MapLine } from "@/features/maps/map-marker";
 import { MapView } from "@/features/maps/map-view";
 
-function sharedGrenade(landingSpot: LandingSpotWithGrenadeLineups) {
+function sharedGrenadeOf(landingSpot: LandingSpotWithGrenadeLineups) {
   return pipe(
     Array.head(landingSpot.grenadeLineups),
     Option.map((first) => first.grenade),
@@ -47,10 +47,11 @@ export function TacticBoard({
         className="w-full"
         radars={radars}
         overlays={(radarId) => {
-          const spotsHere = Array.filter(
+          const landingSpotsHere = Array.filter(
             landingSpots,
-            (spot) =>
-              spot.radarId === radarId && Array.isReadonlyArrayNonEmpty(spot.grenadeLineups),
+            (landingSpot) =>
+              landingSpot.radarId === radarId &&
+              Array.isReadonlyArrayNonEmpty(landingSpot.grenadeLineups),
           );
 
           return (
@@ -60,30 +61,33 @@ export function TacticBoard({
                 radarId={radarId}
                 {...drawing.overlay}
               />
-              {Array.map(spotsHere, (spot) => (
+              {Array.map(landingSpotsHere, (landingSpot) => (
                 <LandingSpotMarker
-                  key={spot.id}
-                  point={spot}
-                  label={`${spot.name}, ${grenadeLineupCount(spot.grenadeLineups.length)}`}
-                  grenade={Option.getOrUndefined(sharedGrenade(spot))}
-                  grenadeLineups={spot.grenadeLineups}
+                  key={landingSpot.id}
+                  point={landingSpot}
+                  label={formatLandingSpot(landingSpot)}
+                  grenade={Option.getOrUndefined(sharedGrenadeOf(landingSpot))}
+                  grenadeLineups={landingSpot.grenadeLineups}
                   disabled={!drawing.panning}
                   onOpenGrenadeLineup={onOpen}
                 />
               ))}
-              {Array.flatMap(spotsHere, (spot) =>
+              {Array.flatMap(landingSpotsHere, (landingSpot) =>
                 pipe(
-                  spot.grenadeLineups,
+                  landingSpot.grenadeLineups,
                   Array.filter((item) => item.throwRadarId === radarId),
                   Array.map((item) => (
-                    <MapLine key={item.id} from={throwPositionOf(item)} to={spot} />
+                    <MapLine key={item.id} from={throwPositionOf(item)} to={landingSpot} />
                   )),
                 ),
               )}
               <ThrowPositionMarkers
                 groups={groupByThrowPosition(
-                  Array.flatMap(landingSpots, (spot) =>
-                    Array.filter(spot.grenadeLineups, (item) => item.throwRadarId === radarId),
+                  Array.flatMap(landingSpots, (landingSpot) =>
+                    Array.filter(
+                      landingSpot.grenadeLineups,
+                      (item) => item.throwRadarId === radarId,
+                    ),
                   ),
                 )}
                 onOpenGrenadeLineup={drawing.panning ? onOpen : undefined}

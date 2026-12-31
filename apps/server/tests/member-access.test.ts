@@ -1,24 +1,25 @@
 import { assert, it } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
+import { zeroDrizzle } from "@rocicorp/zero/server/adapters/drizzle";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import { Array, Effect } from "effect";
 
 import { permissions, everyoneRoleId } from "@cs-grenade/contracts/access";
 import { UserId } from "@cs-grenade/contracts/auth";
+import { relations } from "@cs-grenade/db/relations";
 import { instance, memberRole, role, rolePermission } from "@cs-grenade/db/schema/access";
 import { user } from "@cs-grenade/db/schema/auth";
-import { migratedPGlite } from "@cs-grenade/db/testing";
+import { loadAccess, schema } from "@cs-grenade/sync";
 
 import { memberAccessFromDatabase } from "@/features/access/member-access";
+import { scopedPGlite } from "./scoped-pglite.ts";
 
 it.effect(
   "loads current Member access in one statement and rejects invalid grants",
   () =>
     Effect.gen(function* () {
-      const client = yield* Effect.acquireRelease(Effect.sync(migratedPGlite), (client) =>
-        Effect.promise(() => client.close()),
-      );
+      const client = yield* scopedPGlite;
       let statements = 0;
       const db = drizzle({
         client,
@@ -66,7 +67,7 @@ it.effect(
       statements = 0;
       const access = yield* load(member);
       assert.deepEqual(access, {
-        userID: member,
+        userId: member,
         isOwner: false,
         rank: 2,
         permissions: new globalThis.Set([
@@ -107,6 +108,57 @@ it.effect(
       });
       const invalidPermission = yield* Effect.flip(load(owner));
       deepStrictEqual(invalidPermission._tag, "MemberAccessError");
+    }),
+  15000,
+);
+
+it.effect(
+  "the API and sync give a Member the same access",
+  () =>
+    Effect.gen(function* () {
+      const client = yield* scopedPGlite;
+      const db = drizzle({ client, relations });
+      const zero = zeroDrizzle(schema, db);
+      const { load } = memberAccessFromDatabase(db);
+      const members = Array.map(["owner", "admin", "editor", "newcomer"], (id) => UserId.make(id));
+
+      yield* Effect.tryPromise(async () => {
+        await db
+          .insert(user)
+          .values(Array.map(members, (id) => ({ id, name: id, email: `${id}@example.org` })));
+        await db.insert(instance).values({ ownerId: "owner" });
+        await db.insert(role).values([
+          { id: everyoneRoleId, name: "@everyone", rank: 0 },
+          { id: "editor", name: "Editor", rank: 1 },
+          { id: "admin", name: "Admin", rank: 2 },
+        ]);
+        await db.insert(memberRole).values([
+          { userId: "admin", roleId: "admin" },
+          { userId: "admin", roleId: "editor" },
+          { userId: "editor", roleId: "editor" },
+        ]);
+        await db.insert(rolePermission).values([
+          { roleId: everyoneRoleId, permission: "member.read" },
+          { roleId: "editor", permission: "tactic.create" },
+          { roleId: "admin", permission: "administrator" },
+        ]);
+      });
+
+      const context = yield* Effect.context();
+      const loadInSync = (userId: UserId) =>
+        Effect.tryPromise((signal) =>
+          zero.transaction((tx) =>
+            Effect.runPromiseWith(context)(loadAccess(tx, userId), { signal }),
+          ),
+        );
+
+      const fromApi = yield* Effect.forEach(members, load);
+      const fromSync = yield* Effect.forEach(members, loadInSync);
+      assert.deepEqual(fromSync, fromApi);
+      assert.deepEqual(
+        Array.map(fromApi, ({ permissions: { size } }) => size > 0),
+        [true, true, true, true],
+      );
     }),
   15000,
 );

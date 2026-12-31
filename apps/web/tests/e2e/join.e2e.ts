@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const sessionEndpoint = "**/api/auth/get-session";
+import { sessionEndpoint, signedInSession } from "./session";
+
 const secret = "AbCdEfGhIjKlMnOpQrStUv";
 const discordUrl = "https://discord.com/oauth2/authorize";
 
@@ -8,28 +9,7 @@ const signedOut = (page: Page) =>
   page.route(sessionEndpoint, (route) => route.fulfill({ json: null }));
 
 const signedIn = (page: Page) =>
-  page.route(sessionEndpoint, (route) =>
-    route.fulfill({
-      json: {
-        user: {
-          id: "user-1",
-          name: "Alex Example",
-          email: "alex@example.com",
-          emailVerified: true,
-          image: null,
-          createdAt: "2026-01-01T00:00:00.000Z",
-          updatedAt: "2026-01-01T00:00:00.000Z",
-        },
-        session: {
-          id: "session-1",
-          userId: "user-1",
-          createdAt: "2026-01-01T00:00:00.000Z",
-          updatedAt: "2026-01-01T00:00:00.000Z",
-          expiresAt: "2099-01-08T00:00:00.000Z",
-        },
-      },
-    }),
-  );
+  page.route(sessionEndpoint, (route) => route.fulfill({ json: signedInSession }));
 
 const captureSignIn = async (page: Page) => {
   let resolveBody: (body: unknown) => void = () => {};
@@ -46,7 +26,7 @@ const captureSignIn = async (page: Page) => {
 };
 
 test.describe("Invite page", () => {
-  test("a valid Invite asks Discord for a new account carrying the Invite", async ({ page }) => {
+  test("a valid Invite asks Discord to sign in a new Member with the Invite", async ({ page }) => {
     await signedOut(page);
     const inviteEndpoint = `**/api/invites/${secret}`;
     await page.route(inviteEndpoint, async (route) => {
@@ -105,7 +85,7 @@ test.describe("Invite page", () => {
 });
 
 test.describe("Setup page", () => {
-  test("the setup link makes its holder the Owner", async ({ page }) => {
+  test("the Setup link makes its holder the Owner", async ({ page }) => {
     await signedOut(page);
     await page.route("**/api/setup", (route) => route.fulfill({ json: { claimed: false } }));
     const signIn = await captureSignIn(page);

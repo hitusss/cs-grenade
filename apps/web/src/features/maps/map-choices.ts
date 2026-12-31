@@ -1,17 +1,8 @@
-import type { Map as GameMap } from "@cs-grenade/sync";
+import type { Map } from "@cs-grenade/sync";
 
-import { Array, Order, pipe } from "effect";
+import { Array } from "effect";
 
-const byName = Order.mapInput(
-  Order.make<string>((a, b) => Order.Number(a.localeCompare(b), 0)),
-  (map: GameMap) => map.name,
-);
+import { sortedByName } from "@/lib/names";
 
-export const mapChoices = (maps: globalThis.Iterable<GameMap>): ReadonlyMap<string, GameMap> =>
-  new globalThis.Map(
-    pipe(
-      Array.fromIterable(maps),
-      Array.sort(byName),
-      Array.map((map) => [map.id, map] as const),
-    ),
-  );
+export const mapChoicesOf = (maps: globalThis.Iterable<Map>): ReadonlyMap<string, Map> =>
+  new globalThis.Map(Array.map(sortedByName(maps), (map) => [map.id, map] as const));

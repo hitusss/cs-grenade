@@ -4,14 +4,13 @@ import type { ReactNode } from "react";
 
 import { attachClosestEdge } from "@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge/attach-closest-edge";
 import { extractClosestEdge } from "@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge/extract-closest-edge";
-import { reorderWithEdge } from "@atlaskit/pragmatic-drag-and-drop-hitbox/util/reorder-with-edge";
 import { combine } from "@atlaskit/pragmatic-drag-and-drop/combine";
 import {
   draggable,
   dropTargetForElements,
   monitorForElements,
 } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
-import { Array, Equal, Option, pipe, Schema } from "effect";
+import { Array, Option, Schema } from "effect";
 import { ChevronDownIcon, ChevronUpIcon, GripVerticalIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -19,6 +18,7 @@ import { everyoneRoleId, RoleId, type RoleIdsHighestFirst } from "@cs-grenade/co
 
 import { cn } from "@/lib/utils";
 import { RoleDot } from "./role-badge";
+import { dropRole, moveRole } from "./role-order";
 
 const isRoleId = Schema.is(RoleId);
 
@@ -26,23 +26,6 @@ const roleIdOf = (data: globalThis.Record<string | symbol, unknown>) =>
   data["type"] === "role" && isRoleId(data["roleId"])
     ? Option.some(data["roleId"])
     : Option.none<RoleId>();
-
-const moveRole = (
-  order: RoleIdsHighestFirst,
-  { index, by }: { readonly index: number; readonly by: -1 | 1 },
-): RoleIdsHighestFirst => {
-  const roleId = Array.get(order, index);
-  if (Option.isNone(roleId)) {
-    return order;
-  }
-
-  return pipe(
-    order,
-    Array.remove(index),
-    Array.insertAt(index + by, roleId.value),
-    Option.getOrElse(() => order),
-  );
-};
 
 export function RoleList({
   roles,
@@ -52,7 +35,7 @@ export function RoleList({
   onReorder,
 }: {
   roles: ReadonlyArray<Role>;
-  selectedId: string | undefined;
+  selectedId: string;
   onSelect: (roleId: string) => void;
   movable: (role: Role) => boolean;
   onReorder: (order: RoleIdsHighestFirst) => void;
@@ -68,33 +51,18 @@ export function RoleList({
       monitorForElements({
         canMonitor: ({ source }) => Option.isSome(roleIdOf(source.data)),
         onDrop: ({ source, location }) => {
-          const dropTarget = Array.head(location.current.dropTargets);
-          if (Option.isNone(dropTarget)) {
-            return;
-          }
-
-          const target = dropTarget.value;
           const { order, onReorder } = latest.current;
-          const indexOfRole = (data: typeof source.data) =>
-            Option.flatMap(roleIdOf(data), (id) =>
-              Array.findFirstIndex(order, (roleId) => roleId === id),
-            );
-          const sourceIndex = indexOfRole(source.data);
-          const targetIndex = indexOfRole(target.data);
-          if (Option.isNone(sourceIndex) || Option.isNone(targetIndex)) {
-            return;
-          }
+          const nextOrder = Option.gen(function* () {
+            const { data } = yield* Array.head(location.current.dropTargets);
+            const dragged = yield* roleIdOf(source.data);
+            const target = yield* roleIdOf(data);
+            const edge = Option.fromNullishOr(extractClosestEdge(data));
 
-          const nextOrder = reorderWithEdge({
-            list: [...order],
-            startIndex: sourceIndex.value,
-            indexOfTarget: targetIndex.value,
-            closestEdgeOfTarget: extractClosestEdge(target.data),
-            axis: "vertical",
+            return yield* dropRole(order, { dragged, target, edge });
           });
 
-          if (!Equal.equals(nextOrder, order)) {
-            onReorder(nextOrder);
+          if (Option.isSome(nextOrder)) {
+            onReorder(nextOrder.value);
           }
         },
       }),

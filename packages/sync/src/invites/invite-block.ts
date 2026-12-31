@@ -1,12 +1,26 @@
 import { Array, Option, Schema } from "effect";
 
-import { can, canGiveRoleByInvite, type Access, type RoleGrant } from "../access/access.ts";
+import { everyoneRoleId } from "@cs-grenade/contracts/access";
+
+import {
+  can,
+  holdsPermissionsOf,
+  outranksRole,
+  type Access,
+  type RoleGrant,
+} from "../access/access.ts";
 
 export const InviteBlock = Schema.TaggedUnion({
   CannotCreateInvites: {},
   CannotGiveRoles: {},
 });
 export type InviteBlock = typeof InviteBlock.Type;
+
+export const canGiveRoleByInvite = (access: Access, role: RoleGrant): boolean =>
+  can(access, "member.update") &&
+  role.id !== everyoneRoleId &&
+  outranksRole(access, role) &&
+  holdsPermissionsOf(access, role);
 
 export const inviteBlock = (
   creator: Access,

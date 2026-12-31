@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "typecheck": "effect-tsgo tsrs --noEmit",
-    "test": "vp test --passWithNoTests --exclude tests/stack.test.ts",
+    "test": "vp test --exclude tests/stack.test.ts",
     "test:stack": "ALCHEMY_TEST_DEV=1 vp test tests/stack.test.ts"
   },
   "dependencies": {
@@ -14,6 +14,7 @@
     "@alchemy.run/neon": "catalog:",
     "@alchemy.run/sql": "catalog:",
     "@alchemy.run/test": "catalog:",
+    "@cs-grenade/db": "workspace:*",
     "@cs-grenade/observability": "workspace:*",
     "@cs-grenade/server": "workspace:*",
     "@cs-grenade/web": "workspace:*",

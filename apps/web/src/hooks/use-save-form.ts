@@ -1,5 +1,5 @@
 import { type Effect, Exit } from "effect";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 import { runtime, type ApiClient } from "@/lib/api";
 import {
@@ -9,6 +9,7 @@ import {
   type SubmitFailed,
   type SubmitStatus,
 } from "@/lib/submit-status";
+import { useLifetime } from "./use-lifetime";
 
 export function useSaveForm<E>(
   withSaveStatus: (
@@ -17,19 +18,10 @@ export function useSaveForm<E>(
   fallback: string,
 ) {
   const [saveStatus, setSaveStatus] = useState<SubmitStatus>(submitIdle);
-  const session = useRef<AbortController | null>(null);
-  useLayoutEffect(() => {
-    const controller = new AbortController();
-    session.current = controller;
-
-    return () => {
-      session.current = null;
-      controller.abort();
-    };
-  }, []);
+  const lifetime = useLifetime();
 
   const save = async (workflow: Effect.Effect<void, E, ApiClient>, onSaved: () => void) => {
-    const signal = session.current?.signal;
+    const signal = lifetime.current;
     if (!signal) {
       return;
     }

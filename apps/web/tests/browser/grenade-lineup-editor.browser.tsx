@@ -1,11 +1,10 @@
+import { useQuery } from "@rocicorp/zero/react";
 import { Deferred, Effect, Option } from "effect";
-import { useSyncExternalStore } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import { RadarId } from "@cs-grenade/contracts/maps";
-import { MediaId } from "@cs-grenade/contracts/media";
+import { queries } from "@cs-grenade/sync";
 
 import { defaultFilter } from "@/features/grenade-lineups/grenade-lineup-filter";
 import {
@@ -14,39 +13,13 @@ import {
 } from "@/features/grenade-lineups/grenade-lineup-form";
 import { useGrenadeLineupEditor } from "@/features/grenade-lineups/use-grenade-lineup-editor";
 import { MediaChoice } from "@/features/media/media-choice";
+import { failedQuery, zero } from "./fake-zero";
+import { mediaId } from "./media-id";
+import { createTestRoot } from "./test-root";
 
 import "@/styles.css";
 
-const zero = vi.hoisted(() => {
-  const listeners = new globalThis.Set<() => void>();
-  let latest: { version: number } | undefined;
-
-  return {
-    get latest() {
-      return latest;
-    },
-    set latest(next: { version: number } | undefined) {
-      latest = next;
-      for (const listener of listeners) {
-        listener();
-      }
-    },
-    subscribe: (listener: () => void) => {
-      listeners.add(listener);
-      return () => void listeners.delete(listener);
-    },
-  };
-});
-
-const mutate = vi.hoisted(() => vi.fn());
-
-vi.mock("@rocicorp/zero/react", () => ({
-  useQuery: (request: unknown) => {
-    const latest = useSyncExternalStore(zero.subscribe, () => zero.latest);
-    return [request === false ? undefined : latest, { type: "complete" }];
-  },
-  useZero: () => ({ mutate }),
-}));
+vi.mock("@rocicorp/zero/react", () => import("./fake-zero"));
 
 const fields = {
   ...emptyGrenadeLineupFields(defaultFilter),
@@ -64,17 +37,21 @@ const fields = {
   media: {
     images: [
       MediaChoice.cases.Stored.make({
-        mediaId: MediaId.make("00000000-0000-4000-8000-000000000001"),
+        mediaId: mediaId(1),
       }),
     ],
     video: Option.none(),
   },
 };
 
+const landingSpotsQuery = queries.grenadeLineups.landingSpotsOfMap({ mapId: "mirage" });
+
 function Harness() {
+  const [landingSpots, landingSpotDetails] = useQuery(landingSpotsQuery);
   const editor = useGrenadeLineupEditor({
     radars: [],
-    landingSpots: [],
+    landingSpots,
+    requiredData: [landingSpotDetails],
     filter: defaultFilter,
     onSaved: () => {},
   });
@@ -87,19 +64,12 @@ function Harness() {
   );
 }
 
-const container = document.body.appendChild(document.createElement("div"));
-let root = createRoot(container);
+const root = createTestRoot();
 
 beforeEach(async () => {
-  mutate.mockReset();
-  zero.latest = { version: 1 };
+  zero.show({ "grenadeLineups.byId": { version: 1 }, "grenadeLineups.landingSpotsOfMap": [] });
   root.render(<Harness />);
   await page.getByRole("button", { name: "Edit" }).click();
-});
-
-afterEach(() => {
-  root.unmount();
-  root = createRoot(container);
 });
 
 const save = page.getByRole("button", { name: "Save changes" });
@@ -110,7 +80,7 @@ test("warns as soon as someone else's change arrives and keeps what the Member t
   await name.fill("My name");
   await expect.element(alert).not.toBeInTheDocument();
 
-  zero.latest = { version: 2 };
+  zero.show({ "grenadeLineups.byId": { version: 2 } });
   await expect
     .element(alert)
     .toHaveTextContent(
@@ -121,19 +91,19 @@ test("warns as soon as someone else's change arrives and keeps what the Member t
 });
 
 test("warns when the Grenade Lineup is deleted while it is being edited", async () => {
-  zero.latest = undefined;
+  zero.show({ "grenadeLineups.byId": undefined });
   await expect
     .element(alert)
     .toHaveTextContent(
-      "That Grenade Lineup no longer exists. Refresh the list and choose an existing Grenade Lineup.",
+      "This Grenade Lineup was deleted after you started editing it. Copy anything you want to keep, then cancel.",
     );
   await expect.element(save).toBeDisabled();
 });
 
 test("a Member's own save never warns while the server confirms it", async () => {
-  const confirmation = Deferred.makeUnsafe<{ type: string }>();
-  mutate.mockImplementationOnce(() => {
-    zero.latest = { version: 2 };
+  const confirmation = Deferred.makeUnsafe<{ type: "success" }>();
+  zero.mutate.mockImplementationOnce(() => {
+    zero.show({ "grenadeLineups.byId": { version: 2 } });
 
     return {
       client: Promise.resolve({ type: "success" }),
@@ -142,13 +112,31 @@ test("a Member's own save never warns while the server confirms it", async () =>
   });
 
   await save.click();
-  await expect.poll(() => mutate.mock.calls.length).toBe(1);
-  expect(mutate).toHaveBeenCalledWith(
+  await expect.poll(() => zero.mutate.mock.calls.length).toBe(1);
+  expect(zero.mutate).toHaveBeenCalledWith(
     expect.objectContaining({ args: expect.objectContaining({ expectedVersion: 1 }) }),
   );
   await expect.element(page.getByRole("button", { name: "Saving…" })).toBeVisible();
+  expect(page.getByLabelText("Name", { exact: true }).element().closest("[inert]")).not.toBeNull();
   await expect.element(alert).not.toBeInTheDocument();
 
-  await Effect.runPromise(Deferred.succeed(confirmation, { type: "success" }));
+  await Effect.runPromise(Deferred.succeed(confirmation, { type: "success" as const }));
   await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+});
+
+test("the Member can't save until the Map's Landing Spots have loaded", async () => {
+  const retry = vi.fn();
+  zero.setDetails({ "grenadeLineups.landingSpotsOfMap": failedQuery(retry) });
+  await expect
+    .element(alert)
+    .toHaveTextContent(
+      "Could not load this Map’s Radars and Landing Spots because the server could not answer the request. Try again.",
+    );
+  await expect.element(page.getByRole("button", { name: "Loading the Map…" })).toBeDisabled();
+  await page.getByRole("button", { name: "Try again" }).click();
+  expect(retry).toHaveBeenCalledOnce();
+
+  zero.setDetails({ "grenadeLineups.landingSpotsOfMap": { type: "complete" } });
+  await expect.element(save).toBeEnabled();
+  await expect.element(alert).not.toBeInTheDocument();
 });

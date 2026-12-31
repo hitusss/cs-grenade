@@ -11,7 +11,7 @@ class ImageLoadFailed extends Schema.TaggedError<
 >()("ImageLoadFailed", { url: Schema.String, cause: Schema.Defect() }) {}
 
 export const imagePriority = Context.Reference<"auto" | "low">(
-  "@cs-grenade/web/media/imagePriority",
+  "@cs-grenade/web/features/media/imagePriority",
   {
     defaultValue: () => "auto",
   },

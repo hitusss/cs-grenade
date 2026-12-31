@@ -26,7 +26,7 @@ const formatNames: globalThis.Record<StoredType, string> = {
   "video/mp4": "MP4",
 };
 
-const acceptedFormats = (kind: MediaKind) =>
+const formatAcceptedTypes = (kind: MediaKind) =>
   pipe(
     mediaKindRules[kind].types,
     Array.map((type) => formatNames[type]),
@@ -49,16 +49,16 @@ export const svgProblemMessage = (problem: SvgProblem) =>
   `Could not use this SVG because ${svgProblemReason(problem)}`;
 
 const unsupportedMediaMessage = ({ reason }: UnsupportedMediaType) =>
-  reason === undefined
-    ? "Could not upload a file because its format isn't supported. Select the file again."
-    : UnsupportedMediaReason.match(reason, {
-        UnrecognizedMediaType: ({ kind }) =>
-          `Could not upload the ${mediaNames[kind]} because its file isn't ${acceptedFormats(kind)}. Select the file again.`,
-        MediaTypeNotAllowed: ({ kind, contentType }) =>
-          `Could not upload the ${mediaNames[kind]} because its file is ${formatNames[contentType]} instead of ${acceptedFormats(kind)}. Select a different file.`,
-        UnusableSvg: ({ kind, problem }) =>
-          `Could not upload the ${mediaNames[kind]} SVG because ${svgProblemReason(problem)}`,
-      });
+  UnsupportedMediaReason.match(reason, {
+    ContentTypeNotAllowed: ({ kind }) =>
+      `Could not upload the ${mediaNames[kind]} because the browser did not send it as a file. Reload the page and select the file again.`,
+    UnrecognizedMediaType: ({ kind }) =>
+      `Could not upload the ${mediaNames[kind]} because its file isn't ${formatAcceptedTypes(kind)}. Select the file again.`,
+    MediaTypeNotAllowed: ({ kind, contentType }) =>
+      `Could not upload the ${mediaNames[kind]} because its file is ${formatNames[contentType]} instead of ${formatAcceptedTypes(kind)}. Select a different file.`,
+    UnusableSvg: ({ kind, problem }) =>
+      `Could not upload the ${mediaNames[kind]} SVG because ${svgProblemReason(problem)}`,
+  });
 
 export type UploadRefusal =
   | SignInRequired
@@ -70,7 +70,7 @@ export const uploadErrorMessage = (error: UploadRefusal): string =>
   Match.valueTags(error, {
     SignInRequired: () => "Your session ended. Sign in again to upload files.",
     UploadNotAllowed: () =>
-      "You don't have permission to upload these files. Ask the Owner for access.",
+      "You can't upload these files. Ask the Owner to review your Permissions.",
     MediaTooLarge: ({ maxBytes }) =>
       `A file is larger than ${formatBytes(maxBytes)}. Choose a smaller file.`,
     UnsupportedMediaType: unsupportedMediaMessage,

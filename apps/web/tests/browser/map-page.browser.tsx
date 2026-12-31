@@ -1,147 +1,99 @@
-import { Option } from "effect";
-import { useSyncExternalStore } from "react";
+import type { MutatorResultDetails } from "@rocicorp/zero";
+
 import { flushSync } from "react-dom";
-import { createRoot } from "react-dom/client";
-import { afterEach, expect, test, vi } from "vite-plus/test";
+import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
-import { resolveAccess } from "@cs-grenade/sync";
+import { Rejection } from "@cs-grenade/sync";
 
+import { AccessProvider } from "@/features/access/access-provider";
 import { MapPage } from "@/features/maps/map-page";
+import { failedQuery, zero } from "./fake-zero";
+import { mediaId } from "./media-id";
+import { createTestRoot } from "./test-root";
+import { accessResults, AsOwner } from "./viewer";
 
 import "@/styles.css";
-
-type Result =
-  | { type: "success" }
-  | { type: "error"; error: { type: "app"; message: string; details: unknown } };
 
 const nuke = {
   id: "nuke",
   name: "Nuke",
-  logoMediaId: "00000000-0000-4000-8000-000000000001",
-  radars: [{ id: "upper", name: "Upper", imageMediaId: "00000000-0000-4000-8000-000000000002" }],
+  version: 1,
+  createdById: null,
+  logoMediaId: mediaId(1),
+  radars: [{ id: "upper", name: "Upper", imageMediaId: mediaId(2) }],
 };
-
-const zero = vi.hoisted(() => {
-  let map: unknown;
-  const listeners = new globalThis.Set<() => void>();
-
-  return {
-    get map() {
-      return map;
-    },
-    set map(next: unknown) {
-      map = next;
-      for (const listener of listeners) {
-        listener();
-      }
-    },
-    subscribe: (listener: () => void) => {
-      listeners.add(listener);
-
-      return () => void listeners.delete(listener);
-    },
-    answer: undefined as undefined | ((result: Result) => void),
-    owner: true,
-    complete: true,
-    retry: undefined as undefined | (() => void),
-  };
-});
 
 const navigate = vi.hoisted(() => vi.fn());
 
-vi.mock("@rocicorp/zero/react", () => ({
-  useQuery: (request: false | { query: { queryName: string } }) => {
-    const map = useSyncExternalStore(zero.subscribe, () => zero.map);
-    if (!request) {
-      return [undefined, { type: "unknown" }];
-    }
-
-    const results: globalThis.Record<string, unknown> = {
-      "maps.byId": map,
-      "grenadeLineups.landingSpotsOfMap": [],
-    };
-
-    const loadedType = zero.complete ? "complete" : "unknown";
-    const details = zero.retry ? { type: "error", retry: zero.retry } : { type: loadedType };
-
-    return [results[request.query.queryName], details];
-  },
-  useZero: () => ({
-    mutate: () => {
-      zero.map = undefined;
-
-      return {
-        client: Promise.resolve({ type: "success" }),
-        server: new Promise<Result>((resolve) => {
-          zero.answer = (result) => {
-            if (result.type === "error") {
-              zero.map = nuke;
-            }
-
-            resolve(result);
-          };
-        }),
-      };
-    },
-  }),
-}));
+vi.mock("@rocicorp/zero/react", () => import("./fake-zero"));
 
 vi.mock(import("@tanstack/react-router"), async (importOriginal) => ({
   ...(await importOriginal()),
   useNavigate: () => navigate,
 }));
 
-vi.mock("@/features/access/access-provider", () => ({
-  useAccess: () =>
-    resolveAccess({
-      userID: zero.owner ? "owner" : "member",
-      ownerID: Option.some("owner"),
-      roles: [],
-    }),
-}));
-
 vi.mock("@/features/maps/map-view", () => ({
   MapView: () => <div className="aspect-square">Radar</div>,
 }));
 
-const container = document.body.appendChild(document.createElement("div"));
-const root = createRoot(container);
+const root = createTestRoot();
+
+const showMap = (map: unknown) => zero.show({ "maps.byId": map });
+
+let answer: (result: MutatorResultDetails) => void = () => {};
+
+beforeEach(() => {
+  zero.show({
+    ...accessResults({ ownerId: "owner" }),
+    "grenadeLineups.landingSpotsOfMap": [],
+  });
+  zero.mutate.mockImplementation(() => {
+    showMap(undefined);
+
+    return {
+      client: Promise.resolve({ type: "success" }),
+      server: new Promise((resolve) => {
+        answer = resolve;
+      }),
+    };
+  });
+});
 
 afterEach(() => {
-  root.render(null);
   navigate.mockReset();
-  zero.owner = true;
-  zero.complete = true;
-  zero.retry = undefined;
 });
 
 test("Maps distinguish loading, missing data and denied access", async () => {
-  zero.map = undefined;
-  const render = () => root.render(<MapPage mapId="nuke" view={{}} onViewChange={() => {}} />);
+  showMap(undefined);
+  const render = (userId = "owner") =>
+    root.render(
+      <AccessProvider key={userId} userId={userId}>
+        <MapPage mapId="nuke" view={{}} onViewChange={() => {}} />
+      </AccessProvider>,
+    );
   const status = page.getByRole("status");
-  zero.complete = false;
+  zero.setDetails({ "maps.byId": { type: "unknown" } });
   render();
   await expect.element(status).toHaveTextContent("Loading Map…");
-  zero.complete = true;
+  zero.setDetails({ "maps.byId": { type: "complete" } });
   render();
   await expect.element(status.getByRole("heading", { name: "Map not found" })).toBeVisible();
-  zero.owner = false;
-  render();
+  render("member");
   await expect
-    .element(
-      status.getByText(
-        "You don’t have permission to view Maps. Ask the Owner to grant access, then try again.",
-      ),
-    )
+    .element(status.getByText("You can’t view Maps. Ask the Owner to review your Permissions."))
     .toBeVisible();
 });
 
 test("a Map that fails to load says why and can be tried again", async () => {
   const retry = vi.fn();
-  zero.map = undefined;
-  zero.retry = retry;
-  root.render(<MapPage mapId="nuke" view={{}} onViewChange={() => {}} />);
+  showMap(undefined);
+  zero.setDetails({ "maps.byId": failedQuery(retry) });
+  root.render(
+    <AsOwner>
+      <MapPage mapId="nuke" view={{}} onViewChange={() => {}} />
+    </AsOwner>,
+  );
 
   await expect
     .element(page.getByRole("alert"))
@@ -153,17 +105,25 @@ test("a Map that fails to load says why and can be tried again", async () => {
 });
 
 test("a Map already on this device stays visible when refreshing it fails", async () => {
-  zero.map = nuke;
-  zero.retry = () => {};
-  root.render(<MapPage mapId="nuke" view={{}} onViewChange={() => {}} />);
+  showMap(nuke);
+  zero.setDetails({ "maps.byId": failedQuery() });
+  root.render(
+    <AsOwner>
+      <MapPage mapId="nuke" view={{}} onViewChange={() => {}} />
+    </AsOwner>,
+  );
 
   await expect.element(page.getByRole("heading", { name: "Nuke" })).toBeVisible();
   expect(page.getByRole("alert").elements()).toHaveLength(0);
 });
 
 const deleteNuke = async () => {
-  zero.map = nuke;
-  root.render(<MapPage mapId="nuke" view={{}} onViewChange={() => {}} />);
+  showMap(nuke);
+  root.render(
+    <AsOwner>
+      <MapPage mapId="nuke" view={{}} onViewChange={() => {}} />
+    </AsOwner>,
+  );
   await page.getByRole("button", { name: "Delete Map" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete Map" }).click();
   await expect.element(page.getByText("Deleting Nuke…")).toBeVisible();
@@ -171,16 +131,19 @@ const deleteNuke = async () => {
 
 test("a refused deletion stays on the Map and says why", async () => {
   await deleteNuke();
-  zero.answer!({
+  showMap(nuke);
+  answer({
     type: "error",
-    error: { type: "app", message: "", details: { _tag: "CannotDeleteMap", mapId: "nuke" } },
+    error: {
+      type: "app",
+      message: "",
+      details: Rejection.cases.CannotDeleteMap.make({ mapId: "nuke" }),
+    },
   });
 
   await expect
     .element(page.getByRole("alert"))
-    .toHaveTextContent(
-      "Your Roles do not grant Permission to delete Maps. Check your Roles with the Owner before trying again.",
-    );
+    .toHaveTextContent("You can't delete this Map. Ask the Owner to review your Permissions.");
   await expect.element(page.getByRole("heading", { name: "Nuke" })).toBeVisible();
   expect(navigate).not.toHaveBeenCalled();
 });
@@ -188,17 +151,152 @@ test("a refused deletion stays on the Map and says why", async () => {
 test("a deletion moves on to all Maps once the server agrees", async () => {
   await deleteNuke();
   expect(navigate).not.toHaveBeenCalled();
-  zero.answer!({ type: "success" });
+  answer({ type: "success" });
 
-  await expect.poll(() => navigate.mock.calls).toEqual([[{ to: "/maps" }]]);
+  await expect.poll(() => navigate.mock.calls).toEqual([[{ to: "/maps", replace: true }]]);
 });
 
 test("leaving a Map during deletion prevents late navigation", async () => {
   await deleteNuke();
-  flushSync(() => root.render(<MapPage mapId="mirage" view={{}} onViewChange={() => {}} />));
+  flushSync(() =>
+    root.render(
+      <AsOwner>
+        <MapPage mapId="mirage" view={{}} onViewChange={() => {}} />
+      </AsOwner>,
+    ),
+  );
   expect(page.getByText("Deleting Nuke…").elements()).toHaveLength(0);
-  zero.answer!({ type: "success" });
-  zero.map = { ...nuke, id: "mirage", name: "Mirage" };
+  answer({ type: "success" });
+  showMap({ ...nuke, id: "mirage", name: "Mirage" });
   await expect.element(page.getByRole("heading", { name: "Mirage" })).toBeVisible();
   expect(navigate).not.toHaveBeenCalled();
+});
+
+const openEditor = async (userId = "owner") => {
+  root.render(
+    <AccessProvider key={userId} userId={userId}>
+      <MapPage mapId="nuke" view={{}} onViewChange={() => {}} />
+    </AccessProvider>,
+  );
+  await page.getByRole("button", { name: "Edit Map" }).click();
+};
+
+const name = page.getByLabelText("Name", { exact: true });
+const save = page.getByRole("button", { name: "Save changes" });
+const alert = page.getByRole("alert");
+
+test("warns as soon as someone else's change arrives, and reopening edits the latest Map", async () => {
+  showMap(nuke);
+  await openEditor();
+  await name.fill("My name");
+  await expect.element(alert).not.toBeInTheDocument();
+
+  const lower = { id: "lower", name: "Lower", imageMediaId: mediaId(3) };
+  showMap({ ...nuke, version: 2, radars: [...nuke.radars, lower] });
+  await expect
+    .element(alert)
+    .toHaveTextContent(
+      "This Map changed after you started editing it. Copy anything you want to keep, then cancel and edit the latest version.",
+    );
+  await expect.element(name).toHaveValue("My name");
+  await expect.element(save).toBeDisabled();
+
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Edit Map" }).click();
+  await expect.element(name).toHaveValue("Nuke");
+  await expect.element(page.getByRole("listitem", { name: "Radar 2" })).toBeVisible();
+  await expect.element(alert).not.toBeInTheDocument();
+
+  await save.click();
+  await expect.poll(() => zero.mutate.mock.calls.length).toBe(1);
+  expect(zero.mutate).toHaveBeenCalledWith(
+    expect.objectContaining({ args: expect.objectContaining({ expectedVersion: 2 }) }),
+  );
+});
+
+test("a Map deleted while it is edited keeps what the Member typed", async () => {
+  showMap(nuke);
+  await openEditor();
+  await name.fill("My name");
+
+  showMap(undefined);
+  await expect
+    .element(page.getByRole("dialog").getByRole("alert"))
+    .toHaveTextContent(
+      "This Map was deleted after you started editing it. Copy anything you want to keep, then cancel.",
+    );
+  await expect.element(name).toHaveValue("My name");
+  await expect.element(save).toBeDisabled();
+
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect.element(page.getByRole("heading", { name: "Map not found" })).toBeVisible();
+});
+
+test("a Grenade Lineup form stays open with what the Member typed when its Map is deleted", async () => {
+  showMap(nuke);
+  root.render(
+    <AsOwner>
+      <MapPage mapId="nuke" view={{}} onViewChange={() => {}} />
+    </AsOwner>,
+  );
+  await page.getByRole("button", { name: "Add Grenade Lineup" }).click();
+  await name.fill("My smoke");
+
+  showMap(undefined);
+  await expect.element(page.getByText("Map not found")).toBeInTheDocument();
+  await expect.element(name).toHaveValue("My smoke");
+});
+
+test("a Member's own save locks the form and never warns while the server confirms it", async () => {
+  zero.mutate.mockImplementationOnce(() => {
+    showMap({ ...nuke, version: 2 });
+
+    return {
+      client: Promise.resolve({ type: "success" }),
+      server: new Promise((resolve) => {
+        answer = resolve;
+      }),
+    };
+  });
+  showMap(nuke);
+  await openEditor();
+  await save.click();
+  await expect.element(page.getByRole("button", { name: "Saving…" })).toBeVisible();
+  expect(name.element().closest("[inert]")).not.toBeNull();
+  await expect.element(alert).not.toBeInTheDocument();
+
+  answer({ type: "success" });
+  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+});
+
+test("Landing Spots that fail to load are explained and block adding a Grenade Lineup", async () => {
+  const retry = vi.fn();
+  showMap(nuke);
+  zero.setDetails({ "grenadeLineups.landingSpotsOfMap": failedQuery(retry) });
+  root.render(
+    <AsOwner>
+      <MapPage mapId="nuke" view={{}} onViewChange={() => {}} />
+    </AsOwner>,
+  );
+
+  await expect
+    .element(alert)
+    .toHaveTextContent(
+      "Could not load this Map’s Grenade Lineups because the server could not answer the request. Try again.",
+    );
+  await expect.element(page.getByRole("button", { name: "Add Grenade Lineup" })).toBeDisabled();
+  await page.getByRole("button", { name: "Try again" }).click();
+  expect(retry).toHaveBeenCalledOnce();
+});
+
+test("Members who can add Maps can edit and delete the ones they added", async () => {
+  zero.show(accessResults({ ownerId: "owner", permissions: ["map.create"] }));
+  showMap({ ...nuke, createdById: "scout" });
+  await openEditor("scout");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect.element(page.getByRole("button", { name: "Delete Map" })).toBeVisible();
+
+  showMap({ ...nuke, createdById: "someone" });
+  await expect.element(page.getByRole("button", { name: "Edit Map" })).not.toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: "Delete Map" })).not.toBeInTheDocument();
 });

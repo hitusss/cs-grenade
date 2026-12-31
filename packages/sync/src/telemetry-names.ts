@@ -9,9 +9,11 @@ import { rolesOperations } from "./roles/telemetry-names.ts";
 import { tacticsOperations } from "./tactics/telemetry-names.ts";
 
 const sharedOperations = [
+  "Sync.applyMutation",
   "Sync.existingId",
   "Sync.lockRow",
   "Sync.lockVersion",
+  "Sync.lookupMutation",
   "Sync.rejectExistingId",
   "Sync.rejectStaleVersion",
   "Sync.runMutationWithFreshAccess",

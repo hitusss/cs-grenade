@@ -3,7 +3,7 @@ import { Array, Option } from "effect";
 import { ChevronLeftIcon, ChevronRightIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { mediaUrl, type MediaId } from "@cs-grenade/contracts/media";
+import { mediaUrlOf, type MediaId } from "@cs-grenade/contracts/media";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -105,7 +105,7 @@ export function ImageGallery({
           >
             <img
               key={mediaId}
-              src={mediaUrl(mediaId)}
+              src={mediaUrlOf(mediaId)}
               alt={alt}
               className="aspect-video w-full object-contain"
             />
@@ -125,7 +125,7 @@ export function ImageGallery({
             <div className="grid size-full grid-cols-1 place-items-center [container-type:size]">
               <img
                 key={mediaId}
-                src={mediaUrl(mediaId)}
+                src={mediaUrlOf(mediaId)}
                 alt={alt}
                 className="pointer-events-auto w-[calc(100cqh*var(--image-ratio))] max-w-full"
                 onLoad={({ currentTarget: image }) => {
@@ -172,7 +172,7 @@ export function ImageGallery({
                 onClick={() => show(position)}
               >
                 <img
-                  src={mediaUrl(id)}
+                  src={mediaUrlOf(id)}
                   alt=""
                   loading="lazy"
                   className="aspect-video w-28 bg-black object-cover sm:w-36"
@@ -189,7 +189,7 @@ export function ImageGallery({
 export function VideoPlayer({ mediaId, title }: { mediaId: MediaId; title: string }) {
   return (
     <video
-      src={mediaUrl(mediaId)}
+      src={mediaUrlOf(mediaId)}
       controls
       playsInline
       preload="metadata"

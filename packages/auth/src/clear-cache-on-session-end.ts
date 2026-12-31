@@ -6,7 +6,6 @@ export const clearCacheOnSessionEnd = createAuthMiddleware(async (ctx) => {
   const cookies = parseSetCookieHeader(responseHeaders?.get("set-cookie") ?? "");
   const sessionCookie = cookies.get(authCookies.sessionToken.name);
   const sessionEnded = sessionCookie?.["max-age"] === 0;
-
   if (sessionEnded) {
     ctx.setHeader("clear-site-data", '"cache"');
   }

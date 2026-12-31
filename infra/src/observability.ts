@@ -3,7 +3,7 @@ import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Alchemy from "alchemy";
 import * as Output from "alchemy/Output";
 import * as RemovalPolicy from "alchemy/RemovalPolicy";
-import { Array, Config, Effect, pipe, Schema } from "effect";
+import { Config, Effect, Record, Schema } from "effect";
 
 import { dashboardOf } from "./dashboard.ts";
 import { isLocalRun, isPersistentStage } from "./stage.ts";
@@ -33,11 +33,7 @@ export const AxiomBindings = Effect.gen(function* () {
   const ingest = yield* Axiom.ApiToken("AxiomIngest", {
     name: `${prefix}-ingest`,
     datasetCapabilities: Output.map(Output.all(logs.name, traces.name, metrics.name), (names) =>
-      pipe(
-        names,
-        Array.map((name) => [name, { ingest: ["create"] }] as const),
-        Object.fromEntries,
-      ),
+      Record.fromIterableWith(names, (name) => [name, { ingest: ["create" as const] }]),
     ),
   });
 

@@ -9,7 +9,6 @@ export const isLocalRun = Effect.map(Alchemy.AlchemyContext, (context) => contex
 export const stageState = Layer.unwrap(
   Effect.gen(function* () {
     const local = yield* isLocalRun;
-
     if (local) {
       return Alchemy.localState();
     } else {

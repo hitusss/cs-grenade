@@ -1,18 +1,18 @@
 import type { RadarPoint } from "@cs-grenade/contracts/maps";
 import type { ReactNode } from "react";
-import type { RadarsUpperFloorFirst } from "./viewed-radar";
+import type { RadarsUppermostFirst } from "./viewed-radar";
 
 import { ClientOnly, lazyRouteComponent } from "@tanstack/react-router";
 import { Suspense } from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { MapLine, MapMarker } from "./map-marker";
+import { preloadMapOverlays } from "./map-marker";
 
 export type PointSelectHandler = (radarId: string, point: RadarPoint) => void;
 
 export interface MapViewProps {
-  readonly radars: RadarsUpperFloorFirst;
+  readonly radars: RadarsUppermostFirst;
   readonly radarId?: string | undefined;
   readonly onRadarChange?: ((radarId: string) => void) | undefined;
   readonly overlays?: ((radarId: string) => ReactNode) | undefined;
@@ -23,11 +23,7 @@ export interface MapViewProps {
 
 // Leaflet reads `window` when it loads, so it only loads in the browser.
 const MapCanvas = lazyRouteComponent(async () => {
-  const [canvas] = await Promise.all([
-    import("./map-canvas"),
-    MapMarker.preload?.(),
-    MapLine.preload?.(),
-  ]);
+  const [canvas] = await Promise.all([import("./map-canvas"), preloadMapOverlays()]);
   return canvas;
 });
 

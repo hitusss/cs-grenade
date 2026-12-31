@@ -1,14 +1,12 @@
-import type { ReactElement } from "react";
 import type { Mutation } from "@/features/sync/mutation";
 
 import { useForm } from "@tanstack/react-form";
 import { Array, Option, Schema } from "effect";
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, TrashIcon } from "lucide-react";
-import { useState } from "react";
+import { useId } from "react";
 
 import { maxRadarsPerMap } from "@cs-grenade/contracts/maps";
 
-import { ResetOnOpen } from "@/components/reset-on-open";
 import { SaveDialogFooter } from "@/components/save-dialog-footer";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,7 +15,6 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import {
   Field,
@@ -30,11 +27,11 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ImagePicker } from "@/features/media/image-picker";
-import { withMediaSaveStatus } from "@/features/media/save-error-message";
+import { withMediaSaveStatus } from "@/features/media/media-save-status";
 import { usePendingConversions } from "@/features/media/use-pending-conversions";
 import { useSaveForm } from "@/hooks/use-save-form";
 import { invalidOf } from "@/lib/form";
-import { conflictFailureOf } from "@/lib/submit-status";
+import { conflictFailureOf, SubmitStatus } from "@/lib/submit-status";
 import { MapFields, newRadar } from "./map-form";
 import { saveMap, type SavedMap } from "./save-map";
 
@@ -44,50 +41,33 @@ export function MapFormDialog({
   title,
   description,
   submitLabel,
-  trigger,
   initial,
   conflict = Option.none(),
-  onOpen,
+  onClose,
   onSave,
 }: {
   title: string;
   description: string;
   submitLabel: string;
-  trigger: ReactElement;
-  initial: () => MapFields;
+  initial: MapFields;
   conflict?: Option.Option<string>;
-  onOpen?: () => void;
+  onClose: () => void;
   onSave: (map: SavedMap) => Mutation;
 }) {
-  const [open, setOpen] = useState(false);
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(nextOpen) => {
-        if (nextOpen) {
-          onOpen?.();
-        }
-
-        setOpen(nextOpen);
-      }}
-    >
-      <DialogTrigger render={trigger} />
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
-        <ResetOnOpen open={open}>
-          {() => (
-            <MapForm
-              initial={initial}
-              conflict={conflict}
-              submitLabel={submitLabel}
-              onClose={() => setOpen(false)}
-              onSave={onSave}
-            />
-          )}
-        </ResetOnOpen>
+        <MapForm
+          initial={initial}
+          conflict={conflict}
+          submitLabel={submitLabel}
+          onClose={onClose}
+          onSave={onSave}
+        />
       </DialogContent>
     </Dialog>
   );
@@ -100,12 +80,14 @@ function MapForm({
   onClose,
   onSave,
 }: {
-  initial: () => MapFields;
+  initial: MapFields;
   conflict: Option.Option<string>;
   submitLabel: string;
   onClose: () => void;
   onSave: (map: SavedMap) => Mutation;
 }) {
+  const id = useId();
+  const nameId = `${id}-name`;
   const { save, saveStatus } = useSaveForm(
     withMediaSaveStatus,
     "Saving the Map stopped unexpectedly. Check whether it was saved before trying again.",
@@ -115,9 +97,8 @@ function MapForm({
   const idleLabel = isConverting ? "Converting images…" : submitLabel;
   const conflictFailure = conflictFailureOf({ saveStatus, conflict });
   const canSave = !isConverting && Option.isNone(conflictFailure);
-  const [defaultValues] = useState(initial);
   const form = useForm({
-    defaultValues,
+    defaultValues: initial,
     validators: { onChange: validator, onSubmit: validator },
     onSubmit: ({ value }) => save(saveMap(value, onSave), onClose),
   });
@@ -133,15 +114,15 @@ function MapForm({
         }
       }}
     >
-      <FieldGroup>
+      <FieldGroup inert={SubmitStatus.guards.Submitting(saveStatus)}>
         <form.Field name="name">
           {(field) => {
             const invalid = invalidOf(field.state.meta);
             return (
               <Field data-invalid={invalid}>
-                <FieldLabel htmlFor={field.name}>Name</FieldLabel>
+                <FieldLabel htmlFor={nameId}>Name</FieldLabel>
                 <Input
-                  id={field.name}
+                  id={nameId}
                   name={field.name}
                   placeholder="Mirage"
                   autoComplete="off"
@@ -184,7 +165,7 @@ function MapForm({
               <FieldLegend>Radars</FieldLegend>
               <FieldDescription>
                 Top-down images of the Map. Add one per floor, upper floors first, for Maps such as
-                Nuke.
+                Nuke. A Map can have up to {maxRadarsPerMap} Radars.
               </FieldDescription>
               <ol className="flex flex-col gap-3">
                 {Array.map(radars.state.value, (radar, index) => (
@@ -199,11 +180,14 @@ function MapForm({
                           const invalid = invalidOf(field.state.meta);
                           return (
                             <Field data-invalid={invalid} className="flex-1">
-                              <FieldLabel htmlFor={`radar-${radar.id}-name`} className="sr-only">
+                              <FieldLabel
+                                htmlFor={`${id}-radar-${radar.id}-name`}
+                                className="sr-only"
+                              >
                                 Radar {index + 1} name
                               </FieldLabel>
                               <Input
-                                id={`radar-${radar.id}-name`}
+                                id={`${id}-radar-${radar.id}-name`}
                                 placeholder="Upper"
                                 autoComplete="off"
                                 value={field.state.value}

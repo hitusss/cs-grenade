@@ -2,29 +2,12 @@ import { Option } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
-import { MediaId, mediaUrl } from "@cs-grenade/contracts/media";
+import { MediaId, mediaUrlOf } from "@cs-grenade/contracts/media";
 
 import { cachedImageSize, loadImageSize, preloadImage } from "@/features/media/preload-media";
+import { holdImages } from "./hold-images";
 
 const newId = () => MediaId.make(SecureRandom.uuidV4Unsafe());
-
-function trackImages() {
-  const images: HTMLImageElement[] = [];
-  vi.stubGlobal(
-    "Image",
-    class {
-      constructor() {
-        const image = document.createElement("img");
-        images.push(image);
-        Object.defineProperty(image, "src", { writable: true });
-
-        return image;
-      }
-    },
-  );
-
-  return images;
-}
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -32,9 +15,9 @@ afterEach(() => {
 });
 
 test("a visible Radar shares a preload, retries a failure and reuses dimensions", async () => {
-  const images = trackImages();
+  const images = holdImages();
   const radar = newId();
-  const url = mediaUrl(radar);
+  const url = mediaUrlOf(radar);
   preloadImage(radar);
   const first = loadImageSize(url);
   expect(images).toHaveLength(1);

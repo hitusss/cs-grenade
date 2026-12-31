@@ -1,10 +1,9 @@
 import { assert, it } from "@effect/vitest";
 import { Array, Deferred, Effect, Option, Schema } from "effect";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import { useState } from "react";
+import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
-import { MediaId } from "@cs-grenade/contracts/media";
 import { Rejection } from "@cs-grenade/sync";
 
 import { emptyMapFields, type MapFields } from "@/features/maps/map-form";
@@ -12,6 +11,8 @@ import { MapFormDialog } from "@/features/maps/map-form-dialog";
 import { saveMap, type SavedMap } from "@/features/maps/save-map";
 import { MediaChoice, picked } from "@/features/media/media-choice";
 import { MutationServerError, type Mutation } from "@/features/sync/mutation";
+import { mediaId } from "./media-id";
+import { createTestRoot } from "./test-root";
 import { upload, uploadLayer, uploaded } from "./upload";
 
 import "@/styles.css";
@@ -24,20 +25,11 @@ vi.mock("@/features/media/convert-to-webp", async (original) => ({
     Effect.promise(() => new Promise<Uint8Array>((resolve) => conversions.push(resolve))),
 }));
 
-const container = document.body.appendChild(document.createElement("div"));
-let root = createRoot(container);
-
-afterEach(() => {
-  root.unmount();
-  root = createRoot(container);
-});
+const root = createTestRoot();
 
 beforeEach(() => {
   conversions.length = 0;
 });
-
-const mediaId = (n: number) =>
-  MediaId.make(`00000000-0000-4000-8000-${globalThis.String(n).padStart(12, "0")}`);
 
 const stored = (n: number) => Option.some(MediaChoice.cases.Stored.make({ mediaId: mediaId(n) }));
 
@@ -50,20 +42,39 @@ const savedMap = (): MapFields => ({
   ],
 });
 
+function Harness({
+  initial,
+  onSave,
+}: {
+  initial: () => MapFields;
+  onSave: (map: SavedMap) => Mutation;
+}) {
+  const [fields, setFields] = useState<MapFields>();
+
+  return (
+    <>
+      <button type="button" onClick={() => setFields(initial())}>
+        Edit Map
+      </button>
+      {fields && (
+        <MapFormDialog
+          title="Edit Nuke"
+          description="Change it."
+          submitLabel="Save changes"
+          initial={fields}
+          onClose={() => setFields(undefined)}
+          onSave={onSave}
+        />
+      )}
+    </>
+  );
+}
+
 const openDialog = async (
   initial: () => MapFields,
   onSave = vi.fn((_map: SavedMap): Mutation => Effect.void),
 ) => {
-  root.render(
-    <MapFormDialog
-      title="Edit Nuke"
-      description="Change it."
-      submitLabel="Save changes"
-      trigger={<button type="button">Edit Map</button>}
-      initial={initial}
-      onSave={onSave}
-    />,
-  );
+  root.render(<Harness initial={initial} onSave={onSave} />);
   await page.getByRole("button", { name: "Edit Map" }).click();
 
   return onSave;

@@ -14,6 +14,7 @@ import { drawingLimits } from "@cs-grenade/contracts/drawing";
 
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
+import { formatNumber } from "@/lib/format-number";
 import { tools, type DrawingControls } from "./use-drawing";
 
 const toolIcons = {
@@ -25,9 +26,9 @@ const toolIcons = {
   Erase: EraserIcon,
 };
 
-type ToolbarProps = DrawingControls & {
+interface ToolbarProps extends DrawingControls {
   multipleRadars: boolean;
-};
+}
 
 export function DrawingToolbar({
   tool,
@@ -37,6 +38,7 @@ export function DrawingToolbar({
   undo,
   redo,
   atLimit,
+  lineAtLimit,
   multipleRadars,
 }: ToolbarProps) {
   return (
@@ -100,6 +102,12 @@ export function DrawingToolbar({
         <p role="alert">
           You reached the limit of {drawingLimits.drawings} drawings. Erase a drawing before adding
           more.
+        </p>
+      )}
+      {lineAtLimit && (
+        <p role="alert">
+          This Pen line stopped because it reached the limit of {formatNumber(drawingLimits.points)}{" "}
+          points. Start a new line to continue.
         </p>
       )}
     </div>

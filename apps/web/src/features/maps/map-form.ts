@@ -14,40 +14,23 @@ import {
 } from "@cs-grenade/contracts/maps";
 
 import { MediaChoice } from "@/features/media/media-choice";
+import { checkName } from "@/lib/text-check";
 
 const chosen = (message: string) =>
   Schema.Option(Schema.toType(MediaChoice)).pipe(Schema.refine(Option.isSome, { message }));
 
-const nameOf = (
-  what: string,
-  {
-    savedName,
-    maxLength,
-  }: { readonly savedName: Schema.Codec<string>; readonly maxLength: number },
-) => {
-  const isSaved = Schema.is(savedName);
-  return Schema.String.check(
-    Schema.makeFilter(
-      (name: string) => name.trim().length > 0 || `The ${what} name is missing. Enter a name.`,
-    ),
-    Schema.makeFilter(
-      (name: string) =>
-        name.trim().length === 0 ||
-        isSaved(name.trim()) ||
-        `The ${what} name is too long. Shorten it to ${maxLength} characters or fewer.`,
-    ),
-  );
-};
+const checkedName = (check: (name: string) => true | string) =>
+  Schema.String.check(Schema.makeFilter(check));
 
 const RadarFields = Schema.Struct({
   id: RadarId,
-  name: nameOf("Radar", { savedName: RadarName, maxLength: maxRadarNameLength }),
+  name: checkedName(checkName("Radar", { schema: RadarName, maxLength: maxRadarNameLength })),
   image: chosen("The Radar has no image. Choose an image."),
 });
 export type RadarFields = typeof RadarFields.Encoded;
 
 export const MapFields = Schema.Struct({
-  name: nameOf("Map", { savedName: MapName, maxLength: maxMapNameLength }),
+  name: checkedName(checkName("Map", { schema: MapName, maxLength: maxMapNameLength })),
   logo: chosen("The Map has no logo. Choose a logo."),
   radars: Schema.mutable(Schema.Array(RadarFields)).check(
     Schema.makeFilter(

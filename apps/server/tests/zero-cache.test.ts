@@ -18,11 +18,9 @@ import { afterEach, beforeEach, vi } from "vite-plus/test";
 import { UserId } from "@cs-grenade/contracts/auth";
 
 import { setConnectingUser } from "@/features/sync/connecting-user";
-import { ZeroCacheProxy } from "@/features/sync/zero-cache";
-import { errorMessageSchema } from "../node_modules/@rocicorp/zero/out/zero-protocol/src/error.js";
+import { ZeroCacheProxy } from "@/features/sync/zero-cache-proxy";
 import { FakeSocket, socketPairs, stubWebSockets, UpgradeResponse } from "./fake-web-sockets.ts";
-
-vi.mock("cloudflare:workers", () => ({ DurableObject: class {} }));
+import { zeroErrorOf } from "./zero-error.ts";
 
 beforeEach(stubWebSockets);
 
@@ -93,11 +91,11 @@ const fixture = Effect.fnUntraced(function* ({
     const cache = new ZeroCacheProxy((work) =>
       run(Effect.provideService(work, ConfigProvider.ConfigProvider, config)),
     );
-    const connect = (userID = "user-1") => {
+    const connect = (userId = "user-1") => {
       const request = new globalThis.Request("https://web.test/api/sync/v1/connect");
-      setConnectingUser(request.headers, UserId.make(userID));
+      setConnectingUser(request.headers, UserId.make(userId));
 
-      return cache.connect(request, container);
+      return cache.connect(request, Option.some(container));
     };
 
     return { cache, connect };
@@ -133,7 +131,7 @@ it.effect("zero-cache exports only its metrics to the stage's Axiom dataset", ()
   Effect.gen(function* () {
     const env = yield* startedEnv(axiom);
 
-    deepStrictEqual(exporterSettings(env), {
+    assert.deepStrictEqual(exporterSettings(env), {
       OTEL_SERVICE_NAME: "zero-cache-container",
       OTEL_RESOURCE_ATTRIBUTES: "deployment.environment.name=prod,cloud.provider=cloudflare",
       OTEL_NODE_RESOURCE_DETECTORS: "env",
@@ -278,7 +276,7 @@ it.effect("a restarted Durable Object restores the idle timeout of a running con
 
     cache.renewIdleTimeout(container);
     yield* TestClock.adjust(500);
-    deepStrictEqual(container.setInactivityTimeout.mock.calls, [[900_000], [900_000]]);
+    assert.deepStrictEqual(container.setInactivityTimeout.mock.calls, [[900_000], [900_000]]);
     assert.isEmpty(container.start.mock.calls);
   }),
 );
@@ -286,9 +284,9 @@ it.effect("a restarted Durable Object restores the idle timeout of a running con
 const openSocket = Effect.fnUntraced(function* ({
   connect,
   fetch,
-  userID,
+  userId,
 }: Pick<Effect.Success<ReturnType<typeof fixture>>, "connect" | "fetch"> & {
-  readonly userID?: string;
+  readonly userId?: string;
 }) {
   const upstream = new FakeSocket();
   const upgrade = new UpgradeResponse(null, {
@@ -296,13 +294,13 @@ const openSocket = Effect.fnUntraced(function* ({
     webSocket: upstream,
     headers: { "sec-websocket-protocol": "zero" },
   });
-  // The first fetch is the readiness probe.
-  if (Array.isArrayEmpty(fetch.mock.calls)) {
+  const awaitsReadinessProbe = Array.isArrayEmpty(fetch.mock.calls);
+  if (awaitsReadinessProbe) {
     fetch.mockResolvedValueOnce(new Response(null, { status: 204 }));
   }
   fetch.mockResolvedValueOnce(upgrade);
 
-  const response = yield* connect(userID);
+  const response = yield* connect(userId);
   const { client, downstream } = yield* Effect.fromOption(Array.last(socketPairs));
 
   return { response, upstream, client, downstream };
@@ -354,11 +352,11 @@ it.effect("a connection carries text, binary messages and close codes both ways"
     upstream.receive(chunk);
     downstream.receive("ping");
     assert.strictEqual(upstream.binaryType, "arraybuffer");
-    deepStrictEqual(downstream.send.mock.calls, [[chunk]]);
-    deepStrictEqual(upstream.send.mock.calls, [["ping"]]);
+    assert.deepStrictEqual(downstream.send.mock.calls, [[chunk]]);
+    assert.deepStrictEqual(upstream.send.mock.calls, [["ping"]]);
 
     downstream.end({ code: 4000, reason: "done" });
-    deepStrictEqual(upstream.close.mock.calls, [[4000, "done"]]);
+    assert.deepStrictEqual(upstream.close.mock.calls, [[4000, "done"]]);
 
     upstream.receive("late");
     assert.lengthOf(downstream.send.mock.calls, 1);
@@ -371,7 +369,7 @@ it.effect("a container that disappears closes the tab's connection so it can rec
     const { upstream, downstream } = yield* openSocket(connection);
 
     upstream.end({ code: 1006, reason: "" });
-    deepStrictEqual(downstream.close.mock.calls, [[1011]]);
+    assert.deepStrictEqual(downstream.close.mock.calls, [[1011]]);
   }),
 );
 
@@ -381,7 +379,7 @@ const queueLimit = 32 * 1024 * 1024;
 const refusalOf = ({ downstream }: { readonly downstream: FakeSocket }) =>
   pipe(
     Array.head(downstream.send.mock.calls),
-    Option.map(([sent]) => errorMessageSchema.parse(JSON.parse(sent))[1].kind),
+    Option.map(([sent]) => zeroErrorOf(sent)[1].kind),
   );
 
 it.effect("a signed-in person with too many tabs is refused until one of them closes", () =>
@@ -394,11 +392,11 @@ it.effect("a signed-in person with too many tabs is refused until one of them cl
 
     yield* connect();
     const refused = yield* Effect.fromOption(Array.last(socketPairs));
-    deepStrictEqual(refusalOf(refused), Option.some("ServerOverloaded"));
+    assert.deepStrictEqual(refusalOf(refused), Option.some("ServerOverloaded"));
     const snapshots = yield* Metric.snapshot;
     const refusals = Array.findFirst(snapshots, ({ id }) => id === "sync.connection.refusals");
     const { attributes } = yield* Effect.fromOption(refusals);
-    deepStrictEqual(attributes, { "sync.refusal.reason": "too_many_connections" });
+    assert.deepStrictEqual(attributes, { "sync.refusal.reason": "too_many_connections" });
     assert.strictEqual(refused.downstream.close.mock.calls[0]?.[0], 1013);
     assert.lengthOf(fetch.mock.calls, forwarded);
 
@@ -451,7 +449,7 @@ it.effect("a tab is disconnected when its person has too much data waiting for z
     const { connect, fetch } = yield* fixture({ failures: 0 });
     const first = yield* openSocket({ connect, fetch });
     const second = yield* openSocket({ connect, fetch });
-    const other = yield* openSocket({ connect, fetch, userID: "user-2" });
+    const other = yield* openSocket({ connect, fetch, userId: "user-2" });
 
     first.upstream.bufferedAmount = queueLimit;
     second.downstream.receive("fits");
@@ -461,8 +459,8 @@ it.effect("a tab is disconnected when its person has too much data waiting for z
     second.downstream.receive("too much");
     other.downstream.receive("unaffected");
     const closed = [[1008, "Sync stopped because too much data is waiting. Reload CS-Grenade."]];
-    deepStrictEqual(second.downstream.close.mock.calls, closed);
-    deepStrictEqual(second.upstream.close.mock.calls, closed);
+    assert.deepStrictEqual(second.downstream.close.mock.calls, closed);
+    assert.deepStrictEqual(second.upstream.close.mock.calls, closed);
     assert.isEmpty(other.downstream.close.mock.calls);
   }),
 );

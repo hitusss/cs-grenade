@@ -1,4 +1,4 @@
-import type { Map as GameMap } from "@cs-grenade/sync";
+import type { Map } from "@cs-grenade/sync";
 
 import { Array } from "effect";
 import { MapIcon } from "lucide-react";
@@ -23,7 +23,7 @@ export function MapPicker({
   disabled = false,
   allowAll = false,
 }: {
-  maps: ReadonlyMap<string, GameMap>;
+  maps: ReadonlyMap<string, Map>;
   value: string;
   onChange: (id: string) => void;
   disabled?: boolean;

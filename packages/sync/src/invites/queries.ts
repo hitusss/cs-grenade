@@ -4,7 +4,7 @@ import { zql } from "../schema.ts";
 
 export const inviteQueries = {
   list: defineQuery(({ ctx }) =>
-    (readable(ctx, "invite.read") ? zql.invite : zql.invite.where("createdById", ctx.userID))
+    (readable(ctx, "invite.read") ? zql.invite : zql.invite.where("createdById", ctx.userId))
       .related("inviteRoles", (inviteRole) => inviteRole.related("role"))
       .related("createdBy")
       .orderBy("createdAt", "desc"),

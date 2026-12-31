@@ -28,8 +28,13 @@ export const blankLineBeforeReturn = defineRule({
       return lineEnd === -1 ? text.length : lineEnd;
     };
 
-    const hasBlankLineBetween = (before: ESTree.Node, after: ESTree.Node) =>
-      /\n[ \t\r]*\n/.test(text.slice(before.range[1], after.range[0]));
+    const hasBlankLineBetween = ({
+      before,
+      after,
+    }: {
+      readonly before: ESTree.Node;
+      readonly after: ESTree.Node;
+    }) => /\n[ \t\r]*\n/.test(text.slice(before.range[1], after.range[0]));
 
     return {
       YieldExpression(node) {
@@ -58,14 +63,14 @@ export const blankLineBeforeReturn = defineRule({
           Option.map((index) => Array.drop(earlier, index)),
           Option.getOrElse(() => []),
         );
-        const previous = sinceLastYield.at(-1);
-        if (previous === undefined) {
+        const previous = Array.last(sinceLastYield);
+        if (Option.isNone(previous)) {
           return;
         }
 
         const followers = [...Array.drop(sinceLastYield, 1), node];
         const isSeparated = Array.some(Array.zip(sinceLastYield, followers), ([before, after]) =>
-          hasBlankLineBetween(before, after),
+          hasBlankLineBetween({ before, after }),
         );
         if (isSeparated) {
           return;
@@ -73,7 +78,7 @@ export const blankLineBeforeReturn = defineRule({
 
         const trailingCommentsEnd = Array.reduce(
           context.sourceCode.getCommentsBefore(node),
-          previous.range[1],
+          previous.value.range[1],
           (end, comment) => (comment.range[0] < lineEndAfter(end) ? comment.range[1] : end),
         );
         const lineEnd = lineEndAfter(trailingCommentsEnd);

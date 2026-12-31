@@ -1,5 +1,5 @@
 import { assert, it } from "@effect/vitest";
-import { deepStrictEqual } from "@effect/vitest/utils";
+import { assertNone, deepStrictEqual } from "@effect/vitest/utils";
 import { Array, Effect, Option } from "effect";
 import { beforeEach } from "vite-plus/test";
 
@@ -46,9 +46,13 @@ const createWithVideo = ({
   readonly id: string;
   readonly videoMediaId: string;
 }) => ({
-  userID: "owner",
+  userId: "owner",
   request: mutators.grenadeLineups.create(
-    grenadeLineupArgs(id, { landingSpot: windowLandingSpot, videoMediaId }),
+    grenadeLineupArgs(id, {
+      landingSpot: windowLandingSpot,
+      throwRadarId: "main",
+      media: { imageMediaIds: [], videoMediaId },
+    }),
   ),
 });
 
@@ -80,12 +84,12 @@ it.effect("two Grenade Lineups saved at the same time can't share one video", ()
 );
 
 const replaceVideoAndAddImage = {
-  userID: "owner",
+  userId: "owner",
   request: mutators.grenadeLineups.update({
     ...grenadeLineupArgs("smoke", {
       landingSpot: windowLandingSpot,
-      videoMediaId: secondVideo,
-      imageMediaIds: [image],
+      throwRadarId: "main",
+      media: { imageMediaIds: [image], videoMediaId: secondVideo },
     }),
     expectedVersion: 1,
   }),
@@ -97,10 +101,10 @@ it.effect("deleting a Grenade Lineup releases the files that a simultaneous save
 
     const rejection = yield* rejectionDuring({
       ongoing: replaceVideoAndAddImage,
-      next: { userID: "owner", request: mutators.grenadeLineups.delete({ id: "smoke" }) },
+      next: { userId: "owner", request: mutators.grenadeLineups.delete({ id: "smoke" }) },
     });
 
-    assert.isTrue(Option.isNone(rejection));
+    assertNone(rejection);
 
     const ids = yield* Effect.promise(attachedUploads);
     assert.deepEqual(ids, ["logo", "radar"]);
@@ -113,10 +117,10 @@ it.effect("deleting a Map releases the files that a simultaneous save just added
 
     const rejection = yield* rejectionDuring({
       ongoing: replaceVideoAndAddImage,
-      next: { userID: "owner", request: mutators.maps.delete({ id: "mirage" }) },
+      next: { userId: "owner", request: mutators.maps.delete({ id: "mirage" }) },
     });
 
-    assert.isTrue(Option.isNone(rejection));
+    assertNone(rejection);
 
     const ids = yield* Effect.promise(attachedUploads);
     assert.deepEqual(ids, []);

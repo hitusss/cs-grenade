@@ -12,12 +12,12 @@ export const makeMediaFixtures = (client: PGlite) => {
 
     return id;
   };
-  const uploadAs = async (userID: string) => {
+  const uploadAs = async (userId: string) => {
     for (const { id, kind } of pending) {
       await client.query(`insert into media (id,kind,uploaded_by_id) values ($1,$2,$3)`, [
         id,
         kind,
-        userID,
+        userId,
       ]);
     }
     pending.length = 0;

@@ -1,26 +1,18 @@
-import type { Transaction } from "@rocicorp/zero";
-import type { SyncSchema } from "../schema.ts";
-
 import { Option, Clock, Effect, Schema } from "effect";
 
 import { RoleId } from "@cs-grenade/contracts/access";
 import { UserId } from "@cs-grenade/contracts/auth";
-import { InviteId } from "@cs-grenade/contracts/invites";
 
-import {
-  type Access,
-  can,
-  roleGrantBlock,
-  memberRemovalBlock,
-  roleChangeBlock,
-} from "../access/access.ts";
-import { findMemberRank, type QueryRunner } from "../access/load.ts";
-import { GrantedRole, roleGrant, StoredRole } from "../access/stored-role.ts";
+import { type Access, can, roleGrantOf } from "../access/access.ts";
+import { loadMemberRank, type QueryRunner } from "../access/load.ts";
+import { GrantedRole, StoredRole } from "../access/stored-role.ts";
 import { operation, query } from "../database.ts";
 import { defineWorkflow } from "../define.ts";
 import { Rejection } from "../rejection.ts";
 import { zql } from "../schema.ts";
-import { syncOperation } from "../telemetry-names.ts";
+import { deleteInvitesOfMember } from "./delete-invites-of-member.ts";
+import { memberRemovalBlock } from "./member-removal.ts";
+import { roleChangeBlock, roleGrantBlock } from "./role-assignment.ts";
 
 const MemberRoleChange = Schema.Struct({ userId: UserId, roleId: RoleId });
 type MemberRoleChange = typeof MemberRoleChange.Type;
@@ -35,21 +27,7 @@ const requireRoleManagement = Effect.fnUntraced(function* (
     return yield* Effect.fail(Rejection.cases.CannotManageRoles.make(change));
   }
 
-  return yield* findMemberRank(tx, change.userId);
-});
-
-// Postgres cascades to the Member's Invites, but Zero's client store needs them deleted too.
-const deleteInvitesOfMember = Effect.fn(syncOperation("Members.deleteInvites"))(function* (
-  tx: Transaction<SyncSchema>,
-  userId: UserId,
-) {
-  const invites = yield* query("Members.invites", {
-    schema: Schema.Array(Schema.Struct({ id: InviteId })),
-    run: () => tx.run(zql.invite.where("createdById", userId)),
-  });
-  for (const invite of invites) {
-    yield* operation("Members.deleteInvite", () => tx.mutate.invite.delete({ id: invite.id }));
-  }
+  return yield* loadMemberRank(tx, change.userId);
 });
 
 export const memberMutators = {
@@ -75,7 +53,7 @@ export const memberMutators = {
 
         const block = roleGrantBlock(ctx.access, {
           member: memberRank.value,
-          role: roleGrant(role.value),
+          role: roleGrantOf(role.value),
         });
         if (Option.isSome(block)) {
           return yield* Effect.fail(
@@ -83,6 +61,7 @@ export const memberMutators = {
           );
         }
       }
+
       const nextUpdatedAt = yield* Clock.currentTimeMillis;
 
       yield* operation("Members.upsertRole", () =>
@@ -113,6 +92,7 @@ export const memberMutators = {
           );
         }
       }
+
       yield* operation("Members.deleteRole", () => tx.mutate.memberRole.delete(args));
     },
   }),
@@ -126,7 +106,7 @@ export const memberMutators = {
           );
         }
 
-        const memberRank = yield* findMemberRank(tx, args.userId);
+        const memberRank = yield* loadMemberRank(tx, args.userId);
         if (Option.isNone(memberRank)) {
           return;
         }

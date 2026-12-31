@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { TacticBreadcrumb } from "@/features/tactics/tactic-breadcrumb";
-import { TacticDetails } from "@/features/tactics/tactics";
+import { TacticPage } from "@/features/tactics/tactic-page";
 
 export const Route = createFileRoute("/_app/tactics/$tacticId")({
   staticData: { breadcrumb: { title: <RouteBreadcrumb /> } },
@@ -10,7 +10,7 @@ export const Route = createFileRoute("/_app/tactics/$tacticId")({
 
 function TacticRoute() {
   const { tacticId } = Route.useParams();
-  return <TacticDetails key={tacticId} tacticId={tacticId} />;
+  return <TacticPage key={tacticId} tacticId={tacticId} />;
 }
 
 function RouteBreadcrumb() {

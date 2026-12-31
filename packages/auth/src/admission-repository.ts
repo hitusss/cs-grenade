@@ -9,6 +9,10 @@ export class AdmissionPersistenceError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("AdmissionPersistenceError", { operation: Schema.String, cause: Schema.Defect() }) {}
 
+export const admissionPersistenceErrors = {
+  [AdmissionPersistenceError.identifier]: "database",
+} as const;
+
 export class AdmissionReader extends Context.Service<
   AdmissionReader,
   {

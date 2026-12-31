@@ -1,7 +1,9 @@
 import type { Mutation } from "./mutation";
 
 import { Effect, Exit, Schema } from "effect";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useState } from "react";
+
+import { useLifetime } from "@/hooks/use-lifetime";
 
 export const Deletion = Schema.TaggedUnion({
   Idle: {},
@@ -13,17 +15,8 @@ const notDeleting = Deletion.cases.Idle.make({});
 
 export function usePendingDelete(id: string) {
   const [deletion, setDeletion] = useState<Deletion>(notDeleting);
-  const lifetime = useRef<AbortController | null>(null);
-  useLayoutEffect(() => {
-    const controller = new AbortController();
-    lifetime.current = controller;
-    setDeletion(notDeleting);
-
-    return () => {
-      lifetime.current = null;
-      controller.abort();
-    };
-  }, [id]);
+  const lifetime = useLifetime(id);
+  useLayoutEffect(() => setDeletion(notDeleting), [id]);
 
   const confirmDelete = async ({
     name,
@@ -34,7 +27,7 @@ export function usePendingDelete(id: string) {
     readonly mutation: Mutation;
     readonly onDeleted: () => void;
   }) => {
-    const signal = lifetime.current?.signal;
+    const signal = lifetime.current;
     if (!signal || Deletion.guards.Deleting(deletion)) {
       return;
     }

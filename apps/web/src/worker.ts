@@ -2,7 +2,12 @@ import start from "@tanstack/react-start/server-entry";
 import { Effect, Record, Schema } from "effect";
 
 import { browserTelemetryPath } from "@cs-grenade/contracts/observability";
-import { runRequest, traceparent, workerTelemetry, type Lifetime } from "@cs-grenade/observability";
+import {
+  runRequest,
+  traceparentOf,
+  workerTelemetry,
+  type Lifetime,
+} from "@cs-grenade/observability";
 
 import { collectBrowserTelemetry, type BrowserBindings } from "@/features/observability/collect";
 import { web } from "@/telemetry-names";
@@ -82,7 +87,9 @@ export default {
       request,
       route: api ? "/api/*" : "ssr",
       handle: (span): Effect.Effect<Response, RenderFailed | ServerUnreachable> =>
-        api ? forward(request, { server: env.SERVER, parent: traceparent(span) }) : render(request),
+        api
+          ? forward(request, { server: env.SERVER, parent: traceparentOf(span) })
+          : render(request),
     });
   },
 };

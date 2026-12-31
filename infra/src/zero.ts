@@ -5,11 +5,13 @@ import * as Alchemy from "alchemy";
 import * as Output from "alchemy/Output";
 import { Effect, type Redacted } from "effect";
 
+import { syncMutatePath, syncQueryPath } from "@cs-grenade/server/sync-paths";
+
 export const zeroImage = "docker.io/rocicorp/zero:1.12.0";
 
 export const ZeroCacheBindings = Effect.fn("ZeroCacheBindings")(function* (props: {
-  replicationUrl: Input.Input<Redacted.Redacted<string>>;
-  appOrigin: Output.Output<string>;
+  readonly replicationUrl: Input.Input<Redacted.Redacted<string>>;
+  readonly appOrigin: Output.Output<string>;
 }) {
   const adminPassword = yield* Alchemy.makeRandom("ZeroAdminPassword");
   const apiKey = yield* Alchemy.makeRandom("ZeroApiKey");
@@ -26,7 +28,7 @@ export const ZeroCacheBindings = Effect.fn("ZeroCacheBindings")(function* (props
     ZERO_UPSTREAM_DB: props.replicationUrl,
     ZERO_ADMIN_PASSWORD: adminPassword,
     ZERO_API_KEY: apiKey,
-    ZERO_QUERY_URL: Output.map(props.appOrigin, (app) => `${app}/api/sync/query`),
-    ZERO_MUTATE_URL: Output.map(props.appOrigin, (app) => `${app}/api/sync/mutate`),
+    ZERO_QUERY_URL: Output.map(props.appOrigin, (app) => `${app}${syncQueryPath}`),
+    ZERO_MUTATE_URL: Output.map(props.appOrigin, (app) => `${app}${syncMutatePath}`),
   };
 });

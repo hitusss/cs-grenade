@@ -21,7 +21,8 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { MemberAvatar } from "@/features/members/member-avatar";
-import { signOut as endSession } from "./actions";
+import { useLifetime } from "@/hooks/use-lifetime";
+import { signOut as endSession } from "./auth-actions";
 
 const SignOut = Schema.TaggedUnion({
   Idle: {},
@@ -33,27 +34,33 @@ type SignOut = typeof SignOut.Type;
 export function NavUser({ user }: { user: User }) {
   const { isMobile } = useSidebar();
   const [state, setState] = useState<SignOut>(() => SignOut.cases.Idle.make({}));
+  const lifetime = useLifetime();
   const isSigningOut = SignOut.guards.SigningOut(state);
 
-  async function signOut() {
+  function signOut() {
+    const signal = lifetime.current;
+    if (!signal) {
+      return;
+    }
+
     setState(SignOut.cases.SigningOut.make({}));
 
     const failed = (message: string) =>
       Effect.sync(() => setState(SignOut.cases.Failed.make({ message })));
 
-    await endSession().pipe(
+    endSession().pipe(
       Effect.catchTags({
         AuthRequestFailed: () =>
           failed(
-            "Could not log out because the request failed. Check your connection and try again.",
+            "Could not sign out because the request failed. Check your connection and try again.",
           ),
         AuthRequestRejected: () =>
           failed(
-            "Could not log out because the server rejected the request. Reload the page to check your session.",
+            "Could not sign out because the server rejected the request. Reload the page to check your session.",
           ),
       }),
       Effect.satisfiesErrorType<never>(),
-      Effect.runPromise,
+      (effect) => Effect.runFork(effect, { signal }),
     );
   }
 
@@ -96,7 +103,7 @@ export function NavUser({ user }: { user: User }) {
             </DropdownMenuItem>
             <DropdownMenuItem onClick={signOut} disabled={isSigningOut}>
               <LogOutIcon />
-              {isSigningOut ? "Logging out…" : "Log out"}
+              {isSigningOut ? "Signing out…" : "Sign out"}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

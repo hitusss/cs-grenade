@@ -17,8 +17,8 @@ import { connectingUserOf, setConnectingUser } from "@/features/sync/connecting-
 import { syncMutate, syncQuery } from "@/features/sync/handlers";
 import { messages } from "@/features/sync/telemetry-names";
 import { routeToZeroCache } from "@/features/sync/zero-route";
-import { errorMessageSchema } from "../node_modules/@rocicorp/zero/out/zero-protocol/src/error.js";
 import { socketPairs, stubWebSockets } from "./fake-web-sockets.ts";
+import { zeroErrorOf } from "./zero-error.ts";
 
 const zeroApiKey = "test-zero-api-key";
 
@@ -53,12 +53,12 @@ const decodeQueryResults = Schema.decodeUnknownEffect(
   }),
 );
 
-const signedInAs = (userID: Option.Option<string>) =>
+const signedInAs = (userId: Option.Option<string>) =>
   Layer.succeed(
     Auth,
     Auth.of({
       handler: () => Promise.reject(new Error("Not used by the sync endpoints")),
-      userID: () => Effect.succeed(Option.map(userID, (id) => UserId.make(id))),
+      userId: () => Effect.succeed(Option.map(userId, (id) => UserId.make(id))),
     }),
   );
 
@@ -67,7 +67,7 @@ const unusedDatabase = Layer.succeed(Database, drizzle.mock({ relations }));
 const memberAccess = Layer.succeed(
   MemberAccess,
   MemberAccess.of({
-    load: (userID) => Effect.succeed(resolveAccess({ userID, ownerID: Option.none(), roles: [] })),
+    load: (userId) => Effect.succeed(resolveAccess({ userId, ownerId: Option.none(), roles: [] })),
   }),
 );
 
@@ -75,18 +75,18 @@ const respond = <E, R>(
   handler: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
   {
     request,
-    userID,
+    userId,
     database = unusedDatabase,
   }: {
     readonly request: HttpServerRequest.HttpServerRequest;
-    readonly userID: Option.Option<string>;
+    readonly userId: Option.Option<string>;
     readonly database?: Layer.Layer<Database>;
   },
 ) =>
   handler.pipe(
     Effect.provideService(HttpServerRequest.HttpServerRequest, request),
     Effect.provide([
-      signedInAs(userID),
+      signedInAs(userId),
       database,
       memberAccess,
       Layer.succeed(ZeroApiKey, Redacted.make(zeroApiKey)),
@@ -98,8 +98,8 @@ describe("Zero query endpoint", () => {
   it.effect("asks a signed-out client to sign in again", () =>
     Effect.gen(function* () {
       const response = yield* respond(syncQuery, {
-        request: queryRequest([{ id: "q1", name: "lineups.all" }]),
-        userID: Option.none(),
+        request: queryRequest([{ id: "q1", name: "grenadeLineups.unknown" }]),
+        userId: Option.none(),
       });
 
       assert.strictEqual(response.status, 401);
@@ -109,8 +109,8 @@ describe("Zero query endpoint", () => {
   it.effect("answers for the signed-in user and reports unknown queries per query", () =>
     Effect.gen(function* () {
       const response = yield* respond(syncQuery, {
-        request: queryRequest([{ id: "q1", name: "lineups.all" }]),
-        userID: Option.some("user-1"),
+        request: queryRequest([{ id: "q1", name: "grenadeLineups.unknown" }]),
+        userId: Option.some("user-1"),
       });
       assert.strictEqual(response.status, 200);
 
@@ -120,14 +120,19 @@ describe("Zero query endpoint", () => {
         // zero-cache refuses the client group if this differs from the client's userID.
         userID: "user-1",
         queries: [
-          { error: "app", id: "q1", name: "lineups.all", message: "Query not found: lineups.all" },
+          {
+            error: "app",
+            id: "q1",
+            name: "grenadeLineups.unknown",
+            message: "Query not found: grenadeLineups.unknown",
+          },
         ],
       });
     }),
   );
 
   const refusedIds = Effect.fnUntraced(function* (request: HttpServerRequest.HttpServerRequest) {
-    const response = yield* respond(syncQuery, { request, userID: Option.some("user-1") });
+    const response = yield* respond(syncQuery, { request, userId: Option.some("user-1") });
     assert.strictEqual(response.status, 200);
 
     const body = yield* Effect.tryPromise(() => response.json());
@@ -177,7 +182,7 @@ describe("Zero mutate endpoint", () => {
         request: syncRequest("mutate", {
           body: { clientGroupID: "cg1", mutations: [], pushVersion: 1 },
         }),
-        userID: Option.none(),
+        userId: Option.none(),
       });
 
       assert.strictEqual(response.status, 401);
@@ -191,7 +196,7 @@ describe("Zero mutate endpoint", () => {
       for (const apiKey of [null, "guessed-key"]) {
         const response = yield* respond(syncMutate, {
           request: syncRequest("mutate", { body: mutation, apiKey }),
-          userID: Option.some("user-1"),
+          userId: Option.some("user-1"),
         });
         assert.strictEqual(response.status, 401);
 
@@ -234,7 +239,7 @@ describe("Zero mutation telemetry", () => {
 
   const mutateAs = Effect.fnUntraced(
     function* (
-      userID: string,
+      userId: string,
       mutations: ReadonlyArray<{
         readonly clientID: string;
         readonly name: string;
@@ -267,7 +272,7 @@ describe("Zero mutation telemetry", () => {
               }),
             }),
           ),
-          userID: Option.some(userID),
+          userId: Option.some(userId),
           database: Layer.succeed(Database, database()),
         }),
         logs,
@@ -370,10 +375,10 @@ describe("Zero connections", () => {
 
   const connect = Effect.fnUntraced(function* ({
     origin = "http://server.test",
-    userID = Option.some("user-1"),
+    userId = Option.some("user-1"),
   }: {
     readonly origin?: string;
-    readonly userID?: Option.Option<string>;
+    readonly userId?: Option.Option<string>;
   } = {}) {
     const fetch = vi.fn(
       async (_request: globalThis.Request, _init: RequestInit) => new Response("connected"),
@@ -391,7 +396,7 @@ describe("Zero connections", () => {
     const route = yield* Effect.fromOption(routeToZeroCache(request, { zeroCache: { getByName } }));
     const response = yield* route.pipe(
       Effect.provideService(AppOrigin, new URL("http://server.test")),
-      Effect.provide(signedInAs(userID)),
+      Effect.provide(signedInAs(userId)),
     );
 
     return { response, getByName, fetch };
@@ -417,15 +422,13 @@ describe("Zero connections", () => {
 
   it.effect("tell a signed-out client to sign in again without reaching zero-cache", () =>
     Effect.gen(function* () {
-      const { response, getByName } = yield* connect({ userID: Option.none() });
+      const { response, getByName } = yield* connect({ userId: Option.none() });
       assert.isEmpty(getByName.mock.calls);
       assert.strictEqual(response.status, 101);
       assert.strictEqual(response.headers.get("sec-websocket-protocol"), "zero-client");
 
       const { downstream } = yield* Effect.fromOption(Array.last(socketPairs));
-      const sent = Array.map(downstream.send.mock.calls, ([message]) =>
-        errorMessageSchema.parse(JSON.parse(message)),
-      );
+      const sent = Array.map(downstream.send.mock.calls, ([message]) => zeroErrorOf(message));
       assert.lengthOf(sent, 1);
       assert.strictEqual(sent[0]?.[1].kind, "Unauthorized");
       assert.strictEqual(sent[0]?.[1].origin, "server");

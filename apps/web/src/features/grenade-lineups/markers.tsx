@@ -21,7 +21,7 @@ interface MarkerProps {
   onOpenGrenadeLineup?: ((grenadeLineupId: string) => void) | undefined;
 }
 
-function markerActions({
+function markerActionsOf({
   label,
   grenadeLineups,
   onSelect,
@@ -92,7 +92,7 @@ export function LandingSpotMarker(
     onSelect,
     grenadeLineups,
   } = props;
-  const actions = markerActions(props);
+  const actions = markerActionsOf(props);
 
   return (
     <MapMarker
@@ -117,7 +117,7 @@ export function LandingSpotMarker(
 
 export function ThrowPositionMarker(props: MarkerProps) {
   const { point, label, selected = false, grenadeLineups } = props;
-  const actions = markerActions(props);
+  const actions = markerActionsOf(props);
   const count = grenadeLineups?.length ?? 0;
 
   return (

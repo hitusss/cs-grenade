@@ -1,5 +1,10 @@
 export const tacticsOperations = [
+  "Tactics.checkMap",
+  "Tactics.keepRadarsWhileSaving",
+  "Tactics.saveLinks",
   "Tactics.grenadeLineups",
+  "Tactics.lockMap",
+  "Tactics.lockRadars",
   "Tactics.link",
   "Tactics.unlink",
   "Tactics.create",

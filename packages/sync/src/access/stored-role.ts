@@ -1,4 +1,4 @@
-import { Array, Schema } from "effect";
+import { Schema } from "effect";
 
 import { Permission, RoleId } from "@cs-grenade/contracts/access";
 
@@ -12,9 +12,3 @@ export const GrantedRole = Schema.Struct({
   rolePermissions: Schema.Array(Schema.Struct({ permission: Permission })),
 });
 export type GrantedRole = typeof GrantedRole.Type;
-
-export const roleGrant = ({ id, rank, rolePermissions }: GrantedRole) => ({
-  id,
-  rank,
-  permissions: Array.map(rolePermissions, ({ permission }) => permission),
-});

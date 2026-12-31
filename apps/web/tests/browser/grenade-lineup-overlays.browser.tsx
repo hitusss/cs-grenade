@@ -1,12 +1,11 @@
 import type { Grenade } from "@cs-grenade/contracts/grenades";
 import type { Side } from "@cs-grenade/contracts/sides";
 import type { GrenadeLineup } from "@cs-grenade/sync";
-import type { LandingSpotWithGrenadeLineups } from "@/features/grenade-lineups/grenade-lineup-overlays";
+import type { LandingSpotWithGrenadeLineups } from "@/features/grenade-lineups/landing-spot-with-grenade-lineups";
 
-import { Array } from "effect";
+import { Array, Option } from "effect";
 import { useState } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, expect, test, vi } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import {
@@ -17,18 +16,10 @@ import {
 import { GrenadeLineupFilterBar } from "@/features/grenade-lineups/grenade-lineup-filter-bar";
 import { GrenadeLineupOverlays } from "@/features/grenade-lineups/grenade-lineup-overlays";
 import { MapView } from "@/features/maps/map-view";
+import { radarImage } from "./radar-image";
+import { createTestRoot } from "./test-root";
 
 import "@/styles.css";
-
-const radarImage = () => {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 256;
-  const context = canvas.getContext("2d")!;
-  context.fillStyle = "#23314a";
-  context.fillRect(0, 0, 256, 256);
-
-  return canvas.toDataURL("image/png");
-};
 
 const radars = [
   { id: "upper", name: "Upper", imageUrl: radarImage() },
@@ -120,18 +111,13 @@ const landingSpots = [
   }),
 ];
 
-const container = document.body.appendChild(document.createElement("div"));
+const root = createTestRoot();
+const { container } = root;
 container.style.cssText = "width: 500px; height: 600px; display: flex; flex-direction: column;";
-let root = createRoot(container);
-
-afterEach(() => {
-  root.unmount();
-  root = createRoot(container);
-});
 
 function Harness({ onOpenGrenadeLineup }: { onOpenGrenadeLineup: (id: string) => void }) {
   const [filter, setFilter] = useState<GrenadeLineupFilter>(defaultFilter);
-  const [selected, setSelected] = useState<string>();
+  const [selected, setSelected] = useState(Option.none<string>());
   const [radarId, setRadarId] = useState("upper");
   const shown = filterLandingSpots(landingSpots, filter);
 
@@ -143,7 +129,7 @@ function Harness({ onOpenGrenadeLineup }: { onOpenGrenadeLineup: (id: string) =>
         radars={radars}
         radarId={radarId}
         onRadarChange={setRadarId}
-        onPointSelect={selected === undefined ? undefined : () => setSelected(undefined)}
+        onPointSelect={Option.isNone(selected) ? undefined : () => setSelected(Option.none())}
         overlays={(radarId) => (
           <GrenadeLineupOverlays
             radarId={radarId}

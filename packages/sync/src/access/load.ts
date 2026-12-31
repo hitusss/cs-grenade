@@ -3,14 +3,14 @@ import type { SyncSchema, TableName } from "../schema.ts";
 
 import { Array, Option, Effect, Schema } from "effect";
 
-import { everyoneRoleId } from "@cs-grenade/contracts/access";
+import { everyoneRoleId, instanceId } from "@cs-grenade/contracts/access";
 import { UserId } from "@cs-grenade/contracts/auth";
 
 import { query } from "../database.ts";
 import { zql } from "../schema.ts";
 import { syncOperation } from "../telemetry-names.ts";
-import { accessForMember, memberRankOf } from "./access.ts";
-import { GrantedRole, roleGrant, StoredRole } from "./stored-role.ts";
+import { accessOf, memberRankOf, roleGrantOf } from "./access.ts";
+import { GrantedRole, StoredRole } from "./stored-role.ts";
 
 export interface QueryRunner {
   run<TTable extends TableName, TReturn>(
@@ -18,14 +18,14 @@ export interface QueryRunner {
   ): Promise<HumanReadable<TReturn>>;
 }
 
-export const instanceQuery = zql.instance.where("id", "instance").one();
+export const instanceQuery = zql.instance.where("id", instanceId).one();
 
-export const rolesOfMember = (userID: string) =>
+export const rolesOfMember = (userId: string) =>
   zql.role
     .where((role) =>
       role.or(
         role.cmp("id", everyoneRoleId),
-        role.exists("memberRoles", (memberRole) => memberRole.where("userId", userID)),
+        role.exists("memberRoles", (memberRole) => memberRole.where("userId", userId)),
       ),
     )
     .related("rolePermissions");
@@ -40,38 +40,37 @@ const MemberWithRoles = Schema.OptionFromUndefinedOr(
 
 export const loadAccess = Effect.fn(syncOperation("Access.load"))(function* (
   db: QueryRunner,
-  userID: UserId,
+  userId: UserId,
 ) {
   const memberRow = yield* query("Access.member", {
     schema: Schema.OptionFromUndefinedOr(Schema.Struct({ id: UserId })),
-    run: () => db.run(zql.user.where("id", userID).one()),
+    run: () => db.run(zql.user.where("id", userId).one()),
   });
-
   if (Option.isNone(memberRow)) {
-    return accessForMember({ userID, isOwner: false, roles: [] });
+    return accessOf({ userId, isOwner: false, roles: [] });
   }
 
-  const installation = yield* query("Access.owner", {
+  const instance = yield* query("Access.owner", {
     schema: Instance,
     run: () => db.run(instanceQuery),
   });
   const roles = yield* query("Access.roles", {
     schema: Schema.Array(GrantedRole),
-    run: () => db.run(rolesOfMember(userID)),
+    run: () => db.run(rolesOfMember(userId)),
   });
 
-  return accessForMember({
-    userID,
-    isOwner: Option.exists(installation, (instance) => instance.ownerId === userID),
-    roles: Array.map(roles, roleGrant),
+  return accessOf({
+    userId,
+    isOwner: Option.exists(instance, ({ ownerId }) => ownerId === userId),
+    roles: Array.map(roles, roleGrantOf),
   });
 });
 
-export const findMemberRank = Effect.fn(syncOperation("Access.loadMemberRank"))(function* (
+export const loadMemberRank = Effect.fn(syncOperation("Access.loadMemberRank"))(function* (
   db: QueryRunner,
-  userID: UserId,
+  userId: UserId,
 ) {
-  const installation = yield* query("Access.owner", {
+  const instance = yield* query("Access.owner", {
     schema: Instance,
     run: () => db.run(instanceQuery),
   });
@@ -80,15 +79,15 @@ export const findMemberRank = Effect.fn(syncOperation("Access.loadMemberRank"))(
     run: () =>
       db.run(
         zql.user
-          .where("id", userID)
+          .where("id", userId)
           .related("memberRoles", (memberRole) => memberRole.related("role"))
           .one(),
       ),
   });
 
-  const isOwner = Option.exists(installation, (instance) => instance.ownerId === userID);
+  const isOwner = Option.exists(instance, ({ ownerId }) => ownerId === userId);
 
   return Option.map(memberRow, (member) =>
-    memberRankOf({ userID, isOwner, roles: Array.map(member.memberRoles, ({ role }) => role) }),
+    memberRankOf({ userId, isOwner, roles: Array.map(member.memberRoles, ({ role }) => role) }),
   );
 });

@@ -1,6 +1,6 @@
 import { useForm, useStore } from "@tanstack/react-form";
 import { Array, Option, Schema } from "effect";
-import { TrashIcon, TriangleAlertIcon } from "lucide-react";
+import { TriangleAlertIcon } from "lucide-react";
 import { useId } from "react";
 
 import { everyoneRoleId, type Permission } from "@cs-grenade/contracts/access";
@@ -11,21 +11,10 @@ import {
   canEditRole,
   permissionsImplying,
   type Access,
-  type Role,
-  type RolePermission,
+  type RoleWithPermissions,
 } from "@cs-grenade/sync";
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+import { ConfirmButton } from "@/components/confirmation";
 import { Button } from "@/components/ui/button";
 import {
   Field,
@@ -39,6 +28,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { invalidOf } from "@/lib/form";
+import { locale } from "@/lib/locale";
 import { cn } from "@/lib/utils";
 import { permissionGroups, permissionLabelOf, type PermissionInfo } from "./permission-catalog";
 import { defaultRoleColor } from "./role-badge";
@@ -46,6 +36,8 @@ import {
   EditedRoleName,
   editRole,
   editsAfterSave,
+  nextPermissionChangesOf,
+  noPermissionChanges,
   type RoleChanges,
   type RoleEdits,
 } from "./role-edits";
@@ -54,7 +46,7 @@ const nameValidator = Schema.toStandardSchemaV1(EditedRoleName);
 
 const noEdits: RoleEdits = {};
 
-const listFormat = new Intl.ListFormat("en");
+const listFormat = new Intl.ListFormat(locale);
 
 const swatches = [
   "#1abc9c",
@@ -75,7 +67,7 @@ export function RoleEditor({
   onSave,
   onDelete,
 }: {
-  role: Role & { readonly rolePermissions: ReadonlyArray<RolePermission> };
+  role: RoleWithPermissions;
   access: Access;
   onSave: (save: { readonly changes: RoleChanges; readonly onSaved: () => void }) => void;
   onDelete: () => void;
@@ -86,7 +78,7 @@ export function RoleEditor({
     onSubmit: ({ value }) =>
       onSave({ changes: editRole(role, value).changes, onSaved: () => clearSaved(value) }),
   });
-  const { draft, dirty } = editRole(
+  const { saved, draft, dirty } = editRole(
     role,
     useStore(form.store, ({ values }) => values),
   );
@@ -95,7 +87,7 @@ export function RoleEditor({
   const editable = canEditRole(access, role);
 
   const clearSaved = (saved: RoleEdits) => {
-    const nextEdits = editsAfterSave(form.state.values, saved);
+    const nextEdits = editsAfterSave({ edits: form.state.values, saved });
     form.setFieldValue("name", nextEdits.name);
     form.setFieldValue("color", nextEdits.color);
     form.setFieldValue("permissions", nextEdits.permissions);
@@ -104,27 +96,17 @@ export function RoleEditor({
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between gap-4">
-        <h2 className="truncate text-lg font-semibold">Edit role — {role.name}</h2>
+        <h2 className="truncate text-lg font-semibold">Edit Role — {role.name}</h2>
         {canDeleteRole(access, role) && (
-          <AlertDialog>
-            <AlertDialogTrigger render={<Button variant="destructive" size="sm" />}>
-              <TrashIcon /> Delete Role
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Delete {role.name}?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  Members who have it lose the Permissions it grants. This can’t be undone.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction variant="destructive" onClick={onDelete}>
-                  Delete Role
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+          <ConfirmButton
+            size="sm"
+            title={`Delete ${role.name}?`}
+            description="Members who have it lose the Permissions it grants. This can’t be undone."
+            action="Delete Role"
+            onConfirm={onDelete}
+          >
+            Delete Role
+          </ConfirmButton>
         )}
       </div>
 
@@ -159,8 +141,8 @@ export function RoleEditor({
                     <FieldLabel htmlFor={nameId}>Role name</FieldLabel>
                     <Input
                       id={nameId}
+                      autoComplete="off"
                       value={draft.name}
-                      maxLength={100}
                       disabled={!editable}
                       aria-invalid={invalid}
                       onBlur={field.handleBlur}
@@ -234,14 +216,13 @@ export function RoleEditor({
                           canChangePermissions(access, { before: [], after: [permission] })
                         }
                         onToggle={(on) =>
-                          field.handleChange((current) => {
-                            const nextPermissions = Array.filter(
-                              current ?? draft.permissions,
-                              (held) => held !== permission,
-                            );
-
-                            return on ? [...nextPermissions, permission] : nextPermissions;
-                          })
+                          field.handleChange((current) =>
+                            nextPermissionChangesOf(current ?? noPermissionChanges, {
+                              permission,
+                              on,
+                              saved,
+                            }),
+                          )
                         }
                       />
                     ))}

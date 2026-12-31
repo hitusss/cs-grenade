@@ -1,12 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Option, Schema } from "effect";
 
-import { joinErrorFromCode } from "@/features/auth/join-error";
+import { joinErrorOf } from "@/features/auth/join-error";
 import { SetupPage } from "@/features/ownership/setup-page";
+import { ignoredWhenInvalid } from "@/lib/ignored-when-invalid";
 
 const SetupSearch = Schema.Struct({
-  token: Schema.optional(Schema.String),
-  error: Schema.optional(Schema.String),
+  token: ignoredWhenInvalid(Schema.String),
+  error: ignoredWhenInvalid(Schema.String),
 });
 
 export const Route = createFileRoute("/setup")({
@@ -20,7 +21,7 @@ function Setup() {
   return (
     <SetupPage
       token={Option.fromUndefinedOr(token)}
-      error={Option.map(Option.fromUndefinedOr(error), joinErrorFromCode)}
+      error={Option.map(Option.fromUndefinedOr(error), joinErrorOf)}
     />
   );
 }

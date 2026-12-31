@@ -4,8 +4,7 @@ import type { Mutation } from "@/features/sync/mutation";
 import { assert, it } from "@effect/vitest";
 import { Array, Effect, Option, Schema } from "effect";
 import { useState } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, expect, test, vi } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import {
@@ -25,6 +24,8 @@ import {
 import { GrenadeLineupFormDialog } from "@/features/grenade-lineups/grenade-lineup-form-dialog";
 import { saveGrenadeLineup } from "@/features/grenade-lineups/save-grenade-lineup";
 import { picked } from "@/features/media/media-choice";
+import { radarImage } from "./radar-image";
+import { createTestRoot } from "./test-root";
 import { upload, uploadLayer, uploaded } from "./upload";
 
 import "@/styles.css";
@@ -34,16 +35,6 @@ vi.mock("@/features/media/convert-to-webp", async (original) => ({
   convertToWebp: (file: File) =>
     Effect.tryPromise(async () => new Uint8Array(await file.arrayBuffer())),
 }));
-
-const radarImage = () => {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 256;
-  const context = canvas.getContext("2d")!;
-  context.fillStyle = "#23314a";
-  context.fillRect(0, 0, 256, 256);
-
-  return canvas.toDataURL("image/png");
-};
 
 const radars = [
   { id: "upper", name: "Upper", imageUrl: radarImage() },
@@ -60,13 +51,7 @@ const window: LandingSpot = {
   updatedAt: 0,
 };
 
-const container = document.body.appendChild(document.createElement("div"));
-let root = createRoot(container);
-
-afterEach(() => {
-  root.unmount();
-  root = createRoot(container);
-});
+const root = createTestRoot();
 
 function Harness({
   initial,
@@ -86,6 +71,7 @@ function Harness({
       initial={initial}
       radars={radars}
       landingSpots={[window]}
+      requiredData={[{ type: "complete" }]}
       conflict={Option.none()}
       onSave={onSave}
     />
@@ -120,19 +106,28 @@ it.effect("invalid movement fails before uploading any Grenade Lineup images", (
   }).pipe(Effect.provide(uploadLayer)),
 );
 
-const radarShown = async () => {
-  await expect
-    .poll(() => document.querySelector("[role=dialog] img.leaflet-image-layer"), { timeout: 5_000 })
-    .not.toBeNull();
+const radarInDialog = (name: string) =>
+  page.getByRole("dialog").getByRole("img", { name, exact: true });
+
+const radarShown = async (name = "Upper") => {
+  await expect.element(radarInDialog(name), { timeout: 5_000 }).toBeVisible();
 
   const dialog = page.getByRole("dialog").element();
   await Promise.all(Array.map(dialog.getAnimations(), (animation) => animation.finished));
   await expect.element(page.getByRole("button", { name: "Fit the Radar" })).toBeEnabled();
 };
 
-const clickRadar = async ({ x, y }: { readonly x: number; readonly y: number }) => {
+const clickRadar = async ({
+  x,
+  y,
+  radar = "Upper",
+}: {
+  readonly x: number;
+  readonly y: number;
+  readonly radar?: string;
+}) => {
   const map = document.querySelector<HTMLElement>("[role=dialog] .leaflet-container")!;
-  const image = map.querySelector("img.leaflet-image-layer")!.getBoundingClientRect();
+  const image = radarInDialog(radar).element().getBoundingClientRect();
   const box = map.getBoundingClientRect();
 
   await page.elementLocator(map).click({
@@ -206,7 +201,7 @@ test("adds a Landing Spot and a Throw Position where the Radar is clicked", asyn
   await page.getByLabelText("Name", { exact: true }).fill("Mid from T spawn");
   await page.getByRole("button", { name: "Flash" }).click();
   await page.getByRole("button", { name: "Left + Right" }).click();
-  await page.getByLabelText("Air time in seconds (optional)").fill("1,5");
+  await page.getByLabelText("Air Time in seconds (optional)").fill("1,5");
 
   upload.mockResolvedValueOnce(uploaded(7)).mockResolvedValueOnce(uploaded(3));
   await addImage(3);
@@ -271,10 +266,10 @@ test("throws to a Landing Spot already on the Map, from another floor too", asyn
   await expect.element(page.getByLabelText("Landing Spot name")).not.toBeInTheDocument();
 
   await page.getByRole("button", { name: "Show the Radar below" }).click();
-  await radarShown();
+  await radarShown("Lower");
   await expect.element(page.getByRole("img", { name: "Window, on Upper" })).toBeVisible();
 
-  await clickRadar({ x: 0.4, y: 0.6 });
+  await clickRadar({ x: 0.4, y: 0.6, radar: "Lower" });
 
   await page.getByLabelText("Name", { exact: true }).fill("Window from top mid");
 

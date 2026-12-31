@@ -1,12 +1,13 @@
+import { Option } from "effect";
 import { useEffect, useState } from "react";
 
-import { mediaUrl } from "@cs-grenade/contracts/media";
+import { mediaUrlOf } from "@cs-grenade/contracts/media";
 
 import { MediaChoice } from "./media-choice";
 
-export function usePreviewUrl(choice: MediaChoice, mimeType: string): string | undefined {
+export function usePreviewUrl(choice: MediaChoice, mimeType: string): Option.Option<string> {
   const bytes = MediaChoice.guards.Picked(choice) ? choice.bytes : undefined;
-  const [objectUrl, setObjectUrl] = useState<string>();
+  const [objectUrl, setObjectUrl] = useState(Option.none<string>());
   useEffect(() => {
     if (bytes === undefined) {
       return;
@@ -14,13 +15,13 @@ export function usePreviewUrl(choice: MediaChoice, mimeType: string): string | u
 
     // Schema types the bytes as backed by any `ArrayBufferLike`, which `Blob` won't take.
     const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: mimeType }));
-    setObjectUrl(url);
+    setObjectUrl(Option.some(url));
 
     return () => {
       URL.revokeObjectURL(url);
-      setObjectUrl(undefined);
+      setObjectUrl(Option.none());
     };
   }, [bytes, mimeType]);
 
-  return MediaChoice.guards.Stored(choice) ? mediaUrl(choice.mediaId) : objectUrl;
+  return MediaChoice.guards.Stored(choice) ? Option.some(mediaUrlOf(choice.mediaId)) : objectUrl;
 }

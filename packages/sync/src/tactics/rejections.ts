@@ -1,10 +1,10 @@
 import { Schema } from "effect";
 
-export const TacticLineupConflict = Schema.TaggedUnion({
+export const TacticGrenadeLineupConflict = Schema.TaggedUnion({
   Repeated: { grenadeLineupId: Schema.String },
   UnavailableOnMap: { grenadeLineupId: Schema.String },
 });
-export type TacticLineupConflict = typeof TacticLineupConflict.Type;
+export type TacticGrenadeLineupConflict = typeof TacticGrenadeLineupConflict.Type;
 
 export const tacticRejections = {
   DrawingOutsideMap: {
@@ -12,10 +12,10 @@ export const tacticRejections = {
     tacticId: Schema.String,
     radarId: Schema.optionalKey(Schema.String),
   },
-  InvalidTacticLineups: {
+  InvalidTacticGrenadeLineups: {
     mapId: Schema.String,
     tacticId: Schema.String,
-    conflict: Schema.optionalKey(TacticLineupConflict),
+    conflict: Schema.optionalKey(TacticGrenadeLineupConflict),
   },
   CannotCreateTactic: { tacticId: Schema.String },
   DuplicateTactic: { tacticId: Schema.String },

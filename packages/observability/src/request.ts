@@ -1,4 +1,15 @@
-import { Array, Cause, Effect, Exit, Metric, Option, pipe, Predicate, type Tracer } from "effect";
+import {
+  Array,
+  Cause,
+  Effect,
+  Exit,
+  Metric,
+  Option,
+  pipe,
+  Predicate,
+  Record,
+  type Tracer,
+} from "effect";
 import { Headers, HttpTraceContext } from "effect/http";
 
 import { observeExit } from "./outcome.ts";
@@ -22,14 +33,14 @@ const duration = Metric.histogram(requestDuration, {
 });
 
 export interface HttpRequest {
-  method: string;
-  url: string;
-  headers: { get(name: string): string | null };
+  readonly method: string;
+  readonly url: string;
+  readonly headers: { get(name: string): string | null };
 }
 
 export type Route = "ssr" | "/api/*" | "/api/sync/:version/connect" | "unmatched";
 
-export const traceparent = (span: Tracer.Span) =>
+export const traceparentOf = (span: Tracer.Span) =>
   HttpTraceContext.toHeaders(span).traceparent ?? "";
 
 interface RequestDetails {
@@ -44,12 +55,12 @@ export interface RequestHandler<A, E> extends RequestDetails {
 interface RequestResult extends RequestDetails {
   readonly span: Tracer.Span;
   readonly exit: Exit.Exit<{ status: number }, unknown>;
-  readonly elapsed: number;
+  readonly elapsedMs: number;
 }
 
 const recordRequest = Effect.fnUntraced(function* (
   telemetry: WorkerTelemetry,
-  { span, request, route, exit, elapsed }: RequestResult,
+  { span, request, route, exit, elapsedMs }: RequestResult,
 ) {
   const status = Exit.match(exit, {
     onSuccess: (response) => response.status,
@@ -65,7 +76,7 @@ const recordRequest = Effect.fnUntraced(function* (
     [requestFields.route]: Option.getOrElse(template, () => route),
     [requestFields.status]: globalThis.String(status),
   };
-  yield* Metric.update(Metric.withAttributes(duration, attributes), elapsed / 1000);
+  yield* Metric.update(Metric.withAttributes(duration, attributes), elapsedMs / 1000);
 
   const recordedFailure = Option.fromNullishOr(span.attributes.get(requestFields.errorType));
   const failure = Option.getOrElse(recordedFailure, () =>
@@ -75,7 +86,7 @@ const recordRequest = Effect.fnUntraced(function* (
   const recorded = pipe(
     Array.fromIterable(span.attributes),
     Array.filter(([key]) => telemetry.fields.has(key)),
-    globalThis.Object.fromEntries,
+    Record.fromEntries,
   );
   const details = {
     ...recorded,
@@ -94,12 +105,12 @@ const recordRequest = Effect.fnUntraced(function* (
     return;
   }
 
-  if (status >= 500 || elapsed >= 2000) {
+  if (status >= 500 || elapsedMs >= 2000) {
     const log =
       status >= 500
         ? Effect.logError(telemetry.failureMessage(failure, category))
         : Effect.logWarning(slowRequest);
-    yield* Effect.annotateLogs(log, { ...details, [requestFields.durationMs]: elapsed });
+    yield* Effect.annotateLogs(log, { ...details, [requestFields.durationMs]: elapsedMs });
   }
 });
 
@@ -119,7 +130,7 @@ export const observeRequest = <A extends { status: number }, E>(
   return Effect.useSpan(telemetry.requestSpan, { kind: "server", parent }, (span) =>
     observeExit(
       Effect.suspend(() => handle(span)),
-      (exit, elapsed) => recordRequest(telemetry, { span, request, route, exit, elapsed }),
+      (exit, elapsedMs) => recordRequest(telemetry, { span, request, route, exit, elapsedMs }),
     ).pipe(Effect.withParentSpan(span, { captureStackTrace: false })),
   );
 };

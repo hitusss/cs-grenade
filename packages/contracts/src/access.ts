@@ -1,6 +1,8 @@
 import { Array, Schema } from "effect";
 
 import { ClientChosenId } from "./client-chosen-id.ts";
+import { HexColor } from "./hex-color.ts";
+import { trimmedText } from "./trimmed-text.ts";
 
 const memberPermissions = ["member.read", "member.update", "member.delete"] as const;
 
@@ -37,11 +39,21 @@ export const permissions = [
 export const Permission = Schema.Literals(permissions);
 export type Permission = typeof Permission.Type;
 
+export const PermissionChanges = Schema.Struct({
+  added: Schema.Array(Permission),
+  removed: Schema.Array(Permission),
+});
+export type PermissionChanges = typeof PermissionChanges.Type;
+
+export const instanceId = "instance";
+
 export const RoleId = ClientChosenId.pipe(Schema.brand("RoleId"));
 export type RoleId = typeof RoleId.Type;
 
-export const RoleName = Schema.String.check(Schema.isTrimmed(), Schema.isBetweenLength(1, 100));
-export const RoleColor = Schema.NullOr(Schema.String.check(Schema.isPattern(/^#[0-9a-f]{6}$/)));
+export const maxRoleNameLength = 100;
+export const RoleName = trimmedText(maxRoleNameLength);
+
+export const RoleColor = Schema.NullOr(HexColor);
 export type RoleColor = typeof RoleColor.Type;
 
 export const everyoneRoleId = RoleId.make("everyone");

@@ -6,7 +6,6 @@ import {
   createFilteredRowModel,
   createSortedRowModel,
   rowSortingFeature,
-  sortFn_text,
   tableFeatures,
 } from "@tanstack/react-table";
 import { Array, Option, Record, pipe } from "effect";
@@ -18,9 +17,15 @@ import {
   ChevronRightIcon,
   SearchIcon,
 } from "lucide-react";
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useState } from "react";
 
 import { ContentState } from "@/components/content-state";
+import {
+  pageSizes,
+  savePageSize,
+  smallestPageSize,
+  usePageSize,
+} from "@/components/table-page-size";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -37,13 +42,24 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { compareNames } from "@/lib/names";
+
+const sortByText = (
+  left: { readonly getValue: (columnId: string) => unknown },
+  right: { readonly getValue: (columnId: string) => unknown },
+  columnId: string,
+) =>
+  compareNames(
+    globalThis.String(left.getValue(columnId)),
+    globalThis.String(right.getValue(columnId)),
+  );
 
 export const dataTableFeatures = tableFeatures({
   columnFilteringFeature,
   filteredRowModel: createFilteredRowModel(),
   rowSortingFeature,
   sortedRowModel: createSortedRowModel(),
-  sortFns: { text: sortFn_text },
+  sortFns: { text: sortByText },
 });
 
 export const dataTableColumns = <TData extends RowData>() =>
@@ -87,11 +103,7 @@ export function useTablePages<TData extends RowData>(
     ? Math.min(Math.floor(picked.firstRow / pageSize), lastPageIndex)
     : 0;
   const rows = useMemo(
-    () =>
-      pipe(
-        Array.get(pages, pageIndex),
-        Option.getOrElse(() => []),
-      ),
+    () => Option.getOrElse(Array.get(pages, pageIndex), () => []),
     [pages, pageIndex],
   );
   const showPage = (pageIndex: number) =>
@@ -186,45 +198,6 @@ export function DataTable<TData extends RowData>({
       )}
     </div>
   );
-}
-
-const smallestPageSize = 10;
-
-const defaultPageSize = 25;
-
-const pageSizes = [smallestPageSize, defaultPageSize, 50, 100];
-
-const storageKey = "table-page-size";
-
-const listeners = new globalThis.Set<() => void>();
-
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  window.addEventListener("storage", listener);
-
-  return () => {
-    listeners.delete(listener);
-    window.removeEventListener("storage", listener);
-  };
-};
-
-const savedPageSize = () => {
-  const saved = localStorage.getItem(storageKey);
-
-  return pipe(
-    pageSizes,
-    Array.findFirst((size) => globalThis.String(size) === saved),
-    Option.getOrElse(() => defaultPageSize),
-  );
-};
-
-const savePageSize = (pageSize: number) => {
-  localStorage.setItem(storageKey, globalThis.String(pageSize));
-  listeners.forEach((listener) => listener());
-};
-
-function usePageSize() {
-  return useSyncExternalStore(subscribe, savedPageSize, () => defaultPageSize);
 }
 
 function PageControls({

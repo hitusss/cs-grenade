@@ -25,7 +25,7 @@ const info = {
     },
     "member.delete": {
       label: "Remove Members",
-      description: "Delete the accounts of Members ranked below them. They'll need a new Invite.",
+      description: "Remove Members ranked below them. They'll need a new Invite to come back.",
     },
   }),
   ...group("Roles", {
@@ -62,17 +62,17 @@ const info = {
   ...group("Maps", {
     "map.read": { label: "View Maps", description: "See every Map and its Radars." },
     "map.create": {
-      label: "Create Maps",
-      description: "Add Maps with their logos and Radars.",
+      label: "Add Maps",
+      description: "Add Maps with their logos and Radars, and edit and delete the ones they added.",
     },
     "map.update": {
       label: "Edit Maps",
-      description: "Rename Maps and change their logos and Radars.",
+      description: "Edit Maps added by anyone: their names, logos and Radars.",
     },
     "map.delete": {
       label: "Delete Maps",
       description:
-        "Delete Maps together with their Radars. A Map's Grenade Lineups and Tactics go with it, so they also need to be able to delete those.",
+        "Delete Maps added by anyone, together with their Radars. A Map's Grenade Lineups and Tactics go with it, so they also need to be able to delete those.",
     },
   }),
   ...group("Grenade Lineups", {
@@ -100,13 +100,13 @@ const info = {
     },
     "tactic.create": {
       label: "Add Tactics",
-      description: "Create Tactics on any Map.",
+      description: "Add Tactics to any Map, and edit and delete the ones they added.",
     },
     "tactic.update": {
       label: "Edit Tactics",
-      description: "Edit any Tactic, including its drawings.",
+      description: "Edit Tactics added by anyone, including their drawings.",
     },
-    "tactic.delete": { label: "Delete Tactics", description: "Delete any Tactic." },
+    "tactic.delete": { label: "Delete Tactics", description: "Delete Tactics added by anyone." },
   }),
   ...group("Advanced", {
     administrator: {

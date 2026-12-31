@@ -26,13 +26,13 @@ export function PreloadComponents() {
   );
 
   useEffect(() => {
-    if (canReadMaps) {
+    if (canReadMaps && !savesData()) {
       void preloadMapCanvas();
     }
   }, [canReadMaps]);
 
   useEffect(() => {
-    if (canReadTactics) {
+    if (canReadTactics && !savesData()) {
       void preloadDrawingOverlay();
     }
   }, [canReadTactics]);

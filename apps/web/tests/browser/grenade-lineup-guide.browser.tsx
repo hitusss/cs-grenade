@@ -1,19 +1,18 @@
 import type { Permission } from "@cs-grenade/contracts/access";
 
-import { Array, Deferred, Effect, Option } from "effect";
-import { useSyncExternalStore } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, expect, test, vi } from "vite-plus/test";
+import { Array, Deferred, Effect } from "effect";
+import { expect, test, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
-import { resolveAccess } from "@cs-grenade/sync";
-
+import { AccessProvider } from "@/features/access/access-provider";
 import { GrenadeLineupGuide } from "@/features/grenade-lineups/grenade-lineup-guide";
+import { zero } from "./fake-zero";
 import { InRouter } from "./in-router";
+import { mediaId } from "./media-id";
+import { createTestRoot } from "./test-root";
+import { accessResults } from "./viewer";
 
 import "@/styles.css";
-
-const mediaId = (n: number) => `00000000-0000-4000-8000-${globalThis.String(n).padStart(12, "0")}`;
 
 const grenadeLineup = {
   id: "mid",
@@ -49,78 +48,33 @@ const grenadeLineup = {
   },
 };
 
-const viewer = vi.hoisted(() => ({
-  userID: "viewer",
-  permissions: [] as string[],
-}));
+vi.mock("@rocicorp/zero/react", () => import("./fake-zero"));
 
-const zero = vi.hoisted(() => {
-  const listeners = new globalThis.Set<() => void>();
-  let shown: unknown;
+const root = createTestRoot();
 
-  return {
-    get shown() {
-      return shown;
-    },
-    set shown(next: unknown) {
-      shown = next;
-      for (const listener of listeners) {
-        listener();
-      }
-    },
-    subscribe: (listener: () => void) => {
-      listeners.add(listener);
-      return () => void listeners.delete(listener);
-    },
-  };
-});
-
-const mutate = vi.hoisted(() => vi.fn());
-
-vi.mock("@rocicorp/zero/react", () => ({
-  useQuery: (request: { query: { queryName: string } }) => {
-    const shown = useSyncExternalStore(zero.subscribe, () => zero.shown);
-    return [
-      request.query.queryName === "members.byId" ? { id: "author", name: "Author" } : shown,
-      { type: "complete" },
-    ];
-  },
-  useZero: () => ({ mutate }),
-}));
-
-vi.mock("@/features/access/access-provider", () => ({
-  useAccess: () =>
-    resolveAccess({
-      userID: viewer.userID,
-      ownerID: Option.some("owner"),
-      roles: [{ id: "role", rank: 1, permissions: viewer.permissions as Permission[] }],
-    }),
-}));
-
-const container = document.body.appendChild(document.createElement("div"));
-let root = createRoot(container);
-
-afterEach(() => {
-  root.unmount();
-  root = createRoot(container);
-});
+const showAs = (permissions: ReadonlyArray<Permission>, shown: unknown) =>
+  zero.show({
+    ...accessResults({ ownerId: "owner", permissions }),
+    "members.byId": { id: "author", name: "Author" },
+    "grenadeLineups.byId": shown,
+  });
 
 const open = (
-  as: { userID: string; permissions: Permission[] },
+  as: { userId: string; permissions: Permission[] },
   shown: unknown = grenadeLineup,
 ) => {
-  zero.shown = shown;
-  viewer.userID = as.userID;
-  viewer.permissions = as.permissions;
+  showAs(as.permissions, shown);
   root.render(
     <InRouter>
-      <GrenadeLineupGuide grenadeLineupId="mid" onClose={() => {}} onEdit={() => {}} />
+      <AccessProvider userId={as.userId}>
+        <GrenadeLineupGuide grenadeLineupId="mid" onClose={() => {}} onEdit={() => {}} />
+      </AccessProvider>
     </InRouter>,
   );
 };
 
 test("shows where it lands, how to throw it, and its images, video and description", async () => {
-  open({ userID: "viewer", permissions: ["grenadeLineup.read"] });
+  open({ userId: "viewer", permissions: ["grenadeLineup.read"] });
   await expect.element(page.getByRole("heading", { name: "Awesome Mid Smoke" })).toBeVisible();
   await expect.element(page.getByText("Mirage · Window · T · Smoke")).toBeVisible();
   const details = page.getByRole("definition");
@@ -171,27 +125,27 @@ test("shows where it lands, how to throw it, and its images, video and descripti
 
 test("a late delete confirmation cannot close a different Grenade Lineup", async () => {
   const confirmation = Deferred.makeUnsafe<{ type: "success" }>();
-  mutate.mockReturnValueOnce({
+  zero.mutate.mockReturnValueOnce({
     client: Promise.resolve({ type: "success" }),
     server: Effect.runPromise(Deferred.await(confirmation)),
   });
   const onClose = vi.fn();
   const show = ({ id, name }: { readonly id: string; readonly name: string }) => {
-    zero.shown = { ...grenadeLineup, id, name };
+    showAs(["grenadeLineup.create"], { ...grenadeLineup, id, name });
     root.render(
       <InRouter>
-        <GrenadeLineupGuide grenadeLineupId={id} onClose={onClose} onEdit={() => {}} />
+        <AccessProvider userId="author">
+          <GrenadeLineupGuide grenadeLineupId={id} onClose={onClose} onEdit={() => {}} />
+        </AccessProvider>
       </InRouter>,
     );
   };
-  viewer.userID = "author";
-  viewer.permissions = ["grenadeLineup.create"];
   show({ id: "mid", name: "Mid" });
   await page.getByRole("button", { name: "Delete" }).click();
   await page.getByRole("button", { name: "Delete Grenade Lineup" }).click();
-  await expect.poll(() => mutate.mock.calls.length).toBe(1);
-  zero.shown = undefined;
-  await expect.element(page.getByRole("heading", { name: "Loading…" })).toBeVisible();
+  await expect.poll(() => zero.mutate.mock.calls.length).toBe(1);
+  zero.show({ "grenadeLineups.byId": undefined });
+  await expect.element(page.getByRole("heading", { name: "Deleting Mid…" })).toBeVisible();
   show({ id: "other", name: "Other" });
   await expect.element(page.getByRole("heading", { name: "Other" })).toBeVisible();
   await Effect.runPromise(Deferred.succeed(confirmation, { type: "success" as const }));
@@ -200,20 +154,19 @@ test("a late delete confirmation cannot close a different Grenade Lineup", async
 });
 
 test("its author, and Members allowed to, edit and delete it", async () => {
-  open({ userID: "author", permissions: ["grenadeLineup.create"] });
+  open({ userId: "author", permissions: ["grenadeLineup.create"] });
   await expect.element(page.getByRole("button", { name: "Edit" })).toBeVisible();
   await expect.element(page.getByRole("button", { name: "Delete" })).toBeVisible();
   root.unmount();
-  root = createRoot(container);
 
-  open({ userID: "someone", permissions: ["grenadeLineup.create", "grenadeLineup.update"] });
+  open({ userId: "someone", permissions: ["grenadeLineup.create", "grenadeLineup.update"] });
   await expect.element(page.getByRole("button", { name: "Edit" })).toBeVisible();
   await expect.element(page.getByRole("button", { name: "Delete" })).not.toBeInTheDocument();
 });
 
 test("shows its media when they arrive after it, as right after it's saved", async () => {
   open(
-    { userID: "author", permissions: ["grenadeLineup.create"] },
+    { userId: "author", permissions: ["grenadeLineup.create"] },
     {
       ...grenadeLineup,
       images: [],
@@ -222,7 +175,7 @@ test("shows its media when they arrive after it, as right after it's saved", asy
   );
   await expect.element(page.getByRole("heading", { name: "Awesome Mid Smoke" })).toBeVisible();
 
-  zero.shown = grenadeLineup;
+  zero.show({ "grenadeLineups.byId": grenadeLineup });
   await expect.element(page.getByRole("img", { name: "Image 1 of 3" })).toBeVisible();
   await page.getByRole("tab", { name: "Video" }).click();
   await expect.element(page.getByLabelText("Video of Awesome Mid Smoke")).toBeVisible();

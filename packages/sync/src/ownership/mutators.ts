@@ -1,5 +1,6 @@
 import { Option, Clock, Effect, Schema } from "effect";
 
+import { instanceId } from "@cs-grenade/contracts/access";
 import { UserId } from "@cs-grenade/contracts/auth";
 
 import { operation, query } from "../database.ts";
@@ -28,11 +29,12 @@ export const ownershipMutators = {
           return yield* Effect.fail(Rejection.cases.MissingMember.make({ userId: args.userId }));
         }
       }
+
       const nextUpdatedAt = yield* Clock.currentTimeMillis;
 
       yield* operation("Ownership.update", () =>
         tx.mutate.instance.update({
-          id: "instance",
+          id: instanceId,
           ownerId: args.userId,
           updatedAt: nextUpdatedAt,
         }),

@@ -1,8 +1,9 @@
 import { assert, it } from "@effect/vitest";
-import { deepStrictEqual } from "@effect/vitest/utils";
+import { assertNone, deepStrictEqual } from "@effect/vitest/utils";
 import { Array, Effect, Option } from "effect";
 import { beforeEach } from "vite-plus/test";
 
+import { Drawing } from "@cs-grenade/contracts/drawing";
 import { LandingSpotChoice, LandingSpotId } from "@cs-grenade/contracts/grenade-lineups";
 import { RadarId } from "@cs-grenade/contracts/maps";
 import { postgresForSuite } from "@cs-grenade/db/testing";
@@ -59,27 +60,46 @@ const newLandingSpotOnRoof = LandingSpotChoice.cases.New.make({
 });
 
 const createByMapper = {
-  userID: "mapper",
+  userId: "mapper",
   request: mutators.grenadeLineups.create(
-    grenadeLineupArgs("old", { landingSpot: windowLandingSpot, videoMediaId: mapperVideo }),
+    grenadeLineupArgs("old", {
+      landingSpot: windowLandingSpot,
+      throwRadarId: "main",
+      media: { imageMediaIds: [], videoMediaId: mapperVideo },
+    }),
   ),
 };
 
 const createByOwnerOn = (landingSpot: LandingSpotChoice) => ({
-  userID: "owner",
+  userId: "owner",
   request: mutators.grenadeLineups.create(
-    grenadeLineupArgs("new", { landingSpot, videoMediaId: ownerVideo }),
+    grenadeLineupArgs("new", {
+      landingSpot,
+      throwRadarId: "main",
+      media: { imageMediaIds: [], videoMediaId: ownerVideo },
+    }),
   ),
 });
 
-const deleteGrenadeLineup = ({ userID, id }: { readonly userID: string; readonly id: string }) => ({
-  userID,
+const deleteGrenadeLineup = ({ userId, id }: { readonly userId: string; readonly id: string }) => ({
+  userId,
   request: mutators.grenadeLineups.delete({ id }),
 });
 
 const deleteMapByMapper = {
-  userID: "mapper",
+  userId: "mapper",
   request: mutators.maps.delete({ id: "mirage" }),
+};
+
+const removeRoof = {
+  userId: "owner",
+  request: mutators.maps.update({
+    id: "mirage",
+    expectedVersion: 1,
+    name: "Mirage",
+    logoMediaId: logo,
+    radars: [{ id: "main", name: "Main", imageMediaId: mainImage }],
+  }),
 };
 
 const idsIn = async (table: "grenade_lineup" | "landing_spot" | "tactic") => {
@@ -98,10 +118,10 @@ it.effect(
 
       const rejection = yield* rejectionDuring({
         ongoing: createByOwnerOn(windowLandingSpot),
-        next: deleteGrenadeLineup({ userID: "mapper", id: "old" }),
+        next: deleteGrenadeLineup({ userId: "mapper", id: "old" }),
       });
 
-      assert.isTrue(Option.isNone(rejection));
+      assertNone(rejection);
 
       const ids = yield* Effect.promise(() => idsIn("grenade_lineup"));
       assert.deepEqual(ids, ["new"]);
@@ -117,18 +137,19 @@ it.effect(
       const rejection = yield* rejectionDuring({
         ongoing: createByOwnerOn(windowLandingSpot),
         next: {
-          userID: "mapper",
+          userId: "mapper",
           request: mutators.grenadeLineups.update({
             ...grenadeLineupArgs("old", {
               landingSpot: doorLandingSpot,
-              videoMediaId: mapperVideo,
+              throwRadarId: "main",
+              media: { imageMediaIds: [], videoMediaId: mapperVideo },
             }),
             expectedVersion: 1,
           }),
         },
       });
 
-      assert.isTrue(Option.isNone(rejection));
+      assertNone(rejection);
 
       const ids = yield* Effect.promise(() => idsIn("grenade_lineup"));
       assert.deepEqual(ids, ["new", "old"]);
@@ -141,11 +162,11 @@ it.effect("deleting the last two Grenade Lineups at the same time removes their 
     yield* rejectionOf(createByOwnerOn(windowLandingSpot));
 
     const rejection = yield* rejectionDuring({
-      ongoing: deleteGrenadeLineup({ userID: "mapper", id: "old" }),
-      next: deleteGrenadeLineup({ userID: "owner", id: "new" }),
+      ongoing: deleteGrenadeLineup({ userId: "mapper", id: "old" }),
+      next: deleteGrenadeLineup({ userId: "owner", id: "new" }),
     });
 
-    assert.isTrue(Option.isNone(rejection));
+    assertNone(rejection);
 
     const ids = yield* Effect.promise(() => idsIn("landing_spot"));
     assert.deepEqual(ids, ["door"]);
@@ -156,14 +177,7 @@ it.effect("a Radar can't be removed while a Grenade Lineup is being saved on it"
   Effect.gen(function* () {
     const rejection = yield* rejectionDuring({
       ongoing: createByOwnerOn(newLandingSpotOnRoof),
-      next: {
-        userID: "owner",
-        request: mutators.maps.update({
-          id: "mirage",
-          expectedVersion: 1,
-          radars: [{ id: "main", name: "Main", imageMediaId: mainImage }],
-        }),
-      },
+      next: removeRoof,
     });
 
     deepStrictEqual(
@@ -183,6 +197,61 @@ it.effect("a Radar can't be removed while a Grenade Lineup is being saved on it"
   }),
 );
 
+const drawOnRoof = {
+  userId: "owner",
+  request: mutators.tactics.create({
+    id: "execute",
+    name: "Execute",
+    side: "t",
+    mapId: "mirage",
+    description: null,
+    drawings: [
+      Drawing.cases.Arrow.make({
+        radarId: RadarId.make("roof"),
+        color: "#ffffff",
+        from: { x: 0.1, y: 0.1 },
+        to: { x: 0.2, y: 0.2 },
+      }),
+    ],
+    grenadeLineupIds: [],
+  }),
+};
+
+it.effect("a Radar can't be removed while a Tactic with drawings on it is being saved", () =>
+  Effect.gen(function* () {
+    const rejection = yield* rejectionDuring({ ongoing: drawOnRoof, next: removeRoof });
+
+    deepStrictEqual(
+      rejection,
+      Option.some(
+        Rejection.cases.RadarInUse.make({
+          mapId: "mirage",
+          radarId: "roof",
+          name: "Roof",
+          use: RadarUse.cases.Drawing.make({}),
+        }),
+      ),
+    );
+  }),
+);
+
+it.effect("a Tactic can't keep drawings on a Radar that is being removed", () =>
+  Effect.gen(function* () {
+    const rejection = yield* rejectionDuring({ ongoing: removeRoof, next: drawOnRoof });
+
+    deepStrictEqual(
+      rejection,
+      Option.some(
+        Rejection.cases.DrawingOutsideMap.make({
+          mapId: "mirage",
+          tacticId: "execute",
+          radarId: "roof",
+        }),
+      ),
+    );
+  }),
+);
+
 it.effect(
   "a Map can't be deleted while a Grenade Lineup that the Member may not delete is being saved",
   () =>
@@ -195,7 +264,7 @@ it.effect(
       deepStrictEqual(
         rejection,
         Option.some(
-          Rejection.cases.MapHasProtectedLineups.make({ mapId: "mirage", name: "Mirage" }),
+          Rejection.cases.MapHasProtectedGrenadeLineups.make({ mapId: "mirage", name: "Mirage" }),
         ),
       );
 
@@ -210,13 +279,13 @@ it.effect(
     Effect.gen(function* () {
       const rejection = yield* rejectionDuring({
         ongoing: {
-          userID: "owner",
+          userId: "owner",
           request: mutators.tactics.create({
             id: "execute",
             name: "Execute",
             side: "t",
             mapId: "mirage",
-            description: "",
+            description: null,
             drawings: [],
             grenadeLineupIds: [],
           }),

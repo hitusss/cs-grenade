@@ -15,7 +15,7 @@ const roleChangeMessages = {
 
 export const memberRejectionMessages = {
   CannotManageRoles: () =>
-    "Your Roles do not grant Permission to manage Member Roles. Check your Roles with the Owner before trying again.",
+    "You can't change the Roles of Members. Ask the Owner to review your Permissions.",
   CannotGiveRole: ({ block }) =>
     block === undefined
       ? "The Role cannot be given to this Member under your current Permissions and Role order. Review the Member's Roles and your own before trying again."
@@ -28,8 +28,7 @@ export const memberRejectionMessages = {
     block === undefined
       ? "The Role cannot be taken from this Member under the current Role order. Review the Member's Roles and your own before trying again."
       : RoleChangeBlock.match(block, roleChangeMessages),
-  CannotRemoveMembers: () =>
-    "Your Roles do not grant Permission to remove Members. Check your Roles with the Owner before trying again.",
+  CannotRemoveMembers: () => "You can't remove Members. Ask the Owner to review your Permissions.",
   ProtectedMember: ({ block }) =>
     block === undefined
       ? "You can only remove Members below your highest Role, and never the Owner. Choose a Member below you and try again."
