@@ -74,52 +74,98 @@ const open = (
   );
 };
 
-test("shows where it lands, how to throw it, and its images, video and description", async () => {
-  open({ userId: "viewer", permissions: ["grenadeLineup.read"] });
+const openAsViewer = () => open({ userId: "viewer", permissions: ["grenadeLineup.read"] });
+
+const shownImage = (position: number) => page.getByRole("img", { name: `Image ${position} of 3` });
+
+const enlarge = async (position: number) => {
+  await page.getByRole("button", { name: `Show image ${position}` }).click();
+  await page.getByRole("button", { name: `Enlarge image ${position}` }).click();
+  const enlarged = page.getByRole("dialog", { name: "Awesome Mid Smoke" }).last();
+  const image = enlarged.getByRole("img");
+  await expect.element(image).toHaveAccessibleName(`Image ${position} of 3`);
+
+  return image;
+};
+
+const openDialogs = () => page.getByRole("dialog").elements();
+
+test("shows where it lands and how to throw it", async () => {
+  openAsViewer();
   await expect.element(page.getByRole("heading", { name: "Awesome Mid Smoke" })).toBeVisible();
   await expect.element(page.getByText("Mirage · Window · T · Smoke")).toBeVisible();
   const details = page.getByRole("definition");
   await expect
     .poll(() => Array.map(details.elements(), (detail) => detail.textContent))
     .toEqual(["Left", "Yes", "Standing", "1.9 s"]);
-  await expect.element(page.getByText("Aim", { exact: true })).toHaveClass(/font-bold/);
+});
+
+test("shows its description formatted", async () => {
+  openAsViewer();
+  await expect.element(page.getByText("Aim", { exact: true })).toBeVisible();
   await expect.element(page.getByRole("listitem").filter({ hasText: "jump" })).toBeVisible();
+});
 
-  await expect.element(page.getByRole("img", { name: "Image 1 of 3" })).toBeVisible();
-  await page.getByRole("button", { name: "Next image" }).click();
-  await expect.element(page.getByRole("img", { name: "Image 2 of 3" })).toBeVisible();
+test("steps through its images and stops at the last one", async () => {
+  openAsViewer();
+  await expect.element(shownImage(1)).toBeVisible();
+
+  const next = page.getByRole("button", { name: "Next image" });
+  await next.click();
+  await expect.element(shownImage(2)).toBeVisible();
+
   await page.getByRole("button", { name: "Show image 3" }).click();
-  await expect.element(page.getByRole("img", { name: "Image 3 of 3" })).toBeVisible();
-  await expect.element(page.getByRole("button", { name: "Next image" })).toBeDisabled();
+  await expect.element(shownImage(3)).toBeVisible();
+  await expect.element(next).toBeDisabled();
+});
 
-  await page.getByRole("button", { name: "Enlarge image 3" }).click();
-  const enlarged = page.getByRole("dialog", { name: "Awesome Mid Smoke" }).last();
-  await expect.element(enlarged.getByRole("img", { name: "Image 3 of 3" })).toBeVisible();
+test("closing an enlarged image keeps the image the arrow keys reached", async () => {
+  openAsViewer();
+  const enlarged = await enlarge(3);
+
   await userEvent.keyboard("{ArrowLeft}");
-  await expect.element(enlarged.getByRole("img", { name: "Image 2 of 3" })).toBeVisible();
-  await userEvent.keyboard("{Escape}");
-  await expect.poll(() => page.getByRole("dialog").elements().length).toBe(1);
-  await expect.element(page.getByRole("img", { name: "Image 2 of 3" })).toBeVisible();
+  await expect.element(enlarged).toHaveAccessibleName("Image 2 of 3");
 
-  await page.getByRole("button", { name: "Enlarge image 2" }).click();
-  const image = enlarged.getByRole("img", { name: "Image 2 of 3" });
-  await expect.element(image).toBeVisible();
-  const portrait = image.element() as HTMLImageElement;
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(openDialogs).toHaveLength(1);
+  await expect.element(shownImage(2)).toBeVisible();
+});
+
+test("an enlarged portrait image fills the height without stretching", async () => {
+  openAsViewer();
+  const enlarged = await enlarge(2);
+  const portrait = enlarged.element() as HTMLImageElement;
+
   portrait.src = `data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="10" height="40"/>`;
   await portrait.decode();
+
   await expect.poll(() => portrait.height).toBe(portrait.parentElement?.clientHeight);
   expect(portrait.width).toBe(Math.round(portrait.height / 4));
-  await image.click();
-  const backdrops = document.querySelectorAll('[data-slot="dialog-overlay"]');
-  expect(backdrops).toHaveLength(2);
-  await userEvent.click(backdrops.item(1), { position: { x: 40, y: 40 } });
-  await expect.element(page.getByRole("button", { name: "Enlarge image 2" })).toBeVisible();
+});
 
+test("clicking beside an enlarged image closes it, and clicking the image doesn't", async () => {
+  openAsViewer();
+  const enlarged = await enlarge(2);
+
+  await enlarged.click();
+  expect(openDialogs()).toHaveLength(2);
+
+  const backdrops = document.querySelectorAll('[data-slot="dialog-overlay"]');
+  await userEvent.click(backdrops.item(1), { position: { x: 40, y: 40 } });
+  await expect.poll(openDialogs).toHaveLength(1);
+});
+
+test("plays its video", async () => {
+  openAsViewer();
   await page.getByRole("tab", { name: "Video" }).click();
   await expect
     .element(page.getByLabelText("Video of Awesome Mid Smoke"))
     .toHaveAttribute("src", `/api/media/${mediaId(9)}`);
+});
 
+test("Members who can only view it aren't offered to edit or delete it", async () => {
+  openAsViewer();
+  await expect.element(page.getByRole("heading", { name: "Awesome Mid Smoke" })).toBeVisible();
   await expect
     .element(page.getByRole("button", { name: "Edit Grenade Lineup" }))
     .not.toBeInTheDocument();

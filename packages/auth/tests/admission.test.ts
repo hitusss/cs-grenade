@@ -85,6 +85,13 @@ describe("claiming Ownership", () => {
     expect(await rows(`select * from "user"`)).toEqual([]);
   });
 
+  test("signing in never makes anyone a Member, even with a usable setup link", async () => {
+    const redirect = await joinAs("stranger", setup, { requestSignUp: false });
+    expect(redirect.searchParams.get("error")).toBe("signup_disabled");
+    expect(await rows(`select * from instance`)).toEqual([]);
+    expect(await rows(`select * from "user"`)).toEqual([]);
+  });
+
   test("the setup link makes its holder the Owner", async () => {
     const redirect = await joinAs("owner", setup);
     expect(redirect.pathname).toBe("/");

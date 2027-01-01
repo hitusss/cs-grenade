@@ -217,10 +217,10 @@ test("a new Tactic saved after the Member leaves does not bring them back", asyn
   await page.getByRole("button", { name: "Add Tactic" }).click();
   await expect.poll(() => zero.mutate.mock.calls.length).toBe(1);
 
-  root.render(<InRouter>Another page</InRouter>);
-  await expect.element(page.getByText("Another page")).toBeVisible();
+  await openTactic();
   await confirm();
-  await new Promise((resolve) => setTimeout(resolve, 100));
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect.element(page.getByRole("button", { name: "Edit Tactic" })).toBeVisible();
   expect(routerPath()).toBe(startPath);
 });
 
@@ -477,8 +477,11 @@ test("a Tactic save the Member stopped waiting for can't close their next edit",
   await name.fill("Another name");
 
   await confirm();
-  await new Promise((resolve) => setTimeout(resolve, 100));
-  await expect.element(name).toHaveValue("Another name");
+  await saveTactic.click();
+  await expect.poll(() => zero.mutate.mock.calls.length).toBe(2);
+  expect(zero.mutate).toHaveBeenLastCalledWith(
+    expect.objectContaining({ args: expect.objectContaining({ name: "Another name" }) }),
+  );
 });
 
 test("a failed Tactic save is forgotten once the Member cancels the edit", async () => {

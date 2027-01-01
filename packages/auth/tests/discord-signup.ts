@@ -58,6 +58,7 @@ export const discordSignup =
   async (
     name: string,
     admission: Admission | { readonly kind: "setup"; readonly token?: never },
+    { requestSignUp = true }: { readonly requestSignUp?: boolean } = {},
   ): Promise<URL> => {
     const { baseURL } = authOptions;
     const signIn = await handler(
@@ -66,7 +67,7 @@ export const discordSignup =
         headers: { "Content-Type": "application/json", Origin: baseURL },
         body: JSON.stringify({
           provider: "discord",
-          requestSignUp: true,
+          requestSignUp,
           additionalData: { admission },
           callbackURL: "/",
           errorCallbackURL: "/failed",

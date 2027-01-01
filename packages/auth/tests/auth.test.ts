@@ -2,7 +2,6 @@ import type { Database } from "@cs-grenade/db";
 
 import { createHmac } from "node:crypto";
 import { drizzle } from "drizzle-orm/pglite";
-import { Array } from "effect";
 import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
 
 import { relations } from "@cs-grenade/db/relations";
@@ -54,13 +53,6 @@ describe("auth factory", () => {
     );
 
     expect(response.status).toBe(404);
-  });
-
-  test("configures only Discord, where signing in never creates an account by itself", async () => {
-    const context = await auth.$context;
-
-    expect(Array.map(context.socialProviders, (provider) => provider.id)).toEqual(["discord"]);
-    expect(context.socialProviders[0]?.disableImplicitSignUp).toBe(true);
   });
 });
 

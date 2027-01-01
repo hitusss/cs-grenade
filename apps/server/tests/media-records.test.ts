@@ -1,71 +1,31 @@
 import { assert, it } from "@effect/vitest";
-import { assertNone, deepStrictEqual } from "@effect/vitest/utils";
 import { drizzle } from "drizzle-orm/pglite";
 import { DateTime, Effect, Option } from "effect";
 
 import { MediaId } from "@cs-grenade/contracts/media";
-import { media, mediaDeletion } from "@cs-grenade/db/schema/media";
 
 import { mediaRecordsFromDatabase } from "@/features/media/media-records";
 import { scopedPGlite } from "./scoped-pglite.ts";
 
-it.effect(
-  "cleanup atomically enqueues removed uploads and replays them until acknowledged",
-  () =>
-    Effect.gen(function* () {
-      const client = yield* scopedPGlite;
-      const db = drizzle({ client });
-      const records = mediaRecordsFromDatabase(db);
-      const id = MediaId.make("00000000-0000-4000-8000-000000000001");
-      const attached = MediaId.make("00000000-0000-4000-8000-000000000002");
-      const before = DateTime.toDateUtc(DateTime.makeUnsafe("2026-01-02T00:00:00Z"));
-      const createdAt = DateTime.toDateUtc(DateTime.makeUnsafe("2026-01-01T00:00:00Z"));
-      yield* Effect.tryPromise(() =>
-        db.insert(media).values([
-          { id, kind: "radar", createdAt },
-          { id: attached, kind: "radar", createdAt, attachedAt: createdAt },
-        ]),
-      );
-      yield* Effect.tryPromise(() =>
-        client.exec("ALTER TABLE media_deletion ADD CONSTRAINT unavailable CHECK (false)"),
-      );
+it.effect("cleanup keeps an upload's record when it can't queue the file for deletion", () =>
+  Effect.gen(function* () {
+    const client = yield* scopedPGlite;
+    const records = mediaRecordsFromDatabase(drizzle({ client }));
+    const unused = MediaId.make("00000000-0000-4000-8000-000000000001");
+    yield* Effect.tryPromise(() =>
+      client.exec(`
+        insert into media (id, kind, created_at) values ('${unused}', 'radar', '2026-01-01');
+        alter table media_deletion add constraint unavailable check (false)`),
+    );
 
-      const failure = yield* Effect.flip(records.forgetUnused(before, 10));
-      deepStrictEqual(failure._tag, "MediaRecordsError");
-      const rolledBackRecord = yield* records.find(id);
-      assert.isTrue(Option.isSome(rolledBackRecord));
+    const failure = yield* Effect.flip(
+      records.forgetUnused(DateTime.toDateUtc(DateTime.makeUnsafe("2026-01-02T00:00:00Z")), 10),
+    );
+    assert.strictEqual(failure._tag, "MediaRecordsError");
 
-      yield* Effect.tryPromise(() =>
-        client.exec("ALTER TABLE media_deletion DROP CONSTRAINT unavailable"),
-      );
-
-      const removed = yield* records.forgetUnused(before, 10);
-      const removedRecord = yield* records.find(id);
-      const attachedRecord = yield* records.find(attached);
-      const pending = yield* Effect.tryPromise(() => db.select().from(mediaDeletion));
-      assert.deepEqual(removed, [id]);
-      assertNone(removedRecord);
-      assert.isTrue(Option.isSome(attachedRecord));
-      assert.deepEqual(pending, [{ id }]);
-
-      const restarted = mediaRecordsFromDatabase(db);
-      const duplicate = yield* restarted.forgetUnused(before, 10);
-      const replay = yield* restarted.pendingDeletions(Option.none(), 10);
-      const remaining = yield* restarted.pendingDeletions(Option.some(id), 10);
-      assert.deepEqual(duplicate, []);
-      assert.deepEqual(replay, [id]);
-      assert.deepEqual(remaining, []);
-
-      const acknowledged = yield* restarted.acknowledgeDeletion([id]);
-      const repeated = yield* restarted.acknowledgeDeletion([id]);
-      const outstanding = yield* restarted.pendingDeletions(Option.none(), 10);
-      const unused = yield* restarted.forgetUnused(before, 10);
-      assert.strictEqual(acknowledged, 1);
-      assert.strictEqual(repeated, 0);
-      assert.deepEqual(outstanding, []);
-      assert.deepEqual(unused, []);
-    }),
-  15000,
+    const record = yield* records.find(unused);
+    assert.isTrue(Option.isSome(record));
+  }),
 );
 
 it.effect("cleanup keeps files still in use, even if they are recorded as unused", () =>

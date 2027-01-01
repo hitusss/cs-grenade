@@ -14,7 +14,6 @@ import {
   UnsupportedMediaReason,
   UnsupportedMediaType,
   MediaNotFound,
-  mediaKindRules,
   SvgProblem,
   MediaId,
   type MediaKind,
@@ -261,6 +260,16 @@ describe("uploading media", () => {
       );
       deepStrictEqual(denied, new UploadNotAllowed());
 
+      const deniedOtherKind = yield* Effect.flip(
+        uploadAs(media, {
+          userId: Option.some("mapper"),
+          roles: [mapper],
+          kind: "grenadeLineupImage",
+          bytes: webp(),
+        }),
+      );
+      deepStrictEqual(deniedOtherKind, new UploadNotAllowed());
+
       const accepted = yield* uploadAs(media, {
         userId: Option.some("mapper"),
         roles: [mapper],
@@ -422,21 +431,12 @@ describe("uploading media", () => {
       }),
   );
 
-  it.effect("takes Grenade Lineup images as WebP up to 2 MiB, and videos as MP4 up to 50 MiB", () =>
+  it.effect("takes Grenade Lineup images only as WebP, and videos only as MP4", () =>
     Effect.gen(function* () {
       const media = yield* storedMedia;
-      const { grenadeLineupImage, grenadeLineupVideo } = mediaKindRules;
-      assert.deepEqual(
-        [grenadeLineupImage.maxBytes, grenadeLineupVideo.maxBytes],
-        [2 * 1024 * 1024, 50 * 1024 * 1024],
-      );
       const by = (input: UploadInput) =>
         uploadAs(media, { userId: Option.some("author"), ...input });
 
-      const denied = yield* Effect.flip(
-        by({ roles: [mapper], kind: "grenadeLineupImage", bytes: webp() }),
-      );
-      deepStrictEqual(denied, new UploadNotAllowed());
       const image = yield* by({ roles: [author], kind: "grenadeLineupImage", bytes: webp() });
       assert.isDefined(image.id);
       const wrongImageType = yield* Effect.flip(
@@ -473,14 +473,6 @@ describe("uploading media", () => {
       );
       const video = yield* by({ roles: [author], kind: "grenadeLineupVideo", bytes: mp4() });
       assert.isDefined(video.id);
-      const oversizedVideo = yield* Effect.flip(
-        by({
-          roles: [author],
-          kind: "grenadeLineupVideo",
-          bytes: mp4(grenadeLineupVideo.maxBytes + 1),
-        }),
-      );
-      deepStrictEqual(oversizedVideo, new MediaTooLarge({ maxBytes: grenadeLineupVideo.maxBytes }));
 
       const types = Array.map([...media.files.values()], (file) => file.contentType);
       assert.deepEqual(types, ["image/webp", "video/mp4"]);

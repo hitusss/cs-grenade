@@ -35,6 +35,66 @@ function Board({ initialDrawings = [] }: { initialDrawings?: Drawings }) {
 const root = createTestRoot();
 const { container } = root;
 
+const choose = (name: string) => page.getByRole("button", { name, exact: true }).click();
+
+const shapeOf = (selector: string) =>
+  vi.waitFor(
+    () => {
+      const shape = container.querySelector(selector);
+      if (!shape) {
+        throw new Error(`The Radar doesn't show ${selector}.`);
+      }
+
+      return shape;
+    },
+    { timeout: 10_000 },
+  );
+
+const drawingSurface = () => shapeOf("svg.leaflet-image-layer rect");
+
+const handles = () => container.querySelectorAll("[data-handle]");
+
+const boxOf = (element: Element) => element.getBoundingClientRect();
+
+const radarId = RadarId.make("upper");
+
+const arrow = Drawing.cases.Arrow.make({
+  radarId,
+  color: "#ffffff",
+  from: { x: 0.15, y: 0.2 },
+  to: { x: 0.6, y: 0.35 },
+});
+
+const hold = Drawing.cases.Text.make({
+  radarId,
+  color: "#ffffff",
+  at: { x: 0.4, y: 0.6 },
+  text: "Hold",
+});
+
+const startSelecting = async (drawings: Drawings) => {
+  container.style.width = "380px";
+  root.render(<Board initialDrawings={drawings} />);
+  await choose("Select");
+  const radar = await shapeOf(".leaflet-container");
+
+  return {
+    moveTo: (drawing: Element, targetPosition: { readonly x: number; readonly y: number }) =>
+      userEvent.dragAndDrop(drawing, radar, { targetPosition }),
+  };
+};
+
+const selectArrow = async () => userEvent.click(await shapeOf('line[stroke="transparent"]'));
+
+const startTyping = async (drawings: Drawings = []) => {
+  container.style.width = "460px";
+  root.render(<Board initialDrawings={drawings} />);
+  await choose("Text");
+  await drawingSurface();
+};
+
+const radarText = page.getByRole("textbox", { name: "Radar text" });
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -61,243 +121,225 @@ test("open Tactics from a loaded Map, switch to editing, then return to the Map"
   await expect.element(radar).toBeVisible();
 });
 
-test("Select shows handles only on the active drawing and supports moving and resizing", async () => {
+test("dragging with the Arrow tool draws an arrow", async () => {
   container.style.width = "380px";
-  const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
-
   root.render(<Board />);
-  await click("Arrow");
+  await choose("Arrow");
+  const surface = await drawingSurface();
 
-  const surface = () => container.querySelector("svg.leaflet-image-layer rect");
-  await expect.poll(surface, { timeout: 10000 }).toBeTruthy();
-
-  const rect = surface();
-  if (!rect) {
-    throw new Error("Missing drawing surface");
-  }
-
-  await userEvent.dragAndDrop(rect, rect, {
+  await userEvent.dragAndDrop(surface, surface, {
     sourcePosition: { x: 50, y: 60 },
     targetPosition: { x: 140, y: 90 },
   });
 
-  const line = () => container.querySelector("line[marker-end]");
-  await expect.poll(() => line()?.getAttribute("stroke")).toBe("#ffffff");
-
-  await click("Text");
-
-  const textSurface = surface();
-  if (!textSurface) {
-    throw new Error("Missing text surface");
-  }
-
-  await page.elementLocator(textSurface).click();
-  await userEvent.keyboard("Hold{Enter}");
-
-  await click("Select");
-
-  const map = container.querySelector(".leaflet-container");
-  const arrow = line();
-  if (!map || !arrow) {
-    throw new Error("Missing arrow");
-  }
-
-  const start = arrow.getBoundingClientRect();
-  expect(container.querySelectorAll("[data-handle]")).toHaveLength(0);
-
-  const shaft = container.querySelector('line[stroke="transparent"]');
-  if (!shaft) {
-    throw new Error("Missing arrow shaft");
-  }
-
-  await page.elementLocator(shaft).click();
-  expect(container.querySelectorAll("[data-handle]")).toHaveLength(2);
-
-  await userEvent.dragAndDrop(shaft, map, {
-    targetPosition: { x: 160, y: 140 },
-  });
-  await expect.poll(() => arrow.getBoundingClientRect().x).toBeGreaterThan(start.x + 20);
-  expect(arrow.getBoundingClientRect().width).toBeCloseTo(start.width, 0);
-  await page.getByText("Hold").click();
-  expect(container.querySelectorAll("[data-handle]")).toHaveLength(1);
-
-  const label = page.getByText("Hold").element();
-  const left = label.getBoundingClientRect().left;
-
-  await userEvent.dragAndDrop(label, map, { targetPosition: { x: 80, y: 215 } });
-  await expect.poll(() => label.getBoundingClientRect().left).toBeLessThan(left - 20);
-  await click("Undo drawing");
-  expect(label.getBoundingClientRect().left).toBeCloseTo(left, 0);
-  await click("Undo drawing");
-  expect(arrow.getBoundingClientRect().x).toBeCloseTo(start.x, 0);
-  await page.getByText("Hold").click();
-
-  const resize = container.querySelector('[data-handle="resize"]');
-  if (!resize) {
-    throw new Error("Missing text resize handle");
-  }
-
-  const originalWidth = label.getBoundingClientRect().width;
-
-  await userEvent.dragAndDrop(resize, map, { targetPosition: { x: 265, y: 153 } });
-  await expect.poll(() => label.getBoundingClientRect().width).toBeGreaterThan(originalWidth + 5);
-  await click("Undo drawing");
-  expect(label.getBoundingClientRect().width).toBeCloseTo(originalWidth, 0);
-  await page.getByText("Hold").dblClick();
-
-  const editor = page.getByRole("textbox", { name: "Radar text" });
-  await expect.element(editor).toHaveFocus();
-  await editor.fill("Wait");
-  await userEvent.keyboard("{Enter}");
-  await expect.element(page.getByText("Wait", { exact: true })).toBeVisible();
-  await userEvent.keyboard("{Escape}");
-  await expect.poll(() => container.querySelectorAll("[data-handle]").length).toBe(0);
-  await page.elementLocator(shaft).click();
-
-  const tail = container.querySelector('[data-handle="from"]');
-  const head = container.querySelector('[data-handle="to"]');
-  if (!tail || !head) {
-    throw new Error("Missing arrow handles");
-  }
-
-  const end = arrow.getAttribute("x2");
-  expect(tail.getBoundingClientRect().width).toBeCloseTo(44, 0);
-
-  await userEvent.dragAndDrop(tail, map, {
-    sourcePosition: { x: 22, y: 5 },
-    targetPosition: { x: 85, y: 180 },
-  });
-  expect(arrow.getAttribute("x2")).toBe(end);
-  expect(arrow.getBoundingClientRect().x).toBeGreaterThan(start.x + 10);
-  const origin = arrow.getAttribute("x1");
-
-  await userEvent.dragAndDrop(head, map, {
-    sourcePosition: { x: 22, y: 39 },
-    targetPosition: { x: 260, y: 210 },
-  });
-  expect(arrow.getAttribute("x1")).toBe(origin);
-  expect(arrow.getAttribute("x2")).not.toBe(end);
-
-  const width = arrow.getBoundingClientRect().width;
-
-  await click("Zoom in");
-  await expect.poll(() => arrow.getBoundingClientRect().width).toBeGreaterThan(width + 10);
-  await expect.poll(() => head.getBoundingClientRect().width).toBeCloseTo(44, 0);
+  const line = await shapeOf("line[marker-end]");
+  expect(line.getAttribute("stroke")).toBe("#ffffff");
 });
 
-test("drawings stay on their Radar across tool changes, undo and redo", async () => {
-  container.style.width = "460px";
-  const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
-
+test("clicking with the Pen draws a dot", async () => {
   root.render(<Board />);
+  await choose("Pen");
 
-  await click("Text");
-  const toolbar = page
-    .getByRole("group", { name: "Drawing tools" })
-    .element()
-    .getBoundingClientRect();
+  await userEvent.click(await drawingSurface());
 
-  const radar = container.querySelector(".leaflet-container")?.getBoundingClientRect();
-  if (!radar) {
-    throw new Error("Missing Radar");
-  }
+  await expect.poll(() => container.querySelector("svg polyline")).toBeTruthy();
+});
+
+test("only the selected drawing shows handles, until Escape clears the selection", async () => {
+  await startSelecting([arrow, hold]);
+  await shapeOf('line[stroke="transparent"]');
+  expect(handles()).toHaveLength(0);
+
+  await selectArrow();
+  await expect.poll(handles).toHaveLength(2);
+
+  await page.getByText("Hold").click();
+  await expect.poll(handles).toHaveLength(1);
+
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(handles).toHaveLength(0);
+});
+
+test("dragging an arrow moves it without resizing it, and undo puts it back", async () => {
+  const { moveTo } = await startSelecting([arrow]);
+  const line = await shapeOf("line[marker-end]");
+  const start = boxOf(line);
+  await selectArrow();
+
+  await moveTo(await shapeOf('line[stroke="transparent"]'), { x: 220, y: 200 });
+  await expect.poll(() => boxOf(line).x).toBeGreaterThan(start.x + 20);
+  expect(boxOf(line).width).toBeCloseTo(start.width, 0);
+
+  await choose("Undo drawing");
+  await expect.poll(() => boxOf(line).x).toBeCloseTo(start.x, 0);
+});
+
+test("dragging one end of an arrow leaves its other end in place", async () => {
+  const { moveTo } = await startSelecting([arrow]);
+  const line = await shapeOf("line[marker-end]");
+  const endsOf = () => ({
+    from: [line.getAttribute("x1"), line.getAttribute("y1")],
+    to: [line.getAttribute("x2"), line.getAttribute("y2")],
+  });
+  const start = endsOf();
+  await selectArrow();
+
+  await moveTo(await shapeOf('[data-handle="from"]'), { x: 85, y: 180 });
+  await expect.poll(() => endsOf().from).not.toEqual(start.from);
+  expect(endsOf().to).toEqual(start.to);
+
+  const { from } = endsOf();
+  await moveTo(await shapeOf('[data-handle="to"]'), { x: 260, y: 210 });
+  await expect.poll(() => endsOf().to).not.toEqual(start.to);
+  expect(endsOf().from).toEqual(from);
+});
+
+test("an arrow's handles stay the same size when the Radar is zoomed", async () => {
+  await startSelecting([arrow]);
+  const line = await shapeOf("line[marker-end]");
+  const { width } = boxOf(line);
+  await selectArrow();
+  const handle = await shapeOf('[data-handle="to"]');
+  expect(boxOf(handle).width).toBeCloseTo(44, 0);
+
+  await choose("Zoom in");
+  await expect.poll(() => boxOf(line).width).toBeGreaterThan(width + 10);
+  await expect.poll(() => boxOf(handle).width).toBeCloseTo(44, 0);
+});
+
+test("dragging text moves it, and undo puts it back", async () => {
+  const { moveTo } = await startSelecting([hold]);
+  const label = page.getByText("Hold");
+  await expect.element(label).toBeVisible();
+  const { left } = boxOf(label.element());
+
+  await moveTo(label.element(), { x: 80, y: 215 });
+  await expect.poll(() => boxOf(label.element()).left).toBeLessThan(left - 20);
+
+  await choose("Undo drawing");
+  await expect.poll(() => boxOf(label.element()).left).toBeCloseTo(left, 0);
+});
+
+test("dragging its handle resizes text, and undo puts it back", async () => {
+  const { moveTo } = await startSelecting([hold]);
+  const label = page.getByText("Hold");
+  await label.click();
+  const { width } = boxOf(label.element());
+
+  await moveTo(await shapeOf('[data-handle="resize"]'), { x: 300, y: 160 });
+  await expect.poll(() => boxOf(label.element()).width).toBeGreaterThan(width + 5);
+
+  await choose("Undo drawing");
+  await expect.poll(() => boxOf(label.element()).width).toBeCloseTo(width, 0);
+});
+
+test("double-clicking text while selecting edits it", async () => {
+  await startSelecting([hold]);
+
+  await page.getByText("Hold").dblClick();
+  await expect.element(radarText).toHaveFocus();
+  await radarText.fill("Wait");
+  await userEvent.keyboard("{Enter}");
+
+  await expect.element(radarText).not.toBeInTheDocument();
+  await expect.element(page.getByText("Wait", { exact: true })).toBeVisible();
+});
+
+test("the drawing tools sit at the top of the Radar, clear of the zoom buttons", async () => {
+  await startTyping();
+  const toolbar = boxOf(page.getByRole("group", { name: "Drawing tools" }).element());
+  const radar = boxOf(await shapeOf(".leaflet-container"));
+  const zoom = boxOf(page.getByRole("button", { name: "Zoom in" }).element());
 
   expect(toolbar.left + toolbar.width / 2).toBeCloseTo(radar.left + radar.width / 2, 0);
   expect(toolbar.top).toBeGreaterThan(radar.top);
   expect(toolbar.top).toBeLessThan(radar.top + 64);
-  expect(toolbar.left + toolbar.width).toBeLessThan(
-    page.getByRole("button", { name: "Zoom in" }).element().getBoundingClientRect().left,
-  );
+  expect(toolbar.right).toBeLessThan(zoom.left);
+});
 
-  const editor = page.getByRole("textbox", { name: "Radar text" });
-  await expect.element(editor).not.toBeInTheDocument();
+test("text stays exactly where it was typed", async () => {
+  await startTyping();
+  await expect.element(radarText).not.toBeInTheDocument();
 
-  const surface = () => container.querySelector("svg.leaflet-image-layer rect");
-  await expect.poll(surface).toBeTruthy();
-
-  const rect = surface();
-  if (!rect) {
-    throw new Error("Missing drawing surface");
-  }
-
-  await page.elementLocator(rect).click();
-  await expect.element(editor).toHaveFocus();
+  await userEvent.click(await drawingSurface());
+  await expect.element(radarText).toHaveFocus();
   await userEvent.keyboard("Wait here");
-
-  const typed = editor.element().getBoundingClientRect();
+  const typed = boxOf(radarText.element());
   await userEvent.keyboard("{Enter}");
 
-  const label = page.getByText("Wait here");
-  await expect.element(editor).not.toBeInTheDocument();
-  await expect.element(label).toBeVisible();
-
-  const saved = label.element().getBoundingClientRect();
+  await expect.element(radarText).not.toBeInTheDocument();
+  const saved = boxOf(page.getByText("Wait here").element());
   expect(saved.x).toBeCloseTo(typed.x, 0);
   expect(saved.y).toBeCloseTo(typed.y, 0);
   expect(saved.width).toBeCloseTo(typed.width, 0);
-  await label.click();
-  await expect.element(editor).toHaveTextContent("Wait here");
-  await editor.fill("Cancel this");
+});
+
+test("clicking text with the Text tool edits it, and Escape keeps the old text", async () => {
+  await startTyping([hold]);
+
+  await page.getByText("Hold").click();
+  await expect.element(radarText).toHaveTextContent("Hold");
+  await radarText.fill("Cancel this");
   await userEvent.keyboard("{Escape}");
-  await label.click();
-  await editor.fill("Hold here");
-  await click("Pan");
-  await expect.element(page.getByText("Hold here")).toBeVisible();
-  await click("Undo drawing");
-  await expect.element(label).toBeVisible();
-  await click("Show the Radar below");
-  await expect.element(label).not.toBeInTheDocument();
-  await click("Show the Radar above");
-  await expect.element(label).toBeVisible();
-  await click("Undo drawing");
-  await expect.element(label).not.toBeInTheDocument();
-  await click("Redo drawing");
-  await expect.element(label).toBeVisible();
-  await click("Pen");
-  await expect.poll(surface).toBeTruthy();
 
-  const pen = surface();
-  if (!pen) {
-    throw new Error("Missing drawing surface");
-  }
+  await expect.element(radarText).not.toBeInTheDocument();
+  await expect.element(page.getByText("Hold")).toBeVisible();
+});
 
-  await page.elementLocator(pen).click();
-  await expect.poll(() => container.querySelector("svg polyline")).toBeTruthy();
+test("choosing another tool saves the text being typed, and undo brings the old text back", async () => {
+  await startTyping([hold]);
+  await page.getByText("Hold").click();
+  await radarText.fill("Wait");
+
+  await choose("Pan");
+  await expect.element(page.getByText("Wait")).toBeVisible();
+
+  await choose("Undo drawing");
+  await expect.element(page.getByText("Hold")).toBeVisible();
+});
+
+test("undo removes a new drawing and redo brings it back", async () => {
+  await startTyping();
+  await userEvent.click(await drawingSurface());
+  await userEvent.keyboard("Hold{Enter}");
+  const label = page.getByText("Hold");
+  await expect.element(label).toBeVisible();
+
+  await choose("Undo drawing");
+  await expect.element(label).not.toBeInTheDocument();
+
+  await choose("Redo drawing");
+  await expect.element(label).toBeVisible();
+});
+
+test("a drawing shows only on the Radar it was drawn on", async () => {
+  root.render(<Board initialDrawings={[hold]} />);
+  const label = page.getByText("Hold");
+  await expect.element(label, { timeout: 10_000 }).toBeVisible();
+
+  await choose("Show the Radar below");
+  await expect.element(label).not.toBeInTheDocument();
+
+  await choose("Show the Radar above");
+  await expect.element(label).toBeVisible();
 });
 
 test("selecting one of two identical drawings shows handles only on that one", async () => {
-  container.style.width = "380px";
-  const arrow = () =>
-    Drawing.cases.Arrow.make({
-      radarId: RadarId.make("upper"),
-      color: "#ffffff",
-      from: { x: 0.2, y: 0.3 },
-      to: { x: 0.8, y: 0.7 },
-    });
-
-  root.render(<Board initialDrawings={[arrow(), arrow()]} />);
-  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await startSelecting([arrow, { ...arrow }]);
   const shafts = () => container.querySelectorAll('line[stroke="transparent"]');
   await expect.poll(shafts, { timeout: 10_000 }).toHaveLength(2);
 
-  await page.elementLocator(shafts().item(1)).click();
-  await expect.poll(() => container.querySelectorAll("[data-handle]").length).toBe(2);
+  await userEvent.click(shafts().item(1));
+  await expect.poll(handles).toHaveLength(2);
 });
 
 test("a Pen line that reaches its limit says so until a new line starts", async () => {
   root.render(<Board />);
-  await page.getByRole("button", { name: "Pen" }).click();
-  const surface = () => container.querySelector("svg.leaflet-image-layer rect");
-  await expect.poll(surface, { timeout: 10_000 }).toBeTruthy();
-
-  const rect = surface();
-  if (!rect) {
-    throw new Error("Missing drawing surface");
-  }
-
-  const { left, top } = rect.getBoundingClientRect();
+  await choose("Pen");
+  const surface = await drawingSurface();
+  const { left, top } = boxOf(surface);
   const send = (type: string, offset: number) =>
-    rect.dispatchEvent(
+    surface.dispatchEvent(
       new PointerEvent(type, {
         bubbles: true,
         isPrimary: true,
