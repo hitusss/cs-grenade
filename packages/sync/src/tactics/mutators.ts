@@ -1,3 +1,6 @@
+import type { Transaction } from "@rocicorp/zero";
+import type { SyncSchema } from "../schema.ts";
+
 import { Array, Option, Clock, Effect, Schema } from "effect";
 
 import { GrenadeLineupId } from "@cs-grenade/contracts/grenade-lineups";
@@ -18,10 +21,14 @@ import { checkMap } from "./check-map.ts";
 import { keepRadarsWhileSaving } from "./keep-radars-while-saving.ts";
 import { saveLinks } from "./save-links.ts";
 
-const UpdateTactic = Schema.Struct({ ...TacticDraft.fields, expectedVersion: Schema.Int });
+const CreateTactic = Schema.Struct({ id: TacticId, ...TacticDraft.fields });
+type CreateTactic = typeof CreateTactic.Type;
+
+const UpdateTactic = Schema.Struct({ ...CreateTactic.fields, expectedVersion: Schema.Int });
+
 const DeleteTactic = Schema.Struct({ id: TacticId });
 
-const columnsOf = ({ id, name, side, mapId, description, drawings }: TacticDraft) => ({
+const columnsOf = ({ id, name, side, mapId, description, drawings }: CreateTactic) => ({
   id,
   name,
   side,
@@ -30,9 +37,22 @@ const columnsOf = ({ id, name, side, mapId, description, drawings }: TacticDraft
   drawings,
 });
 
+const StoredTactic = Schema.Struct({
+  mapId: MapId,
+  createdById: CreatorId,
+  version: Schema.Int,
+  links: Schema.Array(Schema.Struct({ grenadeLineupId: GrenadeLineupId })),
+});
+
+const findStoredTactic = (tx: Transaction<SyncSchema>, tacticId: TacticId) =>
+  query("Tactics.lookup", {
+    schema: Schema.OptionFromUndefinedOr(StoredTactic),
+    run: () => tx.run(zql.tactic.where("id", tacticId).related("links").one()),
+  });
+
 export const tacticMutators = {
   create: defineWorkflow("Tactics.create", {
-    schema: TacticDraft,
+    schema: CreateTactic,
     body: function* ({ tx, ctx, args }) {
       if (ctx.location === "server" && !can(ctx.access, "tactic.create")) {
         return yield* Effect.fail(Rejection.cases.CannotCreateTactic.make({ tacticId: args.id }));
@@ -57,23 +77,17 @@ export const tacticMutators = {
           updatedAt: now,
         }),
       );
-      yield* saveLinks(tx, { tactic: args, previous: [] });
+      yield* saveLinks(tx, {
+        tacticId: args.id,
+        grenadeLineupIds: args.grenadeLineupIds,
+        previous: [],
+      });
     },
   }),
   update: defineWorkflow("Tactics.update", {
     schema: UpdateTactic,
     body: function* ({ tx, ctx, args }) {
-      const storedTactic = yield* query("Tactics.lookup", {
-        schema: Schema.OptionFromUndefinedOr(
-          Schema.Struct({
-            mapId: MapId,
-            createdById: CreatorId,
-            version: Schema.Int,
-            links: Schema.Array(Schema.Struct({ grenadeLineupId: GrenadeLineupId })),
-          }),
-        ),
-        run: () => tx.run(zql.tactic.where("id", args.id).related("links").one()),
-      });
+      const storedTactic = yield* findStoredTactic(tx, args.id);
       const missingTactic = Rejection.cases.MissingTactic.make({
         tacticId: args.id,
         mapId: args.mapId,
@@ -119,16 +133,17 @@ export const tacticMutators = {
         }),
       );
       const linkedIds = Array.map(current.links, (link) => link.grenadeLineupId);
-      yield* saveLinks(tx, { tactic: args, previous: linkedIds });
+      yield* saveLinks(tx, {
+        tacticId: args.id,
+        grenadeLineupIds: args.grenadeLineupIds,
+        previous: linkedIds,
+      });
     },
   }),
   delete: defineWorkflow("Tactics.delete", {
     schema: DeleteTactic,
     body: function* ({ tx, ctx, args }) {
-      const storedTactic = yield* query("Tactics.lookup", {
-        schema: Schema.OptionFromUndefinedOr(Schema.Struct({ createdById: CreatorId })),
-        run: () => tx.run(zql.tactic.where("id", args.id).one()),
-      });
+      const storedTactic = yield* findStoredTactic(tx, args.id);
       if (Option.isNone(storedTactic)) {
         return;
       }

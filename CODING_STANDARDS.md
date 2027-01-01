@@ -170,7 +170,8 @@ A deploy migrates the database before it replaces the Workers, and open tabs run
 ### Mutators
 
 - Define mutators with `defineWorkflow`, wrap writes in `operation(name, …)`, and read through `query(name, { schema, run })` so that rows are decoded.
-- Name an operation after the feature whose module runs it: `Maps.deleteTactic` when deleting a Map deletes its Tactics. Name the contract for what a mutator receives `<Thing>Draft`, and query argument schemas `ById` and `By<Parent>`.
+- Name an operation after the feature whose module runs it: `Maps.deleteTactic` when deleting a Map deletes its Tactics. Name query argument schemas `ById` and `By<Parent>`.
+- Name the contract for what a Member writes `<Thing>Draft`, without an `id`. Name a mutator's argument schemas `Create<Thing>`, which adds the `id` to the draft, `Update<Thing>` and `Delete<Thing>`.
 - Give each traced helper, `Effect.fn("Tactics.saveLinks")`, its own module, even when only one mutator uses it.
 - Order a mutator as: permission, existing state, validation, writes.
   - When the permission depends on the stored row, such as its creator, read the row and handle its absence first, then check permission immediately.

@@ -4,6 +4,7 @@ import type { MutationWorkflow, SubmitMutation } from "@/features/sync/mutation"
 import { Effect, Option } from "effect";
 import { SecureRandom } from "effect/crypto";
 
+import { GrenadeLineupId } from "@cs-grenade/contracts/grenade-lineups";
 import { mutators } from "@cs-grenade/sync";
 
 export interface EditedGrenadeLineup {
@@ -25,7 +26,8 @@ export const createOrUpdateGrenadeLineup = Effect.fn("GrenadeLineups.createOrUpd
     return id;
   } else {
     const random = yield* SecureRandom.SecureRandom;
-    const id = yield* random.uuidV4();
+    const uuid = yield* random.uuidV4();
+    const id = GrenadeLineupId.make(uuid);
     yield* submit(mutators.grenadeLineups.create({ ...draft, id }));
 
     return id;

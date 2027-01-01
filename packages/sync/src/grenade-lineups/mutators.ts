@@ -1,3 +1,6 @@
+import type { Transaction } from "@rocicorp/zero";
+import type { SyncSchema } from "../schema.ts";
+
 import { Option, Clock, Effect, Schema } from "effect";
 
 import {
@@ -28,15 +31,17 @@ import {
 } from "./landing-spot.ts";
 import { StoredGrenadeLineup } from "./stored-grenade-lineup.ts";
 
-const SaveGrenadeLineup = Schema.Struct({
+const CreateGrenadeLineup = Schema.Struct({
   id: GrenadeLineupId,
   ...GrenadeLineupDraft.fields,
 }).check(describesOtherMovement);
-type SaveGrenadeLineup = typeof SaveGrenadeLineup.Type;
+type CreateGrenadeLineup = typeof CreateGrenadeLineup.Type;
+
 const UpdateGrenadeLineup = Schema.Struct({
-  ...SaveGrenadeLineup.fields,
+  ...CreateGrenadeLineup.fields,
   expectedVersion: Schema.Int,
 }).check(describesOtherMovement);
+
 const DeleteGrenadeLineup = Schema.Struct({ id: GrenadeLineupId });
 
 const VersionedGrenadeLineup = Schema.Struct({
@@ -44,7 +49,13 @@ const VersionedGrenadeLineup = Schema.Struct({
   version: Schema.Int,
 });
 
-const columnsOf = (args: SaveGrenadeLineup, { now }: { readonly now: number }) => ({
+const findStoredGrenadeLineup = (tx: Transaction<SyncSchema>, grenadeLineupId: GrenadeLineupId) =>
+  query("GrenadeLineups.lookup", {
+    schema: Schema.OptionFromUndefinedOr(VersionedGrenadeLineup),
+    run: () => tx.run(zql.grenadeLineup.where("id", grenadeLineupId).one()),
+  });
+
+const columnsOf = (args: CreateGrenadeLineup, { now }: { readonly now: number }) => ({
   id: args.id,
   landingSpotId: args.landingSpot.id,
   name: args.name,
@@ -65,7 +76,7 @@ const columnsOf = (args: SaveGrenadeLineup, { now }: { readonly now: number }) =
 
 export const grenadeLineupMutators = {
   create: defineWorkflow("GrenadeLineups.create", {
-    schema: SaveGrenadeLineup,
+    schema: CreateGrenadeLineup,
     body: function* ({ tx, ctx, args }) {
       if (ctx.location === "server" && !can(ctx.access, "grenadeLineup.create")) {
         return yield* Effect.fail(
@@ -101,17 +112,14 @@ export const grenadeLineupMutators = {
   update: defineWorkflow("GrenadeLineups.update", {
     schema: UpdateGrenadeLineup,
     body: function* ({ tx, ctx, args }) {
-      const existingGrenadeLineup = yield* query("GrenadeLineups.lookup", {
-        schema: Schema.OptionFromUndefinedOr(VersionedGrenadeLineup),
-        run: () => tx.run(zql.grenadeLineup.where("id", args.id).one()),
-      });
-      if (Option.isNone(existingGrenadeLineup)) {
+      const storedGrenadeLineup = yield* findStoredGrenadeLineup(tx, args.id);
+      if (Option.isNone(storedGrenadeLineup)) {
         return yield* Effect.fail(
           Rejection.cases.MissingGrenadeLineup.make({ grenadeLineupId: args.id }),
         );
       }
 
-      const current = existingGrenadeLineup.value;
+      const current = storedGrenadeLineup.value;
       if (
         ctx.location === "server" &&
         !canChangeContent(ctx.access, {
@@ -176,10 +184,7 @@ export const grenadeLineupMutators = {
     schema: DeleteGrenadeLineup,
     body: function* ({ tx, ctx, args }) {
       yield* lockRow(tx, { table: "grenadeLineup", id: args.id });
-      const storedGrenadeLineup = yield* query("GrenadeLineups.lookup", {
-        schema: Schema.OptionFromUndefinedOr(StoredGrenadeLineup),
-        run: () => tx.run(zql.grenadeLineup.where("id", args.id).one()),
-      });
+      const storedGrenadeLineup = yield* findStoredGrenadeLineup(tx, args.id);
       if (Option.isNone(storedGrenadeLineup)) {
         return;
       }

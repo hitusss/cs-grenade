@@ -4,6 +4,7 @@ import type { SubmitMutation } from "@/features/sync/mutation";
 import { Effect, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
 
+import { TacticId } from "@cs-grenade/contracts/tactics";
 import { mutators } from "@cs-grenade/sync";
 
 import { mutationDefect } from "@/features/sync/mutation";
@@ -29,7 +30,8 @@ const createOrUpdateTactic = Effect.fn("Tactics.createOrUpdate")(
       return id;
     } else {
       const random = yield* SecureRandom.SecureRandom;
-      const id = yield* random.uuidV4();
+      const uuid = yield* random.uuidV4();
+      const id = TacticId.make(uuid);
       yield* submit(mutators.tactics.create({ ...changes, id }));
 
       return id;

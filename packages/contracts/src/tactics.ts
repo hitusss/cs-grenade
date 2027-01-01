@@ -12,6 +12,7 @@ export const maxTacticDescriptionLength = 20_000;
 export const maxTacticGrenadeLineups = 256;
 
 export const TacticId = ClientChosenId.pipe(Schema.brand("TacticId"));
+export type TacticId = typeof TacticId.Type;
 
 export const TacticName = trimmedText(maxTacticNameLength);
 
@@ -22,7 +23,6 @@ const LinkedGrenadeLineupIds = Schema.Array(GrenadeLineupId).check(
 export const TacticDescription = trimmedText(maxTacticDescriptionLength);
 
 export const TacticDraft = Schema.Struct({
-  id: TacticId,
   mapId: MapId,
   name: TacticName,
   side: Side,
