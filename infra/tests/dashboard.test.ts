@@ -32,3 +32,9 @@ test("every metric we export has a chart", () => {
   const uncharted = Array.filter(exported, (name) => !queries.includes(`\`metrics\`:\`${name}\``));
   expect(uncharted).toEqual([]);
 });
+
+test("charts cast the custom attributes they group by, because Axiom refuses untyped ones", () => {
+  const untypedGrouping = / by [^"|]*(?<!tostring\()\['attributes\.custom'\]/;
+
+  expect(JSON.stringify(charts)).not.toMatch(untypedGrouping);
+});

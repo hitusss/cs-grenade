@@ -1,10 +1,18 @@
+import { createHmac } from "node:crypto";
 import { assert, describe, it } from "@effect/vitest";
-import { Effect } from "effect";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { ConfigProvider, Effect, Fiber, Layer, Logger } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
+import { Pool } from "pg";
 import { vi } from "vite-plus/test";
 
+import { Database } from "@cs-grenade/db";
+import { relations } from "@cs-grenade/db/relations";
+
+import { requestConfig } from "@/config";
 import { Auth } from "@/features/auth/auth";
 import { respondToAuth } from "@/features/auth/handlers";
+import { messages } from "@/features/auth/telemetry-names";
 import { streamedBody } from "./streamed-body.ts";
 
 const kibibyte = new Uint8Array(1024);
@@ -61,6 +69,82 @@ describe("Auth requests", () => {
       assert.strictEqual(response.status, 413);
       assert.isEmpty(handler.mock.calls);
       assert.strictEqual(body.sent(), 65);
+    }),
+  );
+});
+
+describe("Session lookups", () => {
+  const secret = "test-secret-that-is-long-enough-for-better-auth";
+  const config = requestConfig(
+    {
+      APP_ORIGIN: "http://server.test",
+      BETTER_AUTH_SECRET: secret,
+      OWNER_SETUP_TOKEN: "test-setup-token",
+      ZERO_API_KEY: "test-zero-api-key",
+      DISCORD_CLIENT_ID: "test-client",
+      DISCORD_CLIENT_SECRET: "test-secret",
+    },
+    "postgres://unused.test/app",
+  );
+  const token = "session-token";
+  const signature = createHmac("sha256", secret).update(token).digest("base64");
+  const headers = new Headers({
+    cookie: `better-auth.session_token=${encodeURIComponent(`${token}.${signature}`)}`,
+  });
+
+  const lookup = () => {
+    const logged: string[] = [];
+    const logs = Logger.layer([
+      Logger.make(({ message }) => logged.push(globalThis.String(message))),
+    ]);
+    let loseConnection = () => {};
+    const query = vi.fn(
+      () =>
+        new Promise<never>((_resolve, reject) => {
+          loseConnection = () => reject(new Error("The connection was lost"));
+        }),
+    );
+    const client = new Pool();
+    client.query = query;
+    const database = Layer.succeed(Database, drizzle({ client, relations }));
+
+    const userId = Effect.gen(function* () {
+      const auth = yield* Auth;
+
+      return yield* auth.userId(headers);
+    }).pipe(
+      Effect.provide(Layer.provide(Auth.layer, database)),
+      Effect.provide([ConfigProvider.layer(config), logs]),
+    );
+
+    return { userId, query, logged, loseConnection: () => loseConnection() };
+  };
+
+  it.effect("that fail are reported", () =>
+    Effect.gen(function* () {
+      const { userId, query, logged, loseConnection } = lookup();
+      const pending = yield* Effect.forkScoped(Effect.flip(userId), { startImmediately: true });
+      yield* Effect.promise(() => vi.waitUntil(() => query.mock.calls.length > 0));
+
+      loseConnection();
+      const failure = yield* Fiber.join(pending);
+
+      assert.strictEqual(failure._tag, "AuthError");
+      assert.include(logged, messages.authError);
+    }),
+  );
+
+  it.effect("that end because the visitor left aren't reported as errors", () =>
+    Effect.gen(function* () {
+      const { userId, query, logged, loseConnection } = lookup();
+      const pending = yield* Effect.forkScoped(userId, { startImmediately: true });
+      yield* Effect.promise(() => vi.waitUntil(() => query.mock.calls.length > 0));
+
+      yield* Fiber.interrupt(pending);
+      loseConnection();
+      yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 20)));
+
+      assert.isEmpty(logged);
     }),
   );
 });

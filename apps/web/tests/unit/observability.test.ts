@@ -20,14 +20,19 @@ async function send(
   {
     from = origin,
     success = true,
-  }: { readonly from?: string; readonly success?: boolean | Error } = {},
+    contentType = "application/json",
+  }: {
+    readonly from?: string;
+    readonly success?: boolean | Error;
+    readonly contentType?: string;
+  } = {},
 ) {
   const body = JSON.stringify(events);
   const request = new globalThis.Request(`${origin}/api/telemetry/browser`, {
     method: "POST",
     headers: {
       origin: from,
-      "content-type": "application/json",
+      "content-type": contentType,
       "content-length": globalThis.String(body.length),
     },
     body,
@@ -52,10 +57,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test("browser telemetry rejects cross-origin, oversized and throttled reports before export", async () => {
+test("cross-origin and rate-limited reports are refused without exporting anything", async () => {
   expect(await send([valid], { from: "https://other.test" })).toEqual({ status: 403, pending: [] });
   expect(await send([valid], { success: false })).toEqual({ status: 429, pending: [] });
-  expect(await send(["x".repeat(8192)])).toEqual({ status: 413, pending: [] });
 });
 
 const captureExports = () => {
@@ -70,6 +74,47 @@ const captureExports = () => {
 
   return exported;
 };
+
+const exportsOf = async (sending: ReturnType<typeof send>) => {
+  const exported = captureExports();
+  const { status, pending } = await sending;
+  await Promise.all(pending);
+
+  return { status, exported: Array.join(exported, "") };
+};
+
+test("rate-limited reports are counted with the next report that gets through", async () => {
+  await send([valid], { success: false });
+
+  const next = await exportsOf(send([valid]));
+  expect(next.exported).toContain("browser.reports.refused");
+  expect(next.exported).toContain("RateLimited");
+
+  const later = await exportsOf(send([valid]));
+  expect(later.exported).not.toContain("browser.reports.refused");
+});
+
+test("a refused report is counted by its reason", async () => {
+  const oversized = await exportsOf(send(["x".repeat(8192)]));
+  expect(oversized.status).toBe(413);
+  expect(oversized.exported).toContain("browser.reports.refused");
+  expect(oversized.exported).toContain("ReportTooLarge");
+
+  const plainText = await exportsOf(send([valid], { contentType: "text/plain" }));
+  expect(plainText.status).toBe(415);
+  expect(plainText.exported).toContain("ContentTypeNotAllowed");
+});
+
+test("a wait for sync is exported with whether the Member saw it connect", async () => {
+  const wait = { phase: "initial", durationMs: 7000 };
+
+  const connected = await exportsOf(send([{ type: "sync", ...wait }]));
+  expect(connected.exported).toContain("success");
+
+  const abandoned = await exportsOf(send([{ type: "syncAbandoned", ...wait }]));
+  expect(abandoned.exported).toContain("browser.zero.connect.duration");
+  expect(abandoned.exported).toContain("interrupted");
+});
 
 test("a browser exception is logged with where in our scripts it happened", async () => {
   const exported = captureExports();
@@ -113,7 +158,7 @@ test("a failed rate limiter refuses the report and is logged with its code", asy
   expect(logs).not.toContain("private-canary");
 });
 
-test("only complete batches of bounded fields reach exporters", async () => {
+test("a batch that is incomplete or holds unbounded fields is refused without exporting its content", async () => {
   for (const batch of [
     [],
     Array.replicate(valid, 17),
@@ -128,6 +173,10 @@ test("only complete batches of bounded fields reach exporters", async () => {
     [{ type: "CLS", page: "/", value: -1 }],
     [{ type: "INP", page: "/", value: 3_600_001 }],
   ]) {
-    expect(await send(batch)).toEqual({ status: 400, pending: [] });
+    const { status, exported } = await exportsOf(send(batch));
+    expect(status).toBe(400);
+    expect(exported).toContain("ReportInvalid");
+    expect(exported).not.toContain("private-canary");
+    expect(exported).not.toContain("Browser exception");
   }
 });

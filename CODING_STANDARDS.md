@@ -212,6 +212,7 @@ Workers filter what they export by name, and nothing warns you about an unlisted
 - Chart a new metric in `infra/src/dashboard.ts` in the same change, or its test fails. Every Worker invocation exports its own copy of each time series, because each has its own `service.instance.id`, so measure what happens on every request with a span instead.
 - Record a failure where it's known. If the Member sees one that the Server may never receive, such as an upload that lost its connection, report it from the browser as an event whose reason comes from a fixed list.
 - Export the reason with the error. When one tag covers several causes, such as `UnsupportedMediaType` with its `reason`, register that field too. If you sample, keep every failure.
+- Compare durations, not start times, of spans from different Workers. Their clocks can differ by more than a second.
 - Time only what the metric's name promises: a reconnect starts when the browser tries again, not when a hidden tab disconnects. Leave work that is expected to be slow, such as a cold start or a large upload, out of slow-request warnings by listing its route in `expectedSlow`.
 - Give work that several requests share, or that outlives its request, the parent span of the request that started it, as `traceContinuation` does. A separate runtime starts a new trace otherwise.
 - Measure a database statement once, where it runs. `operation`, `query`, `admissionQuery` and `observeOperation` each measure, so a function that calls one of them only gets a span.

@@ -30,6 +30,7 @@ export class Database extends Context.Service<Database, NodePgDatabase<typeof re
             connectionString: Redacted.value(url),
             max: 1,
             connectionTimeoutMillis: 5_000,
+            idleTimeoutMillis: 0,
           });
           // Idle socket failures otherwise emit an unhandled EventEmitter error.
           pool.on("error", (error) => {

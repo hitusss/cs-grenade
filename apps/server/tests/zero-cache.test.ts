@@ -50,6 +50,8 @@ const axiom = {
   AXIOM_INGEST_TOKEN: "ingest-only",
 };
 
+const deployment = { CF_VERSION_METADATA: { id: "deployment-1" } };
+
 const deployedImage = "registry.test/zero";
 
 const fixture = Effect.fnUntraced(function* ({
@@ -89,7 +91,7 @@ const fixture = Effect.fnUntraced(function* ({
   };
 
   const run = yield* FiberSet.makeRuntime();
-  const deploy = (changedSettings: Partial<typeof settings> = {}) => {
+  const deploy = (changedSettings: Partial<typeof settings & typeof deployment> = {}) => {
     const config = ConfigProvider.fromUnknown({ ...settings, ...telemetry, ...changedSettings });
     const cache = new ZeroCacheProxy((work) =>
       run(Effect.provideService(work, ConfigProvider.ConfigProvider, config)),
@@ -196,6 +198,21 @@ it.effect("a deploy that changes neither the image nor the settings keeps the co
     assert.isEmpty(container.destroy.mock.calls);
     assert.lengthOf(container.start.mock.calls, 1);
   }),
+);
+
+it.effect(
+  "zero-cache's metrics name the deployment that started it, and the next one keeps it",
+  () =>
+    Effect.gen(function* () {
+      const { connect, container, deploy } = yield* fixture({ failures: 0, telemetry: deployment });
+      yield* connect();
+      const env = container.start.mock.calls[0]?.[0]?.env;
+      assert.strictEqual(env?.["ZERO_SERVER_VERSION"], "deployment-1");
+
+      const redeployed = deploy({ CF_VERSION_METADATA: { id: "deployment-2" } });
+      yield* redeployed.connect();
+      assert.isEmpty(container.destroy.mock.calls);
+    }),
 );
 
 it.effect("a changed admin password restarts the running container once for all waiting tabs", () =>

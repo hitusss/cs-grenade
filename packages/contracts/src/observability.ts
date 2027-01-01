@@ -77,6 +77,9 @@ const exception = Schema.Struct({
   frames: Schema.Array(ScriptFrame).check(Schema.isMaxLength(maxExceptionFrames)),
 });
 
+export const SyncPhase = Schema.Literals(["initial", "reconnect"]);
+export type SyncPhase = typeof SyncPhase.Type;
+
 const syncEvents = [
   Schema.Struct({
     type: Schema.tag("mutation"),
@@ -91,7 +94,12 @@ const syncEvents = [
   }),
   Schema.Struct({
     type: Schema.tag("sync"),
-    phase: Schema.Literals(["initial", "reconnect"]),
+    phase: SyncPhase,
+    durationMs: durationMilliseconds,
+  }),
+  Schema.Struct({
+    type: Schema.tag("syncAbandoned"),
+    phase: SyncPhase,
     durationMs: durationMilliseconds,
   }),
 ] as const;

@@ -9,7 +9,11 @@ export const messages = { ...auth.messages, ...media.messages, ...sync.messages 
 
 export const metrics = { ...media.metrics, ...sync.metrics } as const;
 
-export const fields = { ...media.fields, ...sync.fields } as const;
+export const fields = {
+  coldStart: "server.cold_start",
+  ...media.fields,
+  ...sync.fields,
+} as const;
 
 export const failureMessages = {
   ConfigError:

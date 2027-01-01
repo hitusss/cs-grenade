@@ -19,6 +19,19 @@ const readableSettings = telemetrySettings.pipe(
   Effect.catchDefect(() => Effect.succeedNone),
 );
 
+// Zero exports ZERO_SERVER_VERSION as its service.version: @rocicorp/zero/out/zero-cache/src/server/otel-start.js.
+export const deployedVersionEnv = Effect.gen(function* () {
+  const settings = yield* readableSettings;
+  const version = Option.flatMap(settings, ({ CF_VERSION_METADATA: deployed }) =>
+    Option.fromNullishOr(deployed),
+  );
+
+  return Option.match(version, {
+    onNone: () => ({}),
+    onSome: ({ id }) => ({ ZERO_SERVER_VERSION: id }),
+  });
+});
+
 export const zeroTelemetryEnv = Effect.gen(function* () {
   const settings = yield* readableSettings;
   if (Option.isNone(settings)) {

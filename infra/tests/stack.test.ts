@@ -10,6 +10,9 @@ import { SecureRandom } from "effect/crypto";
 import { FetchHttpClient } from "effect/http";
 import { vi, afterAll as onFinish } from "vite-plus/test";
 
+import { fields } from "@cs-grenade/server/telemetry-names";
+import { web } from "@cs-grenade/web/telemetry-names";
+
 import Stack from "../alchemy.run.ts";
 import { apiRequestsPerMinute } from "../src/server.ts";
 import { localAxiom } from "./axiom.ts";
@@ -251,9 +254,16 @@ test(
         Array.some(traces(), ({ body }) => body.includes("/api/invites/:secret")) &&
         Array.some(traces(), ({ body }) => body.includes("/api/*")),
     );
-    assert.isTrue(
-      Array.some(traces(), ({ body }) => body.includes("Admission.lookupInviteSecret")),
-    );
+    for (const recorded of [
+      "Admission.lookupInviteSecret",
+      fields.coldStart,
+      web.fields.serverWait,
+    ]) {
+      assert.isTrue(
+        Array.some(traces(), ({ body }) => body.includes(recorded)),
+        recorded,
+      );
+    }
 
     for (const signal of signals) {
       const datasetCreation = axiom.creationAt(`/v2/datasets/${prefix}-${signal}`);

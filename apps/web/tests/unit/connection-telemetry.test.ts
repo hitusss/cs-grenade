@@ -54,3 +54,36 @@ test("time spent signed out isn't counted as connecting", () => {
 
   expect(events).toEqual([{ type: "sync", phase: "initial", durationMs: 500 }]);
 });
+
+test("a Member who leaves before sync connects is still counted as having waited", () => {
+  const { changeStatus, leavePage, events } = reporterFor({ visible: true });
+  changeStatus("connecting", 0);
+  leavePage(7000);
+
+  expect(events).toEqual([{ type: "syncAbandoned", phase: "initial", durationMs: 7000 }]);
+});
+
+test("leaving isn't counted as a wait when sync is connected or the tab was never visible", () => {
+  const connected = reporterFor({ visible: true });
+  connected.changeStatus("connecting", 0);
+  connected.changeStatus("connected", 100);
+  connected.leavePage(5000);
+  expect(connected.events).toEqual([{ type: "sync", phase: "initial", durationMs: 100 }]);
+
+  const hidden = reporterFor({ visible: false });
+  hidden.changeStatus("connecting", 0);
+  hidden.leavePage(5000);
+  expect(hidden.events).toEqual([]);
+});
+
+test("a wait that goes on after returning to the page isn't counted twice", () => {
+  const { changeStatus, leavePage, events } = reporterFor({ visible: true });
+  changeStatus("connecting", 0);
+  leavePage(3000);
+  changeStatus("connected", 4000);
+
+  expect(events).toEqual([
+    { type: "syncAbandoned", phase: "initial", durationMs: 3000 },
+    { type: "sync", phase: "initial", durationMs: 1000 },
+  ]);
+});

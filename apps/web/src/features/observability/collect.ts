@@ -1,10 +1,16 @@
-import { Effect, Option, Schema } from "effect";
+import { Data, Effect, Option, Schema } from "effect";
 
 import { BrowserBatch } from "@cs-grenade/contracts/observability";
 import { runWorker, type Lifetime, type TelemetryBindings } from "@cs-grenade/observability";
 import { clientAddressHeader, isWithinRateLimit, type RateLimiter } from "@cs-grenade/utils";
 
-import { record, recordLimiterFailure, telemetry } from "./metrics";
+import {
+  record,
+  recordLimiterFailure,
+  recordRefusedReports,
+  type ReportRefusal,
+  telemetry,
+} from "./metrics";
 
 export interface BrowserBindings extends TelemetryBindings {
   BROWSER_LIMIT: RateLimiter;
@@ -16,25 +22,69 @@ const maxBodyBytes = 8192;
 
 const empty = (status: number) => new Response(null, { status });
 
-class BatchUnreadable extends Schema.TaggedError<
-  BatchUnreadable,
-  { readonly brand: unique symbol }
->()("BatchUnreadable", { cause: Schema.Defect() }) {}
+const refusalStatus = {
+  RateLimited: 429,
+  ContentTypeNotAllowed: 415,
+  ReportTooLarge: 413,
+  ReportUnreadable: 400,
+  ReportInvalid: 400,
+} as const satisfies globalThis.Record<ReportRefusal, number>;
+
+class ReportRefused extends Data.TaggedError("ReportRefused")<{
+  readonly reason: ReportRefusal;
+}> {}
 
 const readBatch = Effect.fnUntraced(function* (request: globalThis.Request, limiter: RateLimiter) {
   const clientAddress = Option.fromNullishOr(request.headers.get(clientAddressHeader));
   const allowed = yield* isWithinRateLimit(limiter, clientAddress);
   if (!allowed) {
-    return empty(429);
+    return yield* new ReportRefused({ reason: "RateLimited" });
+  }
+
+  if (
+    request.headers.get("content-type") !== "application/json" ||
+    request.headers.has("content-encoding")
+  ) {
+    return yield* new ReportRefused({ reason: "ContentTypeNotAllowed" });
+  }
+
+  const length = globalThis.Number(request.headers.get("content-length"));
+  if (!globalThis.Number.isInteger(length) || length < 1 || length > maxBodyBytes) {
+    return yield* new ReportRefused({ reason: "ReportTooLarge" });
   }
 
   const body = yield* Effect.tryPromise({
     try: () => request.text(),
-    catch: (cause) => new BatchUnreadable({ cause }),
+    catch: () => new ReportRefused({ reason: "ReportUnreadable" }),
   });
 
-  return yield* decode(body);
+  return yield* Effect.mapError(decode(body), () => new ReportRefused({ reason: "ReportInvalid" }));
 });
+
+let rateLimitedReports = 0;
+
+const recordRateLimited = Effect.suspend(() => {
+  const count = rateLimitedReports;
+  rateLimitedReports = 0;
+
+  return count === 0 ? Effect.void : recordRefusedReports("RateLimited", count);
+});
+
+interface Answer {
+  readonly status: number;
+  readonly telemetry: Option.Option<Effect.Effect<void>>;
+}
+
+const refuse = ({ reason }: ReportRefused): Answer => {
+  const status = refusalStatus[reason];
+  if (reason === "RateLimited") {
+    rateLimitedReports++;
+
+    return { status, telemetry: Option.none() };
+  }
+
+  return { status, telemetry: Option.some(recordRefusedReports(reason, 1)) };
+};
 
 export async function collectBrowserTelemetry(
   request: globalThis.Request,
@@ -52,38 +102,26 @@ export async function collectBrowserTelemetry(
     return empty(204);
   }
 
-  if (
-    request.headers.get("content-type") !== "application/json" ||
-    request.headers.has("content-encoding")
-  ) {
-    return empty(415);
-  }
-
-  const length = globalThis.Number(request.headers.get("content-length"));
-  if (!globalThis.Number.isInteger(length) || length < 1 || length > maxBodyBytes) {
-    return empty(413);
-  }
-
-  const report = (program: Effect.Effect<void>) => runWorker(telemetry, { env, lifetime, program });
-
-  const batch = await readBatch(request, env.BROWSER_LIMIT).pipe(
+  const answer = await readBatch(request, env.BROWSER_LIMIT).pipe(
+    Effect.map((batch): Answer => ({
+      status: 204,
+      telemetry: Option.some(Effect.forEach(batch, record, { discard: true })),
+    })),
     Effect.catchTags({
       RateLimiterUnavailable: (failure) =>
-        Effect.as(
-          Effect.promise(() => report(recordLimiterFailure(failure))),
-          empty(503),
-        ),
-      BatchUnreadable: () => Effect.succeed(empty(400)),
-      SchemaError: () => Effect.succeed(empty(400)),
+        Effect.succeed<Answer>({
+          status: 503,
+          telemetry: Option.some(recordLimiterFailure(failure)),
+        }),
+      ReportRefused: (refusal) => Effect.succeed(refuse(refusal)),
     }),
     Effect.satisfiesErrorType<never>(),
     Effect.runPromise,
   );
-  if (batch instanceof Response) {
-    return batch;
+  if (Option.isSome(answer.telemetry)) {
+    const program = Effect.andThen(recordRateLimited, answer.telemetry.value);
+    await runWorker(telemetry, { env, lifetime, program });
   }
 
-  await report(Effect.forEach(batch, record, { discard: true }));
-
-  return empty(204);
+  return empty(answer.status);
 }

@@ -35,12 +35,23 @@ export class Auth extends Context.Service<
       const runFork = Effect.runForkWith(effectContext);
       const database = yield* Database;
       const app = yield* AppOrigin;
+      let requestEnded = false;
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          requestEnded = true;
+        }),
+      );
       const auth = createAuth({
         effectContext,
-        onError: (error) =>
+        onError: (error) => {
+          if (requestEnded) {
+            return;
+          }
+
           runFork(
             Effect.annotateLogs(Effect.logError(messages.authError), errorCodeAttributesOf(error)),
-          ),
+          );
+        },
         database,
         baseURL: app.origin,
         secret: Redacted.value(config.BETTER_AUTH_SECRET),

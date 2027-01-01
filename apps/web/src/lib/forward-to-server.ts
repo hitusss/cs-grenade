@@ -1,10 +1,13 @@
 import type { Tracer } from "effect";
 
-import { Effect, Schema } from "effect";
+import { Clock, Effect, Option, Schema } from "effect";
 
-import { traceparentOf } from "@cs-grenade/observability";
+import { handlingTimeOf, traceparentOf } from "@cs-grenade/observability";
 
+import { web } from "@/telemetry-names";
 import { traceIdHeader } from "./trace-id";
+
+const stallMillis = 1000;
 
 export interface Server {
   fetch(request: globalThis.Request): Promise<Response>;
@@ -32,7 +35,16 @@ const withTraceId = (response: Response, { traceId }: Tracer.Span) => {
   return traced;
 };
 
-export const forwardToServer = Effect.fn("Web.forward")(function* (
+const recordServerWait = Effect.fnUntraced(function* (waitMillis: number) {
+  const attributes = { [web.fields.serverWait]: waitMillis };
+  yield* Effect.annotateCurrentSpan(attributes);
+
+  if (waitMillis >= stallMillis) {
+    yield* Effect.annotateLogs(Effect.logWarning(web.messages.serverStalled), attributes);
+  }
+});
+
+export const forwardToServer = Effect.fn(web.operations.forward)(function* (
   request: globalThis.Request,
   { server, span }: { readonly server: Server; readonly span: Tracer.Span },
 ) {
@@ -42,10 +54,17 @@ export const forwardToServer = Effect.fn("Web.forward")(function* (
   }
   headers.set("traceparent", traceparentOf(span));
 
+  const sentAt = yield* Clock.currentTimeMillis;
   const response = yield* Effect.tryPromise({
     try: (signal) => server.fetch(new globalThis.Request(request, { headers, signal })),
     catch: (cause) => new ServerUnreachable({ cause }),
   });
+  const answeredAt = yield* Clock.currentTimeMillis;
+
+  const handlingMillis = handlingTimeOf(response);
+  if (Option.isSome(handlingMillis)) {
+    yield* recordServerWait(answeredAt - sentAt - handlingMillis.value);
+  }
 
   return response.status >= 500 ? withTraceId(response, span) : response;
 });

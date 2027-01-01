@@ -11,6 +11,7 @@ export const browser = {
     sync: "browser.zero.connect.duration",
     media: "browser.media.resource.duration",
     mediaFailures: "browser.media.resource.failures",
+    refusedReports: "browser.reports.refused",
   },
   fields: {
     page: "browser.page",

@@ -6,7 +6,7 @@ import { useEffect, useMemo } from "react";
 
 import { mutators, schema, type SyncContext } from "@cs-grenade/sync";
 
-import { recordBrowserEvent } from "@/features/observability/browser";
+import { recordBrowserEvent, reportOnLeaving } from "@/features/observability/browser";
 import { connectionReporter } from "./connection-telemetry";
 
 function ConnectionTelemetry() {
@@ -22,10 +22,12 @@ function ConnectionTelemetry() {
     reportStatus(state.current);
     const unsubscribe = state.subscribe(reportStatus);
     document.addEventListener("visibilitychange", reportVisibility);
+    const stopReporting = reportOnLeaving(() => reporter.leavePage(now()));
 
     return () => {
       unsubscribe();
       document.removeEventListener("visibilitychange", reportVisibility);
+      stopReporting();
     };
   }, [zero]);
 

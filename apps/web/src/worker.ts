@@ -1,5 +1,5 @@
 import start from "@tanstack/react-start/server-entry";
-import { Effect, Schema } from "effect";
+import { Effect, Record, Schema } from "effect";
 
 import { browserTelemetryPath } from "@cs-grenade/contracts/observability";
 import {
@@ -11,6 +11,7 @@ import {
 
 import { collectBrowserTelemetry, type BrowserBindings } from "@/features/observability/collect";
 import { forwardToServer, ServerUnreachable, type Server } from "@/lib/forward-to-server";
+import { web } from "@/telemetry-names";
 
 interface WebBindings extends BrowserBindings {
   SERVER: Server;
@@ -24,6 +25,8 @@ class RenderFailed extends Schema.TaggedError<RenderFailed, { readonly brand: un
 const healthPath = "/api/health";
 
 const telemetry = workerTelemetry("web", {
+  fields: Record.values(web.fields),
+  messages: Record.values(web.messages),
   errors: {
     [RenderFailed.identifier]: "rendering",
     [ServerUnreachable.identifier]: "upstream",

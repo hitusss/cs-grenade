@@ -6,6 +6,7 @@ import { HttpMiddleware, HttpRouter, HttpServerResponse } from "effect/http";
 
 import { Database } from "@cs-grenade/db";
 import {
+  reportHandlingTime,
   requestFields,
   runRequest,
   runWorker,
@@ -22,6 +23,7 @@ import { ServerRoutes } from "@/http/router";
 import { unavailableResponse } from "@/http/unavailable";
 import { AppOrigin, requestConfig, type ConfigBindings } from "./config.ts";
 import { telemetry } from "./observability.ts";
+import { fields } from "./telemetry-names.ts";
 
 export { ZeroCache } from "@/features/sync/zero-cache";
 
@@ -32,6 +34,8 @@ interface ServerBindings extends ZeroCacheBindings, ConfigBindings {
   ZERO_CACHE: DurableObjectNamespace<ZeroCache>;
   ZERO_CACHE_REGION?: DurableObjectLocationHint;
 }
+
+let hasAnswered = false;
 
 const app = HttpRouter.toWebHandler(ServerRoutes, { disableLogger: true });
 
@@ -55,6 +59,8 @@ export default {
       route: "unmatched",
       handle: (span) =>
         Effect.gen(function* () {
+          yield* Effect.annotateCurrentSpan(fields.coldStart, !hasAnswered);
+
           const zeroRoute = routeToZeroCache(request, {
             zeroCache: env.ZERO_CACHE,
             region: env.ZERO_CACHE_REGION,
@@ -80,7 +86,14 @@ export default {
 
             return yield* Effect.promise(() => app.handler(request, services));
           }
-        }),
+        }).pipe(
+          reportHandlingTime,
+          Effect.ensuring(
+            Effect.sync(() => {
+              hasAnswered = true;
+            }),
+          ),
+        ),
     });
   },
   scheduled(_controller: ScheduledController, env: ServerBindings, context: ExecutionContext) {

@@ -13,6 +13,7 @@ import {
 import { makeBrowserBatcher } from "./batching";
 import { observeMedia } from "./media-timing";
 import { scriptFramesOf } from "./script-frames";
+import { visibilityTimeline } from "./visibility-timeline";
 
 interface Recorder {
   readonly record: (event: BrowserEvent) => void;
@@ -53,6 +54,16 @@ export function recordBrowserEvent(event: BrowserEvent) {
   if (Option.isSome(recorder)) {
     recorder.value.record(event);
   }
+}
+
+const leavingReports = new globalThis.Set<() => void>();
+
+export function reportOnLeaving(report: () => void) {
+  leavingReports.add(report);
+
+  return () => {
+    leavingReports.delete(report);
+  };
 }
 
 const decodeExceptionName = Schema.decodeUnknownOption(ExceptionName);
@@ -110,7 +121,13 @@ const browserSession = Effect.fnUntraced(function* (pages: PageTimeline) {
     value: metric.value,
   });
   onLCP((metric) => recordVital(BrowserEvent.cases.LCP.makeOption(measured(metric))));
-  onINP((metric) => recordVital(BrowserEvent.cases.INP.makeOption(measured(metric))));
+  const visibility = visibilityTimeline(controller.signal);
+  onINP((metric) => {
+    const wasHidden = Option.exists(Array.last(metric.entries), visibility.wasHiddenDuring);
+    if (!wasHidden && !navigator.webdriver) {
+      recordVital(BrowserEvent.cases.INP.makeOption(measured(metric)));
+    }
+  });
   onCLS((metric) => recordVital(BrowserEvent.cases.CLS.makeOption(measured(metric))));
 
   const exited = yield* Deferred.make<void>();
@@ -133,6 +150,10 @@ const browserSession = Effect.fnUntraced(function* (pages: PageTimeline) {
   window.addEventListener(
     "pagehide",
     (event) => {
+      for (const report of leavingReports) {
+        report();
+      }
+
       // Chromium can fire pagehide before Web Vitals reports CLS on visibilitychange.
       leaving = !event.persisted;
       flush();

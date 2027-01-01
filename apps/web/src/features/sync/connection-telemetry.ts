@@ -2,7 +2,7 @@ import type { SyncStatus } from "./use-sync-status";
 
 import { Option } from "effect";
 
-import { BrowserEvent } from "@cs-grenade/contracts/observability";
+import { BrowserEvent, type SyncPhase } from "@cs-grenade/contracts/observability";
 
 const connectingStatuses: ReadonlySet<SyncStatus> = new globalThis.Set([
   "initializing",
@@ -30,13 +30,14 @@ export function connectionReporter({
     countedUntil = nowMillis;
   };
 
-  const recordConnected = () => {
-    const connected = BrowserEvent.cases.sync.makeOption({
-      phase: hasConnected ? "reconnect" : "initial",
-      durationMs: waitedMillis,
-    });
-    if (Option.isSome(connected)) {
-      record(connected.value);
+  const currentWait = (): { readonly phase: SyncPhase; readonly durationMs: number } => ({
+    phase: hasConnected ? "reconnect" : "initial",
+    durationMs: waitedMillis,
+  });
+
+  const recordWait = (wait: Option.Option<BrowserEvent>) => {
+    if (Option.isSome(wait)) {
+      record(wait.value);
     }
   };
 
@@ -45,7 +46,7 @@ export function connectionReporter({
       countWait(nowMillis);
       if (status === "connected") {
         if (isWaiting) {
-          recordConnected();
+          recordWait(BrowserEvent.cases.sync.makeOption(currentWait()));
         }
         hasConnected = true;
       }
@@ -58,6 +59,13 @@ export function connectionReporter({
     changeVisibility: (visible: boolean, nowMillis: number) => {
       countWait(nowMillis);
       isVisible = visible;
+    },
+    leavePage: (nowMillis: number) => {
+      countWait(nowMillis);
+      if (isWaiting && waitedMillis > 0) {
+        recordWait(BrowserEvent.cases.syncAbandoned.makeOption(currentWait()));
+        waitedMillis = 0;
+      }
     },
   };
 }

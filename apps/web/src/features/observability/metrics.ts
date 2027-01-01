@@ -1,8 +1,9 @@
 import { Array, Effect, Metric, Record } from "effect";
 
-import { BrowserEvent } from "@cs-grenade/contracts/observability";
+import { BrowserEvent, type SyncPhase } from "@cs-grenade/contracts/observability";
 import { failureAttributesOf, requestFields, workerTelemetry } from "@cs-grenade/observability";
 import { crashFields } from "@cs-grenade/observability/crash";
+import { type Outcome, outcomeField } from "@cs-grenade/observability/outcome";
 import { rateLimitErrors, type RateLimiterUnavailable } from "@cs-grenade/utils";
 
 import { browser } from "./telemetry-names";
@@ -41,9 +42,32 @@ const mutationFailures = Metric.counter(metrics.mutationFailures, { incremental:
 const uploadFailures = Metric.counter(metrics.uploadFailures, { incremental: true });
 const mediaFailures = Metric.counter(metrics.mediaFailures, { incremental: true });
 const conversionFailures = Metric.counter(metrics.conversionFailures, { incremental: true });
+const refusedReports = Metric.counter(metrics.refusedReports, { incremental: true });
+
+export type ReportRefusal =
+  | "RateLimited"
+  | "ContentTypeNotAllowed"
+  | "ReportTooLarge"
+  | "ReportUnreadable"
+  | "ReportInvalid";
+
+export const recordRefusedReports = (reason: ReportRefusal, count: number) =>
+  Metric.update(
+    Metric.withAttributes(refusedReports, { [requestFields.errorType]: reason }),
+    count,
+  );
 
 export const recordLimiterFailure = (failure: RateLimiterUnavailable) =>
   Effect.annotateLogs(Effect.logError(messages.limiterUnavailable), failureAttributesOf(failure));
+
+const recordSyncWait = (
+  outcome: Outcome,
+  { phase, durationMs }: { readonly phase: SyncPhase; readonly durationMs: number },
+) =>
+  Metric.update(
+    Metric.withAttributes(sync, { [fields.syncPhase]: phase, [outcomeField]: outcome }),
+    durationMs / 1000,
+  );
 
 export const record = (event: BrowserEvent) =>
   BrowserEvent.match(event, {
@@ -53,8 +77,8 @@ export const record = (event: BrowserEvent) =>
       Metric.update(Metric.withAttributes(timings.INP, { [fields.page]: page }), value / 1000),
     CLS: ({ page, value }) =>
       Metric.update(Metric.withAttributes(layout, { [fields.page]: page }), value),
-    sync: ({ phase, durationMs }) =>
-      Metric.update(Metric.withAttributes(sync, { [fields.syncPhase]: phase }), durationMs / 1000),
+    sync: (wait) => recordSyncWait("success", wait),
+    syncAbandoned: (wait) => recordSyncWait("interrupted", wait),
     media: ({ initiator, durationMs }) =>
       Metric.update(
         Metric.withAttributes(media, { [fields.mediaInitiator]: initiator }),

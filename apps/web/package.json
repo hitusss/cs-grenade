@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./browser-telemetry-names": "./src/features/observability/telemetry-names.ts"
+    "./browser-telemetry-names": "./src/features/observability/telemetry-names.ts",
+    "./telemetry-names": "./src/telemetry-names.ts"
   },
   "scripts": {
     "dev": "vp dev --port 3000",

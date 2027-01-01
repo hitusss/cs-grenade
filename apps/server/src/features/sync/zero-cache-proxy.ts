@@ -25,6 +25,7 @@ import { traceContinuation } from "./shared-work.ts";
 import { relaySocket } from "./socket-relay.ts";
 import { zeroCache } from "./telemetry-names.ts";
 import { ZeroCacheError, ZeroCacheFailure } from "./zero-cache-errors.ts";
+import { deployedVersionEnv } from "./zero-telemetry.ts";
 
 const settingsLabel = "settings";
 const idleTimeoutRenewal = "5 minutes";
@@ -307,6 +308,7 @@ export class ZeroCacheProxy {
       }
 
       const env = yield* containerEnv;
+      const version = yield* deployedVersionEnv;
       const image = yield* getImage(container);
       yield* Effect.logInfo(messages.starting);
       yield* Effect.try({
@@ -315,7 +317,7 @@ export class ZeroCacheProxy {
             image,
             instance: "standard-2",
             enableInternet: true,
-            env,
+            env: { ...env, ...version },
             labels: { [settingsLabel]: settingsHashOf(env) },
           }),
         catch: (cause) =>

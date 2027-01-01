@@ -1,4 +1,5 @@
 import type { DashboardProps } from "@alchemy.run/axiom";
+import type { Route } from "@cs-grenade/observability";
 
 import { Array, pipe } from "effect";
 
@@ -13,6 +14,7 @@ import { requestFields } from "@cs-grenade/observability/policy";
 import { mediaStorage } from "@cs-grenade/server/dependencies";
 import { fields, metrics, zeroCache } from "@cs-grenade/server/telemetry-names";
 import { browser } from "@cs-grenade/web/browser-telemetry-names";
+import { web } from "@cs-grenade/web/telemetry-names";
 
 interface Datasets {
   readonly logs: string;
@@ -29,6 +31,9 @@ const zeroMetrics = {
 
 const attribute = (name: string) => `['attributes.${name}']`;
 const customAttribute = (name: string) => `['attributes.custom']['${name}']`;
+const customText = (name: string) => `tostring(${customAttribute(name)})`;
+
+const pageRendering: Route = "ssr";
 
 const chartsOf = (datasets: Datasets) => {
   const spansWhere = (condition: string) => `['${datasets.traces}'] | where ${condition}`;
@@ -41,10 +46,11 @@ const chartsOf = (datasets: Datasets) => {
     `summarize percentiles_array(duration, 75, 95) by bin_auto(_time), ${Array.join(columns, ", ")}`;
 
   const metric = (name: string) => `${quoted(datasets.metrics)}:${quoted(name)}`;
+  const tagged = (tags: ReadonlyArray<string>) => pipe(tags, Array.map(quoted), Array.join(", "));
   const sumBy = (tags: ReadonlyArray<string>) =>
-    `align to 5m using sum | group by ${pipe(tags, Array.map(quoted), Array.join(", "))} using sum`;
-  const percentilesOf = (name: string, { by }: { readonly by: string }) =>
-    `${metric(name)} | bucket by ${quoted(by)} to 5m using interpolate_delta_histogram(0.75, 0.95)`;
+    `align to 5m using sum | group by ${tagged(tags)} using sum`;
+  const percentilesOf = (name: string, tags: ReadonlyArray<string>) =>
+    `${metric(name)} | bucket by ${tagged(tags)} to 5m using interpolate_delta_histogram(0.75, 0.95)`;
   const countOf = (name: string, tags: ReadonlyArray<string>) => `${metric(name)} | ${sumBy(tags)}`;
   const mutationFailuresWhere = (condition: string, tags: ReadonlyArray<string>) =>
     `${metric(metrics.mutationFailures)} | where ${condition} | ${sumBy(tags)}`;
@@ -66,10 +72,18 @@ const chartsOf = (datasets: Datasets) => {
     },
     {
       id: "request-duration",
-      name: "Request duration by service and route, p75 and p95",
+      name: "API request duration by service and route, p75 and p95",
       type: "TimeSeries",
       query: {
-        apl: `${requestSpans} | ${durationsBy(["['service.name']", attribute(requestFields.route)])}`,
+        apl: `${requestSpans} and ${attribute(requestFields.route)} != "${pageRendering}" | ${durationsBy(["['service.name']", attribute(requestFields.route)])}`,
+      },
+    },
+    {
+      id: "server-wait",
+      name: "Time between Web and Server, p75 and p95 (ms)",
+      type: "TimeSeries",
+      query: {
+        apl: `${spansWhere(`name == "${web.operations.forward}"`)} | summarize percentiles_array(todouble(${customAttribute(web.fields.serverWait)}), 75, 95) by bin_auto(_time)`,
       },
     },
     {
@@ -83,7 +97,7 @@ const chartsOf = (datasets: Datasets) => {
       name: "Media storage operations by outcome",
       type: "TimeSeries",
       query: {
-        apl: `${spansOf(mediaStorage)} | ${countBy(["name", customAttribute(outcomeField)])}`,
+        apl: `${spansOf(mediaStorage)} | ${countBy(["name", customText(outcomeField)])}`,
       },
     },
     {
@@ -168,7 +182,7 @@ const chartsOf = (datasets: Datasets) => {
       id: "cold-starts",
       name: "Wait for zero-cache by outcome, p75 and p95 (s)",
       type: "TimeSeries",
-      query: { mpl: percentilesOf(zeroCache.metrics.readiness, { by: outcomeField }) },
+      query: { mpl: percentilesOf(zeroCache.metrics.readiness, [outcomeField]) },
     },
     {
       id: "container-starts",
@@ -178,15 +192,15 @@ const chartsOf = (datasets: Datasets) => {
     },
     {
       id: "sync-connect-duration",
-      name: "Sync connect time in visible tabs, p75 and p95 (s)",
+      name: "Sync connect time in visible tabs by outcome, p75 and p95 (s)",
       type: "TimeSeries",
-      query: { mpl: percentilesOf(browser.metrics.sync, { by: browser.fields.syncPhase }) },
+      query: { mpl: percentilesOf(browser.metrics.sync, [browser.fields.syncPhase, outcomeField]) },
     },
     {
       id: "hydration-time",
       name: "Zero query hydration time, p75 and p95 (s)",
       type: "TimeSeries",
-      query: { mpl: percentilesOf(zeroMetrics.hydration, { by: "service.name" }) },
+      query: { mpl: percentilesOf(zeroMetrics.hydration, ["service.name"]) },
     },
     {
       id: "replication-lag",
@@ -205,28 +219,34 @@ const chartsOf = (datasets: Datasets) => {
       },
     },
     {
+      id: "refused-reports",
+      name: "Refused browser reports by reason",
+      type: "TimeSeries",
+      query: { mpl: countOf(browser.metrics.refusedReports, [requestFields.errorType]) },
+    },
+    {
       id: "largest-paint",
       name: "Largest Contentful Paint by page, p75 and p95 (s)",
       type: "TimeSeries",
-      query: { mpl: percentilesOf(browser.metrics.LCP, { by: browser.fields.page }) },
+      query: { mpl: percentilesOf(browser.metrics.LCP, [browser.fields.page]) },
     },
     {
       id: "interaction-delay",
       name: "Interaction to Next Paint by page, p75 and p95 (s)",
       type: "TimeSeries",
-      query: { mpl: percentilesOf(browser.metrics.INP, { by: browser.fields.page }) },
+      query: { mpl: percentilesOf(browser.metrics.INP, [browser.fields.page]) },
     },
     {
       id: "layout-shift",
       name: "Cumulative Layout Shift by page, p75 and p95",
       type: "TimeSeries",
-      query: { mpl: percentilesOf(browser.metrics.CLS, { by: browser.fields.page }) },
+      query: { mpl: percentilesOf(browser.metrics.CLS, [browser.fields.page]) },
     },
     {
       id: "media-load-duration",
       name: "Media load time from the network, p75 and p95 (s)",
       type: "TimeSeries",
-      query: { mpl: percentilesOf(browser.metrics.media, { by: browser.fields.mediaInitiator }) },
+      query: { mpl: percentilesOf(browser.metrics.media, [browser.fields.mediaInitiator]) },
     },
     {
       id: "media-load-failures",
@@ -239,7 +259,7 @@ const chartsOf = (datasets: Datasets) => {
       name: "Media conversion time in the browser, p75 and p95 (s)",
       type: "TimeSeries",
       query: {
-        mpl: percentilesOf(browser.metrics.conversion, { by: browser.fields.conversionFormat }),
+        mpl: percentilesOf(browser.metrics.conversion, [browser.fields.conversionFormat]),
       },
     },
     {
