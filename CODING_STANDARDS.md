@@ -124,7 +124,7 @@ Built with React, TanStack Start, Router, Form and Table, Tailwind CSS, and shad
 - Move save workflows, draft rules and other logic out of components into plain modules that tests can call without rendering.
 - Load a heavy component with `lazyRouteComponent`, declared in the component file that callers import, as `map-view.tsx` does, and not in a separate `lazy-*` file. Export its preload function from the same file and call it in `features/preloading/preload-components.tsx`.
 - Read the clock and random values in event handlers or `useEffect` and keep the result in state, so that rendering stays pure.
-- Tie effects started by a component to its lifetime with an `AbortController` signal (`useLifetime`), and set state only while it is live.
+- Tie effects started by a component to its lifetime with the `run` function or `lifetime` signal from `useLifetime`, and set state only while it is live.
 - Call the HTTP API through `ApiClient` in `@/lib/api`.
 
 ### Pages

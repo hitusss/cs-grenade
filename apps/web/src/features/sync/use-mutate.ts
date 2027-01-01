@@ -12,7 +12,7 @@ import { mutationErrorMessage } from "./mutation-message";
 export function useMutate() {
   const zero = useZero<SyncSchema, undefined, SyncContext>();
   const [status, setStatus] = useState<SubmitStatus>(submitIdle);
-  const lifetime = useLifetime();
+  const { lifetime, run } = useLifetime();
 
   const runWorkflow = useCallback(
     (workflow: MutationWorkflow) =>
@@ -38,13 +38,8 @@ export function useMutate() {
   );
 
   const optimistic = useCallback(
-    (workflow: MutationWorkflow) => {
-      const signal = lifetime.current;
-      if (signal) {
-        Effect.runFork(Effect.result(runWorkflow(workflow)), { signal });
-      }
-    },
-    [runWorkflow, lifetime],
+    (workflow: MutationWorkflow) => run(Effect.result(runWorkflow(workflow))),
+    [runWorkflow, run],
   );
 
   const mutateConfirmed = useCallback<SubmitMutation>(

@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef } from "react";
+import { Effect } from "effect";
+import { useCallback, useLayoutEffect, useRef } from "react";
 
 export function useLifetime(scope?: string | boolean) {
   const lifetime = useRef<AbortSignal | null>(null);
@@ -13,5 +14,11 @@ export function useLifetime(scope?: string | boolean) {
     };
   }, [scope]);
 
-  return lifetime;
+  const run = useCallback(<A, E>(effect: Effect.Effect<A, E>) => {
+    if (lifetime.current) {
+      Effect.runFork(effect, { signal: lifetime.current });
+    }
+  }, []);
+
+  return { lifetime, run };
 }

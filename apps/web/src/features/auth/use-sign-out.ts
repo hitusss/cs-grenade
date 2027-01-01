@@ -6,15 +6,10 @@ import { submitFailed, submitIdle, type SubmitStatus, submitting } from "@/lib/s
 import { signOut as endSession } from "./auth-actions";
 
 export function useSignOut() {
-  const lifetime = useLifetime();
+  const { run } = useLifetime();
   const [status, setStatus] = useState<SubmitStatus>(submitIdle);
 
   function signOut() {
-    const signal = lifetime.current;
-    if (!signal) {
-      return;
-    }
-
     setStatus(submitting);
 
     const failed = (message: string) => Effect.sync(() => setStatus(submitFailed(message)));
@@ -31,7 +26,7 @@ export function useSignOut() {
           ),
       }),
       Effect.satisfiesErrorType<never>(),
-      (effect) => Effect.runFork(effect, { signal }),
+      run,
     );
   }
 

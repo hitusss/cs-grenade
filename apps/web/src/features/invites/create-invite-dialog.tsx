@@ -100,7 +100,7 @@ export function CreateInviteDialog() {
   const { mutateConfirmed } = useMutate();
   const [roles, roleDetails] = useQuery(queries.roles.list());
   const [open, setOpen] = useState(false);
-  const lifetime = useLifetime(open);
+  const { run } = useLifetime(open);
   const [creation, setCreation] = useState<InviteCreation>(draft);
   const created = InviteCreation.guards.Created(creation);
   const pending = InviteCreation.guards.Pending(creation);
@@ -141,14 +141,9 @@ export function CreateInviteDialog() {
   };
 
   const create = (fields: InviteFields) => {
-    const signal = lifetime.current;
-    if (!signal) {
-      return;
-    }
-
     setCreation(InviteCreation.cases.Pending.make({}));
 
-    Effect.runFork(submitInvite(fields, mutateConfirmed).pipe(Effect.map(setCreation)), { signal });
+    run(Effect.map(submitInvite(fields, mutateConfirmed), setCreation));
   };
 
   return (

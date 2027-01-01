@@ -10,7 +10,7 @@ import { mutationDefect } from "./mutation";
 
 export function useSaveForm<E>(saveErrorMessage: (error: E | MutationError) => string) {
   const [saveStatus, setSaveStatus] = useState<SubmitStatus>(submitIdle);
-  const lifetime = useLifetime();
+  const { lifetime } = useLifetime();
   const latestSave = useRef<Fiber.Fiber<void>>(undefined);
 
   const save = (

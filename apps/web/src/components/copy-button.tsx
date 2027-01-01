@@ -11,7 +11,7 @@ type CopyStatus = typeof CopyStatus.Type;
 export function CopyButton({ text, label }: { text: string; label: string }) {
   const [status, setStatus] = useState<CopyStatus>(() => CopyStatus.cases.Idle.make({}));
   const copied = CopyStatus.guards.Copied(status);
-  const lifetime = useLifetime();
+  const { run } = useLifetime();
 
   useEffect(() => {
     if (!copied) {
@@ -24,17 +24,12 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
   }, [copied]);
 
   function copy() {
-    const signal = lifetime.current;
-    if (!signal) {
-      return;
-    }
-
     Effect.tryPromise(() => navigator.clipboard.writeText(text)).pipe(
       Effect.match({
         onFailure: () => setStatus(CopyStatus.cases.Failed.make({})),
         onSuccess: () => setStatus(CopyStatus.cases.Copied.make({})),
       }),
-      (effect) => Effect.runFork(effect, { signal }),
+      run,
     );
   }
 

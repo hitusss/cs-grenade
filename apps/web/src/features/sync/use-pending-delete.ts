@@ -15,7 +15,7 @@ const notDeleting = Deletion.cases.Idle.make({});
 
 export function usePendingDelete(id: string) {
   const [deletion, setDeletion] = useState<Deletion>(notDeleting);
-  const lifetime = useLifetime(id);
+  const { lifetime } = useLifetime(id);
   useLayoutEffect(() => setDeletion(notDeleting), [id]);
 
   const confirmDelete = async ({

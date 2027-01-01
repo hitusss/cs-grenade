@@ -23,7 +23,7 @@ export function useDiscordSignIn({
   readonly admission?: Admission;
   readonly callbackFailed?: boolean;
 }) {
-  const lifetime = useLifetime();
+  const { run } = useLifetime();
   const [state, setState] = useState<DiscordSignIn>(() =>
     callbackFailed
       ? DiscordSignIn.cases.CallbackFailed.make({})
@@ -31,11 +31,6 @@ export function useDiscordSignIn({
   );
 
   function signIn() {
-    const signal = lifetime.current;
-    if (!signal) {
-      return;
-    }
-
     setState(DiscordSignIn.cases.Connecting.make({}));
 
     const failed = (error: SignInError) =>
@@ -48,7 +43,7 @@ export function useDiscordSignIn({
         MissingDiscordRedirect: failed,
       }),
       Effect.satisfiesErrorType<never>(),
-      (effect) => Effect.runFork(effect, { signal }),
+      run,
     );
   }
 
