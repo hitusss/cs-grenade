@@ -6,6 +6,7 @@ import { Activity, useState } from "react";
 import { can, canEditRole, queries } from "@cs-grenade/sync";
 
 import { ContentState } from "@/components/content-state";
+import { useDiscardChanges } from "@/components/discard-changes";
 import { SubmitFailure } from "@/components/submit-failure";
 import { Button } from "@/components/ui/button";
 import { useAccess } from "@/features/access/access-provider";
@@ -16,6 +17,7 @@ import { useMutate } from "@/features/sync/use-mutate";
 import { submitFailed } from "@/lib/submit-status";
 import { createRole, deleteRole, reorderRoles, updateRole } from "./role-actions";
 import { RoleEditor } from "./role-editor";
+import { hasUnsavedEdits, type RoleEdits } from "./role-edits";
 import { RoleList } from "./role-list";
 
 interface OpenedRole {
@@ -35,6 +37,11 @@ export function RolesPage({
   const { optimistic, status } = useMutate();
   const [openedRole, setOpenedRole] = useState(Option.none<OpenedRole>());
   const [deletedByViewer, setDeletedByViewer] = useState(Option.none<string>());
+  const [editsByRoleId, setEditsByRoleId] = useState<globalThis.Record<string, RoleEdits>>({});
+  const { confirmation } = useDiscardChanges({
+    hasChanges: hasUnsavedEdits(roles, editsByRoleId),
+    isSaving: false,
+  });
   const canCreate = can(access, "role.create");
   const emptyHint = canCreate
     ? "Create a Role to give Members Permissions."
@@ -102,6 +109,9 @@ export function RolesPage({
                 <RoleEditor
                   role={role}
                   access={access}
+                  onEditsChange={(edits) =>
+                    setEditsByRoleId((previous) => ({ ...previous, [role.id]: edits }))
+                  }
                   onSave={(save) => optimistic(updateRole(role.id, save))}
                   onDelete={() => {
                     setDeletedByViewer(Option.some(role.id));
@@ -114,6 +124,7 @@ export function RolesPage({
           </div>
         ),
       })}
+      {confirmation}
     </SettingsPage>
   );
 }

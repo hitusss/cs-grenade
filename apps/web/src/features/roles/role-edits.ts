@@ -1,6 +1,6 @@
 import type { Permission, PermissionChanges, RoleColor } from "@cs-grenade/contracts/access";
 
-import { Array, Equal, Option, Schema, Struct } from "effect";
+import { Array, Equal, Option, Record, Schema, Struct } from "effect";
 
 import { maxRoleNameLength, RoleName } from "@cs-grenade/contracts/access";
 import { permissionsOf } from "@cs-grenade/sync";
@@ -82,6 +82,7 @@ export const editsAfterSave = ({
 };
 
 interface SavedRole {
+  readonly id: string;
   readonly name: string;
   readonly color: string | null;
   readonly rolePermissions: ReadonlyArray<{ readonly permission: string }>;
@@ -115,3 +116,11 @@ export function editRole(role: SavedRole, edits: RoleEdits) {
     dirty: Array.isReadonlyArrayNonEmpty(Struct.keys(changes)),
   };
 }
+
+export const hasUnsavedEdits = (
+  roles: ReadonlyArray<SavedRole>,
+  editsByRoleId: globalThis.Record<string, RoleEdits>,
+): boolean =>
+  Array.some(roles, (role) =>
+    Option.exists(Record.get(editsByRoleId, role.id), (edits) => editRole(role, edits).dirty),
+  );

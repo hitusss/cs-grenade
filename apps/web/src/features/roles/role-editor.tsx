@@ -1,7 +1,7 @@
 import { useForm, useStore } from "@tanstack/react-form";
 import { Array, Option, Schema } from "effect";
 import { TriangleAlertIcon } from "lucide-react";
-import { useId } from "react";
+import { useEffect, useEffectEvent, useId } from "react";
 
 import { everyoneRoleId, type Permission } from "@cs-grenade/contracts/access";
 import {
@@ -64,11 +64,13 @@ const swatches = [
 export function RoleEditor({
   role,
   access,
+  onEditsChange,
   onSave,
   onDelete,
 }: {
   role: RoleWithPermissions;
   access: Access;
+  onEditsChange: (edits: RoleEdits) => void;
   onSave: (save: { readonly changes: RoleChanges; readonly onSaved: () => void }) => void;
   onDelete: () => void;
 }) {
@@ -78,10 +80,8 @@ export function RoleEditor({
     onSubmit: ({ value }) =>
       onSave({ changes: editRole(role, value).changes, onSaved: () => clearSaved(value) }),
   });
-  const { saved, draft, dirty } = editRole(
-    role,
-    useStore(form.store, ({ values }) => values),
-  );
+  const edits = useStore(form.store, ({ values }) => values);
+  const { saved, draft, dirty } = editRole(role, edits);
   const canSubmit = useStore(form.store, (state) => state.canSubmit);
   const isEveryone = role.id === everyoneRoleId;
   const editable = canEditRole(access, role);
@@ -92,7 +92,11 @@ export function RoleEditor({
     form.setFieldValue("name", nextEdits.name);
     form.setFieldValue("color", nextEdits.color);
     form.setFieldValue("permissions", nextEdits.permissions);
+    onEditsChange(nextEdits);
   };
+
+  const reportEdits = useEffectEvent(onEditsChange);
+  useEffect(() => reportEdits(edits), [edits]);
 
   return (
     <div className="flex flex-col gap-6">

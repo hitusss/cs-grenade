@@ -9,6 +9,7 @@ import { Rejection } from "@cs-grenade/sync";
 
 import { RolesPage } from "@/features/roles/roles-page";
 import { zero } from "./fake-zero";
+import { goTo, InRouter, routerPath } from "./in-router";
 import { roleNamed } from "./role-named";
 import { createTestRoot } from "./test-root";
 import { accessResults, AsOwner } from "./viewer";
@@ -37,7 +38,11 @@ const showPlayersNamed = (name: string) => {
       roleNamed({ id: "coaches", name: "Coaches", rank: 1 }),
     ],
   });
-  root.render(<Roles />);
+  root.render(
+    <InRouter>
+      <Roles />
+    </InRouter>,
+  );
 };
 
 const saveOptimistically = async (name: string) => {
@@ -77,8 +82,10 @@ const saveOptimistically = async (name: string) => {
 
 const roleName = page.getByRole("textbox", { name: "Role name" });
 const unsavedChanges = page.getByRole("region", { name: "Unsaved changes" });
+const discardQuestion = page.getByRole("alertdialog", { name: "Discard changes?" });
 
 beforeEach(() => showPlayersNamed("Players"));
+
 test("a refused save keeps the Role edits so they can be saved again", async () => {
   const save = await saveOptimistically("Starters");
   await save.refuse();
@@ -181,4 +188,42 @@ test("a Member who deletes a Role sees no warning about it", async () => {
 
   await expect.element(roleName).toHaveValue("Coaches");
   await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
+});
+
+test("leaving Roles asks first while any Role has unsaved edits, even one not on screen", async () => {
+  await roleName.fill("Starters");
+  await page.getByRole("button", { name: "Coaches", exact: true }).click();
+  await expect.element(roleName).toHaveValue("Coaches");
+  const startPath = routerPath();
+
+  goTo("/members");
+  await discardQuestion.getByRole("button", { name: "Keep editing" }).click();
+  expect(routerPath()).toBe(startPath);
+
+  goTo("/members");
+  await discardQuestion.getByRole("button", { name: "Discard changes" }).click();
+  await expect.poll(routerPath).toBe("/members");
+});
+
+test("leaving Roles asks nothing once the edits are reset", async () => {
+  await roleName.fill("Starters");
+  await page.getByRole("button", { name: "Reset" }).click();
+  await expect.element(unsavedChanges).not.toBeInTheDocument();
+
+  goTo("/maps");
+  await expect.poll(routerPath).toBe("/maps");
+  await expect.element(discardQuestion).not.toBeInTheDocument();
+});
+
+test("leaving Roles asks nothing about a save confirmed after choosing another Role", async () => {
+  const save = await saveOptimistically("Starters");
+  await page.getByRole("button", { name: "Coaches", exact: true }).click();
+  save.confirm();
+  await expect.element(roleName).toHaveValue("Coaches");
+  showPlayersNamed("Main team");
+  await expect.element(page.getByRole("button", { name: "Main team", exact: true })).toBeVisible();
+
+  goTo("/invites");
+  await expect.poll(routerPath).toBe("/invites");
+  await expect.element(discardQuestion).not.toBeInTheDocument();
 });

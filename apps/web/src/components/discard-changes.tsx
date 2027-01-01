@@ -27,7 +27,7 @@ export function useDiscardChanges({
 }: {
   hasChanges: boolean;
   isSaving: boolean;
-  onDiscard: () => void;
+  onDiscard?: () => void;
 }) {
   const [isClosing, setIsClosing] = useState(false);
   const blocker = useBlocker({
@@ -40,7 +40,7 @@ export function useDiscardChanges({
     if (hasChanges) {
       setIsClosing(true);
     } else {
-      onDiscard();
+      onDiscard?.();
     }
   };
 
@@ -54,7 +54,7 @@ export function useDiscardChanges({
     if (blocker.status === "blocked") {
       blocker.proceed();
     } else {
-      onDiscard();
+      onDiscard?.();
     }
   };
 

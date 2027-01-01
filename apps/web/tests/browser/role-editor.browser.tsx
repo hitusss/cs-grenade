@@ -32,7 +32,15 @@ const renderEditor = (granted: ReadonlyArray<Permission>) => {
     updatedAt: null,
     rolePermissions: Array.map(granted, (permission) => ({ roleId: "players", permission })),
   };
-  root.render(<RoleEditor role={role} access={owner} onSave={onSave} onDelete={() => {}} />);
+  root.render(
+    <RoleEditor
+      role={role}
+      access={owner}
+      onEditsChange={() => {}}
+      onSave={onSave}
+      onDelete={() => {}}
+    />,
+  );
 
   return onSave;
 };
