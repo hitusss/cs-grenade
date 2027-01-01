@@ -8,7 +8,7 @@ Before you write or review TypeScript, read [CODING_STANDARDS.md](CODING_STANDAR
 
 - **Web**: `apps/web`
 - **Data and sync**: `packages/db`, `packages/sync`, or who may do what
-- **Server and telemetry**: `apps/server`, `packages/auth`, an HTTP contract, or a metric, log message or infrastructure error that a Worker reports
+- **Server and telemetry**: `apps/server`, `packages/auth`, an HTTP contract, a dashboard, or a metric, log message, span or infrastructure error that you add or change
 - **Tests**: a test, or behavior that needs one
 
 `sed '/^## Web$/q' CODING_STANDARDS.md` prints the shared part, and `sed -n '/^## Tests$/,/^## /p' CODING_STANDARDS.md` prints one section.

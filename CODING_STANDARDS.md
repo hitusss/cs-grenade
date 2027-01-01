@@ -203,13 +203,17 @@ Build a service that wraps a database, storage or API in a function that takes t
 
 ### Telemetry
 
+Before adding a log message or metric, name the question it helps an operator answer. Reuse existing telemetry when it already answers that question.
+
 Workers filter what they export by name, and nothing warns you about an unlisted one: a metric or field is dropped, an error is reported as "internal", a log message becomes "Application event", and a span that doesn't match `Feature.operation` becomes "internal". A listed field exports its value unchanged, so list only fields whose values can never be private.
 
 - Add the literal of a new metric, field or log message to the feature's `telemetry-names.ts`, make sure the runtime's `workerTelemetry` policy receives it (the Server's comes from `apps/server/src/telemetry-names.ts`), and refer to it by that constant: `Metric.counter(metrics.deleted)`. Server features keep their span names there too, because `observeOperation` measures some of them by the same name.
+- Give a metric only attributes with a small, fixed set of values, such as a route template, operation name or outcome, never an ID or a URL. Each new value adds a time series and a line on every chart grouped by it.
 - Measure a database statement once, where it runs. `operation`, `query`, `admissionQuery` and `observeOperation` each measure, so a function that calls one of them only gets a span.
 - Add a new infrastructure error to its module's `…Errors` category map, such as `mediaStoreErrors`, and include the map in the `workerTelemetry` policy of every runtime that reports the error. If the error reaches `unavailable`, also add the message operators see to `failureMessages`, keyed by tag. Other errors are logged with their category's message.
 - When a Worker logs a failure or records one it recovered from, annotate it with `failureAttributesOf(error)`, or with `errorCodeAttributesOf(error)` for an exception without a tag. The `cause` itself is never exported.
 - Keep log messages constant and put values in `Effect.annotateLogs` under a registered field.
+- When you change telemetry, test what is exported, as `packages/observability/tests/observability.test.ts` does: expected fields are there and private values aren't. Then read the charts in `infra/src/dashboard.ts` that use it. No test checks their queries, so confirm that each one still measures what its title says.
 
 ## Tests
 
