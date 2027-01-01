@@ -481,6 +481,26 @@ test("a Tactic save the Member stopped waiting for can't close their next edit",
   await expect.element(name).toHaveValue("Another name");
 });
 
+test("a failed Tactic save is forgotten once the Member cancels the edit", async () => {
+  zero.mutate.mockReturnValueOnce(
+    refusedMutation(Rejection.cases.CannotEditTactic.make({ tacticId: tactic.id })),
+  );
+  await openTactic();
+  await page.getByRole("textbox", { name: "Name", exact: true }).fill("My name");
+  await saveTactic.click();
+  const failure = page.getByText(
+    "You can't edit this Tactic. Ask the Owner to review your Permissions.",
+  );
+  await expect.element(failure).toBeVisible();
+
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Discard changes" }).click();
+  await expect.element(failure).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Edit Tactic" }).click();
+  await expect.element(saveTactic).toBeEnabled();
+  await expect.element(failure).not.toBeInTheDocument();
+});
+
 test("Members who can't add Maps are told whom to ask before adding a Tactic", async () => {
   zero.show({
     ...accessResults({ ownerId: "owner", permissions: ["tactic.create"] }),

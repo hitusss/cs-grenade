@@ -6,11 +6,9 @@ import type {
   MutationTransportError,
 } from "./mutation";
 
-import { Effect, Match, Option } from "effect";
+import { Match, Option } from "effect";
 
 import { rejectionMessage } from "@cs-grenade/sync";
-
-import { submitFailed } from "@/lib/submit-status";
 
 export const mutationErrorMessages = {
   MutationSubmissionError: () =>
@@ -40,15 +38,3 @@ export const mutationErrorMessages = {
 
 export const mutationErrorMessage = (failure: MutationError): string =>
   Match.valueTags(failure, mutationErrorMessages);
-
-const mutationFailed = (failure: MutationError) =>
-  Effect.succeed(submitFailed(mutationErrorMessage(failure)));
-
-export const mutationFailureHandlers = {
-  MutationSubmissionError: mutationFailed,
-  MutationDefect: mutationFailed,
-  MutationClientError: mutationFailed,
-  MutationServerError: mutationFailed,
-  MutationSyncError: mutationFailed,
-  MutationTransportError: mutationFailed,
-};

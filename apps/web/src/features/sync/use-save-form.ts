@@ -1,7 +1,7 @@
 import type { MutationError } from "./mutation";
 
-import { Effect } from "effect";
-import { useState } from "react";
+import { Effect, Fiber } from "effect";
+import { useRef, useState } from "react";
 
 import { useLifetime } from "@/hooks/use-lifetime";
 import { runtime, type ApiClient } from "@/lib/api";
@@ -11,6 +11,7 @@ import { mutationDefect } from "./mutation";
 export function useSaveForm<E>(saveErrorMessage: (error: E | MutationError) => string) {
   const [saveStatus, setSaveStatus] = useState<SubmitStatus>(submitIdle);
   const lifetime = useLifetime();
+  const latestSave = useRef<Fiber.Fiber<void>>(undefined);
 
   const save = (
     workflow: Effect.Effect<void, E | MutationError, ApiClient>,
@@ -23,7 +24,7 @@ export function useSaveForm<E>(saveErrorMessage: (error: E | MutationError) => s
 
     setSaveStatus(submitting);
 
-    runtime.runFork(
+    latestSave.current = runtime.runFork(
       workflow.pipe(
         Effect.catchDefect(mutationDefect),
         Effect.match({
@@ -38,5 +39,13 @@ export function useSaveForm<E>(saveErrorMessage: (error: E | MutationError) => s
     );
   };
 
-  return { save, saveStatus };
+  const stopSaving = () => {
+    if (latestSave.current) {
+      Effect.runFork(Fiber.interrupt(latestSave.current));
+    }
+
+    setSaveStatus(submitIdle);
+  };
+
+  return { save, saveStatus, stopSaving };
 }

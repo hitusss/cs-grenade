@@ -136,7 +136,7 @@ Built with React, TanStack Start, Router, Form and Table, Tailwind CSS, and shad
 ### Mutations
 
 - Call `mutators` only in plain modules such as `role-actions.ts`. A workflow takes its subject first and `submit` last, as an option, or from the caller as a `MutationWorkflow`. It generates the IDs and random values that the mutator needs.
-- Submit through `useMutate`, and word failures with `mutationErrorMessage` or `mutationFailureHandlers`.
+- Submit through `useMutate`, and word failures with `mutationErrorMessage`.
   - `mutateConfirmed` waits for the server. Use it when the next step depends on the answer: closing a form, leaving the page, showing an Invite link.
   - `optimistic` doesn't wait. Use it when the Member stays on the page, and show the returned `status`.
 - Confirm a destructive action with `ConfirmButton` or `ConfirmationContent` from `@/components/confirmation`. Use `usePendingDelete` when the page shows the thing being deleted.
@@ -146,6 +146,7 @@ Built with React, TanStack Start, Router, Form and Table, Tailwind CSS, and shad
 - Build forms with TanStack Form's `useForm`, validated by an Effect schema through `Schema.toStandardSchemaV1`.
 - When the content has a `version`, submit the `expectedVersion` from when editing started, and word a conflict with `versionConflictOf`.
 - Name what a form holds `<Thing>Fields`, in `<thing>-form.ts` with `empty<Thing>Fields` and `<thing>FieldsOf`. Saving turns it into the contract's `<Thing>Draft`.
+- Save content through `useSaveForm`, which reports crashes and stops when the form goes away. Word its failures with one function, such as `mutationErrorMessage` or `mediaSaveErrorMessage`. Create Invite differs because it shows a link that can't be seen again.
 - Decide once whether a form can submit, and use that decision for both the submit handler and the button.
 - Show field errors with `FieldError` and a failed save with `SubmitFailure`. Guard unsaved work with `useDiscardChanges`.
 

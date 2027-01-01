@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { useQuery } from "@rocicorp/zero/react";
 import { useForm, useStore } from "@tanstack/react-form";
 import { useNavigate } from "@tanstack/react-router";
-import { Array, Effect, Equal, Option, Schema } from "effect";
+import { Array, Effect, Equal, Function, Option, Schema } from "effect";
 import { MapIcon, PencilIcon } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 
@@ -32,19 +32,20 @@ import { sideNames } from "@/features/sides/labels";
 import { SidePicker } from "@/features/sides/side-picker";
 import { EmptyResult } from "@/features/sync/empty-result";
 import { isComplete } from "@/features/sync/is-complete";
+import { mutationErrorMessage } from "@/features/sync/mutation-message";
 import { QueryFailure } from "@/features/sync/query-failure";
 import { useMutate } from "@/features/sync/use-mutate";
-import { useLifetime } from "@/hooks/use-lifetime";
+import { useSaveForm } from "@/features/sync/use-save-form";
 import { invalidOf } from "@/lib/form";
-import { conflictFailureOf, SubmitStatus, submitIdle, submitting } from "@/lib/submit-status";
+import { conflictFailureOf, SubmitStatus } from "@/lib/submit-status";
 import { availableTacticContentOf } from "./available-tactic-content";
 import { DeletedTacticContent } from "./deleted-tactic-content";
 import { LinkedGrenadeLineups } from "./linked-grenade-lineups";
 import { grenadeLineupMentionsOf, linkedGrenadeLineupsOf } from "./mentioned-grenade-lineups";
-import { submitTactic, TacticSaveResult } from "./save-tactic";
 import { newTarget, nextSaveOf, saveConflictOf, SaveTarget } from "./save-target";
+import { createOrUpdateTactic } from "./tactic-actions";
 import { TacticBoard } from "./tactic-board";
-import { editing, type EditingTactic, TacticEditing, viewing } from "./tactic-editing";
+import { editing, TacticEditing, viewing } from "./tactic-editing";
 import {
   type CurrentTactic,
   emptyTacticFields,
@@ -75,31 +76,33 @@ export function TacticEditor({
   const access = useAccess();
   const navigate = useNavigate();
   const back = () => void navigate({ to: "/tactics", ignoreBlocker: true });
+  const openNewTactic = (tacticId: string) =>
+    Effect.promise(() =>
+      navigate({
+        to: "/tactics/$tacticId",
+        params: { tacticId },
+        replace: true,
+        ignoreBlocker: true,
+      }),
+    );
   const id = useId();
   const formId = `${id}-form`;
   const nameId = `${id}-name`;
   const descriptionId = `${id}-description`;
   const [editState, setEditState] = useState(initial);
   const isEditing = TacticEditing.guards.Editing(editState);
-  const lifetime = useLifetime(isEditing);
+  const { save, saveStatus, stopSaving } = useSaveForm(mutationErrorMessage);
 
   const form = useForm({
     defaultValues: emptyTacticFields,
     validators: { onChange: validator, onSubmit: validator },
-    onSubmit: ({ value }) => save(value),
+    onSubmit: ({ value }) => saveTactic(value),
   });
   const values = useStore(form.store, (state) => state.values);
   const fields = isEditing ? Option.some(values) : Option.none();
-  const saveStatus = isEditing ? editState.saveStatus : submitIdle;
   const target = isEditing ? editState.target : newTarget;
   const initialFields = isEditing ? editState.initial : emptyTacticFields;
   const isNew = SaveTarget.guards.New(target);
-  const updateEditing = (update: (state: EditingTactic) => TacticEditing) =>
-    setEditState((previous) =>
-      TacticEditing.guards.Editing(previous) ? update(previous) : previous,
-    );
-  const setSaveStatus = (next: SubmitStatus) =>
-    updateEditing((state) => ({ ...state, saveStatus: next }));
   const [mentionedIds, setMentionedIds] = useState<ReadonlyArray<string>>([]);
   const [guide, setGuide] = useState(Option.none<string>());
   const saving = SubmitStatus.guards.Submitting(saveStatus);
@@ -194,36 +197,26 @@ export function TacticEditor({
     onOpen: openGuide,
   };
 
-  function save(fields: TacticFields) {
-    const signal = lifetime.current;
-    if (!signal || Option.isNone(nextSave)) {
+  function saveTactic(fields: TacticFields) {
+    if (Option.isNone(nextSave)) {
       return;
     }
 
     const { mapId, target: nextTarget } = nextSave.value;
-    updateEditing((state) => ({ ...state, target: nextTarget, saveStatus: submitting }));
-    const showResult = TacticSaveResult.match({
-      Failed: setSaveStatus,
-      Saved: ({ tacticId }) => {
-        if (SaveTarget.guards.Existing(nextTarget)) {
-          setEditState(viewing);
-        } else {
-          void navigate({
-            to: "/tactics/$tacticId",
-            params: { tacticId },
-            replace: true,
-            ignoreBlocker: true,
-          });
-        }
-      },
-    });
-
-    Effect.runFork(
-      submitTactic({ ...fields, mapId }, { target: nextTarget, submit: mutateConfirmed }).pipe(
-        Effect.map(showResult),
-      ),
-      { signal },
+    setEditState((previous) =>
+      TacticEditing.guards.Editing(previous) ? { ...previous, target: nextTarget } : previous,
     );
+
+    const workflow = createOrUpdateTactic(
+      { ...fields, mapId },
+      { target: nextTarget, submit: mutateConfirmed },
+    );
+
+    if (SaveTarget.guards.Existing(nextTarget)) {
+      save(workflow, () => setEditState(viewing));
+    } else {
+      save(Effect.flatMap(workflow, openNewTactic), Function.constVoid);
+    }
   }
 
   function startEditing() {
@@ -281,6 +274,7 @@ export function TacticEditor({
       availableTacticContentOf(form.state.values, availableIds).grenadeLineupIds,
     );
   const cancel = () => {
+    stopSaving();
     if (isNew) {
       back();
     } else {
