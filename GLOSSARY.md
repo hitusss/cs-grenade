@@ -22,7 +22,7 @@ _Avoid_: Nade, Lineup (on its own), Spot
 **Grenade**: What a **Grenade Lineup** throws: a Smoke, Flash, Molotov or HE. The CT's Incendiary counts as a Molotov.
 _Avoid_: Nade, Utility
 
-**Side**: T or CT. A **Grenade Lineup** is for one Side, or for any Side when both can throw it.
+**Side**: T or CT. A **Grenade Lineup** or **Tactic** is for one Side, or for any Side when both can use it.
 _Avoid_: Team, Faction
 
 **Mouse Button**: How a **Grenade Lineup**'s grenade is released: left, right, or both together.
@@ -35,15 +35,17 @@ _Avoid_: Throw type, Click
 **Air Time**: The seconds from a **Grenade Lineup**'s throw until its grenade lands.
 _Avoid_: Flight time
 
-**Tactic**: A team's plan for a round or part of one, with a **Map**, **Side**, description, linked **Grenade Lineups** and drawings on its **Radars**.
+**Tactic**: A team's plan for a round or part of one, with a **Map**, **Side**, description, linked **Grenade Lineups** and **Drawings** on its **Radars**.
 _Avoid_: Strat, Strategy, Play
+
+**Drawing**: A pen stroke, arrow or text that a **Tactic** places on a **Radar**.
 
 ## Access
 
 **Instance**: One team's deployment of CS-Grenade, with its own **Members**, **Roles** and data.
 _Avoid_: Installation, Workspace, Tenant
 
-**Member**: A person who has joined an **Instance**.
+**Member**: A person who has joined an **Instance**. In code, Better Auth's `user` is the sign-in record and keeps that name; the person becomes a Member only after joining.
 _Avoid_: User, account
 
 **Profile**: A **Member**'s page showing who they are and what they've added: their **Grenade Lineups** and **Tactics**. Anyone who can view **Members** sees it, and every **Member** sees their own.
@@ -58,7 +60,7 @@ _Avoid_: Admin, superuser
 
 **Invite**: A single-use link that lets one person join as a **Member**, optionally with **Roles**. It can expire.
 
-**Role**: A named, colored set of **Permissions** given to the **Members** who have it. Roles are ordered: a **Member** can manage only the Roles and **Members** below their own highest Role.
+**Role**: A named set of **Permissions**, optionally colored, given to the **Members** who have it. Roles are ordered: a **Member** can manage only the Roles and **Members** below their own highest Role.
 _Avoid_: Group, rank
 
 **@everyone**: The built-in lowest **Role**, which every **Member** has.
@@ -67,3 +69,5 @@ _Avoid_: Group, rank
 _Avoid_: Right, scope
 
 **Administrator**: The **Permission** that grants every other **Permission**.
+
+**Access**: What one **Member** may do: everything for the **Owner**, otherwise the **Permissions** and rank of their **Roles**.

@@ -44,7 +44,12 @@ export default defineConfig({
       { name: "vite-plus", specifier: "vite-plus/oxlint-plugin" },
       { name: "cs-grenade", specifier: "./tools/oxlint-plugin/src/index.ts" },
     ],
-    rules: { "vite-plus/prefer-vite-plus-imports": "error", curly: "error" },
+    rules: {
+      "vite-plus/prefer-vite-plus-imports": "error",
+      curly: "error",
+      "typescript/consistent-type-definitions": ["error", "interface"],
+      "typescript/no-explicit-any": "error",
+    },
     overrides: [
       {
         files: ["**/*.ts", "**/*.tsx"],
