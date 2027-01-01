@@ -229,7 +229,7 @@ function PageControls({
         >
           <SelectTrigger
             aria-label="Rows per page"
-            className="text-sm tabular-nums text-foreground data-[size=default]:h-8"
+            className="text-sm text-foreground tabular-nums data-[size=default]:h-8"
           >
             <SelectValue />
           </SelectTrigger>
@@ -246,7 +246,7 @@ function PageControls({
           </SelectContent>
         </Select>
       </div>
-      <span aria-live="polite" className="text-sm tabular-nums text-muted-foreground">
+      <span aria-live="polite" className="text-sm text-muted-foreground tabular-nums">
         Page {pageIndex + 1} of {pageCount}
       </span>
       <div className="flex gap-1">

@@ -72,6 +72,8 @@ export const heldMutation = () => {
 export const failedQuery = (retry: () => void = () => {}): QueryResultDetails => ({
   type: "error",
   retry,
+  // Zero still requires this deprecated field: see QueryErrorDetails in @rocicorp/zero/out/zero-client/src/types/query-result.d.ts.
+  // oxlint-disable-next-line typescript/no-deprecated
   refetch: retry,
   error: { type: "app", message: "" },
 });

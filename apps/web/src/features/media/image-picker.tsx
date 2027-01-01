@@ -88,7 +88,7 @@ export function ImagePicker({
           )}
         >
           {converting ? (
-            <LoaderCircleIcon className="size-4 motion-safe:animate-spin text-neutral-400" />
+            <LoaderCircleIcon className="size-4 text-neutral-400 motion-safe:animate-spin" />
           ) : (
             preview
           )}
@@ -100,6 +100,7 @@ export function ImagePicker({
             type="file"
             accept={formats.accept}
             aria-label={label}
+            aria-invalid={invalid}
             className="sr-only"
             onChange={(event) => {
               const file = event.target.files?.[0];
@@ -115,7 +116,10 @@ export function ImagePicker({
             variant="outline"
             size="sm"
             disabled={converting}
-            aria-invalid={invalid}
+            className={cn(
+              invalid &&
+                "border-destructive ring-2 ring-destructive/20 dark:border-destructive/50 dark:ring-destructive/40",
+            )}
             onClick={() => input.current?.click()}
           >
             {converting ? "Converting…" : action}

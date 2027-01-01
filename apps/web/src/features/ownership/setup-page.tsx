@@ -20,7 +20,7 @@ export function SetupPage({
   token: Option.Option<string>;
   error: Option.Option<JoinError>;
 }) {
-  const status = useApi((api) => api.ownership.setupStatus(), []);
+  const status = useApi((api) => api.ownership.setupStatus());
 
   return (
     <AuthLayout>

@@ -93,6 +93,7 @@ export function VideoPicker({
           type="file"
           accept={acceptedVideos}
           aria-label={label}
+          aria-invalid={invalid}
           className="sr-only"
           onChange={(event) => {
             const file = event.target.files?.[0];
@@ -111,7 +112,10 @@ export function VideoPicker({
             type="button"
             variant="outline"
             size="sm"
-            aria-invalid={invalid}
+            className={cn(
+              invalid &&
+                "border-destructive ring-2 ring-destructive/20 dark:border-destructive/50 dark:ring-destructive/40",
+            )}
             onClick={() => input.current?.click()}
           >
             {action}

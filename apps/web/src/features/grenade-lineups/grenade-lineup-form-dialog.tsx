@@ -3,7 +3,7 @@ import type { QueryResultDetails } from "@rocicorp/zero";
 import type { RadarsUppermostFirst } from "@/features/maps/viewed-radar";
 import type { Mutation } from "@/features/sync/mutation";
 
-import { useForm, useStore } from "@tanstack/react-form";
+import { useForm, useSelector } from "@tanstack/react-form";
 import { Array, Equal, Option, Schema } from "effect";
 import { useId } from "react";
 
@@ -99,13 +99,13 @@ export function GrenadeLineupFormDialog({
     validators: { onChange: validator, onSubmit: validator },
     onSubmit: ({ value }) => save(saveGrenadeLineup(value, onSave), onClose),
   });
-  const hasNewFields = useStore(form.store, ({ values }) => !Equal.equals(values, initial));
+  const hasNewFields = useSelector(form.store, ({ values }) => !Equal.equals(values, initial));
   const { close, confirmation } = useDiscardChanges({
     hasChanges: hasNewFields || isConverting,
     isSaving,
     onDiscard: onClose,
   });
-  const otherMovementInvalid = useStore(form.store, ({ values }) => {
+  const otherMovementInvalid = useSelector(form.store, ({ values }) => {
     const meta = form.getFieldMeta("otherMovement");
     return values.movement === "other" && meta !== undefined && invalidOf(meta);
   });

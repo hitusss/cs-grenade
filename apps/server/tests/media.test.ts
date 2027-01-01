@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
-import { Array, DateTime, Effect, Fiber, Layer, Option, Order } from "effect";
+import { Array, DateTime, Effect, Fiber, Layer, Option, Order, Record } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { TestClock } from "effect/testing";
 import { afterAll, beforeAll } from "vite-plus/test";
@@ -344,7 +344,7 @@ describe("uploading media", () => {
         const request = yield* Effect.fromOption(
           Array.findFirst(spans, ({ name }) => name === operations.uploadRequest),
         );
-        assert.deepInclude(Object.fromEntries(request.attributes), {
+        assert.deepInclude(Record.fromEntries(request.attributes), {
           "media.rejection": "UnusableSvg",
           "media.svg_problem": "HasScript",
         });

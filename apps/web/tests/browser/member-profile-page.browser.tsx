@@ -1,6 +1,6 @@
 import type { Permission } from "@cs-grenade/contracts/access";
 
-import { Array } from "effect";
+import { Array, Record } from "effect";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
@@ -118,7 +118,7 @@ test("shows the Member and the Grenade Lineups they added, by Map", async () => 
 
   const href = new URL(mid.element().getAttribute("href") ?? "", location.origin);
   expect(href.pathname).toBe("/maps/mirage");
-  expect(Object.fromEntries(href.searchParams)).toEqual({
+  expect(Record.fromEntries(href.searchParams)).toEqual({
     radar: "mirage-main",
     grenade: "flash",
     side: "ct",

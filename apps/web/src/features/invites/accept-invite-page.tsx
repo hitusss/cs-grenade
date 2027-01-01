@@ -33,7 +33,7 @@ export function AcceptInvitePage({
   const [checkedAgain, setCheckedAgain] = useState(false);
   const preview = useApi(
     (api) => api.invites.preview({ params: { secret } }),
-    [secret, checkedAgain],
+    `${secret}/${checkedAgain}`,
   );
   const now = useNow();
   const expiresAt = ApiResult.guards.Success(preview)

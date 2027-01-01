@@ -54,7 +54,7 @@ export function DrawingToolbar({
           title="Drawing color"
           value={color}
           onChange={(event) => setColor(event.target.value)}
-          className="size-7 cursor-pointer overflow-hidden rounded-md border bg-transparent p-0 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:border-0"
+          className="size-7 cursor-pointer overflow-hidden rounded-md border bg-transparent p-0 [&::-webkit-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0"
         />
         <Separator orientation="vertical" className="mx-1 my-1" />
         {Array.map(tools, (name) => {

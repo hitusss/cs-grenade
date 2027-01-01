@@ -1,6 +1,6 @@
 import type { WorkerTelemetry } from "./policy.ts";
 
-import { Context, Logger, Option, Record, References, Tracer } from "effect";
+import { Array, Context, Logger, Option, Record, References, Tracer } from "effect";
 
 export const fallbackLogger = (telemetry: WorkerTelemetry) =>
   Logger.make(({ fiber, logLevel, message }) => {
@@ -8,7 +8,7 @@ export const fallbackLogger = (telemetry: WorkerTelemetry) =>
     const span = Context.getOption(fiber.context, Tracer.ParentSpan);
     const event = {
       service: telemetry.service,
-      message: telemetry.safeMessage(globalThis.Array.isArray(message) ? message[0] : message),
+      message: telemetry.safeMessage(Array.isArray(message) ? message[0] : message),
       ...Option.match(span, {
         onNone: () => ({}),
         onSome: ({ traceId }) => ({ trace_id: traceId }),

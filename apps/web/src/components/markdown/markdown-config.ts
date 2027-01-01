@@ -1,5 +1,3 @@
-import type { InitialConfigType } from "@lexical/react/LexicalComposer";
-
 import { LinkNode } from "@lexical/link";
 import { ListItemNode, ListNode } from "@lexical/list";
 import {
@@ -17,6 +15,7 @@ import {
   type Transformer,
 } from "@lexical/markdown";
 import { HeadingNode, QuoteNode } from "@lexical/rich-text";
+import { defineExtension } from "lexical";
 
 import { limitIndentation } from "./limit-indentation";
 
@@ -58,7 +57,7 @@ const theme = {
   },
 };
 
-export const markdownConfig = ({
+export const markdownExtension = ({
   namespace,
   markdown,
   editable,
@@ -66,13 +65,13 @@ export const markdownConfig = ({
   readonly namespace: string;
   readonly markdown: string;
   readonly editable: boolean;
-}): InitialConfigType => ({
-  namespace,
-  theme,
-  editable,
-  nodes: [HeadingNode, QuoteNode, ListNode, ListItemNode, LinkNode],
-  editorState: () => $convertFromMarkdownString(limitIndentation(markdown), markdownTransformers),
-  onError: (error) => {
-    throw error;
-  },
-});
+}) =>
+  defineExtension({
+    name: namespace,
+    namespace,
+    theme,
+    editable,
+    nodes: [HeadingNode, QuoteNode, ListNode, ListItemNode, LinkNode],
+    $initialEditorState: () =>
+      $convertFromMarkdownString(limitIndentation(markdown), markdownTransformers),
+  });

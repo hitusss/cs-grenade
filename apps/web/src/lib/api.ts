@@ -19,4 +19,12 @@ export class ApiClient extends Context.Service<ApiClient, HttpApiClient.ForApi<t
   );
 }
 
+export const callApi = Effect.fnUntraced(function* <A, E>(
+  call: (api: ApiClient["Service"]) => Effect.Effect<A, E>,
+) {
+  const api = yield* ApiClient;
+
+  return yield* call(api);
+});
+
 export const runtime = ManagedRuntime.make(Layer.provide(ApiClient.layer, FetchHttpClient.layer));

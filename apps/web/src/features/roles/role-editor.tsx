@@ -1,4 +1,4 @@
-import { useForm, useStore } from "@tanstack/react-form";
+import { useForm, useSelector } from "@tanstack/react-form";
 import { Array, Option, Schema } from "effect";
 import { TriangleAlertIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useId } from "react";
@@ -80,9 +80,9 @@ export function RoleEditor({
     onSubmit: ({ value }) =>
       onSave({ changes: editRole(role, value).changes, onSaved: () => clearSaved(value) }),
   });
-  const edits = useStore(form.store, ({ values }) => values);
+  const edits = useSelector(form.store, ({ values }) => values);
   const { saved, draft, dirty } = editRole(role, edits);
-  const canSubmit = useStore(form.store, (state) => state.canSubmit);
+  const canSubmit = useSelector(form.store, (state) => state.canSubmit);
   const isEveryone = role.id === everyoneRoleId;
   const editable = canEditRole(access, role);
   const canSave = editable && dirty && canSubmit;

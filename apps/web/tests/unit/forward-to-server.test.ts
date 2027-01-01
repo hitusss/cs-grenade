@@ -7,13 +7,14 @@ const request = new globalThis.Request("https://web.test/api/setup", {
   headers: { tracestate: "public", "x-b3-traceid": "public" },
 });
 
-const forwardThrough = (fetch: (request: globalThis.Request) => Promise<Response>) =>
-  Effect.gen(function* () {
-    const span = yield* Effect.currentSpan;
-    const response = yield* forwardToServer(request, { server: { fetch }, span });
+const forwardThrough = Effect.fn("web.fetch")(function* (
+  fetch: (request: globalThis.Request) => Promise<Response>,
+) {
+  const span = yield* Effect.currentSpan;
+  const response = yield* forwardToServer(request, { server: { fetch }, span });
 
-    return { response, traceId: span.traceId };
-  }).pipe(Effect.withSpan("web.fetch"));
+  return { response, traceId: span.traceId };
+});
 
 it.effect("a failed response carries the trace ID that the Member can pass on", () =>
   Effect.gen(function* () {

@@ -1,7 +1,7 @@
 import type { MutationError } from "@/features/sync/mutation";
 
 import { useQuery } from "@rocicorp/zero/react";
-import { useForm, useStore } from "@tanstack/react-form";
+import { useForm, useSelector } from "@tanstack/react-form";
 import { Array, Effect, Match } from "effect";
 import { PlusIcon } from "lucide-react";
 import { useId, useState } from "react";
@@ -113,7 +113,7 @@ export function CreateInviteDialog() {
     onSubmit: ({ value }) => create(value),
   });
 
-  const roleIds = useStore(form.store, ({ values }) => values.roleIds);
+  const roleIds = useSelector(form.store, ({ values }) => values.roleIds);
   const grantable = Array.filter(roles, (role) => canGiveRoleByInvite(access, roleGrantOf(role)));
   const unavailable = pending ? [] : unavailableRolesOf(roleIds, { roles, grantable });
   const hasUnavailable = Array.isReadonlyArrayNonEmpty(unavailable);

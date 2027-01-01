@@ -1,7 +1,7 @@
 import type { MapDraft } from "@cs-grenade/contracts/maps";
 import type { Mutation } from "@/features/sync/mutation";
 
-import { useForm, useStore } from "@tanstack/react-form";
+import { useForm, useSelector } from "@tanstack/react-form";
 import { Array, Equal, Option, Schema } from "effect";
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, TrashIcon } from "lucide-react";
 import { useId } from "react";
@@ -70,7 +70,7 @@ export function MapFormDialog({
     validators: { onChange: validator, onSubmit: validator },
     onSubmit: ({ value }) => save(saveMap(value, onSave), onClose),
   });
-  const hasNewFields = useStore(form.store, ({ values }) => !Equal.equals(values, initial));
+  const hasNewFields = useSelector(form.store, ({ values }) => !Equal.equals(values, initial));
   const { close, confirmation } = useDiscardChanges({
     hasChanges: hasNewFields || isConverting,
     isSaving,

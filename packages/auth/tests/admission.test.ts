@@ -2,7 +2,7 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
 import { createHash } from "node:crypto";
 import { drizzle } from "drizzle-orm/pglite";
-import { Option } from "effect";
+import { Array, Option } from "effect";
 import {
   afterAll,
   afterEach,
@@ -79,7 +79,7 @@ describe("claiming Ownership", () => {
     await failAccountInsertFor("ghost");
     const redirect = await joinAs("ghost", setup);
     expect(redirect.searchParams.get("error")).toBe("unable_to_create_user");
-    const reportedCodes = reportError.mock.calls.map(([error]) => errorCodeOf(error));
+    const reportedCodes = Array.map(reportError.mock.calls, ([error]) => errorCodeOf(error));
     expect(reportedCodes).toContainEqual(Option.some("P0001"));
     expect(await rows(`select * from instance`)).toEqual([]);
     expect(await rows(`select * from "user"`)).toEqual([]);

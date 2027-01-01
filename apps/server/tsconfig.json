@@ -3,47 +3,10 @@
   "compilerOptions": {
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "lib": ["ES2022"],
     "paths": {
       "@/*": ["./src/*"]
     },
-    "types": [],
-    "plugins": [
-      {
-        "name": "@effect/language-service",
-        "allowedUnstableApis": ["effect/http-api", "effect/http"],
-        "overrides": [
-          {
-            "include": ["src/features/media/media.ts", "src/features/media/handlers.ts"],
-            "options": {
-              "allowedUnstableApis": [
-                "effect/http-api",
-                "effect/http",
-                "effect/crypto/SecureRandom#SecureRandom",
-                "effect/crypto/SecureRandom#layerWebCrypto"
-              ]
-            }
-          },
-          {
-            "include": ["src/http/router.ts"],
-            "options": {
-              "allowedUnstableApis": [
-                "effect/http-api",
-                "effect/http",
-                "effect/Path#layer",
-                "effect/FileSystem#layerNoop"
-              ]
-            }
-          },
-          {
-            "include": ["tests/**/*.ts"],
-            "options": {
-              "allowedUnstableApis": ["effect/http-api", "effect/http", "@effect/vitest"]
-            }
-          }
-        ]
-      }
-    ]
+    "types": []
   },
   "include": ["src", "tests", "vite.config.ts"]
 }

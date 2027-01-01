@@ -1,11 +1,12 @@
 import { ClickableLinkPlugin } from "@lexical/react/LexicalClickableLinkPlugin";
-import { LexicalComposer } from "@lexical/react/LexicalComposer";
 import { ContentEditable } from "@lexical/react/LexicalContentEditable";
 import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
+import { LexicalExtensionComposer } from "@lexical/react/LexicalExtensionComposer";
 import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
+import { useMemo } from "react";
 
 import { cn } from "@/lib/utils";
-import { markdownConfig } from "./markdown-config";
+import { markdownExtension } from "./markdown-config";
 import { MentionLinks, type Mentions } from "./mentions";
 
 export function MarkdownView({
@@ -17,11 +18,13 @@ export function MarkdownView({
   className?: string;
   mentions?: Mentions;
 }) {
+  const extension = useMemo(
+    () => markdownExtension({ namespace: "MarkdownView", markdown, editable: false }),
+    [markdown],
+  );
+
   return (
-    <LexicalComposer
-      key={markdown}
-      initialConfig={markdownConfig({ namespace: "MarkdownView", markdown, editable: false })}
-    >
+    <LexicalExtensionComposer key={markdown} extension={extension} contentEditable={null}>
       <div>
         <RichTextPlugin
           contentEditable={<ContentEditable className={cn("outline-none", className)} />}
@@ -30,6 +33,6 @@ export function MarkdownView({
       </div>
       {mentions && <MentionLinks mentions={mentions} />}
       <ClickableLinkPlugin newTab />
-    </LexicalComposer>
+    </LexicalExtensionComposer>
   );
 }

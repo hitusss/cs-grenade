@@ -158,14 +158,13 @@ export function ImagesPicker({
             aria-label="Converting image"
             className="grid aspect-video place-items-center rounded-md border border-dashed border-border"
           >
-            <LoaderCircleIcon className="size-4 motion-safe:animate-spin text-muted-foreground" />
+            <LoaderCircleIcon className="size-4 text-muted-foreground motion-safe:animate-spin" />
           </li>
         ))}
         {room > 0 && (
           <li>
             <button
               type="button"
-              aria-invalid={invalid}
               className={cn(
                 "flex aspect-video w-full flex-col items-center justify-center gap-1 rounded-md border border-dashed border-border text-xs text-muted-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none",
                 invalid && "border-destructive",
@@ -184,6 +183,7 @@ export function ImagesPicker({
         multiple
         accept={formats.accept}
         aria-label={label}
+        aria-invalid={invalid}
         className="sr-only"
         onChange={(event) => {
           const files = [...(event.target.files ?? [])];

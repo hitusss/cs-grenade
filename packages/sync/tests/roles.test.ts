@@ -120,7 +120,7 @@ describe("server queries", () => {
       return [];
     }
 
-    if (globalThis.Array.isArray(value)) {
+    if (Array.isArray(value)) {
       return Array.flatMap(value, reachableRolePermissions);
     } else {
       return Array.flatMap(Record.toEntries(value), ([key, child]) =>

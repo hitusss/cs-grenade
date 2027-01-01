@@ -8,8 +8,12 @@ import { createContext, use, type ReactNode } from "react";
 
 const Shown = createContext<ReactNode>(null);
 
+function ShownChildren() {
+  return use(Shown);
+}
+
 const router = createRouter({
-  routeTree: createRootRoute({ component: () => use(Shown) }),
+  routeTree: createRootRoute({ component: ShownChildren }),
   history: createMemoryHistory(),
 });
 

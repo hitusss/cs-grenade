@@ -179,7 +179,7 @@ function RoleListItem({
         </span>
       </RoleButton>
       {canMove && (
-        <span className="absolute top-1/2 right-1 flex -translate-y-1/2 opacity-0 group-hover/role:opacity-100 group-focus-within/role:opacity-100">
+        <span className="absolute top-1/2 right-1 flex -translate-y-1/2 opacity-0 group-focus-within/role:opacity-100 group-hover/role:opacity-100">
           <MoveButton
             label={`Move ${role.name} up`}
             disabled={!canMoveUp}

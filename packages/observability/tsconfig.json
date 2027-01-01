@@ -1,33 +1,7 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "lib": ["ES2022"],
-    "types": ["node"],
-    "plugins": [
-      {
-        "name": "@effect/language-service",
-        "allowedUnstableApis": ["effect/http", "effect/observability"],
-        "overrides": [
-          {
-            "include": ["src/runtime.ts"],
-            "options": {
-              "allowedUnstableApis": [
-                "effect/http",
-                "effect/observability",
-                "effect/crypto/SecureRandom#SecureRandom",
-                "effect/crypto/SecureRandom#layerWebCrypto"
-              ]
-            }
-          },
-          {
-            "include": ["tests/**/*.ts"],
-            "options": {
-              "allowedUnstableApis": ["effect/http", "effect/observability", "@effect/vitest"]
-            }
-          }
-        ]
-      }
-    ]
+    "types": ["node"]
   },
   "include": ["src", "tests", "vite.config.ts"]
 }

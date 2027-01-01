@@ -1,26 +1,7 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "lib": ["ES2022"],
-    "types": [],
-    "plugins": [
-      {
-        "name": "@effect/language-service",
-        "overrides": [
-          {
-            "include": ["src/invites/hash-secret.ts"],
-            "options": {
-              "allowedUnstableApis": [
-                "effect/crypto/Digest#Digest",
-                "effect/crypto/Digest#sha256",
-                "effect/crypto/Digest#layerWebCrypto"
-              ]
-            }
-          },
-          { "include": ["tests/**/*.ts"], "options": { "allowedUnstableApis": ["@effect/vitest"] } }
-        ]
-      }
-    ]
+    "types": []
   },
   "include": ["src", "tests", "drizzle-zero.config.ts", "vite.config.ts"]
 }

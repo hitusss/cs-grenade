@@ -392,7 +392,7 @@ const guardedQueries: globalThis.Record<
 };
 
 const isEmptyResult = (result: unknown) =>
-  result === undefined || (globalThis.Array.isArray(result) && Array.isArrayEmpty(result));
+  result === undefined || (Array.isArray(result) && Array.isArrayEmpty(result));
 
 const serverContextOf = Effect.fnUntraced(function* (id: string) {
   const userId = UserId.make(id);

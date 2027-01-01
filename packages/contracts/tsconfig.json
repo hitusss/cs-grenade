@@ -1,9 +1,7 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "lib": ["ES2022"],
-    "types": [],
-    "plugins": [{ "name": "@effect/language-service", "allowedUnstableApis": ["effect/http-api"] }]
+    "types": []
   },
   "include": ["src", "tests", "vite.config.ts"]
 }

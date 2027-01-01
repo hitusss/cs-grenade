@@ -89,7 +89,7 @@ export class MediaStoreError extends Schema.TaggedError<
 - Declare an error in the module that raises it or beside the service interface that promises it. Give errors their own file only when several modules raise them and none owns the failure, as in `packages/sync/src/errors.ts`. An error that an HTTP endpoint returns lives with that endpoint in `packages/contracts`, and the server raises it directly where it detects the failure.
 - Translate failures by name with `Effect.catchTag` or `Effect.catchTags`, and leave unknown tags in the error channel so that a new failure is a type error. Add `Effect.satisfiesErrorType<never>()` where every failure must be handled.
 - Handle a whole channel with `Effect.mapError`, `Effect.match` or `Effect.catch` only when it means one thing, or when the handler takes a named union such as `MutationError`, so that a new tag is a type error.
-- Outside tests, drop a failure only when the work is optional, such as preloading, and name the tags you drop. `Effect.ignore`, `Effect.option` and `Effect.orElseSucceed` also hide failures added later, even though an editor suggestion recommends the last one.
+- Outside tests, drop a failure only when the work is optional, such as preloading, and name the tags you drop. `Effect.ignore`, `Effect.option` and `Effect.orElseSucceed` also hide failures added later.
 - Classify exceptions from non-Effect code once, in the `catch` of `Effect.try` or `Effect.tryPromise`. Pass a failure that already has the right tag through unwrapped.
 
 ### Wording

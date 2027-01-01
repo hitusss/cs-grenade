@@ -122,7 +122,7 @@ export function ImageGallery({
             className="pointer-events-none fixed inset-4 z-50 grid grid-rows-[minmax(0,1fr)_auto] justify-items-center gap-3 text-white duration-100 outline-none sm:inset-x-6 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95"
           >
             <DialogTitle className="sr-only">{title}</DialogTitle>
-            <div className="grid size-full grid-cols-1 place-items-center [container-type:size]">
+            <div className="[container-type:size] grid size-full grid-cols-1 place-items-center">
               <img
                 key={mediaId}
                 src={mediaUrlOf(mediaId)}

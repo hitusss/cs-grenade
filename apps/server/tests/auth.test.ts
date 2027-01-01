@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, Option } from "effect";
+import { Effect } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { vi } from "vite-plus/test";
 
@@ -19,7 +19,7 @@ const send = Effect.fnUntraced(function* (init: RequestInit) {
 
   const response = yield* respondToAuth.pipe(
     Effect.provideService(HttpServerRequest.HttpServerRequest, HttpServerRequest.fromWeb(request)),
-    Effect.provideService(Auth, Auth.of({ handler, userId: () => Effect.succeed(Option.none()) })),
+    Effect.provideService(Auth, Auth.of({ handler, userId: () => Effect.succeedNone })),
   );
 
   return { response: HttpServerResponse.toWeb(response), handler };

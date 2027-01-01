@@ -1,5 +1,5 @@
 import { assert, it } from "@effect/vitest";
-import { Effect, Option } from "effect";
+import { Effect, Option, Record } from "effect";
 import { describe, expect, test } from "vite-plus/test";
 
 import { database, observeDependency } from "../src/dependency.ts";
@@ -32,7 +32,7 @@ describe("Error codes", () => {
         Effect.flip,
       );
 
-      assert.deepInclude(Object.fromEntries(span.attributes), {
+      assert.deepInclude(Record.fromEntries(span.attributes), {
         dependency: "database",
         outcome: "failure",
         "error.code": "23505",

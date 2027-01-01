@@ -38,5 +38,4 @@ export const limitRequests = Effect.fnUntraced(function* <A, E, R>(
   return yield* respond;
 });
 
-export const tooManyRequestsResponse = () =>
-  Effect.succeed(HttpServerResponse.empty({ status: 429 }));
+export const tooManyRequestsResponse = Effect.succeed(HttpServerResponse.empty({ status: 429 }));

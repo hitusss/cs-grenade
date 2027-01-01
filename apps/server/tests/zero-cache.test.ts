@@ -426,7 +426,8 @@ it.effect("connections count as cold starts until zero-cache answers", () =>
   Effect.gen(function* () {
     const { cache, connect, container, fetch } = yield* fixture({ failures: 0 });
     const answer = yield* Deferred.make<Response>();
-    fetch.mockImplementationOnce(() => Effect.runPromise(Deferred.await(answer)));
+    const context = yield* Effect.context();
+    fetch.mockImplementationOnce(() => Effect.runPromiseWith(context)(Deferred.await(answer)));
     const beforeStart = yield* cache.isColdStart(container);
     assert.isTrue(beforeStart);
 

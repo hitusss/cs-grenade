@@ -8,7 +8,7 @@
     "./telemetry-names": "./src/telemetry-names.ts"
   },
   "scripts": {
-    "typecheck": "effect-tsgo tsrs --noEmit -p tsconfig.json",
+    "typecheck": "effect-tsgo tsrs --noEmit",
     "test": "vp test"
   },
   "dependencies": {

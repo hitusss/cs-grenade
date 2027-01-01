@@ -1,3 +1,4 @@
+import { Array } from "effect";
 import { expect, test } from "vite-plus/test";
 
 import { scriptFramesOf } from "@/features/observability/script-frames";
@@ -21,13 +22,16 @@ test("an exception is located in our own scripts, whichever browser wrote the st
 
 test("page addresses, extensions and other origins never become frames", () => {
   const error = errorWith(
-    [
-      "Error: private-canary",
-      `    at ${origin}/invite/private-canary:1:1`,
-      `    at ${origin}/assets/private canary.js:1:1`,
-      "    at chrome-extension://private-canary/assets/inject.js:1:1",
-      "    at https://other.test/assets/private-canary.js:1:1",
-    ].join("\n"),
+    Array.join(
+      [
+        "Error: private-canary",
+        `    at ${origin}/invite/private-canary:1:1`,
+        `    at ${origin}/assets/private canary.js:1:1`,
+        "    at chrome-extension://private-canary/assets/inject.js:1:1",
+        "    at https://other.test/assets/private-canary.js:1:1",
+      ],
+      "\n",
+    ),
   );
 
   expect(scriptFramesOf(error, { origin })).toEqual([]);

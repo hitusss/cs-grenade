@@ -29,6 +29,7 @@ Before you write code with these libraries, read their guides too:
 - Run `vp install` in a fresh worktree and after pulling. The `node_modules` paths in these files exist only after it.
 - `vp <name>` runs a Vite+ built-in and `vp run <name>` runs a `package.json` script, so `vp dev` and `vp run dev` differ. Run TypeScript files with `vpx <file>`. Vite+ docs are in `node_modules/vite-plus/docs`.
 - `vp run dev` starts the Alchemy dev stack. It needs Docker and a `.env` copied from `.env.example`. `vp run dev:destroy` deletes that stack and its data.
-- `vp check --fix` formats and lints. Only `vp run typecheck` reports Effect diagnostics, and there a warning fails too. For an `unstableApiUsage` warning, add the API to `allowedUnstableApis` in that package's `tsconfig.json`.
+- `vp check --fix` formats, lints, and checks types and Effect rules. A warning fails it. For an `unstableApiUsage` warning, add the API to `allowedUnstableApis` in `tsconfig.base.json`.
+- `vp check` gets its Effect rules from a patch that `vp install` applies to Vite+'s type checker. If it reports `unknown rule: effecttsgo/…`, run `vp install` again. `vp run typecheck` checks the same rules without that patch. When you change an Effect rule, change it in both `vite.config.ts` and `tsconfig.base.json`.
 - Change `*.gen.ts` files only through their generators.
-- Before finishing a change, run `vp run ready`. Its tests need Docker and Playwright's Chromium. It skips the stack deploy test, so after changing `infra/src` also run `vp run test:infra`.
+- Before finishing a change, run `vp run ready`. CI runs it too, on pull requests and on `main`. Its tests need Docker and Playwright's Chromium. It skips the stack deploy test, so after changing `infra/src` also run `vp run test:infra`.

@@ -206,7 +206,7 @@ function Label({
           aria-label={editing ? "Radar text" : undefined}
           contentEditable={editing ? "plaintext-only" : undefined}
           spellCheck={false}
-          className="w-max min-w-[2px] whitespace-pre font-bold outline-none"
+          className="w-max min-w-[2px] font-bold whitespace-pre outline-none"
           style={{
             fontSize: size,
             lineHeight: 1.2,

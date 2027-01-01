@@ -2,6 +2,7 @@
 
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
+import { Array } from "effect";
 import { useMemo } from "react";
 
 import { Label } from "@/components/ui/label";
@@ -182,7 +183,9 @@ function FieldError({
     }
 
     const uniqueErrors = [
-      ...new globalThis.Map(errors.map((error) => [error?.message, error])).values(),
+      ...new globalThis.Map(
+        Array.map(errors, (error) => [error?.message, error] as const),
+      ).values(),
     ];
 
     if (uniqueErrors?.length == 1) {
@@ -191,7 +194,10 @@ function FieldError({
 
     return (
       <ul className="ml-4 flex list-disc flex-col gap-1">
-        {uniqueErrors.map((error, index) => error?.message && <li key={index}>{error.message}</li>)}
+        {Array.map(
+          uniqueErrors,
+          (error, index) => error?.message && <li key={index}>{error.message}</li>,
+        )}
       </ul>
     );
   }, [children, errors]);

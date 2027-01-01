@@ -17,7 +17,7 @@ const authResponse = respondToAuth.pipe(
 
 const limitedAuthResponse = authResponse.pipe(
   limitRequests,
-  Effect.catchTag("TooManyRequests", tooManyRequestsResponse),
+  Effect.catchTag("TooManyRequests", () => tooManyRequestsResponse),
 );
 
 export const AuthRoutes = Layer.merge(

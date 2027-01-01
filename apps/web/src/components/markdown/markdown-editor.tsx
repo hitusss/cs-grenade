@@ -8,10 +8,10 @@ import {
   REMOVE_LIST_COMMAND,
 } from "@lexical/list";
 import { $convertToMarkdownString } from "@lexical/markdown";
-import { LexicalComposer } from "@lexical/react/LexicalComposer";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { ContentEditable } from "@lexical/react/LexicalContentEditable";
 import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
+import { LexicalExtensionComposer } from "@lexical/react/LexicalExtensionComposer";
 import { HistoryPlugin } from "@lexical/react/LexicalHistoryPlugin";
 import { LinkPlugin } from "@lexical/react/LexicalLinkPlugin";
 import { ListPlugin } from "@lexical/react/LexicalListPlugin";
@@ -33,7 +33,7 @@ import { useEffect, useState } from "react";
 
 import { Toggle } from "@/components/ui/toggle";
 import { cn } from "@/lib/utils";
-import { markdownConfig, markdownTransformers } from "./markdown-config";
+import { markdownExtension, markdownTransformers } from "./markdown-config";
 import { MentionLinks, MentionPicker, type Mentions } from "./mentions";
 
 export function MarkdownEditor({
@@ -57,12 +57,12 @@ export function MarkdownEditor({
   onBlur?: () => void;
   className?: string;
 }) {
-  const [initialConfig] = useState(() =>
-    markdownConfig({ namespace: "MarkdownEditor", markdown: defaultValue, editable: true }),
+  const [extension] = useState(() =>
+    markdownExtension({ namespace: "MarkdownEditor", markdown: defaultValue, editable: true }),
   );
 
   return (
-    <LexicalComposer initialConfig={initialConfig}>
+    <LexicalExtensionComposer extension={extension} contentEditable={null}>
       <div
         className={cn(
           "flex flex-col overflow-hidden rounded-md border border-input bg-input/20 transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30 dark:bg-input/30",
@@ -108,7 +108,7 @@ export function MarkdownEditor({
           state.read(() => onChange($convertToMarkdownString(markdownTransformers)))
         }
       />
-    </LexicalComposer>
+    </LexicalExtensionComposer>
   );
 }
 

@@ -23,7 +23,6 @@ const nativeTypes = new globalThis.Set([
   "Record",
   "Scheduler",
 ]);
-const nativeNames = new globalThis.Set([...nativeTypes, "Option"]);
 
 const isNativeValue = (node: ESTree.Node, name: string) => {
   if (!runtimeGlobals.has(name)) {
@@ -69,8 +68,7 @@ export const qualifyNativeGlobals = defineRule({
         node.parent.type === "ImportDeclaration" &&
         node.parent.source.value === "effect" &&
         node.imported.type === "Identifier" &&
-        node.imported.name !== node.local.name &&
-        nativeNames.has(node.imported.name)
+        node.imported.name !== node.local.name
       ) {
         context.report({ node, messageId: "aliased", data: { name: node.imported.name } });
       }

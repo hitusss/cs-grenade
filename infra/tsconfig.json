@@ -2,35 +2,7 @@
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ESNext"],
-    "types": ["node"],
-    "plugins": [
-      {
-        "name": "@effect/language-service",
-        "allowedUnstableApis": [
-          "effect/http-api",
-          "effect/http",
-          "effect/crypto",
-          "effect/FileSystem",
-          "effect/Path"
-        ],
-        "overrides": [
-          {
-            "include": ["tests/**/*.ts"],
-            "options": {
-              "allowedUnstableApis": [
-                "effect/http-api",
-                "effect/http",
-                "effect/crypto",
-                "effect/FileSystem",
-                "effect/Path",
-                "@effect/vitest",
-                "@effect/sql-pg"
-              ]
-            }
-          }
-        ]
-      }
-    ]
+    "types": ["node"]
   },
   "include": ["alchemy.run.ts", "vite.config.ts", "src", "tests"]
 }

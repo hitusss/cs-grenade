@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { Array } from "effect";
 
 import { sessionEndpoint, signedInSession } from "./session";
 
@@ -34,12 +35,14 @@ test("signed-out visitors can start Discord sign-in without seeing the app", asy
   await expect(page).toHaveURL("https://discord.com/oauth2/authorize");
 });
 
-const syncedDatabaseCount = (page: Page) =>
-  page.evaluate(async (userId) => {
-    const databases = await indexedDB.databases();
+const syncedDatabaseCount = async (page: Page) => {
+  const databases = await page.evaluate(() => indexedDB.databases());
 
-    return databases.filter(({ name }) => name?.includes(userId)).length;
-  }, signedInSession.user.id);
+  return Array.countBy(
+    databases,
+    ({ name }) => name !== undefined && name.includes(signedInSession.user.id),
+  );
+};
 
 test("signed-in visitors land on Maps, see service status and can sign out", async ({ page }) => {
   let signedIn = true;

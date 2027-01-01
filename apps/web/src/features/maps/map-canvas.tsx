@@ -86,7 +86,7 @@ export function MapCanvas({
         attributionControl={false}
         maxBoundsViscosity={1}
         className={cn(
-          "size-full bg-transparent! outline-none border-4 rounded-lg",
+          "size-full rounded-lg border-4 bg-transparent! outline-none",
           placingMarker && "[&.leaflet-grab]:cursor-crosshair",
         )}
       >
@@ -310,7 +310,7 @@ function RadarSwitch({
         <SelectContent>
           {Array.map(items, (item) => (
             <SelectItem key={item.value} value={item.value} className="*:min-w-0 *:shrink!">
-              <span className="whitespace-normal wrap-anywhere">{item.label}</span>
+              <span className="wrap-anywhere whitespace-normal">{item.label}</span>
             </SelectItem>
           ))}
         </SelectContent>

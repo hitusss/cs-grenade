@@ -29,7 +29,7 @@ export function AppSidebar({ user, ...props }: ComponentProps<typeof Sidebar> & 
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" render={<Link to="/" search={{ signIn: undefined }} />}>
               <img src={logo} alt="" className="size-8 shrink-0" />
-              <span className="truncate font-bold text-xl">CS-Grenade</span>
+              <span className="truncate text-xl font-bold">CS-Grenade</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>

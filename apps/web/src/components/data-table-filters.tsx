@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 
 export function MatchCount({ matching, total }: { matching: number; total: number }) {
   return (
-    <span role="status" className="text-sm tabular-nums text-muted-foreground">
+    <span role="status" className="text-sm text-muted-foreground tabular-nums">
       {matching} of {total}
     </span>
   );

@@ -10,7 +10,7 @@ import {
   Input,
   Mp4OutputFormat,
   Output,
-  QUALITY_HIGH,
+  Quality,
   WebMOutputFormat,
   type OutputFormat,
   type VideoCodec,
@@ -27,9 +27,9 @@ const makeVideo = async (options: {
   const canvas = new OffscreenCanvas(options.width, options.height);
   const context = canvas.getContext("2d")!;
   const output = new Output({ format: options.format, target: new BufferTarget() });
-  const video = new CanvasSource(canvas, { codec: options.codec, bitrate: QUALITY_HIGH });
+  const video = new CanvasSource(canvas, { codec: options.codec, quality: new Quality("high") });
   output.addVideoTrack(video, { frameRate: 10 });
-  const audio = new AudioBufferSource({ codec: "opus", bitrate: QUALITY_HIGH });
+  const audio = new AudioBufferSource({ codec: "opus", quality: new Quality("high") });
   output.addAudioTrack(audio);
   await output.start();
   for (let frame = 0; frame < 10; frame++) {
@@ -55,8 +55,8 @@ const tracksOf = async (bytes: Uint8Array) => {
 
   return {
     mimeType: format.mimeType,
-    video: video && { codec: video.codec, height: await video.getDisplayHeight() },
-    audio: audio && { codec: audio.codec },
+    video: video && { codec: await video.getCodec(), height: await video.getDisplayHeight() },
+    audio: audio && { codec: await audio.getCodec() },
   };
 };
 

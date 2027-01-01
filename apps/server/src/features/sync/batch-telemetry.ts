@@ -54,7 +54,7 @@ export const recordBatch = Effect.fnUntraced(function* (
     return yield* recordBatchFailure(operation, { reason: body.error });
   }
 
-  if (globalThis.Array.isArray(body) && body[0] === "transformFailed") {
+  if (Array.isArray(body) && body[0] === "transformFailed") {
     return yield* recordBatchFailure(operation, { reason: body[1].reason });
   }
 

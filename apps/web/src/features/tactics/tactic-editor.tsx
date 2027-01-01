@@ -2,7 +2,7 @@ import type { Drawings } from "@cs-grenade/contracts/drawing";
 import type { ReactNode } from "react";
 
 import { useQuery } from "@rocicorp/zero/react";
-import { useForm, useStore } from "@tanstack/react-form";
+import { useForm, useSelector } from "@tanstack/react-form";
 import { useNavigate } from "@tanstack/react-router";
 import { Array, Effect, Equal, Function, Option, Schema } from "effect";
 import { MapIcon, PencilIcon } from "lucide-react";
@@ -98,7 +98,7 @@ export function TacticEditor({
     validators: { onChange: validator, onSubmit: validator },
     onSubmit: ({ value }) => saveTactic(value),
   });
-  const values = useStore(form.store, (state) => state.values);
+  const values = useSelector(form.store, (state) => state.values);
   const fields = isEditing ? Option.some(values) : Option.none();
   const target = isEditing ? editState.target : newTarget;
   const initialFields = isEditing ? editState.initial : emptyTacticFields;

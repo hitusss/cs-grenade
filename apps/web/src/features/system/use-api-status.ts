@@ -2,7 +2,7 @@ import { Effect, Schedule, Schema } from "effect";
 import { useEffect, useState } from "react";
 
 import { recordBrowserException } from "@/features/observability/browser";
-import { ApiClient, runtime } from "@/lib/api";
+import { callApi, runtime } from "@/lib/api";
 
 export const ApiStatus = Schema.TaggedUnion({
   Checking: {},
@@ -16,7 +16,7 @@ export function useApiStatus(): ApiStatus {
   const [status, setStatus] = useState<ApiStatus>(() => ApiStatus.cases.Checking.make({}));
   useEffect(() => {
     const abort = new AbortController();
-    const poll = ApiClient.use((api) => api.system.health()).pipe(
+    const poll = callApi((api) => api.system.health()).pipe(
       Effect.map(() => ApiStatus.cases.Available.make({})),
       Effect.catchTags({
         HttpClientError: () => Effect.succeed(ApiStatus.cases.Unreachable.make({})),

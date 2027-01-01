@@ -69,7 +69,7 @@ ruleTester.run("no-inline-yield", noInlineYield, {
 ruleTester.run("qualify-native-globals", qualifyNativeGlobals, {
   valid: [
     "import { Array } from 'effect'; Array.head(items);",
-    "import { Schema as S } from 'effect';",
+    "import { Schema as S } from './schemas';",
     "globalThis.Array.isArray(input);",
     "const a: globalThis.Record<string, number> = {};",
     "type Request = { id: string }; const a: Request = b;",
@@ -118,10 +118,10 @@ ruleTester.run("qualify-native-globals", qualifyNativeGlobals, {
       ],
       (code) => ({ code, output: null, errors: [{ messageId: "unqualified" }] }),
     ),
-    {
-      code: "import { Array as Arr } from 'effect';",
-      errors: [{ messageId: "aliased" }],
-    },
+    ...Array.map(
+      ["import { Array as Arr } from 'effect';", "import { Schema as S } from 'effect';"],
+      (code) => ({ code, errors: [{ messageId: "aliased" }] }),
+    ),
   ],
 });
 

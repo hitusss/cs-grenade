@@ -1,5 +1,5 @@
 import { createMemoryHistory, createRouter } from "@tanstack/react-router";
-import { Array, pipe } from "effect";
+import { Array, pipe, Record } from "effect";
 import { expect, test, vi } from "vite-plus/test";
 
 import { Page } from "@cs-grenade/contracts/observability";
@@ -10,7 +10,7 @@ import { routeTree } from "@/routeTree.gen";
 test("every page of the app can be named in telemetry", () => {
   const router = createRouter({ routeTree, history: createMemoryHistory() });
   const pages = pipe(
-    Object.keys(router.routesByPath),
+    Record.keys(router.routesByPath),
     Array.map((path) => (path === "/" ? path : path.replace(/\/$/, ""))),
     Array.dedupe,
   );
