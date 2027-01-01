@@ -23,7 +23,7 @@ function mediaDeliveryOf(entry: MediaResource) {
   }
 }
 
-export function mediaTimingOf(entry: MediaResource, origin: string): Option.Option<BrowserEvent> {
+function mediaTimingOf(entry: MediaResource, origin: string): Option.Option<BrowserEvent> {
   const { initiatorType: initiator, duration: durationMs } = entry;
   if (initiator !== "img" && initiator !== "fetch" && initiator !== "video") {
     return Option.none();

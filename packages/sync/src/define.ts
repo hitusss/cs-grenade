@@ -10,7 +10,7 @@ import { Effect, Schema } from "effect";
 import { MutationRejected, type SyncOperationError } from "./errors.ts";
 
 export const defineQuery = defineQueryWithType<SyncSchema, SyncContext>();
-export const defineMutator = defineMutatorWithType<SyncSchema, SyncContext>();
+const defineMutator = defineMutatorWithType<SyncSchema, SyncContext>();
 
 interface Mutation<A> {
   readonly tx: Transaction<SyncSchema>;

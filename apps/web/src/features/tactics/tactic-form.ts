@@ -63,7 +63,7 @@ export const ValidTacticFields = Schema.Struct({
   ),
 });
 
-export interface SavedTactic extends TacticFields {
+interface SavedTactic extends TacticFields {
   readonly id: string;
 }
 

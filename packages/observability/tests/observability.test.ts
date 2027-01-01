@@ -3,7 +3,8 @@ import { Array, Data, Effect, Layer, Metric, pipe } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
-import { makeWorkerRuntime, traceparentOf, workerTelemetry } from "../src/index.ts";
+import { traceparentOf, workerTelemetry } from "../src/index.ts";
+import { makeWorkerRuntime } from "../src/runtime.ts";
 
 class MediaStoreError extends Data.TaggedError("MediaStoreError")<{
   readonly operation: string;

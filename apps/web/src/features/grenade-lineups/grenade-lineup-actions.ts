@@ -7,7 +7,7 @@ import { SecureRandom } from "effect/crypto";
 import { GrenadeLineupId } from "@cs-grenade/contracts/grenade-lineups";
 import { mutators } from "@cs-grenade/sync";
 
-export interface EditedGrenadeLineup {
+interface EditedGrenadeLineup {
   readonly grenadeLineupId: string;
   readonly expectedVersion: number;
 }

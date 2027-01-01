@@ -6,7 +6,7 @@ import { outcomeField } from "./outcome.ts";
 
 export const requestDuration = "http.server.request.duration";
 
-export const requestFailures = {
+const requestFailures = {
   configuration:
     "Worker request failed because configuration could not be loaded. Check the Worker bindings.",
   auth: "Worker request failed because authentication could not be completed. Inspect the authentication operation in the request trace.",

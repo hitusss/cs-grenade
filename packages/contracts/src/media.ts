@@ -12,11 +12,11 @@ export const mediaUrlOf = (id: MediaId): string => `/api/media/${id}`;
 
 const mebibyte = 1024 * 1024;
 
-export const storedTypes = ["image/webp", "image/svg+xml", "video/mp4"] as const;
+const storedTypes = ["image/webp", "image/svg+xml", "video/mp4"] as const;
 export const StoredType = Schema.Literals(storedTypes);
 export type StoredType = typeof StoredType.Type;
 
-export interface MediaKindRules {
+interface MediaKindRules {
   readonly types: ReadonlyArray<StoredType>;
   readonly maxBytes: number;
   readonly upload: ReadonlyArray<Permission>;

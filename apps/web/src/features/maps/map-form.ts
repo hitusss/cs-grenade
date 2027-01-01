@@ -21,7 +21,7 @@ const RadarFields = Schema.Struct({
   name: Schema.String,
   image: Schema.Option(Schema.toType(MediaChoice)),
 });
-export type RadarFields = typeof RadarFields.Type;
+type RadarFields = typeof RadarFields.Type;
 
 const MapFields = Schema.Struct({
   name: Schema.String,

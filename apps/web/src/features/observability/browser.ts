@@ -25,7 +25,7 @@ class BrowserDeliveryFailed extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("BrowserDeliveryFailed", { cause: Schema.optionalKey(Schema.Defect()) }) {}
 
-export const sendBrowserBatch = Effect.fn("BrowserTelemetry.send")(function* (
+const sendBrowserBatch = Effect.fn("BrowserTelemetry.send")(function* (
   events: ReadonlyArray<BrowserEvent>,
 ) {
   const response = yield* Effect.tryPromise({

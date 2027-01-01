@@ -10,7 +10,7 @@ const units = [
   ["minute", 60_000],
 ] as const;
 
-export const formatRelative = (time: number, { now }: { readonly now: number }): string => {
+const formatRelative = (time: number, { now }: { readonly now: number }): string => {
   const difference = time - now;
 
   return pipe(

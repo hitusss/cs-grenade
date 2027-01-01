@@ -24,7 +24,7 @@ const svgHeaders = {
     "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:",
 };
 
-export const mediaResponse = (
+const mediaResponse = (
   media: StoredMedia,
   {
     requestedRange,
@@ -58,7 +58,7 @@ export const mediaResponse = (
   });
 };
 
-export const unsatisfiableResponse = ({ size }: { readonly size: number }) =>
+const unsatisfiableResponse = ({ size }: { readonly size: number }) =>
   HttpServerResponse.empty({
     status: 416,
     headers: {

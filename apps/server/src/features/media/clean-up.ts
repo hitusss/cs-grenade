@@ -7,7 +7,7 @@ import { MediaRecords } from "./media-records.ts";
 import { isTransientMediaStoreError, MediaStore, mediaKeyOf } from "./media-store.ts";
 import { fields, messages, metrics, operations } from "./telemetry-names.ts";
 
-export const unusedMediaKeptFor = Duration.days(1);
+const unusedMediaKeptFor = Duration.days(1);
 
 // R2 deletes at most 1,000 keys per call.
 // https://developers.cloudflare.com/r2/api/workers/workers-api-reference/

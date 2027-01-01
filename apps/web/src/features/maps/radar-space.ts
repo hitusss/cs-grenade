@@ -2,7 +2,7 @@ import type { RadarPoint } from "@cs-grenade/contracts/maps";
 
 import { Option, Schema } from "effect";
 
-export const sharedRadarWidth = 1024;
+const sharedRadarWidth = 1024;
 
 export const RadarSpace = Schema.Struct({ width: Schema.Finite, height: Schema.Finite });
 export type RadarSpace = typeof RadarSpace.Type;

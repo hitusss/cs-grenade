@@ -1,10 +1,11 @@
-import type { AdmissionError } from "@cs-grenade/contracts/auth";
 import type { Database } from "@cs-grenade/db";
 import type { AdmissionPersistenceError } from "./admission-query.ts";
 import type { AuthTransaction } from "./auth-transaction.ts";
 
 import { APIError, getOAuthState } from "better-auth/api";
 import { type Context, Effect, Option, Predicate, Schema } from "effect";
+
+import { AdmissionError } from "@cs-grenade/contracts/auth";
 
 import { admissionPolicy, decodeAdmission, type InvalidSignupAccount } from "./admission.ts";
 
@@ -32,13 +33,7 @@ const currentState = Effect.fn("Admission.getOAuthState")(function* () {
   });
 });
 
-const admissionErrorTags = [
-  "INVITE_REQUIRED",
-  "ADMISSION_INVALID",
-  "INVITE_INVALID",
-  "SETUP_CLAIMED",
-  "SETUP_TOKEN_INVALID",
-] as const;
+const isAdmissionError = Schema.is(AdmissionError);
 
 const forbidden = (error: AdmissionError) =>
   Effect.fail(new APIError("FORBIDDEN", { code: error._tag }));
@@ -60,7 +55,7 @@ export const admissionHooks = (options: {
 
       return yield* policy.check(database, admission);
     },
-    Effect.catchTag(admissionErrorTags, forbidden),
+    Effect.catchIf(isAdmissionError, forbidden),
     Effect.satisfiesErrorType<APIError | OAuthStateError | AdmissionPersistenceError>(),
   );
 
@@ -80,7 +75,7 @@ export const admissionHooks = (options: {
 
       return yield* policy.claim(transaction.value, { admission, account });
     },
-    Effect.catchTag(admissionErrorTags, forbidden),
+    Effect.catchIf(isAdmissionError, forbidden),
     Effect.satisfiesErrorType<
       | APIError
       | OAuthStateError

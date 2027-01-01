@@ -12,7 +12,7 @@ export type AccessCheck = Data.TaggedEnum<{
 }>;
 export const AccessCheck = Data.taggedEnum<AccessCheck>();
 
-export function accessCheckOf(results: ReadonlyArray<QueryResultDetails>): AccessCheck {
+function accessCheckOf(results: ReadonlyArray<QueryResultDetails>): AccessCheck {
   const failures = Array.filter(results, (details) => details.type === "error");
   if (Array.isReadonlyArrayNonEmpty(failures)) {
     return AccessCheck.Failed({

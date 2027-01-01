@@ -68,7 +68,7 @@ const withImplied = (permission: Permission): ReadonlyArray<Permission> => [
   ...Array.flatMap(implied[permission] ?? [], withImplied),
 ];
 
-export const effectivePermissions = (
+const effectivePermissions = (
   granted: globalThis.Iterable<Permission>,
 ): ReadonlySet<Permission> => {
   const held = Array.fromIterable(granted);
@@ -91,7 +91,7 @@ export const permissionsImplying = (
   );
 };
 
-export const rankOf = (roles: globalThis.Iterable<RoleRank>): number =>
+const rankOf = (roles: globalThis.Iterable<RoleRank>): number =>
   Array.reduce(roles, 0, (rank, role) => Math.max(rank, role.rank));
 
 export const resolveAccess = (input: {

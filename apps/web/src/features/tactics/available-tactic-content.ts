@@ -2,7 +2,7 @@ import type { Drawings } from "@cs-grenade/contracts/drawing";
 
 import { Array } from "effect";
 
-export interface TacticContent {
+interface TacticContent {
   readonly drawings: Drawings;
   readonly grenadeLineupIds: ReadonlyArray<string>;
 }
