@@ -168,15 +168,19 @@ it.effect("zero-cache starts without exporting when Axiom settings are missing o
 
 it.effect("a Zero upgrade restarts the running container once for all waiting tabs", () =>
   Effect.gen(function* () {
-    const { connect, container } = yield* fixture({ failures: 0 });
-    container.running = true;
-    container.inspect.mockResolvedValue({ image: "registry.test/older-zero", labels: {} });
-
-    yield* Effect.all([connect(), connect(), connect()], { concurrency: "unbounded" });
+    const { connect, container, deploy } = yield* fixture({ failures: 0 });
     yield* connect();
+
+    const upgradedImage = "registry.test/newer-zero";
+    container.images["ZeroImage"] = upgradedImage;
+    const redeployed = deploy();
+    yield* Effect.all([redeployed.connect(), redeployed.connect(), redeployed.connect()], {
+      concurrency: "unbounded",
+    });
+    yield* redeployed.connect();
     assert.lengthOf(container.destroy.mock.calls, 1);
-    assert.lengthOf(container.start.mock.calls, 1);
-    assert.strictEqual(container.start.mock.calls[0]?.[0]?.image, deployedImage);
+    assert.lengthOf(container.start.mock.calls, 2);
+    assert.strictEqual(container.start.mock.calls[1]?.[0]?.image, upgradedImage);
   }),
 );
 

@@ -64,6 +64,21 @@ describe("resolving Access", () => {
     ]);
   });
 
+  test("Members who can add, edit or delete something can also view it", () => {
+    const changes = Array.filter(
+      permissions,
+      (permission) => permission !== "administrator" && !permission.endsWith(".read"),
+    );
+    const withoutView = Array.filter(changes, (permission) => {
+      const [subject] = permission.split(".");
+      const access = member("al", { id: "only", rank: 1, permissions: [permission] });
+
+      return !Array.some([...access.permissions], (held) => held === `${subject}.read`);
+    });
+
+    expect(withoutView).toEqual([]);
+  });
+
   test("a Permission names the ones that directly imply it, whether granted or implied", () => {
     expect(permissionsImplying("map.read", ["tactic.read"])).toEqual(["grenadeLineup.read"]);
     expect(permissionsImplying("map.read", ["map.update", "map.delete"])).toEqual([
