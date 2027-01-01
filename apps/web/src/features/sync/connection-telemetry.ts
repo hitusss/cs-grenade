@@ -10,6 +10,8 @@ const connectingStatuses: ReadonlySet<SyncStatus> = new globalThis.Set([
   "disconnected",
 ]);
 
+const shortestAbandonedWaitMillis = 1000;
+
 export function connectionReporter({
   record,
   visible,
@@ -62,7 +64,7 @@ export function connectionReporter({
     },
     leavePage: (nowMillis: number) => {
       countWait(nowMillis);
-      if (isWaiting && waitedMillis > 0) {
+      if (isWaiting && waitedMillis >= shortestAbandonedWaitMillis) {
         recordWait(BrowserEvent.cases.syncAbandoned.makeOption(currentWait()));
         waitedMillis = 0;
       }

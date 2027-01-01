@@ -15,6 +15,17 @@ describe("Error codes", () => {
     expect(errorCodeOf(failure("ECONNREFUSED"))).toEqual(Option.some("ECONNREFUSED"));
   });
 
+  test("a refused or lost connection that Workers only describe in words gets its system code", () => {
+    for (const [message, code] of [
+      ["proxy request failed, cannot connect to the specified address", "ECONNREFUSED"],
+      ["Network connection lost.", "ECONNRESET"],
+    ] as const) {
+      expect(errorCodeOf(new Error("query", { cause: new Error(message) }))).toEqual(
+        Option.some(code),
+      );
+    }
+  });
+
   test("anything that does not look like a code stays out of telemetry", () => {
     const circular: { cause?: unknown } = {};
     circular.cause = circular;

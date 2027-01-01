@@ -1,4 +1,4 @@
-import { Array, Option, pipe, Schema } from "effect";
+import { Array, Option, Record, Schema } from "effect";
 
 export const errorCodeField = "error.code";
 
@@ -11,7 +11,30 @@ const CodedError = Schema.Struct({
 });
 
 const decodeCode = Schema.decodeUnknownOption(CodedError);
+const decodeMessage = Schema.decodeUnknownOption(Schema.Struct({ message: Schema.String }));
 const decodeCause = Schema.decodeUnknownOption(Schema.Struct({ cause: Schema.Unknown }));
+
+// pg and Workers' sockets describe these failures only in words:
+// https://github.com/brianc/node-postgres/blob/master/packages/pg-pool/index.js
+// https://github.com/brianc/node-postgres/blob/master/packages/pg/lib/client.js
+// https://github.com/cloudflare/workerd/blob/main/src/workerd/api/sockets.c++
+const connectionFailureCodes: globalThis.Record<string, string> = {
+  "Connection terminated due to connection timeout": "ETIMEDOUT",
+  "timeout exceeded when trying to connect": "ETIMEDOUT",
+  "Connection terminated unexpectedly": "ECONNRESET",
+  "Network connection lost.": "ECONNRESET",
+  // oxlint-disable-next-line cs-grenade/copy-style -- This is Cloudflare's wording.
+  "proxy request failed, cannot connect to the specified address": "ECONNREFUSED",
+};
+
+const codeOf = (error: unknown) =>
+  Option.orElse(
+    Option.map(decodeCode(error), ({ code }) => code),
+    () =>
+      Option.flatMap(decodeMessage(error), ({ message }) =>
+        Record.get(connectionFailureCodes, message),
+      ),
+  );
 
 const causeOf = (error: unknown) => Option.map(decodeCause(error), ({ cause }) => cause);
 
@@ -23,11 +46,7 @@ const causesOf = (error: unknown) =>
   );
 
 export const errorCodeOf = (error: unknown): Option.Option<string> =>
-  pipe(
-    causesOf(error),
-    Array.findFirst((cause) => decodeCode(cause)),
-    Option.map(({ code }) => code),
-  );
+  Array.findFirst(causesOf(error), codeOf);
 
 export const errorCodeAttributesOf = (error: unknown): globalThis.Record<string, string> =>
   Option.match(errorCodeOf(error), {

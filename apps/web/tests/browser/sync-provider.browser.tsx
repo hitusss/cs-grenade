@@ -20,6 +20,7 @@ vi.mock("@rocicorp/zero/react", () => ({
 const root = createTestRoot();
 
 test("leaving while sync is still connecting reports the wait before the page is gone", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: 0 });
   const send = vi.spyOn(window, "fetch").mockResolvedValue(new Response(null, { status: 204 }));
   startBrowserTelemetry({ current: () => "/maps", at: () => "/maps" });
   root.render(
@@ -28,11 +29,12 @@ test("leaving while sync is still connecting reports the wait before the page is
     </SyncProvider>,
   );
   await expect.poll(() => root.container.textContent).toBe("Maps");
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  vi.setSystemTime(7000);
 
   window.dispatchEvent(new PageTransitionEvent("pagehide"));
 
   const sent = JSON.stringify(send.mock.calls);
   send.mockRestore();
+  vi.useRealTimers();
   expect(sent).toContain("syncAbandoned");
 });

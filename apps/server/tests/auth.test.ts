@@ -1,13 +1,14 @@
 import { createHmac } from "node:crypto";
 import { assert, describe, it } from "@effect/vitest";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { ConfigProvider, Effect, Fiber, Layer, Logger } from "effect";
+import { ConfigProvider, Effect, Fiber, Layer, Logger, Option, References } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { Pool } from "pg";
 import { vi } from "vite-plus/test";
 
 import { Database } from "@cs-grenade/db";
 import { relations } from "@cs-grenade/db/relations";
+import { errorCodeField, errorCodeOf } from "@cs-grenade/observability/error-code";
 
 import { requestConfig } from "@/config";
 import { Auth } from "@/features/auth/auth";
@@ -93,15 +94,18 @@ describe("Session lookups", () => {
   });
 
   const lookup = () => {
-    const logged: string[] = [];
+    const logged: unknown[] = [];
     const logs = Logger.layer([
-      Logger.make(({ message }) => logged.push(globalThis.String(message))),
+      Logger.make(({ fiber, message }) => {
+        const annotations = fiber.getRef(References.CurrentLogAnnotations);
+        logged.push([globalThis.String(message), annotations[errorCodeField]]);
+      }),
     ]);
     let loseConnection = () => {};
     const query = vi.fn(
       () =>
         new Promise<never>((_resolve, reject) => {
-          loseConnection = () => reject(new Error("The connection was lost"));
+          loseConnection = () => reject(new Error("Connection terminated unexpectedly"));
         }),
     );
     const client = new Pool();
@@ -120,7 +124,7 @@ describe("Session lookups", () => {
     return { userId, query, logged, loseConnection: () => loseConnection() };
   };
 
-  it.effect("that fail are reported", () =>
+  it.effect("that fail are reported with the reason", () =>
     Effect.gen(function* () {
       const { userId, query, logged, loseConnection } = lookup();
       const pending = yield* Effect.forkScoped(Effect.flip(userId), { startImmediately: true });
@@ -130,7 +134,8 @@ describe("Session lookups", () => {
       const failure = yield* Fiber.join(pending);
 
       assert.strictEqual(failure._tag, "AuthError");
-      assert.include(logged, messages.authError);
+      assert.deepStrictEqual(errorCodeOf(failure), Option.some("ECONNRESET"));
+      assert.deepStrictEqual(logged[0], [messages.authError, "ECONNRESET"]);
     }),
   );
 

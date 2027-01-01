@@ -76,6 +76,16 @@ test("leaving isn't counted as a wait when sync is connected or the tab was neve
   expect(hidden.events).toEqual([]);
 });
 
+test("leaving within a second of losing sync isn't counted as a wait", () => {
+  const { changeStatus, leavePage, events } = reporterFor({ visible: true });
+  changeStatus("connecting", 0);
+  changeStatus("connected", 800);
+  changeStatus("connecting", 20_000);
+  leavePage(20_219);
+
+  expect(events).toEqual([{ type: "sync", phase: "initial", durationMs: 800 }]);
+});
+
 test("a wait that goes on after returning to the page isn't counted twice", () => {
   const { changeStatus, leavePage, events } = reporterFor({ visible: true });
   changeStatus("connecting", 0);
