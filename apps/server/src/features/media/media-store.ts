@@ -37,16 +37,25 @@ const storeError = (operation: string) => (cause: unknown) =>
     ...Option.match(r2CodeOf(cause), { onNone: () => ({}), onSome: (code) => ({ code }) }),
   });
 
+const isTemporaryR2Code = Schema.is(
+  Schema.Enum({
+    InternalError: "10001",
+    ServiceUnavailable: "10043",
+    ClientDisconnect: "10054",
+    TooManyRequests: "10058",
+  }),
+);
+
 const transientFailure = Schema.is(
   Schema.Union([
     Schema.Struct({ retryable: Schema.Literal(true) }),
     Schema.Struct({ name: Schema.Literals(["TimeoutError", "NetworkError"]) }),
-    Schema.Struct({ status: Schema.Literals([408, 429, 500, 502, 503, 504]) }),
     Schema.Struct({ code: Schema.Literals(["ECONNRESET", "ETIMEDOUT", "EAI_AGAIN"]) }),
   ]),
 );
 
-export const isTransientMediaStoreError = (error: MediaStoreError) => transientFailure(error.cause);
+export const isTransientMediaStoreError = ({ code, cause }: MediaStoreError) =>
+  isTemporaryR2Code(code) || transientFailure(cause);
 
 export class RangeNotSatisfiable extends Schema.TaggedError<
   RangeNotSatisfiable,

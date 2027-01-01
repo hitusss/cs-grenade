@@ -906,6 +906,18 @@ describe("cleaning up media", () => {
     }),
   );
 
+  const accessDenied = new MediaStoreError({
+    operation: operations.delete,
+    cause: new Error("delete: Insufficient permissions for the requested operation. (10003)"),
+    code: "10003",
+  });
+
+  const serviceUnavailable = new MediaStoreError({
+    operation: operations.delete,
+    cause: new Error("delete: Service is temporarily unavailable. (10043)"),
+    code: "10043",
+  });
+
   const expiredUpload = Effect.gen(function* () {
     const media = yield* storedMedia;
     const id = yield* uploaded(media);
@@ -938,10 +950,6 @@ describe("cleaning up media", () => {
     () =>
       Effect.gen(function* () {
         const { media, id } = yield* expiredUpload;
-        const failure = new MediaStoreError({
-          operation: operations.delete,
-          cause: { status: 403 },
-        });
         const deletion = Effect.all({ rows: media.rows, pending: media.pending });
         const context = yield* Effect.context<never>();
         const run = Effect.runPromiseWith(context);
@@ -953,12 +961,12 @@ describe("cleaning up media", () => {
             const recorded = await run(deletion);
             recordedDuringDeletion.push(recorded);
 
-            throw failure.cause;
+            throw accessDenied.cause;
           },
         });
 
         const error = yield* Effect.flip(cleanUp({ ...media, store }));
-        deepStrictEqual(error, failure);
+        deepStrictEqual(error, accessDenied);
         assert.deepEqual(recordedDuringDeletion, [{ rows: [], pending: [id] }]);
         assert.strictEqual(media.files.has(mediaKeyOf(id)), true);
 
@@ -971,12 +979,43 @@ describe("cleaning up media", () => {
       }),
   );
 
+  it.effect("retries a deletion that R2 refuses temporarily", () =>
+    Effect.gen(function* () {
+      const media = yield* storedMedia;
+      const id = MediaId.make("00000000-0000-4000-8000-000000000001");
+      const layer = Layer.succeed(MediaRecords, {
+        ...media.records,
+        pendingDeletions: () => Effect.succeed([id]),
+        forgetUnused: () => Effect.succeed([]),
+        acknowledgeDeletion: (ids) => Effect.succeed(ids.length),
+      });
+
+      for (const code of ["10001", "10043", "10054", "10058"]) {
+        const attempts: ReadonlyArray<string>[] = [];
+        const store = mediaStoreFromBucket({
+          ...media.bucket,
+          delete: async (keys) => {
+            attempts.push(keys);
+            if (attempts.length === 1) {
+              throw new Error(`delete: Try again. (${code})`);
+            }
+          },
+        });
+
+        const run = yield* cleanUp({ ...media, layer, store }).pipe(Effect.forkScoped);
+        yield* TestClock.adjust("1 second");
+        const deleted = yield* Fiber.join(run);
+        assert.strictEqual(deleted, 1);
+        assert.deepEqual(attempts, Array.replicate([mediaKeyOf(id)], 2));
+      }
+    }),
+  );
+
   it.effect("bounds transient retries and fails the run, leaving the batch unacknowledged", () =>
     Effect.gen(function* () {
       const media = yield* storedMedia;
       const id = MediaId.make("00000000-0000-4000-8000-000000000001");
       const attempts: ReadonlyArray<string>[] = [];
-      const failure = new MediaStoreError({ operation: operations.delete, cause: { status: 503 } });
       const unexpectedWrite = () => Effect.die(new Error("Unexpected write to the media records"));
       const layer = Layer.succeed(MediaRecords, {
         ...media.records,
@@ -989,14 +1028,14 @@ describe("cleaning up media", () => {
         delete: (keys) => {
           attempts.push(keys);
 
-          return Promise.reject(failure.cause);
+          return Promise.reject(serviceUnavailable.cause);
         },
       });
 
       const run = yield* cleanUp({ ...media, layer, store }).pipe(Effect.flip, Effect.forkScoped);
       yield* TestClock.adjust("1 second");
       const error = yield* Fiber.join(run);
-      deepStrictEqual(error, failure);
+      deepStrictEqual(error, serviceUnavailable);
       assert.deepEqual(attempts, Array.replicate([mediaKeyOf(id)], 4));
     }),
   );
@@ -1035,7 +1074,6 @@ describe("cleaning up media", () => {
       const [rejected] = Array.sort(enqueued, Order.String);
       assert.isDefined(rejected);
 
-      const failure = new MediaStoreError({ operation: operations.delete, cause: { status: 403 } });
       const attempts: number[] = [];
       const store = mediaStoreFromBucket({
         ...media.bucket,
@@ -1043,13 +1081,13 @@ describe("cleaning up media", () => {
           attempts.push(keys.length);
 
           return keys.includes(mediaKeyOf(rejected))
-            ? Promise.reject(failure.cause)
+            ? Promise.reject(accessDenied.cause)
             : media.bucket.delete(keys);
         },
       });
 
       const error = yield* Effect.flip(cleanUp({ ...media, store }));
-      deepStrictEqual(error, failure);
+      deepStrictEqual(error, accessDenied);
       assert.isAtMost(attempts.length, 21);
 
       const pending = yield* media.pending;
