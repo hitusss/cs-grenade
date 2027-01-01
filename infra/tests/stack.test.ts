@@ -254,7 +254,7 @@ test(
       );
       if (signal === "traces") {
         assert.isTrue(
-          Array.some(exports(), ({ body }) => body.includes("InviteRepository.findUsable")),
+          Array.some(exports(), ({ body }) => body.includes("Admission.lookupInviteSecret")),
         );
       }
     }

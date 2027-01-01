@@ -2,15 +2,15 @@ import type { OperationName } from "@cs-grenade/observability/operation-name";
 
 import { Effect, Schema } from "effect";
 
-import { database, observeDependency } from "@cs-grenade/observability/dependency";
+import { runStatement } from "@cs-grenade/observability/dependency";
 
 import { SyncOperationError } from "./errors.ts";
 
 export const operation = <A>(name: OperationName, run: () => Promise<A>) =>
-  Effect.tryPromise({
-    try: run,
-    catch: (cause) => new SyncOperationError({ operation: name, cause }),
-  }).pipe(observeDependency(database, { operation: name }), Effect.withSpan(name));
+  runStatement(name, {
+    run,
+    onError: (cause) => new SyncOperationError({ operation: name, cause }),
+  });
 
 export const query = Effect.fnUntraced(function* <A>(
   name: OperationName,

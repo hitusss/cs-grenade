@@ -76,3 +76,12 @@ export const observeDependency =
         });
       }),
     );
+
+export const runStatement = <A, E>(
+  operation: OperationName,
+  { run, onError }: { readonly run: () => Promise<A>; readonly onError: (cause: unknown) => E },
+) =>
+  Effect.tryPromise({ try: run, catch: onError }).pipe(
+    observeDependency(database, { operation }),
+    Effect.withSpan(operation),
+  );

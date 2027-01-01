@@ -12,7 +12,7 @@ export const OwnershipHandlers = HttpApiBuilder.group(ServerApi, "ownership", (h
   handlers.handle("setupStatus", () =>
     setupStatus.pipe(
       Effect.provide(Database.layer),
-      Effect.catchTag(["ConfigError", "SetupStatusError"], unavailable),
+      Effect.catchTag(["ConfigError", "AdmissionPersistenceError"], unavailable),
       limitRequests,
     ),
   ),

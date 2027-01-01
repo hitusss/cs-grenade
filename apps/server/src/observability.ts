@@ -10,10 +10,8 @@ import { rateLimitErrors } from "@cs-grenade/utils";
 
 import { accessErrors } from "@/features/access/member-access";
 import { authErrors } from "@/features/auth/auth";
-import { inviteErrors } from "@/features/invites/invites";
 import { mediaRecordsErrors } from "@/features/media/media-records";
 import { mediaStoreErrors, RangeNotSatisfiable } from "@/features/media/media-store";
-import { ownershipErrors } from "@/features/ownership/ownership";
 import { syncErrors } from "@/features/sync/zero-adapter";
 import { syncForwardErrors } from "@/features/sync/zero-route";
 import { failureMessages, fields, messages, metrics } from "./telemetry-names.ts";
@@ -53,10 +51,8 @@ export const telemetry = workerTelemetry("server", {
     ...accessErrors,
     ...admissionErrors,
     ...authErrors,
-    ...inviteErrors,
     ...mediaRecordsErrors,
     ...mediaStoreErrors,
-    ...ownershipErrors,
     ...rateLimitErrors,
     ...syncErrors,
     ...syncForwardErrors,

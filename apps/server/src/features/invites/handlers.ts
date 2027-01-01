@@ -19,7 +19,7 @@ export const InviteHandlers = HttpApiBuilder.group(ServerApi, "invites", (handle
       return yield* Effect.provide(previewInvite(secret), Database.layer);
     }).pipe(
       Effect.catchTag("SchemaError", () => Effect.fail(new InviteNotFound())),
-      Effect.catchTag(["ConfigError", "InviteLookupError"], unavailable),
+      Effect.catchTag(["ConfigError", "AdmissionPersistenceError"], unavailable),
       limitRequests,
     ),
   ),

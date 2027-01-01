@@ -66,25 +66,24 @@ describe("Request services", () => {
     expect(pools).toEqual({ created: created + 2, ended: ended + 2 });
   });
 
-  it.effect.each([
-    ["/api/setup", "SetupStatusError"],
-    ["/api/invites/AbCdEfGhIjKlMnOpQrStUv", "InviteLookupError"],
-  ] as const)("%s reports its database failure without disclosing the cause", ([path, tag]) =>
-    Effect.gen(function* () {
-      query.mockRejectedValueOnce(new Error("private-canary"));
-      const span = yield* Effect.makeSpanScoped("server.fetch", { sampled: false });
+  it.effect.each(["/api/setup", "/api/invites/AbCdEfGhIjKlMnOpQrStUv"])(
+    "%s reports its database failure without disclosing the cause",
+    (path) =>
+      Effect.gen(function* () {
+        query.mockRejectedValueOnce(new Error("private-canary"));
+        const span = yield* Effect.makeSpanScoped("server.fetch", { sampled: false });
 
-      const response = yield* Effect.tryPromise(() =>
-        app.handler(
-          new globalThis.Request(`http://server.test${path}`),
-          Context.add(env, Tracer.ParentSpan, span),
-        ),
-      );
-      const body = yield* Effect.tryPromise(() => response.text());
+        const response = yield* Effect.tryPromise(() =>
+          app.handler(
+            new globalThis.Request(`http://server.test${path}`),
+            Context.add(env, Tracer.ParentSpan, span),
+          ),
+        );
+        const body = yield* Effect.tryPromise(() => response.text());
 
-      assert.strictEqual(response.status, 503);
-      assert.strictEqual(span.attributes.get("error.type"), tag);
-      assert.strictEqual(body, "");
-    }),
+        assert.strictEqual(response.status, 503);
+        assert.strictEqual(span.attributes.get("error.type"), "AdmissionPersistenceError");
+        assert.strictEqual(body, "");
+      }),
   );
 });
