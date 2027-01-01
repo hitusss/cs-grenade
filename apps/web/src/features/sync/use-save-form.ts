@@ -1,0 +1,42 @@
+import type { MutationError } from "./mutation";
+
+import { Effect } from "effect";
+import { useState } from "react";
+
+import { useLifetime } from "@/hooks/use-lifetime";
+import { runtime, type ApiClient } from "@/lib/api";
+import { submitFailed, submitIdle, submitting, type SubmitStatus } from "@/lib/submit-status";
+import { mutationDefect } from "./mutation";
+
+export function useSaveForm<E>(saveErrorMessage: (error: E | MutationError) => string) {
+  const [saveStatus, setSaveStatus] = useState<SubmitStatus>(submitIdle);
+  const lifetime = useLifetime();
+
+  const save = (
+    workflow: Effect.Effect<void, E | MutationError, ApiClient>,
+    onSaved: () => void,
+  ) => {
+    const signal = lifetime.current;
+    if (!signal) {
+      return;
+    }
+
+    setSaveStatus(submitting);
+
+    runtime.runFork(
+      workflow.pipe(
+        Effect.catchDefect(mutationDefect),
+        Effect.match({
+          onFailure: (error) => setSaveStatus(submitFailed(saveErrorMessage(error))),
+          onSuccess: () => {
+            setSaveStatus(submitIdle);
+            onSaved();
+          },
+        }),
+      ),
+      { signal },
+    );
+  };
+
+  return { save, saveStatus };
+}

@@ -29,9 +29,9 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ImagePicker } from "@/features/media/image-picker";
-import { withMediaSaveStatus } from "@/features/media/media-save-status";
+import { mediaSaveErrorMessage } from "@/features/media/media-save-error-message";
 import { usePendingConversions } from "@/features/media/use-pending-conversions";
-import { useSaveForm } from "@/hooks/use-save-form";
+import { useSaveForm } from "@/features/sync/use-save-form";
 import { invalidOf } from "@/lib/form";
 import { conflictFailureOf, SubmitStatus } from "@/lib/submit-status";
 import { MapFields, newRadar, replacesRadarImage } from "./map-form";
@@ -58,10 +58,7 @@ export function MapFormDialog({
 }) {
   const id = useId();
   const nameId = `${id}-name`;
-  const { save, saveStatus } = useSaveForm(
-    withMediaSaveStatus,
-    "Saving the Map stopped unexpectedly. Check whether it was saved before trying again.",
-  );
+  const { save, saveStatus } = useSaveForm(mediaSaveErrorMessage);
   const { pendingConversions, onConvertingChange } = usePendingConversions();
   const isConverting = pendingConversions > 0;
   const idleLabel = isConverting ? "Converting images…" : submitLabel;

@@ -6,12 +6,14 @@ import { useState } from "react";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
+import { BrowserEvent } from "@cs-grenade/contracts/observability";
 import { Rejection } from "@cs-grenade/sync";
 
 import { emptyMapFields, type MapFields } from "@/features/maps/map-form";
 import { MapFormDialog } from "@/features/maps/map-form-dialog";
 import { saveMap } from "@/features/maps/save-map";
 import { MediaChoice, picked } from "@/features/media/media-choice";
+import { recordBrowserEvent } from "@/features/observability/browser";
 import { MutationServerError, type Mutation } from "@/features/sync/mutation";
 import { goTo, InRouter, routerPath } from "./in-router";
 import { mediaId } from "./media-id";
@@ -26,6 +28,11 @@ vi.mock("@/features/media/convert-to-webp", async (original) => ({
   ...(await original<typeof import("@/features/media/convert-to-webp")>()),
   convertToWebp: () =>
     Effect.promise(() => new Promise<Uint8Array>((resolve) => conversions.push(resolve))),
+}));
+
+vi.mock("@/features/observability/browser", async (original) => ({
+  ...(await original<typeof import("@/features/observability/browser")>()),
+  recordBrowserEvent: vi.fn(),
 }));
 
 const root = createTestRoot();
@@ -189,6 +196,23 @@ test("server refusal leaves the Map dialog open for correction", async () => {
     .toBeVisible();
   await save.click();
   await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+});
+
+test("a save that crashes is reported and sends the Member to check the Map", async () => {
+  const submit = await openDialog(savedMap);
+  submit.mockReturnValueOnce(Effect.die(new Error("private address")));
+
+  const save = page.getByRole("button", { name: "Save changes" });
+  await save.click();
+  await expect
+    .element(page.getByRole("alert"))
+    .toHaveTextContent(
+      "An unexpected error interrupted saving. Check whether your changes were saved.",
+    );
+  expect(recordBrowserEvent).toHaveBeenCalledWith(
+    BrowserEvent.cases.mutation.make({ error: "MutationDefect" }),
+  );
+  await expect.element(save).toBeEnabled();
 });
 
 const pickImage = (label: string) =>

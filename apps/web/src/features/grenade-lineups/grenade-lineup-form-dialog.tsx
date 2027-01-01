@@ -39,14 +39,14 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { GrenadePicker } from "@/features/grenades/grenade-picker";
 import { ImagesPicker } from "@/features/media/images-picker";
-import { withMediaSaveStatus } from "@/features/media/media-save-status";
+import { mediaSaveErrorMessage } from "@/features/media/media-save-error-message";
 import { MediaTab, MediaTabsList } from "@/features/media/media-tabs";
 import { usePendingConversions } from "@/features/media/use-pending-conversions";
 import { VideoPicker } from "@/features/media/video-picker";
 import { SidePicker } from "@/features/sides/side-picker";
 import { isConfirmed } from "@/features/sync/is-confirmed";
 import { QueryFailure } from "@/features/sync/query-failure";
-import { useSaveForm } from "@/hooks/use-save-form";
+import { useSaveForm } from "@/features/sync/use-save-form";
 import { invalidOf } from "@/lib/form";
 import { conflictFailureOf, SubmitStatus } from "@/lib/submit-status";
 import {
@@ -85,10 +85,7 @@ export function GrenadeLineupFormDialog({
   onSave: (grenadeLineup: GrenadeLineupDraft) => Mutation;
 }) {
   const id = useId();
-  const { save, saveStatus } = useSaveForm(
-    withMediaSaveStatus,
-    "Saving the Grenade Lineup stopped unexpectedly. Check whether it was saved before trying again.",
-  );
+  const { save, saveStatus } = useSaveForm(mediaSaveErrorMessage);
   const { pendingConversions, onConvertingChange } = usePendingConversions();
   const isConverting = pendingConversions > 0;
   const isLoaded = Array.every(requiredData, isConfirmed);
