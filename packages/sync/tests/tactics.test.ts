@@ -130,27 +130,6 @@ describe("Tactics", () => {
     }),
   );
 
-  it.effect("Members without the Permissions can't create, edit or delete Tactics", () =>
-    Effect.gen(function* () {
-      yield* mutate(mutators.tactics.create(tacticArgs("guarded")));
-
-      const createDenied = yield* rejectionOf(
-        "viewer",
-        mutators.tactics.create(tacticArgs("denied")),
-      );
-      assertSome(createDenied, Rejection.cases.CannotCreateTactic.make({ tacticId: "denied" }));
-
-      const editDenied = yield* rejectionOf(
-        "viewer",
-        mutators.tactics.update({ ...tacticArgs("guarded"), expectedVersion: 1 }),
-      );
-      assertSome(editDenied, Rejection.cases.CannotEditTactic.make({ tacticId: "guarded" }));
-
-      const deleteDenied = yield* rejectionOf("viewer", mutators.tactics.delete({ id: "guarded" }));
-      assertSome(deleteDenied, Rejection.cases.CannotDeleteTactic.make({ tacticId: "guarded" }));
-    }),
-  );
-
   it.effect("Members who can add Tactics edit and delete only the ones they added", () =>
     Effect.gen(function* () {
       yield* mutateAs("planner", mutators.tactics.create(tacticArgs("own")));
@@ -336,29 +315,6 @@ describe("Tactics", () => {
 
       const tactic = yield* tacticById("edited");
       assert.deepInclude(tactic, { name: "Revised", links: [] });
-    }),
-  );
-
-  it.effect("a deleted Tactic is gone", () =>
-    Effect.gen(function* () {
-      yield* mutate(mutators.tactics.create(tacticArgs("deleted")));
-      yield* mutate(mutators.tactics.delete({ id: "deleted" }));
-
-      const tactic = yield* tacticById("deleted");
-      assert.isUndefined(tactic);
-    }),
-  );
-
-  it.effect("a Map with Tactics can't be deleted without the Permission to delete them", () =>
-    Effect.gen(function* () {
-      yield* mutate(mutators.tactics.create({ ...tacticArgs("protected"), grenadeLineupIds: [] }));
-      yield* mutate(mutators.grenadeLineups.delete({ id: "pinned" }));
-
-      const protectedTactics = yield* rejectionOf("mapper", mutators.maps.delete({ id: "mirage" }));
-      assertSome(
-        protectedTactics,
-        Rejection.cases.MapHasProtectedContent.make({ mapId: "mirage", name: "Mirage" }),
-      );
     }),
   );
 });

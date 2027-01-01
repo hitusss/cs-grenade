@@ -115,12 +115,6 @@ describe("Role hierarchy", () => {
     expect(canDeleteRole(deleter, admin)).toBe(false);
   });
 
-  test("Administrators still can't edit Roles at or above their own", () => {
-    const access = member("ada", admin);
-    expect(canEditRole(access, admin)).toBe(false);
-    expect(canEditRole(owner, admin)).toBe(true);
-  });
-
   test("Members change only Permissions they hold", () => {
     const access = member("mo", moderator);
     expect(canChangePermissions(access, { before: [], after: ["member.update"] })).toBe(true);

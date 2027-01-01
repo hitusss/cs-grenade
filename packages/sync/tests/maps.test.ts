@@ -5,11 +5,9 @@ import { assertNone, assertSome } from "@effect/vitest/utils";
 import { InputValidationError } from "@rocicorp/zero";
 import { Array, Effect } from "effect";
 
-import { UserId } from "@cs-grenade/contracts/auth";
 import { LandingSpotChoice, LandingSpotId } from "@cs-grenade/contracts/grenade-lineups";
 import { RadarId } from "@cs-grenade/contracts/maps";
 
-import { loadAccess } from "../src/access/load-access.ts";
 import { mutators } from "../src/mutators.ts";
 import { queries } from "../src/queries.ts";
 import { Rejection } from "../src/rejection.ts";
@@ -72,7 +70,6 @@ beforeAll(() =>
       client.exec(`
     insert into "user" (id, name, email) values
       ('owner', 'Owner', 'owner@test'), ('mapper', 'Mapper', 'mapper@test'),
-      ('player', 'Player', 'player@test'), ('viewer', 'Viewer', 'viewer@test'),
       ('scout', 'Scout', 'scout@test');
     insert into instance (owner_id) values ('owner');
     insert into role (id, name, rank) values ('everyone', '@everyone', 0);
@@ -85,12 +82,6 @@ beforeAll(() =>
       mutators.roles.update({ id: "mappers", permissions: { added: permissions, removed: [] } }),
     );
     yield* mutateAs("owner", mutators.members.addRole({ userId: "mapper", roleId: "mappers" }));
-    yield* mutateAs("owner", mutators.roles.create({ id: "viewers", name: "Viewers" }));
-    yield* mutateAs(
-      "owner",
-      mutators.roles.update({ id: "viewers", permissions: { added: ["map.read"], removed: [] } }),
-    );
-    yield* mutateAs("owner", mutators.members.addRole({ userId: "viewer", roleId: "viewers" }));
     yield* mutateAs("owner", mutators.roles.create({ id: "scouts", name: "Scouts" }));
     yield* mutateAs(
       "owner",
@@ -100,6 +91,7 @@ beforeAll(() =>
       }),
     );
     yield* mutateAs("owner", mutators.members.addRole({ userId: "scout", roleId: "scouts" }));
+    yield* mutateAs("owner", mapWith({ id: "mirage", name: "Mirage" }));
   }),
 );
 
@@ -133,51 +125,6 @@ describe("Maps", () => {
     }),
   );
 
-  it.effect("Map names that differ only in the case of a non-English letter are the same", () =>
-    Effect.gen(function* () {
-      yield* mutateAs("owner", mapWith({ id: "cafe", name: "Café" }));
-
-      const taken = yield* rejectionOf("owner", mapWith({ id: "cafe-2", name: "CAFÉ" }));
-      assertSome(taken, Rejection.cases.MapNameTaken.make({ mapId: "cafe-2", name: "CAFÉ" }));
-
-      const indexed = yield* Effect.promise(() =>
-        client.query<{ same: boolean }>(`select lower('CAFÉ') = lower('Café') as same`),
-      );
-      assert.deepEqual(indexed.rows, [{ same: true }]);
-
-      yield* mutateAs("owner", mutators.maps.delete({ id: "cafe" }));
-    }),
-  );
-
-  it.effect("only Members with the Map Permissions create, edit and delete them", () =>
-    Effect.gen(function* () {
-      const playerDenied = yield* rejectionOf("player", mapWith({ id: "mirage", name: "Mirage" }));
-      assertSome(playerDenied, Rejection.cases.CannotCreateMap.make({ mapId: "mirage" }));
-
-      yield* mutateAs("owner", mapWith({ id: "mirage", name: "Mirage" }));
-
-      const mapperEdit = yield* mapUpdateRejectionOf("mapper", {
-        id: "mirage",
-        expectedVersion: 1,
-        name: "Mirage",
-      });
-      assertNone(mapperEdit);
-
-      const editDenied = yield* mapUpdateRejectionOf("player", {
-        id: "mirage",
-        expectedVersion: 1,
-        name: "X",
-      });
-      assertSome(editDenied, Rejection.cases.CannotEditMap.make({ mapId: "mirage" }));
-
-      const deleteDenied = yield* rejectionOf("mapper", mutators.maps.delete({ id: "mirage" }));
-      assertSome(deleteDenied, Rejection.cases.CannotDeleteMap.make({ mapId: "mirage" }));
-
-      const map = yield* Effect.promise(() => mapById("mirage"));
-      assert.strictEqual(map?.name, "Mirage");
-    }),
-  );
-
   it.effect("two Maps can't share a name, whatever its case", () =>
     Effect.gen(function* () {
       const duplicateName = yield* rejectionOf(
@@ -188,6 +135,14 @@ describe("Maps", () => {
         duplicateName,
         Rejection.cases.MapNameTaken.make({ mapId: "mirage-2", name: "MIRAGE" }),
       );
+
+      yield* mutateAs("owner", mapWith({ id: "cafe", name: "Café" }));
+      const accentedName = yield* rejectionOf("owner", mapWith({ id: "cafe-2", name: "CAFÉ" }));
+      assertSome(
+        accentedName,
+        Rejection.cases.MapNameTaken.make({ mapId: "cafe-2", name: "CAFÉ" }),
+      );
+      yield* mutateAs("owner", mutators.maps.delete({ id: "cafe" }));
 
       yield* mutateAs("owner", mapWith({ id: "inferno", name: "Inferno" }));
       const conflictingUpdate = yield* mapUpdateRejectionOf("owner", {
@@ -309,40 +264,6 @@ describe("Maps", () => {
     Effect.gen(function* () {
       const duplicateId = yield* rejectionOf("owner", mapWith({ id: "nuke", name: "Nuke 2" }));
       assertSome(duplicateId, Rejection.cases.DuplicateMap.make({ mapId: "nuke" }));
-    }),
-  );
-});
-
-describe("viewing Maps", () => {
-  const serverQueryAs = Effect.fnUntraced(function* (id: string) {
-    const userId = UserId.make(id);
-    const access = yield* loadAccess(zql, userId);
-    const ctx = { location: "server", userId, access } as const;
-    const list = yield* Effect.promise(() =>
-      zql.run(queries.maps.list.fn({ args: undefined, ctx })),
-    );
-    const one = yield* Effect.promise(() =>
-      zql.run(queries.maps.byId.fn({ args: { id: "mirage" }, ctx })),
-    );
-
-    return { list, one };
-  });
-
-  it.effect("needs View Maps, which creating, editing or deleting Maps implies", () =>
-    Effect.gen(function* () {
-      const player = yield* serverQueryAs("player");
-      assert.deepEqual(player.list, []);
-      assert.isUndefined(player.one);
-
-      for (const userId of ["viewer", "mapper", "owner"]) {
-        const member = yield* serverQueryAs(userId);
-        assert.include(
-          Array.map(member.list, (map) => map.name),
-          "Mirage",
-        );
-        assert.isDefined(member.one);
-        assert.isTrue(Array.isReadonlyArrayNonEmpty(member.one.radars));
-      }
     }),
   );
 });

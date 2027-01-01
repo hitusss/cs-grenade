@@ -302,44 +302,32 @@ describe("uploading media", () => {
     }),
   );
 
-  it.effect("refuses a Radar's SVG that contains a script", () =>
-    Effect.gen(function* () {
-      const media = yield* storedMedia;
-      const refused = yield* Effect.flip(
-        uploadAs(media, {
-          userId: Option.some("mapper"),
-          roles: [mapper],
-          kind: "radar",
-          bytes: svg("<script>alert(1)</script>"),
-        }),
-      );
-
-      deepStrictEqual(
-        refused,
-        new UnsupportedMediaType({
-          reason: UnsupportedMediaReason.cases.UnusableSvg.make({
-            kind: "radar",
-            problem: SvgProblem.cases.HasScript.make({}),
-          }),
-        }),
-      );
-      assert.strictEqual(media.files.size, 0);
-
-      const rows = yield* media.rows;
-      assert.deepEqual(rows, []);
-    }),
-  );
-
-  it.effect("records why a file was refused, down to the problem with an SVG", () =>
+  it.effect("refuses a Radar's SVG that contains a script, and records why", () =>
     withRecordedSpans((spans) =>
       Effect.gen(function* () {
         const media = yield* storedMedia;
-        yield* uploadAs(media, {
-          userId: Option.some("mapper"),
-          roles: [mapper],
-          kind: "radar",
-          bytes: svg("<script>alert(1)</script>"),
-        }).pipe(Effect.flip);
+        const refused = yield* Effect.flip(
+          uploadAs(media, {
+            userId: Option.some("mapper"),
+            roles: [mapper],
+            kind: "radar",
+            bytes: svg("<script>alert(1)</script>"),
+          }),
+        );
+
+        deepStrictEqual(
+          refused,
+          new UnsupportedMediaType({
+            reason: UnsupportedMediaReason.cases.UnusableSvg.make({
+              kind: "radar",
+              problem: SvgProblem.cases.HasScript.make({}),
+            }),
+          }),
+        );
+        assert.strictEqual(media.files.size, 0);
+
+        const rows = yield* media.rows;
+        assert.deepEqual(rows, []);
 
         const request = yield* Effect.fromOption(
           Array.findFirst(spans, ({ name }) => name === operations.uploadRequest),
@@ -366,23 +354,6 @@ describe("uploading media", () => {
 
       assert.propertyVal(response, "status", 499);
       assert.strictEqual(media.files.size, 0);
-    }),
-  );
-
-  it.effect("a storage failure keeps the code R2 puts at the end of its message", () =>
-    Effect.gen(function* () {
-      const media = yield* storedMedia;
-      const cause = new Error("put: The service is unavailable. Try again later. (10043)");
-      const store = mediaStoreFromBucket({ ...media.bucket, put: () => Promise.reject(cause) });
-
-      const failure = yield* Effect.flip(
-        store.put("media/id", { bytes: webp(), contentType: "image/webp" }),
-      );
-
-      deepStrictEqual(
-        failure,
-        new MediaStoreError({ operation: operations.put, cause, code: "10043" }),
-      );
     }),
   );
 

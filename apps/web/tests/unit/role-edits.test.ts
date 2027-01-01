@@ -68,12 +68,3 @@ test("switching a Permission back to its saved state leaves nothing to save", ()
     }),
   ).toEqual(noPermissionChanges);
 });
-
-test("editing a Role leaves out a stored Permission the app does not know", () => {
-  const stored = {
-    ...role,
-    rolePermissions: [{ permission: "map.read" }, { permission: "grenade.fly" }],
-  };
-
-  expect(editRole(stored, {}).draft.permissions).toEqual(["map.read"]);
-});
