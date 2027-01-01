@@ -39,6 +39,9 @@ export const ServerWorker = Effect.fn("ServerWorker")(function* (props: {
     main: join(import.meta.dirname, "../../apps/server/src/worker.ts"),
     workersDev: false,
     crons: ["0 4 * * *"],
+    // Alchemy wraps every module in an init function, which adds about 55 ms of CPU to each start. Only a bundle
+    // split into chunks needs it: https://github.com/alchemy-run/alchemy/issues/749
+    build: { output: { codeSplitting: false, strictExecutionOrder: false } },
     observability: workerObservability,
     env: {
       ...props.telemetry,
