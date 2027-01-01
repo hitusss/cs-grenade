@@ -1,4 +1,4 @@
-export const databaseOperations = { invite: "InviteRepository.findUsable" } as const;
+export const databaseOperations = { findUsable: "InviteRepository.findUsable" } as const;
 
 export const operations = { ...databaseOperations, preview: "Invites.preview" } as const;
 

@@ -111,7 +111,7 @@ export const mediaStoreFromBucket = (bucket: MediaBucket) =>
         try: () => bucket.put(key, bytes, { httpMetadata: { contentType } }),
         catch: storeError(operations.put),
       });
-    }, observeOperation.put),
+    }, observeOperation.media.put),
     head: Effect.fn(operations.head)(function* (key) {
       const object = yield* Effect.tryPromise({
         try: () => bucket.head(key),
@@ -120,7 +120,7 @@ export const mediaStoreFromBucket = (bucket: MediaBucket) =>
       const storedObject = Option.fromNullishOr(object);
 
       return Option.map(storedObject, infoOf);
-    }, observeOperation.head),
+    }, observeOperation.media.head),
     get: Effect.fn(operations.get)(function* (key, range) {
       const bucketRange = bucketRangeOf(range);
       const object = yield* Effect.tryPromise({
@@ -136,11 +136,11 @@ export const mediaStoreFromBucket = (bucket: MediaBucket) =>
         ...infoOf(found),
         body: found.body,
       }));
-    }, observeOperation.get),
+    }, observeOperation.media.get),
     delete: Effect.fn(operations.delete)(function* (keys) {
       yield* Effect.tryPromise({
         try: () => bucket.delete([...keys]),
         catch: storeError(operations.delete),
       });
-    }, observeOperation.delete),
+    }, observeOperation.media.delete),
   });

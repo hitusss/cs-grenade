@@ -9,18 +9,6 @@ import * as sync from "./features/sync/telemetry-names.ts";
 
 export { zeroCache } from "./features/sync/telemetry-names.ts";
 
-export const databaseOperations = {
-  ...auth.databaseOperations,
-  ...access.databaseOperations,
-  ...ownership.databaseOperations,
-  ...invites.databaseOperations,
-  ...media.databaseOperations,
-} as const;
-
-export const storeOperations = media.storeOperations;
-
-export const batchOperations = sync.batchOperations;
-
 export const messages = { ...auth.messages, ...media.messages, ...sync.messages } as const;
 
 export const metrics = {

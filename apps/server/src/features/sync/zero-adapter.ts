@@ -50,7 +50,7 @@ const tryZero = <A extends QueryResponse | MutateResponse>(
     try: run,
     catch: (cause) => new SyncError({ operation, cause }),
   }).pipe(
-    observeOperation[key],
+    observeOperation.sync[key],
     Effect.tapError((error) =>
       recordBatchFailure(operation, { reason: "internal", details: failureAttributesOf(error) }),
     ),

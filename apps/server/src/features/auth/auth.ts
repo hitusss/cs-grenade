@@ -59,7 +59,7 @@ export class Auth extends Context.Service<
           const session = yield* Effect.tryPromise({
             try: () => auth.api.getSession({ headers }),
             catch: authError,
-          }).pipe(observeOperation.session);
+          }).pipe(observeOperation.auth.session);
           if (session === null) {
             return Option.none();
           }

@@ -20,30 +20,30 @@ import { findInviteBySecret } from "./find-invite-by-secret.ts";
 
 export type AdmissionDatabase = Database["Service"] | AuthTransaction;
 
-export const hasOwner = Effect.fn("AdmissionReader.hasOwner")(function* (db: AdmissionDatabase) {
-  const rows = yield* admissionQuery("AdmissionReader.lookupOwner", () =>
+export const hasOwner = Effect.fn("Admission.hasOwner")(function* (db: AdmissionDatabase) {
+  const rows = yield* admissionQuery("Admission.lookupOwner", () =>
     db.select({ id: instance.id }).from(instance).limit(1),
   );
 
   return Array.isArrayNonEmpty(rows);
 });
 
-export const findInvite = Effect.fn("AdmissionReader.findInvite")(function* (
+export const findInvite = Effect.fn("Admission.findInvite")(function* (
   db: AdmissionDatabase,
   { secret, now }: { readonly secret: InviteSecret; readonly now: number },
 ) {
-  yield* admissionQuery("AdmissionReader.lockRanks", () =>
+  yield* admissionQuery("Admission.lockRanks", () =>
     db.select({ id: instance.id }).from(instance).for("share"),
   );
 
   return yield* findInviteBySecret(db, { secret, now });
 });
 
-export const claimOwnership = Effect.fn("AdmissionWriter.claimOwnership")(function* (
+export const claimOwnership = Effect.fn("Admission.claimOwnership")(function* (
   tx: AuthTransaction,
   userId: UserId,
 ) {
-  const claimed = yield* admissionQuery("AdmissionWriter.insertOwner", () =>
+  const claimed = yield* admissionQuery("Admission.insertOwner", () =>
     tx
       .insert(instance)
       .values({ id: instanceId, ownerId: userId })
@@ -54,7 +54,7 @@ export const claimOwnership = Effect.fn("AdmissionWriter.claimOwnership")(functi
     return false;
   }
 
-  yield* admissionQuery("AdmissionWriter.createEveryone", () =>
+  yield* admissionQuery("Admission.createEveryone", () =>
     tx
       .insert(role)
       .values({ id: everyoneRoleId, name: everyoneRoleName, rank: everyoneRoleRank })
@@ -64,11 +64,11 @@ export const claimOwnership = Effect.fn("AdmissionWriter.claimOwnership")(functi
   return true;
 });
 
-export const consumeInvite = Effect.fn("AdmissionWriter.consumeInvite")(function* (
+export const consumeInvite = Effect.fn("Admission.consumeInvite")(function* (
   tx: AuthTransaction,
   { userId, usable }: { readonly userId: UserId; readonly usable: UsableInvite },
 ) {
-  const deleted = yield* admissionQuery("AdmissionWriter.deleteInvite", () =>
+  const deleted = yield* admissionQuery("Admission.deleteInvite", () =>
     tx.delete(invite).where(eq(invite.id, usable.id)).returning({ id: invite.id }),
   );
   if (Array.isArrayEmpty(deleted)) {
@@ -76,7 +76,7 @@ export const consumeInvite = Effect.fn("AdmissionWriter.consumeInvite")(function
   }
 
   if (Array.isReadonlyArrayNonEmpty(usable.roleIds)) {
-    yield* admissionQuery("AdmissionWriter.grantRoles", () =>
+    yield* admissionQuery("Admission.grantRoles", () =>
       tx.insert(memberRole).values(Array.map(usable.roleIds, (roleId) => ({ userId, roleId }))),
     );
   }

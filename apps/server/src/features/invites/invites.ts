@@ -20,7 +20,7 @@ const lookupError = (cause: unknown) => new InviteLookupError({ cause });
 
 const decodePreview = Schema.decodeEffect(InvitePreview);
 
-const findUsable = Effect.fn(operations.invite)(function* (secret: InviteSecret, now: number) {
+const findUsable = Effect.fn(operations.findUsable)(function* (secret: InviteSecret, now: number) {
   const database = yield* Database;
   const invite = yield* Effect.mapError(findInviteBySecret(database, { secret, now }), lookupError);
   if (Option.isNone(invite)) {
@@ -33,7 +33,7 @@ const findUsable = Effect.fn(operations.invite)(function* (secret: InviteSecret,
   );
 
   return Option.some(preview);
-}, observeOperation.invite);
+}, observeOperation.invites.findUsable);
 
 export const previewInvite = Effect.fn(operations.preview)(function* (secret: InviteSecret) {
   const now = yield* Clock.currentTimeMillis;

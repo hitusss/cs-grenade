@@ -84,7 +84,7 @@ export const mediaRecordsFromDatabase = <
   MediaRecords.of({
     record: Effect.fn(operations.record)(function* (upload) {
       yield* query(operations.record, () => database.insert(media).values(upload));
-    }, observeOperation.record),
+    }, observeOperation.media.record),
     find: Effect.fn(operations.find)(function* (id) {
       const rows = yield* query(operations.find, () =>
         database.select().from(media).where(eq(media.id, id)),
@@ -104,7 +104,7 @@ export const mediaRecordsFromDatabase = <
       );
 
       return Option.some(record);
-    }, observeOperation.find),
+    }, observeOperation.media.find),
     pendingDeletions: Effect.fn(operations.pendingDeletions)(function* (after, limit) {
       const rows = yield* query(operations.pendingDeletions, () =>
         database
@@ -121,7 +121,7 @@ export const mediaRecordsFromDatabase = <
       );
 
       return Array.map(deletions, ({ id }) => id);
-    }, observeOperation.pendingDeletions),
+    }, observeOperation.media.pendingDeletions),
     forgetUnused: Effect.fn(operations.forgetUnused)(function* (before, limit) {
       return yield* query(operations.forgetUnused, () =>
         database.transaction(async (tx) => {
@@ -156,7 +156,7 @@ export const mediaRecordsFromDatabase = <
           return ids;
         }),
       );
-    }, observeOperation.forgetUnused),
+    }, observeOperation.media.forgetUnused),
     acknowledgeDeletion: Effect.fn(operations.acknowledgeDeletion)(function* (ids) {
       const acknowledged = yield* query(operations.acknowledgeDeletion, () =>
         database
@@ -166,5 +166,5 @@ export const mediaRecordsFromDatabase = <
       );
 
       return acknowledged.length;
-    }, observeOperation.acknowledgeDeletion),
+    }, observeOperation.media.acknowledgeDeletion),
   });

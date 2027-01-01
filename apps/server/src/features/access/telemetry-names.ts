@@ -1,4 +1,4 @@
-export const databaseOperations = { access: "MemberAccess.load" } as const;
+export const databaseOperations = { load: "MemberAccess.load" } as const;
 
 export const operations = { ...databaseOperations } as const;
 

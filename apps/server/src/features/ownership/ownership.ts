@@ -23,4 +23,4 @@ export const setupStatus = Effect.gen(function* () {
   });
 
   return { claimed: Array.isReadonlyArrayNonEmpty(owners) };
-}).pipe(observeOperation.setup, Effect.withSpan(operations.setup));
+}).pipe(observeOperation.ownership.setup, Effect.withSpan(operations.setup));

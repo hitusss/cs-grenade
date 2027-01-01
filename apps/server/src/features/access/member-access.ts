@@ -57,7 +57,7 @@ export const memberAccessFromDatabase = <
   db: PgAsyncDatabase<Result, Relations>,
 ) =>
   MemberAccess.of({
-    load: Effect.fn(operations.access)(function* (userId: UserId) {
+    load: Effect.fn(operations.load)(function* (userId: UserId) {
       const assigned = db
         .select({ id: memberRole.roleId })
         .from(memberRole)
@@ -96,5 +96,5 @@ export const memberAccessFromDatabase = <
       );
 
       return resolveAccess({ userId, ownerId: owner, roles });
-    }, observeOperation.access),
+    }, observeOperation.access.load),
   });
