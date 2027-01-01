@@ -4,13 +4,13 @@ import type { Mutation } from "@/features/sync/mutation";
 import { Effect, Schema } from "effect";
 
 import { mediaIdOf } from "@/features/media/upload-media";
-import { MapFields } from "./map-form";
+import { type MapFields, ValidMapFields } from "./map-form";
 
 export const saveMap = Effect.fn("Maps.save")(function* (
   fields: MapFields,
   submit: (map: MapDraft) => Mutation,
 ) {
-  const map = yield* Schema.decodeEffect(MapFields)(fields);
+  const map = yield* Schema.decodeEffect(ValidMapFields)(fields);
 
   const [logoMediaId, radars] = yield* Effect.all(
     [

@@ -34,10 +34,10 @@ import { usePendingConversions } from "@/features/media/use-pending-conversions"
 import { useSaveForm } from "@/features/sync/use-save-form";
 import { invalidOf } from "@/lib/form";
 import { conflictFailureOf, SubmitStatus } from "@/lib/submit-status";
-import { MapFields, newRadar, replacesRadarImage } from "./map-form";
+import { type MapFields, newRadar, replacesRadarImage, ValidMapFields } from "./map-form";
 import { saveMap } from "./save-map";
 
-const validator = Schema.toStandardSchemaV1(MapFields);
+const validator = Schema.toStandardSchemaV1(ValidMapFields);
 
 export function MapFormDialog({
   title,
