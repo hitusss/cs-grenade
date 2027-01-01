@@ -1,9 +1,10 @@
 import type { Permission } from "./access.ts";
 
 import { Schema } from "effect";
-import { HttpApiEndpoint, HttpApiError, HttpApiGroup, HttpApiSchema } from "effect/http-api";
+import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 
 import { SignInRequired } from "./auth.ts";
+import { ServiceUnavailable } from "./service-unavailable.ts";
 
 export const MediaId = Schema.String.pipe(Schema.check(Schema.isUUID(4)), Schema.brand("MediaId"));
 export type MediaId = typeof MediaId.Type;
@@ -108,7 +109,7 @@ export const Media = HttpApiGroup.make("media")
         UploadNotAllowed,
         MediaTooLarge,
         UnsupportedMediaType,
-        HttpApiError.ServiceUnavailableNoContent,
+        ServiceUnavailable,
       ],
     }),
   )
@@ -116,6 +117,6 @@ export const Media = HttpApiGroup.make("media")
     HttpApiEndpoint.get("download", "/media/:mediaId", {
       params: { mediaId: Schema.String },
       success: Bytes,
-      error: [SignInRequired, MediaNotFound, HttpApiError.ServiceUnavailableNoContent],
+      error: [SignInRequired, MediaNotFound, ServiceUnavailable],
     }),
   );

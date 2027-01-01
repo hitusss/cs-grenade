@@ -35,8 +35,8 @@ export function SetupPage({
                 onSome: (failure) =>
                   Match.valueTags(failure, {
                     TooManyRequests: (error) => checkRateLimitMessage(error, { checked: "Setup" }),
-                    ServiceUnavailable: () =>
-                      "The Setup service is unavailable. Reload the page later.",
+                    ServiceUnavailable: ({ traceId }) =>
+                      `The Setup service is unavailable. Reload the page later, or look up trace ID ${traceId} in the Server's telemetry.`,
                     HttpClientError: () =>
                       "Could not get a response to the Setup check. Reload the page to try again.",
                     SchemaError: () =>

@@ -1,5 +1,5 @@
 import { assert, it } from "@effect/vitest";
-import { Effect, Metric, Option } from "effect";
+import { Effect, Option } from "effect";
 import { describe, expect, test } from "vite-plus/test";
 
 import { database, observeDependency } from "../src/dependency.ts";
@@ -24,19 +24,19 @@ describe("Error codes", () => {
     }
   });
 
-  it.effect("a failed database operation is measured with its code", () =>
+  it.effect("a failed database operation records its code and outcome on its span", () =>
     Effect.gen(function* () {
+      const span = yield* Effect.currentSpan;
       yield* Effect.fail(failure("23505")).pipe(
         observeDependency(database, { operation: "Maps.insert" }),
         Effect.flip,
       );
 
-      const [measured] = yield* Metric.snapshot;
-      assert.deepInclude(measured?.attributes, {
-        operation: "Maps.insert",
+      assert.deepInclude(Object.fromEntries(span.attributes), {
+        dependency: "database",
         outcome: "failure",
         "error.code": "23505",
       });
-    }).pipe(Effect.provideService(Metric.MetricRegistry, new globalThis.Map())),
+    }).pipe(Effect.withSpan("Maps.insert")),
   );
 });

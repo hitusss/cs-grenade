@@ -1,7 +1,10 @@
 import { Schema } from "effect";
 
+import { MediaKind } from "./media.ts";
+
 export const browserTelemetryPath = "/api/telemetry/browser";
 export const maxBrowserEvents = 16;
+export const maxExceptionFrames = 3;
 
 const durationMilliseconds = Schema.Finite.check(
   Schema.isBetween({ minimum: 0, maximum: 3_600_000 }),
@@ -51,6 +54,11 @@ export type ExceptionName = typeof ExceptionName.Type;
 export const ExceptionKind = Schema.Literals(["error", "rejection", "react"]);
 export type ExceptionKind = typeof ExceptionKind.Type;
 
+const scriptFrame = /^[\w.-]{1,80}\.js:\d{1,7}:\d{1,7}$/;
+
+export const ScriptFrame = Schema.String.check(Schema.isPattern(scriptFrame));
+export type ScriptFrame = typeof ScriptFrame.Type;
+
 const webVitals = [
   Schema.Struct({ type: Schema.tag("LCP"), page: Page, value: durationMilliseconds }),
   Schema.Struct({ type: Schema.tag("INP"), page: Page, value: durationMilliseconds }),
@@ -66,6 +74,7 @@ const exception = Schema.Struct({
   kind: ExceptionKind,
   name: ExceptionName,
   page: Page,
+  frames: Schema.Array(ScriptFrame).check(Schema.isMaxLength(maxExceptionFrames)),
 });
 
 const syncEvents = [
@@ -81,36 +90,76 @@ const syncEvents = [
     ]),
   }),
   Schema.Struct({
-    type: Schema.tag("connection"),
-    state: Schema.Literals([
-      "initializing",
-      "connecting",
-      "connected",
-      "disconnected",
-      "needs-auth",
-      "error",
-      "closed",
-    ]),
-  }),
-  Schema.Struct({
     type: Schema.tag("sync"),
     phase: Schema.Literals(["initial", "reconnect"]),
     durationMs: durationMilliseconds,
   }),
 ] as const;
 
+const MediaInitiator = Schema.Literals(["img", "fetch", "video"]);
+
+const ConversionFormat = Schema.Literals(["mp4", "webp"]);
+
+export const ConversionFailure = Schema.Literals([
+  "UnsupportedImage",
+  "ImageTooLarge",
+  "ImageConversionFailed",
+  "CanvasUnavailable",
+  "ImageReadFailed",
+  "ImageDecodeFailed",
+  "WebpEncoderUnavailable",
+  "UnsupportedVideo",
+  "VideoTooLarge",
+  "VideoEncodingUnavailable",
+  "VideoConversionFailed",
+  "VideoReadFailed",
+  "VideoConverterUnavailable",
+  "VideoInitializationFailed",
+  "VideoTrackUnavailable",
+  "VideoOutputMissing",
+]);
+export type ConversionFailure = typeof ConversionFailure.Type;
+
+export const UploadFailure = Schema.Literals([
+  "SignInRequired",
+  "UploadNotAllowed",
+  "MediaTooLarge",
+  "ContentTypeNotAllowed",
+  "UnrecognizedMediaType",
+  "MediaTypeNotAllowed",
+  "UnusableSvg",
+  "ServiceUnavailable",
+  "SchemaError",
+  "TransportError",
+  "EncodeError",
+  "InvalidUrlError",
+  "StatusCodeError",
+  "DecodeError",
+  "EmptyBodyError",
+]);
+export type UploadFailure = typeof UploadFailure.Type;
+
 const mediaEvents = [
   Schema.Struct({
     type: Schema.tag("media"),
-    initiator: Schema.Literals(["img", "fetch", "video"]),
-    delivery: Schema.Literals(["cache", "network", "error", "unknown"]),
+    initiator: MediaInitiator,
+    durationMs: durationMilliseconds,
+  }),
+  Schema.Struct({ type: Schema.tag("mediaFailure"), initiator: MediaInitiator }),
+  Schema.Struct({
+    type: Schema.tag("conversion"),
+    format: ConversionFormat,
     durationMs: durationMilliseconds,
   }),
   Schema.Struct({
-    type: Schema.tag("conversion"),
-    format: Schema.Literals(["mp4", "webp"]),
-    outcome: Schema.Literals(["success", "failure", "interrupted"]),
-    durationMs: durationMilliseconds,
+    type: Schema.tag("conversionFailure"),
+    format: ConversionFormat,
+    reason: ConversionFailure,
+  }),
+  Schema.Struct({
+    type: Schema.tag("uploadFailure"),
+    kind: MediaKind,
+    reason: UploadFailure,
   }),
 ] as const;
 

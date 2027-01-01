@@ -65,10 +65,14 @@ test.describe("Invite page", () => {
 
   test("a service outage does not imply the Invite is invalid", async ({ page }) => {
     await signedOut(page);
-    await page.route(`**/api/invites/${secret}`, (route) => route.fulfill({ status: 503 }));
+    await page.route(`**/api/invites/${secret}`, (route) =>
+      route.fulfill({ status: 503, json: { _tag: "ServiceUnavailable", traceId: "4bf92f35" } }),
+    );
     await page.goto(`/invite/${secret}`);
     await expect(
-      page.getByText("The Invite service is unavailable. Reload the page later."),
+      page.getByText(
+        "The Invite service is unavailable. Reload the page later, or ask the Owner to look up trace ID 4bf92f35.",
+      ),
     ).toBeVisible();
   });
 

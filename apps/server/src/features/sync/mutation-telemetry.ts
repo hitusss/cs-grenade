@@ -4,6 +4,7 @@ import { InputValidationError } from "@rocicorp/zero";
 import { Cause, Effect, Metric, Option } from "effect";
 
 import { failureAttributesOf, requestFields } from "@cs-grenade/observability";
+import { crashAttributesOf } from "@cs-grenade/observability/crash";
 import { operationField } from "@cs-grenade/observability/dependency";
 import { errorCodeAttributesOf } from "@cs-grenade/observability/error-code";
 import { MutationRejected, mutatorNameOf, SyncOperationError } from "@cs-grenade/sync";
@@ -19,6 +20,7 @@ const mutationFailures = Metric.counter(metrics.mutationFailures, { incremental:
 
 interface MutationFailure {
   readonly attributes: globalThis.Record<string, string>;
+  readonly details?: globalThis.Record<string, string>;
   readonly logged: Option.Option<string>;
 }
 
@@ -47,6 +49,7 @@ const failureOf = (error: unknown): MutationFailure => {
   } else {
     return {
       attributes: { [requestFields.errorType]: "internal", ...errorCodeAttributesOf(error) },
+      details: crashAttributesOf(error),
       logged: Option.some(messages.mutationDefect),
     };
   }
@@ -65,10 +68,11 @@ export const mutationTelemetry = (name: string) => {
     recorded = true;
     const attributes = { ...mutation, ...failure.attributes };
     yield* Metric.update(Metric.withAttributes(mutationFailures, attributes), 1);
-    yield* Effect.annotateCurrentSpan(attributes);
 
+    const recordedDetails = { ...attributes, ...failure.details };
+    yield* Effect.annotateCurrentSpan(recordedDetails);
     if (Option.isSome(failure.logged)) {
-      yield* Effect.annotateLogs(Effect.logError(failure.logged.value), attributes);
+      yield* Effect.annotateLogs(Effect.logError(failure.logged.value), recordedDetails);
     }
   });
 

@@ -8,22 +8,14 @@ interface MediaResource {
   readonly initiatorType: string;
   readonly responseStatus: number;
   readonly transferSize: number;
-  readonly decodedBodySize: number;
 }
 
-function mediaDeliveryOf(entry: MediaResource) {
-  if (entry.responseStatus >= 400) {
-    return "error";
-  } else if (entry.transferSize > 0) {
-    return "network";
-  } else if (entry.decodedBodySize > 0) {
-    return "cache";
-  } else {
-    return "unknown";
-  }
-}
+const mediaSampleRate = 0.05;
 
-function mediaTimingOf(entry: MediaResource, origin: string): Option.Option<BrowserEvent> {
+export function mediaEventOf(
+  entry: MediaResource,
+  { origin }: { readonly origin: string },
+): Option.Option<BrowserEvent> {
   const { initiatorType: initiator, duration: durationMs } = entry;
   if (initiator !== "img" && initiator !== "fetch" && initiator !== "video") {
     return Option.none();
@@ -33,14 +25,14 @@ function mediaTimingOf(entry: MediaResource, origin: string): Option.Option<Brow
     return Option.none();
   }
 
-  return BrowserEvent.cases.media.makeOption({
-    initiator,
-    delivery: mediaDeliveryOf(entry),
-    durationMs,
-  });
-}
+  if (entry.responseStatus >= 400) {
+    return Option.some(BrowserEvent.cases.mediaFailure.make({ initiator }));
+  }
 
-const mediaSampleRate = 0.05;
+  const isSampled = entry.transferSize > 0 && Effect.runSync(Random.next) < mediaSampleRate;
+
+  return isSampled ? BrowserEvent.cases.media.makeOption({ initiator, durationMs }) : Option.none();
+}
 
 export function observeMedia(record: (event: BrowserEvent) => void, signal: AbortSignal) {
   if (!globalThis.PerformanceObserver?.supportedEntryTypes?.includes("resource")) {
@@ -53,9 +45,9 @@ export function observeMedia(record: (event: BrowserEvent) => void, signal: Abor
         continue;
       }
 
-      const timing = mediaTimingOf(entry, location.origin);
-      if (Option.isSome(timing) && Effect.runSync(Random.next) < mediaSampleRate) {
-        record(timing.value);
+      const event = mediaEventOf(entry, location);
+      if (Option.isSome(event)) {
+        record(event.value);
       }
     }
   });

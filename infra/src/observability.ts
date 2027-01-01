@@ -38,8 +38,14 @@ export const AxiomBindings = Effect.gen(function* () {
   });
 
   yield* Axiom.Dashboard("AxiomDashboard", {
-    dashboard: Output.map(Output.all(logs.name, metrics.name), ([logName, metricName]) =>
-      dashboardOf(`CS-Grenade ${stage}`, { logs: logName, metrics: metricName }),
+    dashboard: Output.map(
+      Output.all(logs.name, metrics.name, traces.name),
+      ([logName, metricName, traceName]) =>
+        dashboardOf(`CS-Grenade ${stage}`, {
+          logs: logName,
+          metrics: metricName,
+          traces: traceName,
+        }),
     ),
   });
 

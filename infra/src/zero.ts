@@ -22,6 +22,7 @@ export const ZeroCacheBindings = Effect.fn("ZeroCacheBindings")(function* (props
         Cloudflare.Container("ZeroImage", {
           schedulingPolicy: "durable_object",
           image: zeroImage,
+          observability: { logs: { enabled: true } },
         }),
       ],
     }),

@@ -1,23 +1,30 @@
-import { Effect, Option } from "effect";
+import { Cause, Effect, Exit, Option } from "effect";
 
-import { BrowserEvent } from "@cs-grenade/contracts/observability";
-import { observeExit, outcomeOf } from "@cs-grenade/observability/outcome";
+import { BrowserEvent, type ConversionFailure } from "@cs-grenade/contracts/observability";
+import { observeExit } from "@cs-grenade/observability/outcome";
 
-import { recordBrowserEvent } from "@/features/observability/browser";
+import { recordBrowserEvent, recordBrowserException } from "@/features/observability/browser";
 
 export const observeConversion =
   (format: "webp" | "mp4") =>
-  <A, E, R>(convert: Effect.Effect<A, E, R>) =>
+  <A, E extends { readonly _tag: ConversionFailure }, R>(convert: Effect.Effect<A, E, R>) =>
     observeExit(convert, (exit, durationMs) =>
       Effect.sync(() => {
-        const event = BrowserEvent.cases.conversion.makeOption({
-          format,
-          outcome: outcomeOf(exit),
-          durationMs,
-        });
+        if (Exit.isSuccess(exit)) {
+          const converted = BrowserEvent.cases.conversion.makeOption({ format, durationMs });
+          if (Option.isSome(converted)) {
+            recordBrowserEvent(converted.value);
+          }
 
-        if (Option.isSome(event)) {
-          recordBrowserEvent(event.value);
+          return;
+        }
+
+        const failure = Cause.findErrorOption(exit.cause);
+        if (Option.isSome(failure)) {
+          const reason = failure.value._tag;
+          recordBrowserEvent(BrowserEvent.cases.conversionFailure.make({ format, reason }));
+        } else if (!Cause.hasInterruptsOnly(exit.cause)) {
+          recordBrowserException("error", Cause.squash(exit.cause));
         }
       }),
     );

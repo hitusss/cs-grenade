@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./dependencies": "./src/dependencies.ts",
     "./sync-paths": "./src/features/sync/paths.ts",
     "./telemetry-names": "./src/telemetry-names.ts"
   },

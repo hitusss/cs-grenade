@@ -13,12 +13,20 @@ function ConnectionTelemetry() {
   const zero = useZero();
   useEffect(() => {
     const { state } = zero.connection;
-    const observe = connectionReporter(recordBrowserEvent);
-    const report = ({ name }: typeof state.current) =>
-      observe(name, Effect.runSync(Clock.currentTimeMillis));
-    report(state.current);
+    const now = () => Effect.runSync(Clock.currentTimeMillis);
+    const isVisible = () => document.visibilityState === "visible";
+    const reporter = connectionReporter({ record: recordBrowserEvent, visible: isVisible() });
+    const reportStatus = ({ name }: typeof state.current) => reporter.changeStatus(name, now());
+    const reportVisibility = () => reporter.changeVisibility(isVisible(), now());
 
-    return state.subscribe(report);
+    reportStatus(state.current);
+    const unsubscribe = state.subscribe(reportStatus);
+    document.addEventListener("visibilitychange", reportVisibility);
+
+    return () => {
+      unsubscribe();
+      document.removeEventListener("visibilitychange", reportVisibility);
+    };
   }, [zero]);
 
   return null;

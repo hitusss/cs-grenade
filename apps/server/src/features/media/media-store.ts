@@ -1,6 +1,6 @@
 import type { MediaId } from "@cs-grenade/contracts/media";
 
-import { Context, Effect, Option, Schema } from "effect";
+import { Array, Context, Effect, Option, pipe, Schema, String } from "effect";
 
 import { RangeRequest } from "@/http/byte-range";
 import { observeOperation } from "@/operation-telemetry";
@@ -9,14 +9,33 @@ import { operations } from "./telemetry-names.ts";
 export class MediaStoreError extends Schema.TaggedError<
   MediaStoreError,
   { readonly brand: unique symbol }
->()("MediaStoreError", { operation: Schema.String, cause: Schema.Defect() }) {}
+>()("MediaStoreError", {
+  operation: Schema.String,
+  cause: Schema.Defect(),
+  code: Schema.optionalKey(Schema.String),
+}) {}
 
 export const mediaStoreErrors = {
   [MediaStoreError.identifier]: "storage",
 } as const;
 
+// R2 gives an error's code only at the end of its message.
+// https://developers.cloudflare.com/r2/api/error-codes/
+const trailingCode = /\((\d{5,6})\)$/;
+
+const r2CodeOf = (cause: unknown) =>
+  pipe(
+    Option.liftPredicate(cause, (value) => value instanceof Error),
+    Option.flatMap(({ message }) => String.match(message, trailingCode)),
+    Option.flatMap(Array.get(1)),
+  );
+
 const storeError = (operation: string) => (cause: unknown) =>
-  new MediaStoreError({ operation, cause });
+  new MediaStoreError({
+    operation,
+    cause,
+    ...Option.match(r2CodeOf(cause), { onNone: () => ({}), onSome: (code) => ({ code }) }),
+  });
 
 const transientFailure = Schema.is(
   Schema.Union([
@@ -91,11 +110,10 @@ export class MediaStore extends Context.Service<MediaStore, MediaStoreService>()
   "@cs-grenade/server/features/media/MediaStore",
 ) {}
 
-// R2 rejects a range it can't satisfy with an error whose message ends in this code.
-const r2UnsatisfiableRangeCode = "(10039)";
+const unsatisfiableRangeCode = "10039";
 
 const isUnsatisfiableRange = (cause: unknown) =>
-  cause instanceof Error && cause.message.endsWith(r2UnsatisfiableRangeCode);
+  Option.contains(r2CodeOf(cause), unsatisfiableRangeCode);
 
 const bucketRangeOf = (range: RangeRequest) =>
   RangeRequest.$match(range, {

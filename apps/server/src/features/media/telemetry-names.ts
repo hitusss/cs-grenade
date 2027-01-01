@@ -47,18 +47,14 @@ export const messages = {
   cleanedUp: "Cleaned up unused media",
 } as const;
 
-export const metrics = {
-  mediaDuration: "media.operation.duration",
-  deleted: "media.deleted",
-  cleanupRuns: "media.cleanup.runs",
-  deletionRetries: "media.deletion.retries",
-  deferredDeletions: "media.deletion.deferred",
-} as const;
+export const metrics = { cleanupRuns: "media.cleanup.runs" } as const;
 
 export const fields = {
   deletedCount: "media.deleted.count",
   mediaKind: "media.kind",
   mediaBytes: "media.bytes",
+  rejection: "media.rejection",
+  svgProblem: "media.svg_problem",
 } as const;
 
 export const failureMessages = {

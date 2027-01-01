@@ -193,7 +193,7 @@ A deploy migrates the database before it replaces the Workers, and open tabs run
 1. Declare the endpoint, its schemas and its errors in `packages/contracts/src/<feature>.ts`, and add a new group to `ServerApi` in `api.ts`.
 2. Handle it with `HttpApiBuilder.group` in `features/<feature>/handlers.ts`, and wire a new group into `src/http/router.ts`.
 3. Wrap an endpoint that works without sign-in in `limitRequests`, and list `TooManyRequests` in its contract. Health is exempt.
-4. Turn infrastructure errors into a 503 by name, `Effect.catchTag(["ConfigError", "AdmissionPersistenceError"], unavailable)`, and list `HttpApiError.ServiceUnavailableNoContent` in the contract.
+4. Turn infrastructure errors into a 503 by name, `Effect.catchTag(["ConfigError", "AdmissionPersistenceError"], unavailable)`, and list `ServiceUnavailable` in the contract. It carries the trace ID, so show that in the error message.
 
 `features/invites` is a small complete example.
 
@@ -207,12 +207,17 @@ Before adding a log message or metric, name the question it helps an operator an
 
 Workers filter what they export by name, and nothing warns you about an unlisted one: a metric or field is dropped, an error is reported as "internal", a log message becomes "Application event", and a span that doesn't match `Feature.operation` becomes "internal". A listed field exports its value unchanged, so list only fields whose values can never be private.
 
-- Add the literal of a new metric, field or log message to the feature's `telemetry-names.ts`, make sure the runtime's `workerTelemetry` policy receives it (the Server's comes from `apps/server/src/telemetry-names.ts`), and refer to it by that constant: `Metric.counter(metrics.deleted)`. Server features keep their span names there too, because `observeOperation` measures some of them by the same name.
+- Add the literal of a new metric, field or log message to the feature's `telemetry-names.ts`, make sure the runtime's `workerTelemetry` policy receives it (the Server's comes from `apps/server/src/telemetry-names.ts`), and refer to it by that constant: `Metric.counter(metrics.cleanupRuns)`. Server features keep their span names there too, because `observeOperation` measures some of them by the same name.
 - Give a metric only attributes with a small, fixed set of values, such as a route template, operation name or outcome, never an ID or a URL. Each new value adds a time series and a line on every chart grouped by it.
+- Chart a new metric in `infra/src/dashboard.ts` in the same change, or its test fails. Every Worker invocation exports its own copy of each time series, because each has its own `service.instance.id`, so measure what happens on every request with a span instead.
+- Record a failure where it's known. If the Member sees one that the Server may never receive, such as an upload that lost its connection, report it from the browser as an event whose reason comes from a fixed list.
+- Export the reason with the error. When one tag covers several causes, such as `UnsupportedMediaType` with its `reason`, register that field too. If you sample, keep every failure.
+- Time only what the metric's name promises: a reconnect starts when the browser tries again, not when a hidden tab disconnects. Leave work that is expected to be slow, such as a cold start or a large upload, out of slow-request warnings by listing its route in `expectedSlow`.
+- Give work that several requests share, or that outlives its request, the parent span of the request that started it, as `traceContinuation` does. A separate runtime starts a new trace otherwise.
 - Measure a database statement once, where it runs. `operation`, `query`, `admissionQuery` and `observeOperation` each measure, so a function that calls one of them only gets a span.
 - Add a new infrastructure error to its module's `…Errors` category map, such as `mediaStoreErrors`, and include the map in the `workerTelemetry` policy of every runtime that reports the error. If the error reaches `unavailable`, also add the message operators see to `failureMessages`, keyed by tag. Other errors are logged with their category's message.
-- When a Worker logs a failure or records one it recovered from, annotate it with `failureAttributesOf(error)`, or with `errorCodeAttributesOf(error)` for an exception without a tag. The `cause` itself is never exported.
-- Keep log messages constant and put values in `Effect.annotateLogs` under a registered field.
+- When a Worker logs a failure or records one it recovered from, annotate it with `failureAttributesOf(error)`, or with `errorCodeAttributesOf(error)` for an exception without a tag. For an unexpected exception, `crashAttributesOf(error)` adds its name and where in our code it happened. The `cause` and its message are never exported.
+- Keep log messages constant and put values in `Effect.annotateLogs` under a registered field. When a message tells operators where to look, check that the place holds the data.
 - When you change telemetry, test what is exported, as `packages/observability/tests/observability.test.ts` does: expected fields are there and private values aren't. Then read the charts in `infra/src/dashboard.ts` that use it. No test checks their queries, so confirm that each one still measures what its title says.
 
 ## Tests

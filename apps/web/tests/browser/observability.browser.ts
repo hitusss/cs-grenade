@@ -28,7 +28,7 @@ it.effect(
         yield* Effect.flip(convertToWebp(image, "radar"));
 
         for (let i = 0; i < 20; i++) {
-          recordBrowserEvent(BrowserEvent.cases.connection.make({ state: "connected" }));
+          recordBrowserEvent(BrowserEvent.cases.mutation.make({ error: "MutationDefect" }));
         }
         window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
         assert.lengthOf(send.mock.calls, 1);
@@ -43,7 +43,7 @@ it.effect(
 
         assert.notInclude(body, "private-canary");
         assert.include(body, '"name":"TypeError","page":"/maps/$mapId"');
-        assert.include(body, '"outcome":"failure"');
+        assert.include(body, '"format":"webp","reason":"UnsupportedImage"');
         assert.lengthOf(body.match(/"type":/g) ?? [], 16);
 
         window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));

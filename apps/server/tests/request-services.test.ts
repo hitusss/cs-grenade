@@ -79,11 +79,11 @@ describe("Request services", () => {
             Context.add(env, Tracer.ParentSpan, span),
           ),
         );
-        const body = yield* Effect.tryPromise(() => response.text());
+        const body = yield* Effect.tryPromise(() => response.json());
 
         assert.strictEqual(response.status, 503);
         assert.strictEqual(span.attributes.get("error.type"), "AdmissionPersistenceError");
-        assert.strictEqual(body, "");
+        assert.deepEqual(body, { _tag: "ServiceUnavailable", traceId: span.traceId });
       }),
   );
 });

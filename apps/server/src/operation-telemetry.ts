@@ -2,15 +2,13 @@ import type { OperationName } from "@cs-grenade/observability/operation-name";
 
 import { Record } from "effect";
 
-import { database, makeDependency, observeDependency } from "@cs-grenade/observability/dependency";
+import { database, observeDependency } from "@cs-grenade/observability/dependency";
 
+import { mediaStorage, zero } from "./dependencies.ts";
 import * as access from "./features/access/telemetry-names.ts";
 import * as auth from "./features/auth/telemetry-names.ts";
 import * as media from "./features/media/telemetry-names.ts";
 import * as sync from "./features/sync/telemetry-names.ts";
-
-const mediaStorage = makeDependency({ metric: media.metrics.mediaDuration, slowThresholdMs: 1000 });
-const zero = makeDependency({ metric: sync.metrics.syncDuration, slowThresholdMs: 1000 });
 
 const observeDatabase = <Key extends string>(
   operations: Record.ReadonlyRecord<Key, OperationName>,

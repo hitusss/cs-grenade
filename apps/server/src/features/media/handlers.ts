@@ -1,7 +1,6 @@
-import type { HttpServerRequest } from "effect/http";
-
 import { Effect, Layer, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
+import { type HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 
 import { ServerApi } from "@cs-grenade/contracts/api";
@@ -13,6 +12,7 @@ import {
   type MediaKind,
 } from "@cs-grenade/contracts/media";
 import { Database } from "@cs-grenade/db";
+import { clientClosedRequest } from "@cs-grenade/observability";
 
 import { MemberAccess } from "@/features/access/member-access";
 import { Auth } from "@/features/auth/auth";
@@ -21,7 +21,7 @@ import { unavailable } from "@/http/unavailable";
 import { MediaRecords } from "./media-records.ts";
 import { serveMedia } from "./media-response.ts";
 import { uploadMedia, visibleMedia } from "./media.ts";
-import { operations } from "./telemetry-names.ts";
+import { fields, operations } from "./telemetry-names.ts";
 
 const MediaServices = Layer.provide(
   Layer.mergeAll(Auth.layer, MemberAccess.layer, MediaRecords.layer),
@@ -30,23 +30,35 @@ const MediaServices = Layer.provide(
 
 const uploadContentType = "application/octet-stream";
 
-export const upload = Effect.fn(operations.uploadRequest)(function* (
-  request: HttpServerRequest.HttpServerRequest,
-  kind: MediaKind,
-) {
-  if (request.headers["content-type"] !== uploadContentType) {
-    return yield* new UnsupportedMediaType({
-      reason: UnsupportedMediaReason.cases.ContentTypeNotAllowed.make({ kind }),
-    });
-  }
+const recordRejection = ({ reason }: UnsupportedMediaType) =>
+  Effect.annotateCurrentSpan({
+    [fields.rejection]: reason._tag,
+    ...(UnsupportedMediaReason.guards.UnusableSvg(reason)
+      ? { [fields.svgProblem]: reason.problem._tag }
+      : {}),
+  });
 
-  const userId = yield* signedInUser(request);
+export const upload = Effect.fn(operations.uploadRequest)(
+  function* (request: HttpServerRequest.HttpServerRequest, kind: MediaKind) {
+    if (request.headers["content-type"] !== uploadContentType) {
+      return yield* new UnsupportedMediaType({
+        reason: UnsupportedMediaReason.cases.ContentTypeNotAllowed.make({ kind }),
+      });
+    }
 
-  return yield* uploadMedia(userId, { kind, request }).pipe(
-    Effect.provide(SecureRandom.layerWebCrypto),
-    Effect.catchTag("HttpServerError", Effect.die),
+    const userId = yield* signedInUser(request);
+
+    return yield* uploadMedia(userId, { kind, request }).pipe(
+      Effect.provide(SecureRandom.layerWebCrypto),
+    );
+  },
+  Effect.tapErrorTag("UnsupportedMediaType", recordRejection),
+);
+
+export const respondToUpload = (request: HttpServerRequest.HttpServerRequest, kind: MediaKind) =>
+  Effect.catchTag(upload(request, kind), "HttpServerError", () =>
+    Effect.succeed(HttpServerResponse.empty({ status: clientClosedRequest })),
   );
-});
 
 const isMediaId = Schema.is(MediaId);
 
@@ -75,7 +87,7 @@ const infrastructureFailures = [
 export const MediaHandlers = HttpApiBuilder.group(ServerApi, "media", (handlers) =>
   handlers
     .handleRaw("upload", ({ query, request }) =>
-      upload(request, query.kind).pipe(
+      respondToUpload(request, query.kind).pipe(
         Effect.provide(MediaServices),
         Effect.catchTag(infrastructureFailures, unavailable),
       ),

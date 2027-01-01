@@ -1,4 +1,5 @@
 import { Array, Effect, Layer, Option } from "effect";
+import { HttpBody } from "effect/http";
 import { OtlpSerialization } from "effect/observability";
 
 import { isOperationName } from "./operation-name.ts";
@@ -93,9 +94,12 @@ export const safeSerialization = ({
           return encode.logs(data);
         },
         metrics: (data) => {
+          let measured = false;
+
           for (const resource of data.resourceMetrics) {
             for (const scope of resource.scopeMetrics) {
               scope.metrics = Array.filter(scope.metrics, ({ name }) => metrics.has(name));
+              measured ||= Array.isArrayNonEmpty(scope.metrics);
 
               for (const metric of scope.metrics) {
                 for (const point of metric.histogram?.dataPoints ?? metric.sum?.dataPoints ?? []) {
@@ -107,7 +111,7 @@ export const safeSerialization = ({
             }
           }
 
-          return encode.metrics(data);
+          return measured ? encode.metrics(data) : HttpBody.empty;
         },
       });
     }),

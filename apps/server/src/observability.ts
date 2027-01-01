@@ -59,4 +59,5 @@ export const telemetry = workerTelemetry("server", {
     ...syncOperationErrors,
   },
   expectedErrors,
+  expectedSlow: new globalThis.Set(["GET /api/sync/:version/connect", "POST /api/media"]),
 });

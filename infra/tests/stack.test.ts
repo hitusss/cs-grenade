@@ -173,9 +173,9 @@ test(
         { type: "LCP", page: "/", value: 1200 },
         { type: "INP", page: "/", value: 100 },
         { type: "CLS", page: "/", value: 0.1 },
-        { type: "exception", kind: "react", name: "TypeError", page: "/maps/$mapId" },
-        { type: "connection", state: "connected" },
-        { type: "conversion", format: "webp", outcome: "success", durationMs: 200 },
+        { type: "exception", kind: "react", name: "TypeError", page: "/maps/$mapId", frames: [] },
+        { type: "conversion", format: "webp", durationMs: 200 },
+        { type: "uploadFailure", kind: "radar", reason: "TransportError" },
       ]),
     });
     assert.strictEqual(response.status, 204);
@@ -195,8 +195,8 @@ test(
       "inp",
       "cls",
       "exceptions",
-      "zero.connection.states",
       "media.conversion.duration",
+      "upload.failures",
     ]) {
       assert.isTrue(metrics.body.includes(`browser.${name}`));
     }
@@ -240,24 +240,20 @@ test(
     );
     assert.strictEqual(response.status, 404);
 
-    for (const signal of ["traces", "metrics"]) {
-      const exports = () =>
-        pipe(
-          axiom.requests,
-          Array.drop(start),
-          Array.filter(({ path }) => path === `/v1/${signal}`),
-        );
-      yield* axiom.waitFor(
-        () =>
-          Array.some(exports(), ({ body }) => body.includes("/api/invites/:secret")) &&
-          Array.some(exports(), ({ body }) => body.includes("/api/*")),
+    const traces = () =>
+      pipe(
+        axiom.requests,
+        Array.drop(start),
+        Array.filter(({ path }) => path === "/v1/traces"),
       );
-      if (signal === "traces") {
-        assert.isTrue(
-          Array.some(exports(), ({ body }) => body.includes("Admission.lookupInviteSecret")),
-        );
-      }
-    }
+    yield* axiom.waitFor(
+      () =>
+        Array.some(traces(), ({ body }) => body.includes("/api/invites/:secret")) &&
+        Array.some(traces(), ({ body }) => body.includes("/api/*")),
+    );
+    assert.isTrue(
+      Array.some(traces(), ({ body }) => body.includes("Admission.lookupInviteSecret")),
+    );
 
     for (const signal of signals) {
       const datasetCreation = axiom.creationAt(`/v2/datasets/${prefix}-${signal}`);

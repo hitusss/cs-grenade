@@ -2,8 +2,8 @@ import type { failureMessages } from "@/telemetry-names";
 
 import { Effect } from "effect";
 import { HttpServerResponse } from "effect/http";
-import { HttpApiError } from "effect/http-api";
 
+import { ServiceUnavailable } from "@cs-grenade/contracts/service-unavailable";
 import { failureAttributesOf } from "@cs-grenade/observability";
 
 interface ServiceFailure {
@@ -13,8 +13,12 @@ interface ServiceFailure {
 const recordFailure = (failure: ServiceFailure) =>
   Effect.annotateCurrentSpan(failureAttributesOf(failure));
 
-export const unavailable = (failure: ServiceFailure) =>
-  Effect.andThen(recordFailure(failure), Effect.fail(new HttpApiError.ServiceUnavailable({})));
+export const unavailable = Effect.fnUntraced(function* (failure: ServiceFailure) {
+  yield* recordFailure(failure);
+  const { traceId } = yield* Effect.orDie(Effect.currentSpan);
+
+  return yield* new ServiceUnavailable({ traceId });
+});
 
 export const unavailableResponse = (failure: ServiceFailure) =>
   Effect.as(recordFailure(failure), HttpServerResponse.empty({ status: 503 }));

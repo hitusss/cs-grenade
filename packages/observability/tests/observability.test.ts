@@ -3,7 +3,7 @@ import { Array, Data, Effect, Layer, Metric, pipe } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
-import { traceparentOf, workerTelemetry } from "../src/index.ts";
+import { stopOnDisconnect, traceparentOf, workerTelemetry } from "../src/index.ts";
 import { makeWorkerRuntime } from "../src/runtime.ts";
 
 class MediaStoreError extends Data.TaggedError("MediaStoreError")<{
@@ -14,6 +14,7 @@ const webTelemetry = workerTelemetry("web");
 
 const serverTelemetry = workerTelemetry("server", {
   errors: { MediaStoreError: "storage" },
+  expectedSlow: new globalThis.Set(["POST /api/media"]),
   messages: ["Cleaned up unused media"],
   metrics: ["media.deleted"],
 });
@@ -53,7 +54,21 @@ const collect = (respond = () => Promise.resolve(new Response(null))) => {
   return { ...runtime, lifetime, batches, flush: () => Promise.all(pending) };
 };
 
+const exportedOf = (
+  batches: ReadonlyArray<{ readonly path: string; readonly body: Buffer }>,
+  signal: "logs" | "traces" | "metrics",
+) =>
+  pipe(
+    batches,
+    Array.filter(({ path }) => path === `/v1/${signal}`),
+    Array.map(({ body }) => body.toString("latin1")),
+    Array.join(""),
+  );
+
+const serverRequest = (path = "/") => new globalThis.Request(`https://web.test${path}`);
+
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -71,6 +86,10 @@ test("Web rejects public trace context; internal hops, Effect functions and erro
     yield* Effect.annotateCurrentSpan("db.statement", "private-canary");
     yield* Effect.withSpan(Effect.void, "private-canary");
     yield* Metric.update(Metric.counter("private-canary"), 1);
+    yield* Metric.update(
+      Metric.counter("media.deleted", { attributes: { unit: "1", secret: "private-canary" } }),
+      1,
+    );
     yield* Effect.annotateLogs(Effect.logError("private-canary", new Error("private-canary")), {
       secret: "private-canary",
     });
@@ -111,7 +130,12 @@ test("Web rejects public trace context; internal hops, Effect functions and erro
 
   expect(result.status).toBe(503);
   await flush();
-  expect(batches).toHaveLength(5);
+  expect(Array.map(batches, ({ path }) => path).sort()).toEqual([
+    "/v1/logs",
+    "/v1/metrics",
+    "/v1/traces",
+    "/v1/traces",
+  ]);
 
   for (const { body, path, headers } of batches) {
     expect(body.includes("private-")).toBe(false);
@@ -136,7 +160,7 @@ test("Web rejects public trace context; internal hops, Effect functions and erro
 });
 
 test("a slow request is logged with what it recorded, and a known error keeps its type", async () => {
-  vi.useFakeTimers({ now: 0 });
+  vi.useFakeTimers({ now: 0, toFake: ["Date"] });
   const { runRequest, lifetime, batches, flush } = collect();
 
   try {
@@ -164,31 +188,137 @@ test("a slow request is logged with what it recorded, and a known error keeps it
   }
   await flush();
 
-  const bodyOf = (signal: string) =>
-    pipe(
-      batches,
-      Array.filter(({ path }) => path === `/v1/${signal}`),
-      Array.map(({ body }) => body.toString("latin1")),
-      Array.join(""),
-    );
-  expect(bodyOf("logs")).toContain("57014");
-  expect(bodyOf("traces")).toContain("MediaStoreError");
-  expect(bodyOf("logs") + bodyOf("traces")).not.toContain("private-canary");
+  const logs = exportedOf(batches, "logs");
+  const traces = exportedOf(batches, "traces");
+  expect(logs).toContain("Worker request took at least two seconds.");
+  expect(logs).toContain("57014");
+  expect(traces).toContain("MediaStoreError");
+  expect(logs + traces).not.toContain("private-canary");
 });
 
-test("requests that finish in the same second export separate metric series", async () => {
+test("a request that is expected to take long isn't logged as slow", async () => {
+  vi.useFakeTimers({ now: 0, toFake: ["Date"] });
   const { runRequest, lifetime, batches, flush } = collect();
-  const request = new globalThis.Request("https://web.test/setup");
 
-  const visit = () =>
-    runRequest(webTelemetry, {
+  await runRequest(serverTelemetry, {
+    env,
+    lifetime,
+    request: new globalThis.Request("https://web.test/api/media", { method: "POST" }),
+    route: "unmatched",
+    handle: () =>
+      Effect.gen(function* () {
+        yield* Effect.annotateCurrentSpan("http.route", "/api/media");
+        vi.setSystemTime(3000);
+
+        return { status: 200 };
+      }),
+  });
+  vi.useRealTimers();
+  await flush();
+
+  expect(exportedOf(batches, "traces")).toContain("/api/media");
+  expect(exportedOf(batches, "logs")).toBe("");
+});
+
+test("an untraced request exports nothing unless it fails", async () => {
+  const { runRequest, lifetime, batches, flush } = collect();
+  const poll = (status: number) =>
+    runRequest(serverTelemetry, {
       env,
       lifetime,
-      request,
-      route: "ssr",
-      handle: () => Effect.succeed({ status: 200 }),
+      request: serverRequest("/api/health"),
+      route: "unmatched",
+      traced: false,
+      handle: () => Effect.withSpan(Effect.succeed({ status }), "System.health"),
     });
-  await Promise.all([visit(), visit()]);
+
+  await poll(200);
+  await flush();
+  expect(batches).toEqual([]);
+
+  await poll(503);
+  await flush();
+  expect(Array.map(batches, ({ path }) => path)).toEqual(["/v1/logs"]);
+});
+
+test("a crash exports its error name and stack frames, but not its message", async () => {
+  const { runRequest, lifetime, batches, flush } = collect();
+  const crash = new TypeError("private-canary\n    at private-canary (private-canary.js:1:1)");
+
+  await expect(
+    runRequest(serverTelemetry, {
+      env,
+      lifetime,
+      request: serverRequest(),
+      route: "unmatched",
+      handle: () => Effect.die(crash),
+    }),
+  ).rejects.toThrow();
+  await flush();
+
+  for (const signal of ["logs", "traces"] as const) {
+    const exported = exportedOf(batches, signal);
+    expect(exported).toContain("TypeError");
+    expect(exported).toMatch(/observability\.test\.ts:\d+:\d+/);
+    expect(exported).not.toContain("private-canary");
+  }
+});
+
+test("the Worker stays alive while it handles a request, so a disconnect can't lose its telemetry", async () => {
+  const { runRequest, lifetime, batches, flush } = collect();
+  const client = new AbortController();
+  const waitUntil = vi.fn(lifetime.waitUntil);
+  const request = new globalThis.Request("https://web.test/", { signal: client.signal });
+
+  const response = runRequest(serverTelemetry, {
+    env,
+    lifetime: { waitUntil },
+    request,
+    route: "unmatched",
+    handle: () => stopOnDisconnect(request)(Effect.never),
+  });
+  expect(waitUntil).toHaveBeenCalledTimes(1);
+
+  client.abort();
+  await expect(response).resolves.toHaveProperty("status", 499);
+  await flush();
+
+  expect(exportedOf(batches, "traces")).toContain("http.response.status_code");
+  expect(exportedOf(batches, "traces")).toContain("\x18\xf3\x03");
+  expect(exportedOf(batches, "logs")).toBe("");
+});
+
+test("a request with hundreds of operations keeps its own span", async () => {
+  const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const { runRequest, lifetime, batches, flush } = collect();
+
+  await runRequest(serverTelemetry, {
+    env,
+    lifetime,
+    request: serverRequest(),
+    route: "unmatched",
+    handle: () =>
+      Effect.as(
+        Effect.forEach(Array.range(1, 500), () => Effect.withSpan(Effect.void, "Maps.insert")),
+        { status: 200 },
+      ),
+  });
+  await flush();
+
+  expect(exportedOf(batches, "traces")).toContain("server.fetch");
+  expect(warning).not.toHaveBeenCalled();
+});
+
+test("work that finishes in the same second exports separate metric series", async () => {
+  const { runWorker, lifetime, batches, flush } = collect();
+
+  const cleanUp = () =>
+    runWorker(serverTelemetry, {
+      env,
+      lifetime,
+      program: Metric.update(Metric.counter("media.deleted"), 1),
+    });
+  await Promise.all([cleanUp(), cleanUp()]);
   await flush();
 
   const instanceIds = pipe(
@@ -232,22 +362,27 @@ test("without Axiom, console logs retain severity and safe fields but discard ar
   expect(JSON.stringify(error.mock.calls)).not.toContain("private-canary");
 });
 
-test("a request that fails is logged with the system code behind the failure", async () => {
+test("without Axiom, a request that fails is logged with its trace ID and system code", async () => {
   const error = vi.spyOn(console, "error").mockImplementation(() => {});
   const { runRequest, lifetime } = collect();
   const refused = new Error("private-canary", { cause: { code: "ECONNREFUSED" } });
+  const traceId = "4bf92f3577b34da6a3ce929d0e0e4736";
 
   await expect(
     runRequest(serverTelemetry, {
       env: {},
       lifetime,
-      request: new globalThis.Request("https://example.test/"),
+      request: new globalThis.Request("https://example.test/", {
+        headers: { traceparent: `00-${traceId}-00f067aa0ba902b7-01` },
+      }),
       route: "unmatched",
       handle: () => Effect.die(refused),
     }),
   ).rejects.toThrow();
 
-  expect(error).toHaveBeenCalledWith(expect.objectContaining({ "error.code": "ECONNREFUSED" }));
+  expect(error).toHaveBeenCalledWith(
+    expect.objectContaining({ "error.code": "ECONNREFUSED", trace_id: traceId }),
+  );
   expect(JSON.stringify(error.mock.calls)).not.toContain("private-canary");
 });
 
@@ -286,9 +421,8 @@ test("a failed exporter layer closes through waitUntil and does not rerun the ha
     await runWorker(webTelemetry, { env, lifetime: { waitUntil }, program: Effect.sync(work) }),
   ).toBe("done");
   expect(work).toHaveBeenCalledTimes(1);
-  expect(waitUntil).toHaveBeenCalledTimes(1);
 
-  await waitUntil.mock.calls[0]?.[0];
+  await Promise.all(Array.flatten(waitUntil.mock.calls));
   expect(warning).toHaveBeenCalledWith(expect.objectContaining({ issue: "initialization" }));
   expect(JSON.stringify(warning.mock.calls)).not.toContain("private-");
 });
@@ -330,17 +464,61 @@ test("a rejected handler still flushes, and unavailable ingestion cannot change 
   ingestion.dispatchEvent(new Event("reject"));
   await flush();
 
-  expect(batches).toHaveLength(5);
-  for (const signal of ["metrics", "traces", "logs"]) {
+  expect(batches).toHaveLength(3);
+  for (const signal of ["traces", "logs"]) {
     expect(warning).toHaveBeenCalledWith({
       message: expect.stringContaining("Axiom export failed"),
       stage: "test",
       service: "web",
       signal,
       issue: "export_failed",
+      status: 403,
     });
   }
 
-  expect(Array.filter(batches, ({ body }) => body.includes("release-42"))).toHaveLength(2);
+  expect(Array.filter(batches, ({ body }) => body.includes("release-42"))).toHaveLength(1);
   expect(JSON.stringify(warning.mock.calls)).not.toContain("private-");
+});
+
+const exportDuring = async (respond: () => Promise<Response>) => {
+  vi.useFakeTimers();
+  const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const { runRequest, lifetime, batches, flush } = collect(respond);
+
+  await runRequest(serverTelemetry, {
+    env,
+    lifetime,
+    request: serverRequest(),
+    route: "unmatched",
+    handle: () => Effect.succeed({ status: 200 }),
+  });
+  const flushed = flush();
+  await vi.advanceTimersByTimeAsync(20_000);
+  await flushed;
+
+  return { warning, batches };
+};
+
+test("an export is retried until Axiom accepts it", async () => {
+  const responses = [new Response(null, { status: 503 }), new Response(null)];
+  const { warning, batches } = await exportDuring(async () => responses.shift()!);
+
+  expect(batches).toHaveLength(2);
+  expect(warning).not.toHaveBeenCalled();
+});
+
+test("an Axiom outage is reported with the status it returned", async () => {
+  const { warning } = await exportDuring(async () => new Response(null, { status: 503 }));
+
+  expect(warning).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ signal: "traces", issue: "export_failed", status: 503 }),
+  );
+});
+
+test("telemetry that Axiom never accepts is reported as dropped", async () => {
+  const { warning } = await exportDuring(() => new Promise(() => {}));
+
+  expect(warning).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ issue: "export_timed_out" }),
+  );
 });

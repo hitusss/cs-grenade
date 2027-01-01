@@ -1,10 +1,9 @@
 import { Array, Cause, Option, Predicate, Record } from "effect";
 
-import { durationMsField, operationField, slowDependency } from "./dependency.ts";
+import { crashAttributesOf, crashFields } from "./crash.ts";
+import { dependencyField, durationMsField, operationField, slowDependency } from "./dependency.ts";
 import { errorCodeAttributesOf, errorCodeField } from "./error-code.ts";
 import { outcomeField } from "./outcome.ts";
-
-export const requestDuration = "http.server.request.duration";
 
 const requestFailures = {
   configuration:
@@ -57,6 +56,7 @@ interface TelemetryPolicy {
   readonly messages?: readonly string[];
   readonly metrics?: readonly string[];
   readonly expectedErrors?: ReadonlySet<string>;
+  readonly expectedSlow?: ReadonlySet<`${string} /${string}`>;
   readonly failureMessages?: Readonly<globalThis.Record<string, string>>;
   readonly errors?: Readonly<globalThis.Record<string, ErrorCategory>>;
 }
@@ -69,9 +69,13 @@ export const workerTelemetry = (
   const categories = { ...policy.errors };
   const tags = Record.keys(categories);
   const expectedErrors = policy.expectedErrors ?? new globalThis.Set<string>();
+  const expectedSlow: ReadonlySet<string> = policy.expectedSlow ?? new globalThis.Set<string>();
+  const knownErrors = new globalThis.Set([...tags, ...expectedErrors]);
   const requestSpan = `${service}.fetch`;
   const fields = new globalThis.Set([
     ...Record.values(requestFields),
+    ...Record.values(crashFields),
+    dependencyField,
     operationField,
     outcomeField,
     ...(policy.fields ?? []),
@@ -86,18 +90,35 @@ export const workerTelemetry = (
 
   const errorType = (cause: Cause.Cause<unknown>) => {
     const error = Cause.squash(cause);
-    const matchingTag = Array.findFirst(tags, (tag) => Predicate.isTagged(error, tag));
+    const matchingTag = Array.findFirst(knownErrors, (tag) => Predicate.isTagged(error, tag));
 
     return Option.getOrElse(matchingTag, () => "internal");
+  };
+
+  const causeAttributesOf = (cause: Cause.Cause<unknown>): globalThis.Record<string, string> => {
+    if (Cause.hasInterruptsOnly(cause)) {
+      return {};
+    }
+
+    const type = errorType(cause);
+    const error = Cause.squash(cause);
+
+    return {
+      [requestFields.errorType]: type,
+      ...errorCodeAttributesOf(error),
+      ...(type === "internal" ? crashAttributesOf(error) : {}),
+    };
   };
 
   return {
     service,
     requestSpan,
     fields,
-    metrics: new globalThis.Set([requestDuration, ...(policy.metrics ?? [])]),
+    metrics: new globalThis.Set(policy.metrics),
     expectedErrors,
-    knownErrors: new globalThis.Set([...tags, ...expectedErrors]),
+    knownErrors,
+    isExpectedSlow: ({ method, route }: { readonly method: string; readonly route: string }) =>
+      expectedSlow.has(`${method} ${route}`),
     safeMessage: (value: unknown) =>
       Predicate.isString(value) && messages.has(value) ? value : "Application event",
     failureMessage: (type: unknown, category: ErrorCategory | "internal") => {
@@ -110,11 +131,7 @@ export const workerTelemetry = (
 
       return Option.getOrElse(category, () => "internal");
     },
-    errorType,
-    causeAttributesOf: (cause: Cause.Cause<unknown>) => ({
-      [requestFields.errorType]: errorType(cause),
-      ...errorCodeAttributesOf(Cause.squash(cause)),
-    }),
+    causeAttributesOf,
   };
 };
 

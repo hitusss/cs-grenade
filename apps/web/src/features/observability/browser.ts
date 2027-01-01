@@ -12,6 +12,7 @@ import {
 
 import { makeBrowserBatcher } from "./batching";
 import { observeMedia } from "./media-timing";
+import { scriptFramesOf } from "./script-frames";
 
 interface Recorder {
   readonly record: (event: BrowserEvent) => void;
@@ -64,8 +65,14 @@ const exceptionNameOf = (error: unknown): ExceptionName =>
 export function recordBrowserException(kind: ExceptionKind, error: unknown) {
   if (Option.isSome(recorder)) {
     const { record, pages } = recorder.value;
-    const name = exceptionNameOf(error);
-    record(BrowserEvent.cases.exception.make({ kind, name, page: pages.current() }));
+    record(
+      BrowserEvent.cases.exception.make({
+        kind,
+        name: exceptionNameOf(error),
+        page: pages.current(),
+        frames: scriptFramesOf(error, window.location),
+      }),
+    );
   }
 }
 

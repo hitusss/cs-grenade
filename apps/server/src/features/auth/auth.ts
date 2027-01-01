@@ -1,16 +1,13 @@
-import { Context, Effect, Exit, Layer, Metric, Option, Redacted, Schema } from "effect";
+import { Context, Effect, Layer, Option, Redacted, Schema } from "effect";
 
 import { createAuth } from "@cs-grenade/auth";
 import { UserId } from "@cs-grenade/contracts/auth";
 import { Database } from "@cs-grenade/db";
 import { errorCodeAttributesOf } from "@cs-grenade/observability/error-code";
-import { outcomeField, outcomeOf } from "@cs-grenade/observability/outcome";
 
 import { AppOrigin, authConfig } from "@/config";
 import { observeOperation } from "@/operation-telemetry";
-import { fields, messages, metrics, operations } from "./telemetry-names.ts";
-
-const sessions = Metric.counter(metrics.authSessions, { incremental: true });
+import { messages, operations } from "./telemetry-names.ts";
 
 class AuthError extends Schema.TaggedError<AuthError, { readonly brand: unique symbol }>()(
   "AuthError",
@@ -54,35 +51,19 @@ export class Auth extends Context.Service<
         },
       });
 
-      const userId = Effect.fn(operations.session)(
-        function* (headers: Headers) {
-          const session = yield* Effect.tryPromise({
-            try: () => auth.api.getSession({ headers }),
-            catch: authError,
-          }).pipe(observeOperation.auth.session);
-          if (session === null) {
-            return Option.none();
-          }
+      const userId = Effect.fn(operations.session)(function* (headers: Headers) {
+        const session = yield* Effect.tryPromise({
+          try: () => auth.api.getSession({ headers }),
+          catch: authError,
+        }).pipe(observeOperation.auth.session);
+        if (session === null) {
+          return Option.none();
+        }
 
-          const id = yield* Effect.mapError(UserId.makeEffect(session.user.id), authError);
+        const id = yield* Effect.mapError(UserId.makeEffect(session.user.id), authError);
 
-          return Option.some(id);
-        },
-        Effect.onExit((exit) => {
-          const attributes = Exit.isSuccess(exit)
-            ? {
-                [outcomeField]: outcomeOf(exit),
-                [fields.authSession]: Option.match(exit.value, {
-                  onSome: () => "signed_in",
-                  onNone: () => "signed_out",
-                }),
-              }
-            : { [outcomeField]: outcomeOf(exit) };
-          const sessionCount = Metric.withAttributes(sessions, attributes);
-
-          return Metric.update(sessionCount, 1);
-        }),
-      );
+        return Option.some(id);
+      });
 
       return Auth.of({ handler: auth.handler, userId });
     }),

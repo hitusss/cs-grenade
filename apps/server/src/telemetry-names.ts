@@ -1,5 +1,3 @@
-import { database } from "@cs-grenade/observability/dependency";
-
 import * as access from "./features/access/telemetry-names.ts";
 import * as auth from "./features/auth/telemetry-names.ts";
 import * as media from "./features/media/telemetry-names.ts";
@@ -9,14 +7,9 @@ export { zeroCache } from "./features/sync/telemetry-names.ts";
 
 export const messages = { ...auth.messages, ...media.messages, ...sync.messages } as const;
 
-export const metrics = {
-  databaseDuration: database.metric,
-  ...auth.metrics,
-  ...media.metrics,
-  ...sync.metrics,
-} as const;
+export const metrics = { ...media.metrics, ...sync.metrics } as const;
 
-export const fields = { ...auth.fields, ...media.fields, ...sync.fields } as const;
+export const fields = { ...media.fields, ...sync.fields } as const;
 
 export const failureMessages = {
   ConfigError:

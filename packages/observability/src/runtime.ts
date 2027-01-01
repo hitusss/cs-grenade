@@ -1,11 +1,22 @@
 import type { WorkerTelemetry } from "./policy.ts";
 
-import { Context, Effect, Exit, Layer, Logger, Metric, Option, Redacted, Scope } from "effect";
+import {
+  Context,
+  Effect,
+  Exit,
+  Fiber,
+  Layer,
+  Logger,
+  Metric,
+  Option,
+  Redacted,
+  Scope,
+} from "effect";
 import { SecureRandom } from "effect/crypto";
 import { FetchHttpClient, type HttpClient } from "effect/http";
 
 import { telemetryConfig, type TelemetryBindings } from "./config.ts";
-import { exporters, reportExportIssue } from "./exporters.ts";
+import { exportDeadline, exporters, reportExportIssue } from "./exporters.ts";
 import { fallbackLogger } from "./fallback.ts";
 import { observeRequest, type RequestHandler } from "./request.ts";
 
@@ -67,9 +78,16 @@ const workerContext = Effect.fnUntraced(function* (
   const scope = yield* Scope.make("parallel");
   const context = yield* Effect.context<never>();
   const run = Effect.runPromiseWith(context);
+  const flush = Effect.gen(function* () {
+    const closing = yield* Effect.forkDetach(Scope.close(scope, Exit.void));
+    const exported = yield* Effect.timeoutOption(Fiber.join(closing), exportDeadline);
+    if (Option.isNone(exported)) {
+      reportExportIssue(telemetry, { stage, signal: "unknown", issue: "export_timed_out" });
+    }
+  });
   yield* Effect.addFinalizer(() =>
     Effect.sync(() => {
-      lifetime.waitUntil(run(Scope.close(scope, Exit.void)));
+      lifetime.waitUntil(run(flush));
     }),
   );
 
@@ -102,8 +120,8 @@ export const makeWorkerRuntime = (transport: Layer.Layer<HttpClient.HttpClient>)
   const runWorker = <A, E>(
     telemetry: WorkerTelemetry,
     { env, lifetime, program }: WorkerBindings & { readonly program: Effect.Effect<A, E> },
-  ) =>
-    Effect.runPromise(
+  ) => {
+    const running = Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {
           const context = yield* workerContext(telemetry, { env, lifetime, transport });
@@ -112,6 +130,10 @@ export const makeWorkerRuntime = (transport: Layer.Layer<HttpClient.HttpClient>)
         }),
       ),
     );
+    lifetime.waitUntil(globalThis.Promise.allSettled([running]));
+
+    return running;
+  };
 
   const runRequest = <A extends { status: number }, E>(
     telemetry: WorkerTelemetry,

@@ -22,6 +22,7 @@ import { UserId } from "@cs-grenade/contracts/auth";
 import { setConnectingUser } from "@/features/sync/connecting-user";
 import { ZeroCacheProxy } from "@/features/sync/zero-cache-proxy";
 import { FakeSocket, socketPairs, stubWebSockets, UpgradeResponse } from "./fake-web-sockets.ts";
+import { withRecordedSpans } from "./recorded-spans.ts";
 import { zeroErrorOf } from "./zero-error.ts";
 
 beforeEach(stubWebSockets);
@@ -507,6 +508,25 @@ it.effect("concurrent connections share startup retries and one readiness probe"
     assert.lengthOf(container.start.mock.calls, 2);
     assert.lengthOf(fetch.mock.calls, 4);
   }),
+);
+
+it.effect("starting zero-cache shows in the trace of the connection that needed it", () =>
+  withRecordedSpans((spans) =>
+    Effect.gen(function* () {
+      const { connect } = yield* fixture({ failures: 0 });
+      const traceId = yield* Effect.gen(function* () {
+        const { traceId } = yield* Effect.currentSpan;
+        yield* connect();
+
+        return traceId;
+      }).pipe(Effect.withSpan("connection", { root: true }));
+
+      for (const name of ["ZeroCache.startContainer", "ZeroCache.probe"]) {
+        const span = yield* Effect.fromOption(Array.findFirst(spans, (span) => span.name === name));
+        assert.strictEqual(span.traceId, traceId);
+      }
+    }),
+  ),
 );
 
 it.effect("exhaustion releases the startup gate for the next connection", () =>

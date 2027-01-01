@@ -1,5 +1,7 @@
 /// <reference types="@cloudflare/workers-types" />
 
+import type { RunShared } from "./shared-work.ts";
+
 import { type Config, Deferred, Effect, Metric, Option, Schedule, Schema } from "effect";
 
 import { failureAttributesOf } from "@cs-grenade/observability";
@@ -16,9 +18,10 @@ import {
 import { connectingUserOf } from "./connecting-user.ts";
 import { ConnectionLimits, type ConnectionSlot } from "./connection-limits.ts";
 import { containerEnv, settingsHashOf } from "./container-env.ts";
-import { Readiness, type RunShared } from "./readiness.ts";
+import { Readiness } from "./readiness.ts";
 import { recordRefusal } from "./refusal-telemetry.ts";
 import { refuseTooManyConnections } from "./refused-socket.ts";
+import { traceContinuation } from "./shared-work.ts";
 import { relaySocket } from "./socket-relay.ts";
 import { zeroCache } from "./telemetry-names.ts";
 import { ZeroCacheError, ZeroCacheFailure } from "./zero-cache-errors.ts";
@@ -215,6 +218,7 @@ export class ZeroCacheProxy {
   private readonly ensureRunning = Effect.fn(operations.ensureRunning)(
     { self: this },
     function* (container: CacheContainer) {
+      const continueTrace = yield* traceContinuation;
       const running = yield* isRunning(container);
       if (StartupPhase.guards.Preparing(this.phase) || StartupPhase.guards.Starting(this.phase)) {
         return yield* Deferred.await(this.phase.result);
@@ -242,6 +246,7 @@ export class ZeroCacheProxy {
             ),
           ),
           deadline,
+          continueTrace,
           Effect.ensuring(
             Effect.sync(() => {
               this.phase = StartupPhase.guards.Starting(this.phase)

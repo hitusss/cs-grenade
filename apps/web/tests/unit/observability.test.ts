@@ -6,7 +6,14 @@ import { collectBrowserTelemetry } from "@/features/observability/collect";
 const origin = "https://web.test";
 const dataset = { name: "test", url: "https://edge.test" };
 const config = { stage: "test", traceRatio: 1, logs: dataset, traces: dataset, metrics: dataset };
-const valid = { type: "exception", kind: "error", name: "TypeError", page: "/maps/$mapId" };
+const frame = "map-page-BhwqiASv.js:12:3456";
+const valid = {
+  type: "exception",
+  kind: "error",
+  name: "TypeError",
+  page: "/maps/$mapId",
+  frames: [frame],
+};
 
 async function send(
   events: unknown,
@@ -48,10 +55,10 @@ afterEach(() => {
 test("browser telemetry rejects cross-origin, oversized and throttled reports before export", async () => {
   expect(await send([valid], { from: "https://other.test" })).toEqual({ status: 403, pending: [] });
   expect(await send([valid], { success: false })).toEqual({ status: 429, pending: [] });
-  expect(await send(["x".repeat(4096)])).toEqual({ status: 413, pending: [] });
+  expect(await send(["x".repeat(8192)])).toEqual({ status: 413, pending: [] });
 });
 
-test("a failed rate limiter refuses the report and is logged with its code", async () => {
+const captureExports = () => {
   const exported: string[] = [];
   vi.stubGlobal("fetch", async (...args: Parameters<typeof fetch>) => {
     const request = new globalThis.Request(...args);
@@ -60,6 +67,39 @@ test("a failed rate limiter refuses the report and is logged with its code", asy
 
     return new Response(null);
   });
+
+  return exported;
+};
+
+test("a browser exception is logged with where in our scripts it happened", async () => {
+  const exported = captureExports();
+
+  const { status, pending } = await send([valid]);
+  expect(status).toBe(204);
+  await Promise.all(pending);
+
+  const logged = Array.filter(exported, (body) => body.includes(frame));
+  expect(logged).toHaveLength(1);
+  expect(logged[0]).toContain("Browser exception: a script failed.");
+});
+
+test("the longest possible batch of exceptions fits in a report", async () => {
+  captureExports();
+  const longest = {
+    type: "exception",
+    kind: "rejection",
+    name: "QuotaExceededError",
+    page: "/members/$memberId",
+    frames: Array.replicate(`${"a".repeat(80)}.js:1234567:1234567`, 3),
+  };
+
+  const { status } = await send(Array.replicate(longest, 16));
+
+  expect(status).toBe(204);
+});
+
+test("a failed rate limiter refuses the report and is logged with its code", async () => {
+  const exported = captureExports();
   const offline = new Error("private-canary", { cause: { code: "ECONNREFUSED" } });
 
   const { status, pending } = await send([valid], { success: offline });
@@ -80,8 +120,10 @@ test("only complete batches of bounded fields reach exporters", async () => {
     [valid, { ...valid, message: "private-canary" }],
     [{ ...valid, name: "private-canary" }],
     [{ ...valid, page: "/maps/private-canary" }],
-    [{ type: "connection", state: "private-canary" }],
-    [{ type: "media", initiator: "img", delivery: "cache", durationMs: 2, url: "private-canary" }],
+    [{ ...valid, frames: ["/invite/private-canary.js:1:1"] }],
+    [{ ...valid, frames: Array.replicate(frame, 4) }],
+    [{ type: "media", initiator: "img", durationMs: 2, url: "private-canary" }],
+    [{ type: "uploadFailure", kind: "radar", reason: "private-canary" }],
     [{ type: "sync", phase: "private-canary", durationMs: 2 }],
     [{ type: "CLS", page: "/", value: -1 }],
     [{ type: "INP", page: "/", value: 3_600_001 }],

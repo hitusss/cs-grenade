@@ -10,9 +10,6 @@ import { outcomeField } from "@cs-grenade/observability/outcome";
 import { fields, messages, metrics } from "./telemetry-names.ts";
 
 const syncFailures = Metric.counter(metrics.syncFailures, { incremental: true });
-const syncRepeats = Metric.counter(metrics.syncRepeats, { incremental: true });
-
-const processedOperations = Metric.counter(metrics.syncOperations, { incremental: true });
 const batchFailures = Metric.counter(metrics.syncBatchFailures, { incremental: true });
 
 type BatchOperation = (typeof batchOperations)[keyof typeof batchOperations];
@@ -81,16 +78,6 @@ export const recordBatch = Effect.fnUntraced(function* (
   const failures = Array.filter(reasons, Predicate.not(isRepeat));
   const failuresByReason = Array.groupBy(failures, (reason): string => reason);
 
-  yield* Metric.update(
-    Metric.withAttributes(processedOperations, { [fields.syncKind]: kind }),
-    results.length,
-  );
-  if (Array.isArrayNonEmpty(repeats)) {
-    yield* Metric.update(
-      Metric.withAttributes(syncRepeats, { [fields.syncKind]: kind }),
-      repeats.length,
-    );
-  }
   for (const [reason, errors] of Record.toEntries(failuresByReason)) {
     yield* Metric.update(
       Metric.withAttributes(syncFailures, {

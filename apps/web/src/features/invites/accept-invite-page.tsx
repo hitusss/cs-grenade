@@ -18,6 +18,7 @@ import { useForgetSyncedData } from "@/features/sync/use-forget-synced-data";
 import { ApiResult, useApi } from "@/hooks/use-api";
 import { useNow } from "@/hooks/use-now";
 import { formatRelativeOrDate } from "@/lib/format-time";
+import { askAboutTrace } from "@/lib/trace-id";
 import { hasExpired } from "./invite-status";
 
 export function AcceptInvitePage({
@@ -70,8 +71,8 @@ export function AcceptInvitePage({
                     InviteNotFound: inviteErrorMessage,
                     TooManyRequests: (error) =>
                       checkRateLimitMessage(error, { checked: "the Invite" }),
-                    ServiceUnavailable: () =>
-                      "The Invite service is unavailable. Reload the page later.",
+                    ServiceUnavailable: ({ traceId }) =>
+                      `The Invite service is unavailable. Reload the page later, ${askAboutTrace(traceId)}.`,
                     HttpClientError: () =>
                       "Could not get a response to the Invite check. Reload the page to try again.",
                     SchemaError: () =>

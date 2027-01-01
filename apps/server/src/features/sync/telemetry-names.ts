@@ -28,11 +28,8 @@ export const messages = {
 } as const;
 
 export const metrics = {
-  syncDuration: "sync.batch.duration",
-  syncOperations: "sync.operations",
   syncBatchFailures: "sync.batch.failures",
   syncFailures: "sync.failures",
-  syncRepeats: "sync.repeats",
   mutationFailures: "sync.mutation.failures",
   refusedConnections,
 } as const;

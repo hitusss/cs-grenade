@@ -334,7 +334,7 @@ describe("Zero mutation telemetry", () => {
     args: [{ id: "6f1c1c58-52a5-4c1e-9d0c-5a3d9f1b7e42", name }],
   });
 
-  it.effect("counts a resent mutation as a repeat and a failed one as a failure", () =>
+  it.effect("a failed mutation counts as a failure, and a resent one doesn't", () =>
     Effect.gen(function* () {
       const unknown = { name: "private-canary", args: [] };
       const { attributesOf } = yield* mutateAs("owner", [
@@ -342,7 +342,6 @@ describe("Zero mutation telemetry", () => {
         { ...unknown, clientID: "current" },
       ]);
 
-      assert.deepEqual(attributesOf("sync.repeats"), [{ "sync.kind": "MutateResponse" }]);
       assert.deepEqual(attributesOf("sync.failures"), [
         { "sync.kind": "MutateResponse", "error.type": "app" },
       ]);

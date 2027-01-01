@@ -1,17 +1,17 @@
 import { assert, it } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
 import { drizzle } from "drizzle-orm/pglite";
-import { Array, DateTime, Effect, Layer, Metric, pipe } from "effect";
+import { Array, DateTime, Effect, Layer, pipe } from "effect";
 
 import { InviteId, InviteNotFound, InviteSecret } from "@cs-grenade/contracts/invites";
 import { Database } from "@cs-grenade/db";
 import { relations } from "@cs-grenade/db/relations";
 import { instance, invite } from "@cs-grenade/db/schema/access";
 import { user } from "@cs-grenade/db/schema/auth";
-import { database } from "@cs-grenade/observability/dependency";
 import { hashInviteSecret } from "@cs-grenade/sync";
 
 import { previewInvite } from "@/features/invites/invites";
+import { withRecordedSpans } from "./recorded-spans.ts";
 import { scopedPGlite } from "./scoped-pglite.ts";
 
 const expiresAt = DateTime.makeUnsafe("2100-01-01T00:00:00Z");
@@ -50,22 +50,22 @@ it.effect.each([
 );
 
 it.effect("previewing an Invite measures each database statement once", () =>
-  Effect.gen(function* () {
-    const { layer } = yield* inviteStorage;
-    yield* previewInvite(InviteSecret.make("AbCdEfGhIjKlMnOpQrStUv")).pipe(
-      Effect.provide(layer),
-      Effect.flip,
-    );
+  withRecordedSpans((spans) =>
+    Effect.gen(function* () {
+      const { layer } = yield* inviteStorage;
+      yield* previewInvite(InviteSecret.make("AbCdEfGhIjKlMnOpQrStUv")).pipe(
+        Effect.provide(layer),
+        Effect.flip,
+      );
 
-    const snapshots = yield* Metric.snapshot;
-    const measured = pipe(
-      snapshots,
-      Array.filter(({ id }) => id === database.metric),
-      Array.map(({ attributes }) => attributes?.operation),
-    );
-
-    assert.deepEqual(measured, ["Admission.lookupInviteSecret"]);
-  }).pipe(Effect.provideService(Metric.MetricRegistry, new globalThis.Map())),
+      const measured = pipe(
+        spans,
+        Array.filter(({ attributes }) => attributes.get("dependency") === "database"),
+        Array.map(({ name }) => name),
+      );
+      assert.deepEqual(measured, ["Admission.lookupInviteSecret"]);
+    }),
+  ),
 );
 
 it.effect("an Invite link that matches no Invite is not found", () =>

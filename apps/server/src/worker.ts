@@ -5,7 +5,13 @@ import { ConfigProvider, Context, Effect, Layer, Option } from "effect";
 import { HttpMiddleware, HttpRouter, HttpServerResponse } from "effect/http";
 
 import { Database } from "@cs-grenade/db";
-import { requestFields, runRequest, runWorker, traceparentOf } from "@cs-grenade/observability";
+import {
+  requestFields,
+  runRequest,
+  runWorker,
+  stopOnDisconnect,
+  traceparentOf,
+} from "@cs-grenade/observability";
 
 import { Auth } from "@/features/auth/auth";
 import { MediaStore, mediaStoreFromBucket } from "@/features/media/media-store";
@@ -62,6 +68,7 @@ export default {
               Effect.catchTag(["ConfigError", "AuthError", "SyncForwardFailed"], (failure) =>
                 Effect.map(unavailableResponse(failure), HttpServerResponse.toWeb),
               ),
+              stopOnDisconnect(request),
             );
           } else {
             const context = yield* Effect.context<never>();

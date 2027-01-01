@@ -1,29 +1,26 @@
 import { assert, it } from "@effect/vitest";
-import { Deferred, Effect, Fiber, FiberSet, Option } from "effect";
+import { Deferred, Effect, Fiber, FiberSet } from "effect";
 import { vi } from "vite-plus/test";
 
 import { Readiness } from "@/features/sync/readiness";
 
-it.effect("disconnecting a client leaves the shared probe outside its request context", () =>
+it.effect("a client that disconnects doesn't stop the probe that other connections wait for", () =>
   Effect.gen(function* () {
     const runShared = yield* FiberSet.makeRuntime();
     const readiness = new Readiness<never>(runShared);
     const listening = yield* Deferred.make<void>();
-    const started = yield* Deferred.make<boolean>();
+    const started = yield* Deferred.make<void>();
 
     const probe = vi.fn(() =>
       Effect.gen(function* () {
-        const parent = yield* Effect.option(Effect.currentParentSpan);
-        yield* Deferred.succeed(started, Option.isSome(parent));
+        yield* Deferred.succeed(started, undefined);
         yield* Deferred.await(listening);
       }),
     );
     const wait = readiness.wait(Effect.suspend(probe));
 
-    const first = yield* wait.pipe(Effect.withSpan("first.fetch"), Effect.forkScoped);
-    const hasParent = yield* Deferred.await(started);
-    assert.strictEqual(hasParent, false);
-
+    const first = yield* Effect.forkScoped(wait);
+    yield* Deferred.await(started);
     yield* Fiber.interrupt(first);
 
     const second = yield* Effect.forkScoped(wait);

@@ -1,11 +1,11 @@
 import type { MediaId } from "@cs-grenade/contracts/media";
 import type { MediaStoreError } from "./media-store.ts";
 
-import { Array, DateTime, Duration, Effect, Metric, Option, pipe, Schedule } from "effect";
+import { Array, DateTime, Duration, Effect, Option, pipe, Schedule } from "effect";
 
 import { MediaRecords } from "./media-records.ts";
 import { isTransientMediaStoreError, MediaStore, mediaKeyOf } from "./media-store.ts";
-import { fields, messages, metrics, operations } from "./telemetry-names.ts";
+import { fields, messages, operations } from "./telemetry-names.ts";
 
 const unusedMediaKeptFor = Duration.days(1);
 
@@ -13,14 +13,9 @@ const unusedMediaKeptFor = Duration.days(1);
 // https://developers.cloudflare.com/r2/api/workers/workers-api-reference/
 const batchSize = 500;
 
-const deletedMedia = Metric.counter(metrics.deleted, { incremental: true });
-const retries = Metric.counter(metrics.deletionRetries, { incremental: true });
-const deferred = Metric.counter(metrics.deferredDeletions, { incremental: true });
-
 const transientDeletionRetry = Schedule.exponential("100 millis").pipe(
   Schedule.setInputType<MediaStoreError>(),
   Schedule.while(({ input, attempt }) => isTransientMediaStoreError(input) && attempt <= 3),
-  Schedule.tap(() => Metric.update(retries, 1)),
 );
 
 const deletePage = Effect.fn(operations.deletePage)(function* (page: ReadonlyArray<MediaId>) {
@@ -47,13 +42,11 @@ const deletePage = Effect.fn(operations.deletePage)(function* (page: ReadonlyArr
         batches.push(...Array.splitAt(ids, middle));
       } else {
         failure = Option.orElse(failure, () => deferredFailure);
-        yield* Metric.update(deferred, ids.length);
       }
       continue;
     }
 
     const acknowledged = yield* records.acknowledgeDeletion(ids);
-    yield* Metric.update(deletedMedia, acknowledged);
     deleted += acknowledged;
   }
 

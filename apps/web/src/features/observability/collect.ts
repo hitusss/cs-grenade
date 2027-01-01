@@ -12,6 +12,8 @@ export interface BrowserBindings extends TelemetryBindings {
 
 const decode = Schema.decodeUnknownEffect(BrowserBatch, { onExcessProperty: "error" });
 
+const maxBodyBytes = 8192;
+
 const empty = (status: number) => new Response(null, { status });
 
 class BatchUnreadable extends Schema.TaggedError<
@@ -58,7 +60,7 @@ export async function collectBrowserTelemetry(
   }
 
   const length = globalThis.Number(request.headers.get("content-length"));
-  if (!globalThis.Number.isInteger(length) || length < 1 || length > 4096) {
+  if (!globalThis.Number.isInteger(length) || length < 1 || length > maxBodyBytes) {
     return empty(413);
   }
 

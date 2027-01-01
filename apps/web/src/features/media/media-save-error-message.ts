@@ -1,12 +1,23 @@
-import type { HttpClientError } from "effect/http";
+import type { HttpClientError, HttpClientResponse } from "effect/http";
 import type { UploadError } from "./upload-media";
 import type { MutationError } from "@/features/sync/mutation";
 
-import { Match, type Schema } from "effect";
+import { Match, Option, type Schema } from "effect";
+import { Headers } from "effect/http";
 
 import { uploadErrorMessage } from "@cs-grenade/contracts/media-messages";
 
 import { mutationErrorMessages } from "@/features/sync/mutation-message";
+import { askAboutTrace, traceIdHeader } from "@/lib/trace-id";
+
+const unexpectedStatusMessage = ({ status, headers }: HttpClientResponse.HttpClientResponse) => {
+  const nextStep = Option.match(Headers.get(headers, traceIdHeader), {
+    onNone: () => "Try saving again later.",
+    onSome: (traceId) => `Try saving again later, ${askAboutTrace(traceId)}.`,
+  });
+
+  return `The upload returned an unexpected HTTP status (${status}). ${nextStep}`;
+};
 
 const uploadRequestMessage = (reason: HttpClientError.HttpClientErrorReason) =>
   Match.valueTags(reason, {
@@ -15,8 +26,7 @@ const uploadRequestMessage = (reason: HttpClientError.HttpClientErrorReason) =>
     EncodeError: () => "Could not prepare the file for upload. Select the file again.",
     InvalidUrlError: () =>
       "The upload address is invalid. Ask the Owner to check the Instance address.",
-    StatusCodeError: ({ response }) =>
-      `The upload returned an unexpected HTTP status (${response.status}). Try saving again later.`,
+    StatusCodeError: ({ response }) => unexpectedStatusMessage(response),
     DecodeError: () =>
       "Could not confirm the upload because the response was unreadable. Try saving again.",
     EmptyBodyError: () =>
@@ -32,7 +42,8 @@ export const mediaSaveErrorMessage = (
     UploadNotAllowed: uploadErrorMessage,
     MediaTooLarge: uploadErrorMessage,
     UnsupportedMediaType: uploadErrorMessage,
-    ServiceUnavailable: () => "The upload service is unavailable. Try again later.",
+    ServiceUnavailable: ({ traceId }) =>
+      `The upload service is unavailable. Try again later, ${askAboutTrace(traceId)}.`,
     HttpClientError: ({ reason }) => uploadRequestMessage(reason),
     SchemaError: () =>
       "Could not save because the data didn't match the expected format. Check the form and try again.",

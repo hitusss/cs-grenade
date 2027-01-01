@@ -7,6 +7,7 @@ import {
   failureAttributesOf,
   runRequest,
   runWorker,
+  stopOnDisconnect,
   telemetryKeys,
   workerTelemetry,
   type TelemetryBindings,
@@ -30,6 +31,7 @@ const telemetry = workerTelemetry("zero-cache", {
     [ZeroCacheError.identifier]: "sync",
     ConfigError: "configuration",
   },
+  expectedSlow: new globalThis.Set(["GET /api/sync/:version/connect"]),
 });
 
 export class ZeroCache extends DurableObject<ZeroCacheBindings> {
@@ -74,6 +76,7 @@ export class ZeroCache extends DurableObject<ZeroCacheBindings> {
           Effect.tapErrorTag("ZeroCacheError", ({ reason }) =>
             Effect.annotateCurrentSpan(failureAttributesOf(reason)),
           ),
+          stopOnDisconnect(request),
         ),
     });
   }

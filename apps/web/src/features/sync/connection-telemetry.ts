@@ -4,40 +4,60 @@ import { Option } from "effect";
 
 import { BrowserEvent } from "@cs-grenade/contracts/observability";
 
-export function connectionReporter(record: (event: BrowserEvent) => void) {
-  let previous = Option.none<SyncStatus>();
+const connectingStatuses: ReadonlySet<SyncStatus> = new globalThis.Set([
+  "initializing",
+  "connecting",
+  "disconnected",
+]);
+
+export function connectionReporter({
+  record,
+  visible,
+}: {
+  readonly record: (event: BrowserEvent) => void;
+  readonly visible: boolean;
+}) {
+  let isVisible = visible;
+  let isWaiting = false;
   let hasConnected = false;
-  let startedAt = Option.none<number>();
+  let waitedMillis = 0;
+  let countedUntil = 0;
 
-  return (state: SyncStatus, nowMillis: number) => {
-    if (Option.contains(previous, state)) {
-      return;
+  const countWait = (nowMillis: number) => {
+    if (isWaiting && isVisible) {
+      waitedMillis += nowMillis - countedUntil;
     }
+    countedUntil = nowMillis;
+  };
 
-    previous = Option.some(state);
-    record(BrowserEvent.cases.connection.make({ state }));
-
-    if (state === "closed") {
-      startedAt = Option.none();
-      return;
-    }
-
-    if (state !== "connected") {
-      startedAt = Option.orElseSome(startedAt, () => nowMillis);
-      return;
-    }
-
-    const connected = Option.flatMap(startedAt, (startedMillis) =>
-      BrowserEvent.cases.sync.makeOption({
-        phase: hasConnected ? "reconnect" : "initial",
-        durationMs: nowMillis - startedMillis,
-      }),
-    );
+  const recordConnected = () => {
+    const connected = BrowserEvent.cases.sync.makeOption({
+      phase: hasConnected ? "reconnect" : "initial",
+      durationMs: waitedMillis,
+    });
     if (Option.isSome(connected)) {
       record(connected.value);
     }
+  };
 
-    hasConnected = true;
-    startedAt = Option.none();
+  return {
+    changeStatus: (status: SyncStatus, nowMillis: number) => {
+      countWait(nowMillis);
+      if (status === "connected") {
+        if (isWaiting) {
+          recordConnected();
+        }
+        hasConnected = true;
+      }
+
+      isWaiting = connectingStatuses.has(status);
+      if (!isWaiting) {
+        waitedMillis = 0;
+      }
+    },
+    changeVisibility: (visible: boolean, nowMillis: number) => {
+      countWait(nowMillis);
+      isVisible = visible;
+    },
   };
 }

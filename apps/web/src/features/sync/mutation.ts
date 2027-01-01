@@ -13,7 +13,7 @@ import { operationField } from "@cs-grenade/observability/dependency";
 import { requestFields } from "@cs-grenade/observability/policy";
 import { Rejection } from "@cs-grenade/sync";
 
-import { recordBrowserEvent } from "@/features/observability/browser";
+import { recordBrowserEvent, recordBrowserException } from "@/features/observability/browser";
 
 const refusal = { reason: Schema.Option(Rejection), cause: Schema.Defect() };
 
@@ -75,10 +75,13 @@ const recordMutationFailure = (failure: MutationError) =>
 export const mutationDefect = Effect.fnUntraced(function* (cause: unknown) {
   const failure = new MutationDefect({ cause });
   yield* Effect.annotateLogs(
-    Effect.logError("Saving changes failed unexpectedly. Inspect the mutation trace."),
+    Effect.logError(
+      "Saving changes failed unexpectedly. Inspect the browser exception reported with it.",
+    ),
     { [requestFields.errorType]: failure._tag },
   );
   yield* recordMutationFailure(failure);
+  yield* Effect.sync(() => recordBrowserException("error", cause));
 
   return yield* failure;
 });

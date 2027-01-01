@@ -1,8 +1,8 @@
-import { Effect, Metric, Record } from "effect";
+import { Array, Effect, Metric, Record } from "effect";
 
 import { BrowserEvent } from "@cs-grenade/contracts/observability";
 import { failureAttributesOf, requestFields, workerTelemetry } from "@cs-grenade/observability";
-import { outcomeField } from "@cs-grenade/observability/outcome";
+import { crashFields } from "@cs-grenade/observability/crash";
 import { rateLimitErrors, type RateLimiterUnavailable } from "@cs-grenade/utils";
 
 import { browser } from "./telemetry-names";
@@ -38,7 +38,9 @@ const conversion = seconds(
 
 const exceptions = Metric.counter(metrics.exceptions, { incremental: true });
 const mutationFailures = Metric.counter(metrics.mutationFailures, { incremental: true });
-const connections = Metric.counter(metrics.connection, { incremental: true });
+const uploadFailures = Metric.counter(metrics.uploadFailures, { incremental: true });
+const mediaFailures = Metric.counter(metrics.mediaFailures, { incremental: true });
+const conversionFailures = Metric.counter(metrics.conversionFailures, { incremental: true });
 
 export const recordLimiterFailure = (failure: RateLimiterUnavailable) =>
   Effect.annotateLogs(Effect.logError(messages.limiterUnavailable), failureAttributesOf(failure));
@@ -53,30 +55,43 @@ export const record = (event: BrowserEvent) =>
       Metric.update(Metric.withAttributes(layout, { [fields.page]: page }), value),
     sync: ({ phase, durationMs }) =>
       Metric.update(Metric.withAttributes(sync, { [fields.syncPhase]: phase }), durationMs / 1000),
-    media: ({ initiator, delivery, durationMs }) =>
+    media: ({ initiator, durationMs }) =>
       Metric.update(
-        Metric.withAttributes(media, {
-          [fields.mediaInitiator]: initiator,
-          [fields.mediaDelivery]: delivery,
-        }),
+        Metric.withAttributes(media, { [fields.mediaInitiator]: initiator }),
         durationMs / 1000,
       ),
-    conversion: ({ format, outcome, durationMs }) =>
+    mediaFailure: ({ initiator }) =>
       Metric.update(
-        Metric.withAttributes(conversion, {
+        Metric.withAttributes(mediaFailures, { [fields.mediaInitiator]: initiator }),
+        1,
+      ),
+    conversion: ({ format, durationMs }) =>
+      Metric.update(
+        Metric.withAttributes(conversion, { [fields.conversionFormat]: format }),
+        durationMs / 1000,
+      ),
+    conversionFailure: ({ format, reason }) =>
+      Metric.update(
+        Metric.withAttributes(conversionFailures, {
           [fields.conversionFormat]: format,
-          [outcomeField]: outcome,
+          [requestFields.errorType]: reason,
         }),
-        durationMs / 1000,
+        1,
       ),
-    connection: ({ state }) =>
-      Metric.update(Metric.withAttributes(connections, { [fields.connectionState]: state }), 1),
+    uploadFailure: ({ kind, reason }) =>
+      Metric.update(
+        Metric.withAttributes(uploadFailures, {
+          [fields.mediaKind]: kind,
+          [requestFields.errorType]: reason,
+        }),
+        1,
+      ),
     mutation: ({ error }) =>
       Metric.update(
         Metric.withAttributes(mutationFailures, { [requestFields.errorType]: error }),
         1,
       ),
-    exception: ({ kind, name, page }) =>
+    exception: ({ kind, name, page, frames }) =>
       Effect.gen(function* () {
         const attributes = {
           [fields.exceptionSource]: kind,
@@ -84,6 +99,11 @@ export const record = (event: BrowserEvent) =>
           [fields.page]: page,
         };
         yield* Metric.update(Metric.withAttributes(exceptions, attributes), 1);
-        yield* Effect.annotateLogs(Effect.logError(messages[kind]), attributes);
+        yield* Effect.annotateLogs(Effect.logError(messages[kind]), {
+          ...attributes,
+          ...(Array.isReadonlyArrayNonEmpty(frames)
+            ? { [crashFields.frames]: Array.join(frames, "\n") }
+            : {}),
+        });
       }),
   });

@@ -1,13 +1,16 @@
+import type { RunShared } from "./shared-work.ts";
+
 import { Clock, Deferred, Effect, Exit, Metric, Schema } from "effect";
 
-import { durationHistogram } from "@cs-grenade/observability/dependency";
 import { outcomeField, outcomeOf } from "@cs-grenade/observability/outcome";
 
+import { traceContinuation } from "./shared-work.ts";
 import { zeroCache } from "./telemetry-names.ts";
 
-const readinessDuration = durationHistogram(zeroCache.metrics.readiness);
-
-export type RunShared = (work: Effect.Effect<void>) => void;
+const readinessDuration = Metric.histogram(zeroCache.metrics.readiness, {
+  boundaries: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60],
+  attributes: { unit: "s" },
+});
 
 const readinessState = <E>() =>
   Schema.TaggedUnion({
@@ -52,10 +55,14 @@ export class Readiness<E> {
     { self: this },
     function* (probe: Effect.Effect<void, E>) {
       const start = yield* Clock.currentTimeMillis;
+      const continueTrace = yield* traceContinuation;
+      const tracedProbe = continueTrace(probe);
 
       while (!this.State.guards.Ready(this.state)) {
         const generation = this.generation;
-        const pending = this.State.guards.Probing(this.state) ? this.state : this.start(probe);
+        const pending = this.State.guards.Probing(this.state)
+          ? this.state
+          : this.start(tracedProbe);
         const exit = yield* Effect.exit(Deferred.await(pending.result));
         if (generation !== this.generation) {
           continue;

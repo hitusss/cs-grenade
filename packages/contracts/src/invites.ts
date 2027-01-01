@@ -1,7 +1,8 @@
 import { Option, Schema } from "effect";
-import { HttpApiEndpoint, HttpApiError, HttpApiGroup } from "effect/http-api";
+import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 
 import { ClientChosenId } from "./client-chosen-id.ts";
+import { ServiceUnavailable } from "./service-unavailable.ts";
 import { TooManyRequests } from "./too-many-requests.ts";
 
 export const InviteId = ClientChosenId.pipe(Schema.brand("InviteId"));
@@ -55,6 +56,6 @@ export const Invites = HttpApiGroup.make("invites").add(
   HttpApiEndpoint.get("preview", "/invites/:secret", {
     params: { secret: Schema.String },
     success: InvitePreview,
-    error: [InviteNotFound, TooManyRequests, HttpApiError.ServiceUnavailableNoContent],
+    error: [InviteNotFound, TooManyRequests, ServiceUnavailable],
   }),
 );

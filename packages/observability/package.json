@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./crash": "./src/crash.ts",
     "./dependency": "./src/dependency.ts",
     "./error-code": "./src/error-code.ts",
     "./operation-name": "./src/operation-name.ts",
