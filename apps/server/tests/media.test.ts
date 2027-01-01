@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
-import { Array, Clock, Effect, Fiber, Layer, Option, Order } from "effect";
+import { Array, DateTime, Effect, Fiber, Layer, Option, Order } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { TestClock } from "effect/testing";
 import { afterAll, beforeAll } from "vite-plus/test";
@@ -72,8 +72,8 @@ const rangeVideo = () => {
   return video;
 };
 
-const uploadedAt = new Date("2026-01-01T00:00:00Z");
-const twoDaysLater = new Date("2026-01-03T00:00:00Z");
+const uploadedAt = DateTime.toDateUtc(DateTime.makeUnsafe("2026-01-01T00:00:00Z"));
+const twoDaysLater = DateTime.toDateUtc(DateTime.makeUnsafe("2026-01-03T00:00:00Z"));
 
 const mapper: RoleGrant = { id: "mappers", rank: 1, permissions: ["map.update"] };
 const viewer: RoleGrant = { id: "viewers", rank: 1, permissions: ["map.read"] };
@@ -833,8 +833,8 @@ describe("cleaning up media", () => {
       assert.strictEqual(stillRecent, 0);
 
       const recent = yield* uploaded(media);
-      const now = yield* Clock.currentTimeMillis;
-      yield* media.setUploadTime(recent, new Date(now));
+      const now = yield* DateTime.now;
+      yield* media.setUploadTime(recent, DateTime.toDateUtc(now));
       yield* TestClock.adjust("2 hours");
       const expired = yield* cleanUp(media);
       assert.strictEqual(expired, 1);

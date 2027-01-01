@@ -50,8 +50,6 @@ export default defineConfig({
         files: ["**/*.ts", "**/*.tsx"],
         excludeFiles: ["**/*.gen.ts", "packages/db/migrations/**"],
         rules: {
-          "cs-grenade/blank-line-before-return": "error",
-          "cs-grenade/no-ambient-time-or-randomness": "error",
           "cs-grenade/no-inline-yield": "error",
           "cs-grenade/no-nested-ternary": "error",
           "cs-grenade/no-switch": "error",
@@ -82,7 +80,6 @@ export default defineConfig({
         ],
         rules: {
           "cs-grenade/copy-style": "error",
-          "cs-grenade/error-message-wording": "error",
         },
       },
     ],

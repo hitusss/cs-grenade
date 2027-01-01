@@ -1,7 +1,7 @@
 import { assert, it } from "@effect/vitest";
 import { assertNone, deepStrictEqual } from "@effect/vitest/utils";
 import { drizzle } from "drizzle-orm/pglite";
-import { Effect, Option } from "effect";
+import { DateTime, Effect, Option } from "effect";
 
 import { MediaId } from "@cs-grenade/contracts/media";
 import { media, mediaDeletion } from "@cs-grenade/db/schema/media";
@@ -18,8 +18,8 @@ it.effect(
       const records = mediaRecordsFromDatabase(db);
       const id = MediaId.make("00000000-0000-4000-8000-000000000001");
       const attached = MediaId.make("00000000-0000-4000-8000-000000000002");
-      const before = new Date("2026-01-02T00:00:00Z");
-      const createdAt = new Date("2026-01-01T00:00:00Z");
+      const before = DateTime.toDateUtc(DateTime.makeUnsafe("2026-01-02T00:00:00Z"));
+      const createdAt = DateTime.toDateUtc(DateTime.makeUnsafe("2026-01-01T00:00:00Z"));
       yield* Effect.tryPromise(() =>
         db.insert(media).values([
           { id, kind: "radar", createdAt },
@@ -92,7 +92,10 @@ it.effect("cleanup keeps files still in use, even if they are recorded as unused
           values ('image', 'smoke', 0)`),
     );
 
-    const removed = yield* records.forgetUnused(new Date("2026-01-03T00:00:00Z"), 1);
+    const removed = yield* records.forgetUnused(
+      DateTime.toDateUtc(DateTime.makeUnsafe("2026-01-03T00:00:00Z")),
+      1,
+    );
     assert.deepEqual(removed, [unused]);
   }),
 );

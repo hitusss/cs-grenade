@@ -1,6 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import { eq } from "drizzle-orm";
-import { Array, Effect } from "effect";
+import { Array, DateTime, Effect } from "effect";
 
 import { MediaId } from "@cs-grenade/contracts/media";
 import { media, mediaDeletion } from "@cs-grenade/db/schema/media";
@@ -15,8 +15,8 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const db = database();
-      const before = new Date("2026-01-02T00:00:00Z");
-      const createdAt = new Date("2026-01-01T00:00:00Z");
+      const before = DateTime.toDateUtc(DateTime.makeUnsafe("2026-01-02T00:00:00Z"));
+      const createdAt = DateTime.toDateUtc(DateTime.makeUnsafe("2026-01-01T00:00:00Z"));
       const attaching = MediaId.make("00000000-0000-4000-8000-000000000010");
       const expired = Array.makeBy(10, (i) =>
         MediaId.make(`00000000-0000-4000-8000-00000000000${i}`),

@@ -2,10 +2,7 @@ import { Array } from "effect";
 import { RuleTester } from "vite-plus/lint/plugins-dev";
 import { describe, it } from "vite-plus/test";
 
-import { blankLineBeforeReturn } from "../src/blank-line-before-return.ts";
 import { copyStyle } from "../src/copy-style.ts";
-import { errorMessageWording } from "../src/error-message-wording.ts";
-import { noAmbientTimeOrRandomness } from "../src/no-ambient-time-or-randomness.ts";
 import { noInlineYield } from "../src/no-inline-yield.ts";
 import { noNestedTernary } from "../src/no-nested-ternary.ts";
 import { noSwitch } from "../src/no-switch.ts";
@@ -66,80 +63,6 @@ ruleTester.run("no-inline-yield", noInlineYield, {
       "function* f() { a((yield* b) ? 1 : 2); }",
     ],
     (code) => ({ code, errors: [{ messageId: "inline" }] }),
-  ),
-});
-
-ruleTester.run("blank-line-before-return", blankLineBeforeReturn, {
-  valid: [
-    "function* f() {\n  const a = yield* b;\n\n  return a;\n}",
-    "function* f() {\n  const a = yield* b;\n\n  const c = a + 1;\n  return c;\n}",
-    "function* f() {\n  yield* a;\n  return yield* b;\n}",
-    "function* f() {\n  yield* a;\n  return;\n}",
-    "function* f() {\n  const a = 1;\n  return a;\n}",
-    "function* f() {\n  const a = yield* b;\n  if (a) {\n    return 1;\n  }\n}",
-    "function f() {\n  const g = function* () { yield* a; };\n  return g;\n}",
-  ],
-  invalid: [
-    {
-      code: "function* f() {\n  const a = yield* b;\n  return a;\n}",
-      output: "function* f() {\n  const a = yield* b;\n\n  return a;\n}",
-      errors: [{ messageId: "missing" }],
-    },
-    {
-      code: "function* f() {\n  const a = yield* b;\n  const c = a + 1;\n  return c;\n}",
-      output: "function* f() {\n  const a = yield* b;\n  const c = a + 1;\n\n  return c;\n}",
-      errors: [{ messageId: "missing" }],
-    },
-    {
-      code: "function* f() {\n  if (a) {\n    yield* b;\n  }\n  return a;\n}",
-      output: "function* f() {\n  if (a) {\n    yield* b;\n  }\n\n  return a;\n}",
-      errors: [{ messageId: "missing" }],
-    },
-    {
-      code: "function* f() {\n  yield* a; // why\n  return b;\n}",
-      output: "function* f() {\n  yield* a; // why\n\n  return b;\n}",
-      errors: [{ messageId: "missing" }],
-    },
-    {
-      code: "function* f() {\n  yield* a; /* why\n  so */\n  return b;\n}",
-      output: "function* f() {\n  yield* a; /* why\n  so */\n\n  return b;\n}",
-      errors: [{ messageId: "missing" }],
-    },
-  ],
-});
-
-ruleTester.run("no-ambient-time-or-randomness", noAmbientTimeOrRandomness, {
-  valid: [
-    "new Date(timestamp);",
-    "Date.parse(text);",
-    "crypto.subtle.digest(a, b);",
-    "import { createHash } from 'node:crypto';",
-    "import * as nodeCrypto from 'node:crypto'; nodeCrypto.createHash(a);",
-    "const { parse } = Date;",
-    "performance.now();",
-    "Date[now]();",
-  ],
-  invalid: Array.map(
-    [
-      "new Date();",
-      "new globalThis.Date();",
-      "Date();",
-      "Date.now();",
-      "globalThis.Date.now();",
-      "const now = Date.now;",
-      "Math.random();",
-      "crypto.randomUUID();",
-      "globalThis.crypto.randomUUID();",
-      "crypto.randomBytes(16);",
-      "import { randomUUID } from 'node:crypto';",
-      "import * as nodeCrypto from 'node:crypto'; nodeCrypto.randomUUID();",
-      "import nodeCrypto from 'node:crypto'; nodeCrypto.randomInt(6);",
-      "crypto.getRandomValues(bytes);",
-      "Date['now']();",
-      "const { now } = Date;",
-      "const { random: roll } = Math;",
-    ],
-    (code) => ({ code, errors: [{ messageId: "ambient" }] }),
   ),
 });
 
@@ -241,39 +164,6 @@ ruleTester.run("tagged-error-carries-data", taggedErrorCarriesData, {
       "Effect.fail({ a });",
       'Effect.fail("text" as const);',
       "Effect.fail(undefined);",
-    ]),
-  ],
-});
-
-ruleTester.run("error-message-wording", errorMessageWording, {
-  valid: [
-    'submitFailed("The Map is gone. Refresh the list.");',
-    "submitFailed(`A Map named ${name} already exists. Choose another name.`);",
-    "const errorMessage = () => `Could not use this SVG because ${reason}`;",
-    '<ContentState title="Could not verify this Invite" />;',
-    '<p role="alert">{message}</p>;',
-    'Effect.logInfo("Starting zero-cache");',
-  ],
-  invalid: [
-    ...reported("searchable", ["submitFailed(`${prefix}: mismatch. Try again.`);"]),
-    ...reported("wayForward", [
-      'submitFailed("Invalid session request.");',
-      'throw new Error("useSidebar must be used within a SidebarProvider.");',
-      '<p role="alert">Erase a drawing before adding more.</p>;',
-      'const saveMessage = () => (a ? "The Map was saved elsewhere." : b);',
-      'const hint = "The Map could not be saved.";',
-      '<p role={"alert"}>Erase a drawing before adding more.</p>;',
-      'submitFailed("Could not read the file, e.g. a photo.");',
-    ]),
-    {
-      code: 'submitFailed("Something went wrong");',
-      errors: [{ messageId: "wayForward" }, { messageId: "vague" }],
-    },
-    ...reported("vague", ['submitFailed("Something went wrong. Try again.");']),
-    ...reported("tone", [
-      'submitFailed("Oops, the upload was too big. Try again.");',
-      'submitFailed("You forgot the name. Enter a name.");',
-      'submitFailed("The upload is too big 😅. Choose a smaller file.");',
     ]),
   ],
 });

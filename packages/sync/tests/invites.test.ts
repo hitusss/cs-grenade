@@ -1,6 +1,6 @@
 import { assert, it, describe } from "@effect/vitest";
 import { assertNone, assertSome } from "@effect/vitest/utils";
-import { Array, Effect } from "effect";
+import { Array, DateTime, Effect } from "effect";
 import { TestClock } from "effect/testing";
 
 import { UserId } from "@cs-grenade/contracts/auth";
@@ -28,7 +28,10 @@ describe("server mutations", () => {
         ),
       );
       assert.deepEqual(rows, [
-        { created_at: new Date(now), expires_at: new Date(now + 86_400_000) },
+        {
+          created_at: DateTime.toDateUtc(DateTime.makeUnsafe(now)),
+          expires_at: DateTime.toDateUtc(DateTime.makeUnsafe(now + 86_400_000)),
+        },
       ]);
     }),
   );
