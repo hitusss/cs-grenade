@@ -7,7 +7,7 @@ import { Effect, type Redacted } from "effect";
 
 import { syncMutatePath, syncQueryPath } from "@cs-grenade/server/sync-paths";
 
-export const zeroImage = "docker.io/rocicorp/zero:1.12.0";
+export const zeroImage = "docker.io/rocicorp/zero:1.14.0";
 
 export const ZeroCacheBindings = Effect.fn("ZeroCacheBindings")(function* (props: {
   readonly replicationUrl: Input.Input<Redacted.Redacted<string>>;

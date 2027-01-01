@@ -53,6 +53,9 @@ export default defineConfig({
       reportUnusedDisableDirectives: "error",
     },
     rules: {
+      // Oxlint misses reads of a private member through a generator's typed `this`:
+      // https://github.com/oxc-project/oxc/issues/31538
+      "no-unused-private-class-members": "off",
       curly: "error",
       "typescript/ban-ts-comment": "error",
       "typescript/consistent-type-definitions": ["error", "interface"],

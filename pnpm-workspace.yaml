@@ -13,33 +13,33 @@ catalog:
   "@alchemy.run/neon": 2.0.0-beta.88
   "@alchemy.run/sql": 2.0.0-beta.88
   "@alchemy.run/test": 2.0.0-beta.88
-  "@better-auth/core": 1.7.30
-  "@better-auth/drizzle-adapter": 1.7.30
-  "@cloudflare/workers-types": 5.20261207.1
-  "@effect/platform-node": ^4.2.1
-  "@effect/sql-pg": ^4.2.1
-  "@effect/vitest": ^4.2.1
-  "@effect/tsgo": 0.76.0
-  "@playwright/test": 1.65.1
-  "@rocicorp/zero": 1.12.0
-  "@types/node": ^26.6.5
-  "@types/pg": 8.15.6
-  "@vitest/browser-playwright": 5.1.0
+  "@better-auth/core": 1.7.32
+  "@better-auth/drizzle-adapter": 1.7.32
+  "@cloudflare/workers-types": 5.20261229.1
+  "@effect/platform-node": ^4.2.3
+  "@effect/sql-pg": ^4.2.3
+  "@effect/vitest": ^4.2.3
+  "@effect/tsgo": 0.81.1
+  "@playwright/test": 1.66.1
+  "@rocicorp/zero": 1.14.0
+  "@types/node": ^26.6.12
+  "@types/pg": 8.23.1
+  "@vitest/browser-playwright": 5.1.2
   alchemy: 2.0.0-beta.88
-  better-auth: 1.7.30
+  better-auth: 1.7.32
   drizzle-kit: 1.0.0-rc.6
   drizzle-orm: 1.0.0-rc.6
   drizzle-zero: 1.0.0-beta.1
-  effect: ^4.2.1
+  effect: ^4.2.3
   pg: 8.23.1
-  playwright: 1.65.1
-  typescript: ^7.0.2
-  vite: npm:@voidzero-dev/vite-plus-core@8.3.8000
-  vite-plus: 1.7.0
-  "@atlaskit/pragmatic-drag-and-drop": ^4.0.0
-  "@atlaskit/pragmatic-drag-and-drop-hitbox": ^3.0.0
-  "@electric-sql/pglite": ^0.6.3
-  "@jsquash/webp": ^1.5.0
+  playwright: 1.66.1
+  typescript: ^7.1.2
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.5000
+  vite-plus: 1.12.0
+  "@atlaskit/pragmatic-drag-and-drop": ^4.0.2
+  "@atlaskit/pragmatic-drag-and-drop-hitbox": ^3.0.1
+  "@electric-sql/pglite": ^0.6.4
+  "@jsquash/webp": ^1.6.0
   "@tanstack/react-form": ^1.33.6
   leaflet: ^1.9.4
   react-leaflet: ^5.0.0
@@ -51,14 +51,15 @@ catalog:
   "@lexical/list": ^0.54.0
   "@lexical/link": ^0.54.0
   "@lexical/utils": ^0.54.0
-  mediabunny: ^1.66.7
-  "@mediabunny/aac-encoder": ^1.66.7
+  mediabunny: ^1.66.8
+  "@mediabunny/aac-encoder": ^1.66.8
   web-vitals: ^6.2.3
-  "@tanstack/react-table": ^9.3.1
+  "@tanstack/react-table": ^9.3.8
   saxes: ^6.0.0
 
 overrides:
   vite@*: "catalog:"
+  "@types/pg@*": "catalog:"
 
 allowBuilds:
   "@rocicorp/zero-sqlite3": false
