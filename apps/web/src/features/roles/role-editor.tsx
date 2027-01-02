@@ -96,6 +96,11 @@ export function RoleEditor({
     onEditsChange(nextEdits);
   };
 
+  const resetEdits = () => {
+    form.reset();
+    onEditsChange(noEdits);
+  };
+
   const reportEdits = useEffectEvent(onEditsChange);
   useEffect(() => reportEdits(edits), [edits]);
 
@@ -251,7 +256,7 @@ export function RoleEditor({
               Careful — you have unsaved changes!
             </span>
             <div className="flex gap-2">
-              <Button variant="ghost" onClick={() => form.reset()}>
+              <Button variant="ghost" onClick={resetEdits}>
                 Reset
               </Button>
               <Button type="submit" disabled={!canSave}>
