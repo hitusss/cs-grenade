@@ -10,15 +10,6 @@ export default defineConfig({
   // TanStack Devtools already pipes console messages between the browser and server.
   // https://tanstack.com/devtools/latest/docs/vite-plugin#consolepiping
   server: { forwardConsole: false },
-  optimizeDeps: {
-    // Scan every source file at startup. Without an index.html, Vite only finds a route's dependencies when the
-    // route first loads, and the re-optimization that follows can leave the page with two React instances.
-    // https://vite.dev/config/dep-optimization-options#optimizedeps-entries
-    entries: ["src/**/*.{ts,tsx}"],
-    // Prebundling breaks how jSquash loads its WebAssembly.
-    // https://github.com/jamsinclair/jSquash#issues-with-vite-and-vue-build-environments
-    exclude: ["@jsquash/webp"],
-  },
   environments: {
     ssr: {
       optimizeDeps: {
@@ -50,12 +41,7 @@ export default defineConfig({
       },
       {
         extends: true,
-        optimizeDeps: {
-          include: ["effect/crypto"],
-          // Prebundling the Effect test adapter can give it its own copy of Vitest, which it re-exports:
-          // @effect/vitest/src/index.ts
-          exclude: ["@effect/vitest"],
-        },
+        optimizeDeps: { include: ["effect/crypto"] },
         test: {
           name: "browser",
           include: ["tests/browser/**/*.browser.{ts,tsx}"],
