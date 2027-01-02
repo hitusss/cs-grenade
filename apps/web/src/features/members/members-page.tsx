@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useAccess, useOwnerId } from "@/features/access/access-provider";
+import { transferOwnership } from "@/features/ownership/ownership-actions";
 import { RoleBadge, RoleDot } from "@/features/roles/role-badge";
 import { SettingsPage } from "@/features/settings/settings-page";
 import { EmptyResult } from "@/features/sync/empty-result";
@@ -28,7 +29,7 @@ import { QueryFailure } from "@/features/sync/query-failure";
 import { useMutate } from "@/features/sync/use-mutate";
 import { formatDate } from "@/lib/format-time";
 import { sortedByName } from "@/lib/names";
-import { giveRole, removeMember, takeRole, transferOwnership } from "./member-actions";
+import { giveRole, removeMember, takeRole } from "./member-actions";
 import { MemberAvatar } from "./member-avatar";
 import { memberControlsOf } from "./member-controls";
 

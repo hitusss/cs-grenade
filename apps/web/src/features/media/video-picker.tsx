@@ -1,6 +1,4 @@
-import type { VideoTooLarge } from "./convert-to-mp4";
-
-import { Match, Option } from "effect";
+import { Option } from "effect";
 import { FilmIcon, LoaderCircleIcon } from "lucide-react";
 import { useRef } from "react";
 
@@ -9,15 +7,20 @@ import { formatBytes } from "@cs-grenade/utils";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
-import { acceptedVideos, convertToMp4, VideoConversionError } from "./convert-to-mp4";
+import {
+  acceptedVideos,
+  convertToMp4,
+  VideoConversionError,
+  VideoConversionFailure,
+} from "./convert-to-mp4";
 import { MediaChoice } from "./media-choice";
 import { mediaConversion, useMediaConversion } from "./use-media-conversion";
 import { usePreviewUrl } from "./use-preview-url";
 
 const phases = mediaConversion(VideoConversionError);
 
-const videoConversionMessage = (error: VideoConversionError) =>
-  Match.valueTags(error, {
+const videoConversionMessage = ({ reason }: VideoConversionError) =>
+  VideoConversionFailure.match(reason, {
     VideoReadFailed: () => "Could not read the video file. Select the file again.",
     VideoConverterUnavailable: () =>
       "Could not load the MP4 converter. Check your connection and try again.",
@@ -27,7 +30,7 @@ const videoConversionMessage = (error: VideoConversionError) =>
       "The MP4 converter could not use the video track. Choose an MP4 with a playable video track.",
     VideoOutputMissing: () => "The MP4 converter produced no video file. Try another video.",
     UnsupportedVideo: () => "This video format isn't supported. Choose an MP4 video.",
-    VideoTooLarge: ({ maxBytes }: VideoTooLarge) =>
+    VideoTooLarge: ({ maxBytes }) =>
       `This video is larger than ${formatBytes(maxBytes)} after conversion. Trim or shorten it.`,
     VideoEncodingUnavailable: () =>
       "This browser can't convert this video. Try another browser, such as Chrome.",

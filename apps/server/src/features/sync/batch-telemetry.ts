@@ -1,7 +1,7 @@
 import type { MutateResponse, QueryResponse } from "@rocicorp/zero/server";
 import type { batchOperations } from "./telemetry-names.ts";
 
-import { Array, Effect, Metric, pipe, Predicate, Record } from "effect";
+import { Array, Effect, Metric, Option, pipe, Predicate, Record } from "effect";
 
 import { operationField } from "@cs-grenade/observability/dependency";
 import { outcomeField } from "@cs-grenade/observability/outcome";
@@ -19,11 +19,11 @@ interface BatchFailure {
   readonly details?: Readonly<globalThis.Record<string, string>>;
 }
 
-const messagesForBatchFailure = {
+const loggedFailures: Readonly<globalThis.Record<string, string>> = {
   database: messages.syncDatabaseFailed,
   timeout: messages.syncTimedOut,
   internal: messages.syncFailed,
-} as const;
+};
 
 export const recordBatchFailure = Effect.fnUntraced(function* (
   operation: BatchOperation,
@@ -32,11 +32,10 @@ export const recordBatchFailure = Effect.fnUntraced(function* (
   const attributes = { [operationField]: operation, [requestFields.errorType]: reason };
   yield* Metric.update(Metric.withAttributes(batchFailures, attributes), 1);
   yield* Effect.annotateCurrentSpan({ ...attributes, ...details, [outcomeField]: "failure" });
-  if (reason === "database" || reason === "internal" || reason === "timeout") {
-    yield* Effect.annotateLogs(Effect.logError(messagesForBatchFailure[reason]), {
-      ...attributes,
-      ...details,
-    });
+
+  const message = Record.get(loggedFailures, reason);
+  if (Option.isSome(message)) {
+    yield* Effect.annotateLogs(Effect.logError(message.value), { ...attributes, ...details });
   }
 });
 

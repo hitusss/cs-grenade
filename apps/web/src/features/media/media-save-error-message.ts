@@ -8,7 +8,7 @@ import { Headers } from "effect/http";
 
 import { uploadErrorMessage } from "@cs-grenade/contracts/media-messages";
 
-import { mutationErrorMessages } from "@/features/sync/mutation-message";
+import { mutationErrorMessage } from "@/features/sync/mutation-message";
 import { askAboutTrace, traceIdHeader } from "@/lib/trace-id";
 
 const unexpectedStatusMessage = ({ status, headers }: HttpClientResponse.HttpClientResponse) => {
@@ -38,7 +38,7 @@ export const mediaSaveErrorMessage = (
   error: MutationError | Schema.SchemaError | UploadError,
 ): string =>
   Match.valueTags(error, {
-    ...mutationErrorMessages,
+    MutationError: mutationErrorMessage,
     SignInRequired: uploadErrorMessage,
     UploadNotAllowed: uploadErrorMessage,
     MediaTooLarge: uploadErrorMessage,

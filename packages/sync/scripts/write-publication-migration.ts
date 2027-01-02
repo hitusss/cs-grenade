@@ -1,6 +1,8 @@
 import { Array, Data, Effect, FileSystem, Option, Order, Path, pipe } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
+import { migrationsDir } from "@cs-grenade/db/migrations-dir";
+
 import { publicationMigrationName } from "./publication-sql.ts";
 
 class MigrationGenerationFailed extends Data.TaggedError("MigrationGenerationFailed")<{
@@ -26,9 +28,7 @@ export const writePublicationMigration = Effect.fn("writePublicationMigration")(
   const path = yield* Path.Path;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
 
-  const scriptPath = yield* path.fromFileUrl(new URL(import.meta.url));
-  const dbDir = path.resolve(path.dirname(scriptPath), "../../db");
-  const migrationsDir = path.join(dbDir, "migrations");
+  const dbDir = path.dirname(migrationsDir);
   const migrationFile = (dir: string) => path.join(migrationsDir, dir, "migration.sql");
   const publicationMigrations = Effect.gen(function* () {
     const directories = yield* fs.readDirectory(migrationsDir);

@@ -7,7 +7,7 @@ import * as Provider from "alchemy/Provider";
 import { Array, Config, ConfigProvider, Effect, Option, Record, Schema } from "effect";
 
 import { cancelDeploy } from "./cancel-deploy.ts";
-import { savedAnswer } from "./saved-answer.ts";
+import { findSavedAnswer } from "./find-saved-answer.ts";
 import { isLocalRun } from "./stage.ts";
 
 export type { NeonRegion };
@@ -68,13 +68,14 @@ const regions = {
   },
 } satisfies globalThis.Record<string, HostRegions>;
 
-type Region = keyof typeof regions;
-
 const regionNames = Record.keys(regions);
 
 const regionId = "Region";
 
-type SavedRegion = Alchemy.Resource<"CSGrenade.Region", { region: Region }, { region: Region }>;
+const RegionAnswer = Schema.Struct({ region: Schema.Literals(regionNames) });
+type RegionAnswer = typeof RegionAnswer.Type;
+
+type SavedRegion = Alchemy.Resource<"CSGrenade.Region", RegionAnswer, RegionAnswer>;
 
 const SavedRegion = Alchemy.Resource<SavedRegion>("CSGrenade.Region");
 
@@ -84,8 +85,6 @@ export const RegionProvider = Provider.succeed(SavedRegion, {
   delete: () => Effect.void,
   list: () => Effect.succeed([]),
 });
-
-const RegionAnswer = Schema.Struct({ region: Schema.Literals(regionNames) });
 
 const askForRegion = Interaction.select({
   message:
@@ -111,7 +110,7 @@ const askForRegion = Interaction.select({
 );
 
 const chosenRegion = Effect.gen(function* () {
-  const saved = yield* savedAnswer(regionId, RegionAnswer);
+  const saved = yield* findSavedAnswer(regionId, RegionAnswer);
   if (Option.isSome(saved)) {
     return saved.value.region;
   }

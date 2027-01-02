@@ -1,4 +1,5 @@
 import type { Access } from "../access/access.ts";
+import type { Content } from "../access/can-change-content.ts";
 
 import { Array, Option } from "effect";
 
@@ -8,11 +9,14 @@ interface Added {
   readonly createdById: string | null;
 }
 
-const canDelete = (access: Access, content: "map" | "grenadeLineup" | "tactic", added: Added) =>
+const canDelete = (
+  access: Access,
+  { content, createdById }: Added & { readonly content: Content },
+) =>
   canChangeContent(access, {
     content,
     action: "delete",
-    createdById: Option.fromNullishOr(added.createdById),
+    createdById: Option.fromNullishOr(createdById),
   });
 
 export const canDeleteMap = (
@@ -27,8 +31,8 @@ export const canDeleteMap = (
     readonly tactics: ReadonlyArray<Added>;
   },
 ): boolean =>
-  canDelete(access, "map", map) &&
-  Array.every(grenadeLineups, (grenadeLineup) =>
-    canDelete(access, "grenadeLineup", grenadeLineup),
+  canDelete(access, { content: "map", createdById: map.createdById }) &&
+  Array.every(grenadeLineups, ({ createdById }) =>
+    canDelete(access, { content: "grenadeLineup", createdById }),
   ) &&
-  Array.every(tactics, (tactic) => canDelete(access, "tactic", tactic));
+  Array.every(tactics, ({ createdById }) => canDelete(access, { content: "tactic", createdById }));

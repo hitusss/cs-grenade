@@ -11,6 +11,7 @@ import { createTestRoot } from "./test-root";
 import { accessResults, AsOwner } from "./viewer";
 
 import "@/styles.css";
+import "./serve-images";
 
 const mirage = {
   id: "mirage",
@@ -57,12 +58,6 @@ const grenadeLineupNamed = (name: string) => ({
     radar: { ...mainRadar, map: mirage },
   },
 });
-
-vi.mock("@/features/media/preload-media", async (original) => ({
-  ...(await original<object>()),
-  preloadImage: vi.fn(),
-  preloadVideos: vi.fn(),
-}));
 
 vi.mock("@rocicorp/zero/react", () => import("./fake-zero"));
 

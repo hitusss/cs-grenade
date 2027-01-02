@@ -1,4 +1,4 @@
-import { Array, Option, Record, Schema } from "effect";
+import { Array, Option, pipe, Record, Schema } from "effect";
 
 export const errorCodeField = "error.code";
 
@@ -28,13 +28,16 @@ const connectionFailureCodes: globalThis.Record<string, string> = {
   "proxy request failed, cannot connect to the specified address": "ECONNREFUSED",
 };
 
+const connectionFailureCodeOf = (error: unknown) =>
+  Option.flatMap(decodeMessage(error), ({ message }) =>
+    Record.get(connectionFailureCodes, message),
+  );
+
 const codeOf = (error: unknown) =>
-  Option.orElse(
-    Option.map(decodeCode(error), ({ code }) => code),
-    () =>
-      Option.flatMap(decodeMessage(error), ({ message }) =>
-        Record.get(connectionFailureCodes, message),
-      ),
+  pipe(
+    decodeCode(error),
+    Option.map(({ code }) => code),
+    Option.orElse(() => connectionFailureCodeOf(error)),
   );
 
 const causeOf = (error: unknown) => Option.map(decodeCause(error), ({ cause }) => cause);

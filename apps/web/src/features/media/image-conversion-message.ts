@@ -1,16 +1,15 @@
-import type { ImageConversionError, ImageTooLarge, UnsupportedImage } from "./convert-to-webp";
-
-import { Match } from "effect";
+import type { ImageConversionError } from "./convert-to-webp";
 
 import { formatBytes } from "@cs-grenade/utils";
 
+import { ImageConversionFailure } from "./convert-to-webp";
 import { imageFormatsOf } from "./image-formats";
 
-export const imageConversionMessage = (error: ImageConversionError) =>
-  Match.valueTags(error, {
-    UnsupportedImage: ({ kind }: UnsupportedImage) =>
+export const imageConversionMessage = ({ reason }: ImageConversionError) =>
+  ImageConversionFailure.match(reason, {
+    UnsupportedImage: ({ kind }) =>
       `This image format isn't supported. Choose a file in one of these formats: ${imageFormatsOf(kind).label}.`,
-    ImageTooLarge: ({ maxBytes }: ImageTooLarge) =>
+    ImageTooLarge: ({ maxBytes }) =>
       `This image is larger than ${formatBytes(maxBytes)} after conversion. Choose a smaller image.`,
     CanvasUnavailable: () => "Image conversion requires a 2D canvas. Try another browser.",
     ImageReadFailed: () => "Could not read the image file. Select the file again.",

@@ -1,39 +1,10 @@
-import type { ColumnFiltersState, ReactTable, Row, RowData } from "@tanstack/react-table";
+import type { ReactTable, RowData } from "@tanstack/react-table";
+import type { dataTableFeatures } from "./data-table-features";
+import type { TablePages } from "./use-table-pages";
 
-import {
-  columnFilteringFeature,
-  createColumnHelper,
-  createFilteredRowModel,
-  createSortedRowModel,
-  rowSortingFeature,
-  tableFeatures,
-} from "@tanstack/react-table";
-import { Array, Option, pipe, Record } from "effect";
-import {
-  ArrowDownIcon,
-  ArrowUpDownIcon,
-  ArrowUpIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  SearchIcon,
-} from "lucide-react";
-import { useMemo, useState } from "react";
+import { Array } from "effect";
+import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, SearchIcon } from "lucide-react";
 
-import { ContentState } from "@/components/content-state";
-import {
-  pageSizes,
-  savePageSize,
-  smallestPageSize,
-  usePageSize,
-} from "@/components/table-page-size";
-import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -42,79 +13,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { compareNames } from "@/lib/names";
-
-const sortByText = (
-  left: { readonly getValue: (columnId: string) => unknown },
-  right: { readonly getValue: (columnId: string) => unknown },
-  columnId: string,
-) =>
-  compareNames(
-    globalThis.String(left.getValue(columnId)),
-    globalThis.String(right.getValue(columnId)),
-  );
-
-export const dataTableFeatures = tableFeatures({
-  columnFilteringFeature,
-  filteredRowModel: createFilteredRowModel(),
-  rowSortingFeature,
-  sortedRowModel: createSortedRowModel(),
-  sortFns: { text: sortByText },
-});
-
-export const dataTableColumns = <TData extends RowData>() =>
-  createColumnHelper<typeof dataTableFeatures, TData>();
-
-export const activeColumnFilters = (
-  values: globalThis.Record<string, string>,
-): ColumnFiltersState =>
-  pipe(
-    Record.toEntries(values),
-    Array.filter(([, value]) => value !== ""),
-    Array.map(([id, value]) => ({ id, value })),
-  );
+import { ContentState } from "./content-state";
+import { TablePageControls } from "./table-page-controls";
+import { smallestPageSize } from "./table-page-size";
 
 const sortIndicators = {
   asc: { Icon: ArrowUpIcon, ariaSort: "ascending" },
   desc: { Icon: ArrowDownIcon, ariaSort: "descending" },
   none: { Icon: ArrowUpDownIcon, ariaSort: undefined },
 } as const;
-
-interface TablePages<TData extends RowData> {
-  readonly rows: ReadonlyArray<Row<typeof dataTableFeatures, TData>>;
-  readonly pageIndex: number;
-  readonly pageCount: number;
-  readonly pageSize: number;
-  readonly showPage: (pageIndex: number) => void;
-  readonly resizePages: (pageSize: number) => void;
-}
-
-export function useTablePages<TData extends RowData>(
-  table: ReactTable<typeof dataTableFeatures, TData>,
-): TablePages<TData> {
-  const { columnFilters, sorting } = table.state;
-  const [picked, setPicked] = useState({ firstRow: 0, columnFilters, sorting });
-  const pageSize = usePageSize();
-  const matchingRows = table.getRowModel().rows;
-  const pages = useMemo(() => Array.chunksOf(matchingRows, pageSize), [matchingRows, pageSize]);
-  const isSameView = picked.columnFilters === columnFilters && picked.sorting === sorting;
-  const lastPageIndex = Math.max(0, pages.length - 1);
-  const pageIndex = isSameView
-    ? Math.min(Math.floor(picked.firstRow / pageSize), lastPageIndex)
-    : 0;
-  const rows = useMemo(
-    () => Option.getOrElse(Array.get(pages, pageIndex), () => []),
-    [pages, pageIndex],
-  );
-  const showPage = (pageIndex: number) =>
-    setPicked({ firstRow: pageIndex * pageSize, columnFilters, sorting });
-  const resizePages = (nextPageSize: number) => {
-    showPage(pageIndex);
-    savePageSize(nextPageSize);
-  };
-
-  return { rows, pageIndex, pageCount: pages.length, pageSize, showPage, resizePages };
-}
 
 export function DataTable<TData extends RowData>({
   table,
@@ -187,7 +94,7 @@ export function DataTable<TData extends RowData>({
         </Table>
       </div>
       {table.getRowModel().rows.length > smallestPageSize && (
-        <PageControls
+        <TablePageControls
           label={`${label} pages`}
           pageIndex={pages.pageIndex}
           pageCount={pages.pageCount}
@@ -197,80 +104,5 @@ export function DataTable<TData extends RowData>({
         />
       )}
     </div>
-  );
-}
-
-function PageControls({
-  label,
-  pageIndex,
-  pageCount,
-  pageSize,
-  onPageChange,
-  onPageSizeChange,
-}: {
-  label: string;
-  pageIndex: number;
-  pageCount: number;
-  pageSize: number;
-  onPageChange: (pageIndex: number) => void;
-  onPageSizeChange: (pageSize: number) => void;
-}) {
-  return (
-    <nav aria-label={label} className="flex flex-wrap items-center justify-end gap-3">
-      <div className="mr-auto flex items-center gap-2 text-sm text-muted-foreground">
-        <span aria-hidden>Rows per page</span>
-        <Select
-          value={pageSize}
-          onValueChange={(size) => {
-            if (size !== null) {
-              onPageSizeChange(size);
-            }
-          }}
-        >
-          <SelectTrigger
-            aria-label="Rows per page"
-            className="text-sm text-foreground tabular-nums data-[size=default]:h-8"
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent
-            alignItemWithTrigger={false}
-            align="start"
-            className="min-w-20 bg-popover p-1"
-          >
-            {Array.map(pageSizes, (size) => (
-              <SelectItem key={size} value={size} className="text-sm tabular-nums">
-                {size}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      <span aria-live="polite" className="text-sm text-muted-foreground tabular-nums">
-        Page {pageIndex + 1} of {pageCount}
-      </span>
-      <div className="flex gap-1">
-        <Button
-          variant="outline"
-          size="icon-lg"
-          aria-label="Previous page"
-          title="Previous page"
-          disabled={pageIndex === 0}
-          onClick={() => onPageChange(pageIndex - 1)}
-        >
-          <ChevronLeftIcon />
-        </Button>
-        <Button
-          variant="outline"
-          size="icon-lg"
-          aria-label="Next page"
-          title="Next page"
-          disabled={pageIndex === pageCount - 1}
-          onClick={() => onPageChange(pageIndex + 1)}
-        >
-          <ChevronRightIcon />
-        </Button>
-      </div>
-    </nav>
   );
 }

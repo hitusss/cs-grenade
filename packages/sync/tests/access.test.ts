@@ -6,7 +6,7 @@ import { describe, expect, test } from "vite-plus/test";
 import { permissions } from "@cs-grenade/contracts/access";
 
 import { permissionsImplying, permissionsOf, resolveAccess } from "../src/access/access.ts";
-import { canGiveRoleByInvite, InviteBlock, inviteBlock } from "../src/invites/invite-block.ts";
+import { canGiveRoleByInvite, InviteBlock, inviteBlockOf } from "../src/invites/invite-block.ts";
 import { canRemoveMember } from "../src/members/member-removal.ts";
 import { canGiveRole, canTakeRole } from "../src/members/role-assignment.ts";
 import { canChangePermissions, canDeleteRole, canEditRole } from "../src/roles/can-change-role.ts";
@@ -174,12 +174,12 @@ describe("managing Members", () => {
     const inviter: RoleGrant = { id: "inviter", rank: 2, permissions: ["invite.create"] };
     const cannotCreate = Option.some(InviteBlock.cases.CannotCreateInvites.make({}));
     const cannotGive = Option.some(InviteBlock.cases.CannotGiveRoles.make({}));
-    expect(inviteBlock(member("mo", moderator), [])).toEqual(cannotCreate);
-    expect(inviteBlock(member("ivy", inviter), [])).toEqual(Option.none());
-    expect(inviteBlock(member("ivy", inviter), [player])).toEqual(cannotGive);
-    expect(inviteBlock(member("ivy", inviter, moderator), [player])).toEqual(Option.none());
-    expect(inviteBlock(member("ivy", inviter, moderator), [player, admin])).toEqual(cannotGive);
-    expect(inviteBlock(owner, [admin])).toEqual(Option.none());
+    expect(inviteBlockOf(member("mo", moderator), [])).toEqual(cannotCreate);
+    expect(inviteBlockOf(member("ivy", inviter), [])).toEqual(Option.none());
+    expect(inviteBlockOf(member("ivy", inviter), [player])).toEqual(cannotGive);
+    expect(inviteBlockOf(member("ivy", inviter, moderator), [player])).toEqual(Option.none());
+    expect(inviteBlockOf(member("ivy", inviter, moderator), [player, admin])).toEqual(cannotGive);
+    expect(inviteBlockOf(owner, [admin])).toEqual(Option.none());
   });
 
   test("nobody removes the Owner or themselves", () => {

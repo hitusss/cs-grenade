@@ -2,7 +2,7 @@ import type { Access, InviteBlock, Role, RoleWithPermissions } from "@cs-grenade
 
 import { Array, Data, Option, pipe } from "effect";
 
-import { inviteBlock, permissionsOf } from "@cs-grenade/sync";
+import { inviteBlockOf, permissionsOf } from "@cs-grenade/sync";
 
 import { assignedRolesOf } from "@/features/roles/assigned-roles";
 
@@ -18,8 +18,14 @@ export interface InviteCreators {
   readonly roles: ReadonlyArray<RoleWithPermissions>;
 }
 
-export const hasExpired = (expiresAt: number | null, now: Option.Option<number>): boolean =>
-  expiresAt !== null && Option.exists(now, (time) => expiresAt <= time);
+export const hasExpired = ({
+  expiresAt,
+  now,
+}: {
+  readonly expiresAt: Option.Option<number>;
+  readonly now: Option.Option<number>;
+}): boolean =>
+  Option.exists(Option.all({ expiresAt, now }), ({ expiresAt, now }) => expiresAt <= now);
 
 export const inviteStatusOf = (
   invite: {
@@ -29,7 +35,7 @@ export const inviteStatusOf = (
   },
   { now, creators }: { readonly now: Option.Option<number>; readonly creators: InviteCreators },
 ): InviteStatus => {
-  if (hasExpired(invite.expiresAt, now)) {
+  if (hasExpired({ expiresAt: Option.fromNullishOr(invite.expiresAt), now })) {
     return InviteStatus.Expired();
   }
 
@@ -43,7 +49,7 @@ export const inviteStatusOf = (
 
   return pipe(
     creators.accessOf(invite.createdById),
-    Option.flatMap((creator) => inviteBlock(creator, roleGrants)),
+    Option.flatMap((creator) => inviteBlockOf(creator, roleGrants)),
     Option.match({
       onNone: () => InviteStatus.Open(),
       onSome: (block) => InviteStatus.Blocked({ block }),

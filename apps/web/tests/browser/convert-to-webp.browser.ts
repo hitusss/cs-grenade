@@ -3,7 +3,7 @@ import { Effect, Option } from "effect";
 
 import { imageTypeOf } from "@cs-grenade/contracts/media-type";
 
-import { convertToWebp, UnsupportedImage } from "@/features/media/convert-to-webp";
+import { convertToWebp } from "@/features/media/convert-to-webp";
 
 const draw = async ({
   width,
@@ -69,6 +69,6 @@ it.effect("anything but JPEG, PNG or WebP is refused", () =>
     const svg = new Blob(["<svg xmlns='http://www.w3.org/2000/svg'/>"], { type: "image/svg+xml" });
     const error = yield* Effect.flip(convertToWebp(svg, "mapLogo"));
 
-    assert.instanceOf(error, UnsupportedImage);
+    assert.strictEqual(error.reason._tag, "UnsupportedImage");
   }),
 );

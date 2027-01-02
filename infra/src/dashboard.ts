@@ -148,9 +148,14 @@ const chartsOf = (datasets: Datasets) => {
     },
     {
       id: "browser-mutation-failures",
-      name: "Browser mutation failures by error",
+      name: "Browser mutation failures by reason and phase",
       type: "TimeSeries",
-      query: { mpl: countOf(browser.metrics.mutationFailures, [requestFields.errorType]) },
+      query: {
+        mpl: countOf(browser.metrics.mutationFailures, [
+          requestFields.errorType,
+          browser.fields.mutationPhase,
+        ]),
+      },
     },
     {
       id: "query-failures",

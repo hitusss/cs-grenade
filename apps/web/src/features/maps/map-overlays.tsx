@@ -7,14 +7,14 @@ import { useMap } from "react-leaflet";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { MarkerAction } from "./marker-action";
 import { latLngOf } from "./radar-space";
 import { useRadarSpaceContext } from "./radar-space-context";
 
 export function MarkerOverlay({
   point,
   label,
-  onSelect,
-  renderChoices,
+  action,
   selected,
   stackingPriority = 0,
   className,
@@ -25,7 +25,7 @@ export function MarkerOverlay({
   const [container] = useState(() => document.createElement("div"));
   const marker = useRef<L.Marker>(undefined);
   const latLng = latLngOf(space, point);
-  const interactive = onSelect !== undefined || renderChoices !== undefined;
+  const interactive = !MarkerAction.$is("None")(action);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -60,9 +60,8 @@ export function MarkerOverlay({
     "grid cursor-pointer place-items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/60",
     className,
   );
-  let content;
-  if (renderChoices !== undefined) {
-    content = (
+  const content = MarkerAction.$match(action, {
+    Choose: ({ renderChoices }) => (
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger
           aria-label={label}
@@ -79,9 +78,8 @@ export function MarkerOverlay({
           {renderChoices(() => setOpen(false))}
         </PopoverContent>
       </Popover>
-    );
-  } else if (onSelect !== undefined) {
-    content = (
+    ),
+    Select: ({ onSelect }) => (
       <button
         type="button"
         aria-label={label}
@@ -95,9 +93,8 @@ export function MarkerOverlay({
       >
         {children}
       </button>
-    );
-  } else {
-    content = (
+    ),
+    None: () => (
       <div
         role="img"
         aria-label={label}
@@ -106,8 +103,8 @@ export function MarkerOverlay({
       >
         {children}
       </div>
-    );
-  }
+    ),
+  });
 
   return createPortal(content, container);
 }

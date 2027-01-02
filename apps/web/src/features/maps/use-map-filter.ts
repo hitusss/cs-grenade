@@ -1,6 +1,6 @@
 import type { Map } from "@cs-grenade/sync";
 
-import { Array } from "effect";
+import { Array, Option } from "effect";
 import { useMemo } from "react";
 
 import { mapChoicesOf } from "./map-choices";
@@ -10,10 +10,10 @@ export function useMapFilter({
   selectedMapId,
 }: {
   readonly rows: ReadonlyArray<{ readonly map: Map }>;
-  readonly selectedMapId: string;
+  readonly selectedMapId: Option.Option<string>;
 }) {
   const maps = useMemo(() => mapChoicesOf(Array.map(rows, ({ map }) => map)), [rows]);
-  const mapId = maps.has(selectedMapId) ? selectedMapId : "";
+  const mapId = Option.filter(selectedMapId, (id) => maps.has(id));
 
   return { maps, mapId };
 }

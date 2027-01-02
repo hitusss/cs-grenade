@@ -31,3 +31,4 @@ export const TacticDraft = Schema.Struct({
   drawings: Drawings,
 });
 export type TacticDraft = typeof TacticDraft.Type;
+export type EncodedTacticDraft = typeof TacticDraft.Encoded;

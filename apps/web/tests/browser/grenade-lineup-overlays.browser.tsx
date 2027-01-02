@@ -16,15 +16,10 @@ import {
 import { GrenadeLineupFilterBar } from "@/features/grenade-lineups/grenade-lineup-filter-bar";
 import { GrenadeLineupOverlays } from "@/features/grenade-lineups/grenade-lineup-overlays";
 import { MapView } from "@/features/maps/map-view";
-import { radarImage } from "./radar-image";
+import { radars } from "./radars";
 import { createTestRoot } from "./test-root";
 
 import "@/styles.css";
-
-const radars = [
-  { id: "upper", name: "Upper", imageUrl: radarImage() },
-  { id: "lower", name: "Lower", imageUrl: radarImage() },
-];
 
 const grenadeLineup = (
   id: string,

@@ -6,9 +6,7 @@ export const browserTelemetryPath = "/api/telemetry/browser";
 export const maxBrowserEvents = 16;
 export const maxExceptionFrames = 3;
 
-const durationMilliseconds = Schema.Finite.check(
-  Schema.isBetween({ minimum: 0, maximum: 3_600_000 }),
-);
+const durationMillis = Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 3_600_000 }));
 
 export const Page = Schema.Literals([
   "/",
@@ -60,8 +58,8 @@ export const ScriptFrame = Schema.String.check(Schema.isPattern(scriptFrame));
 export type ScriptFrame = typeof ScriptFrame.Type;
 
 const webVitals = [
-  Schema.Struct({ type: Schema.tag("LCP"), page: Page, value: durationMilliseconds }),
-  Schema.Struct({ type: Schema.tag("INP"), page: Page, value: durationMilliseconds }),
+  Schema.Struct({ type: Schema.tag("LCP"), page: Page, value: durationMillis }),
+  Schema.Struct({ type: Schema.tag("INP"), page: Page, value: durationMillis }),
   Schema.Struct({
     type: Schema.tag("CLS"),
     page: Page,
@@ -80,33 +78,38 @@ const exception = Schema.Struct({
 export const SyncPhase = Schema.Literals(["initial", "reconnect"]);
 export type SyncPhase = typeof SyncPhase.Type;
 
+export const MutationPhase = Schema.Literals(["client", "server"]);
+export type MutationPhase = typeof MutationPhase.Type;
+
 const syncEvents = [
   Schema.Struct({
     type: Schema.tag("mutation"),
-    error: Schema.Literals([
-      "MutationSubmissionError",
-      "MutationDefect",
-      "MutationClientError",
-      "MutationServerError",
-      "MutationSyncError",
-      "MutationTransportError",
+    reason: Schema.Literals([
+      "SubmissionFailed",
+      "WorkflowCrashed",
+      "Refused",
+      "MutatorFailed",
+      "SyncFailed",
+      "ConfirmationFailed",
     ]),
+    phase: MutationPhase,
   }),
   Schema.Struct({
     type: Schema.tag("sync"),
     phase: SyncPhase,
-    durationMs: durationMilliseconds,
+    durationMillis,
   }),
   Schema.Struct({
     type: Schema.tag("syncAbandoned"),
     phase: SyncPhase,
-    durationMs: durationMilliseconds,
+    durationMillis,
   }),
 ] as const;
 
 const MediaInitiator = Schema.Literals(["img", "fetch", "video"]);
 
-const ConversionFormat = Schema.Literals(["mp4", "webp"]);
+export const ConversionFormat = Schema.Literals(["mp4", "webp"]);
+export type ConversionFormat = typeof ConversionFormat.Type;
 
 export const ConversionFailure = Schema.Literals([
   "UnsupportedImage",
@@ -150,13 +153,13 @@ const mediaEvents = [
   Schema.Struct({
     type: Schema.tag("media"),
     initiator: MediaInitiator,
-    durationMs: durationMilliseconds,
+    durationMillis,
   }),
   Schema.Struct({ type: Schema.tag("mediaFailure"), initiator: MediaInitiator }),
   Schema.Struct({
     type: Schema.tag("conversion"),
     format: ConversionFormat,
-    durationMs: durationMilliseconds,
+    durationMillis,
   }),
   Schema.Struct({
     type: Schema.tag("conversionFailure"),

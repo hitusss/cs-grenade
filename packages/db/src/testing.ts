@@ -4,18 +4,18 @@ import type { Database } from "./database.ts";
 import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:net";
-import { resolve } from "node:path";
 import { promisify } from "node:util";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { drizzle as drizzleOnPGlite } from "drizzle-orm/pglite";
-import { Data, Effect, Schedule } from "effect";
+import { Data, Duration, Effect, Schedule } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { beforeAll, expect } from "vite-plus/test";
 
+import { migrationsDir } from "./migrations-dir.ts";
 import { pgliteTemplateVariable } from "./pglite-template.ts";
-import { postgresImage } from "./postgres-image.ts";
+import { postgresImage } from "./postgres-version.ts";
 import { relations } from "./relations.ts";
 
 class PGliteTemplateMissing extends Data.TaggedError("PGliteTemplateMissing") {
@@ -39,11 +39,13 @@ export const databaseOnPGlite = (client: PGlite): Database["Service"] =>
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   drizzleOnPGlite({ client, relations }) as unknown as Database["Service"];
 
+const startupDeadline = Duration.seconds(15);
+
 class PostgresStartupTimedOut extends Data.TaggedError("PostgresStartupTimedOut")<{
   readonly port: number;
 }> {
   override get message() {
-    return `Test Postgres on port ${this.port} didn't answer the readiness query within 15 seconds. Check Docker and the Postgres container logs.`;
+    return `Test Postgres on port ${this.port} didn't answer the readiness query within ${Duration.toSeconds(startupDeadline)} seconds. Check Docker and the Postgres container logs.`;
   }
 }
 
@@ -85,7 +87,7 @@ export const postgresForSuite = () => {
 
     // A bridged container adds a network interface, and Chromium then fails requests that wait for a connection
     // with ERR_NETWORK_CHANGED, which breaks browser tests running at the same time.
-    // https://chromium.googlesource.com/chromium/src/+/main/net/socket/transport_client_socket_pool.cc
+    // https://chromium.googlesource.com/chromium/src/+/refs/tags/161.0.8219.4/net/socket/transport_client_socket_pool.cc
     await exec("docker", [
       "run",
       "--rm",
@@ -118,13 +120,13 @@ export const postgresForSuite = () => {
         Effect.tryPromise(() => database.$client.query("select 1")).pipe(
           Effect.retry(Schedule.spaced("100 millis")),
           Effect.timeoutOrElse({
-            duration: "15 seconds",
+            duration: startupDeadline,
             orElse: () => new PostgresStartupTimedOut({ port }),
           }),
         ),
       );
 
-      await migrate(database, { migrationsFolder: resolve(import.meta.dirname, "../migrations") });
+      await migrate(database, { migrationsFolder: migrationsDir });
 
       return release;
     } catch (error) {

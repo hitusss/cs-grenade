@@ -5,7 +5,7 @@ import type { MutationError } from "@/features/sync/mutation";
 
 import { useQuery } from "@rocicorp/zero/react";
 import { useForm, useSelector } from "@tanstack/react-form";
-import { Array, Effect, Match } from "effect";
+import { Array, Effect } from "effect";
 import { PlusIcon } from "lucide-react";
 import { useId, useState } from "react";
 
@@ -44,6 +44,7 @@ import {
 } from "@/components/ui/select";
 import { useAccess } from "@/features/access/access-provider";
 import { RoleDot } from "@/features/roles/role-badge";
+import { MutationFailure } from "@/features/sync/mutation";
 import { mutationErrorMessage } from "@/features/sync/mutation-message";
 import { QueryFailure } from "@/features/sync/query-failure";
 import { useMutate } from "@/features/sync/use-mutate";
@@ -74,20 +75,19 @@ const formatUncertainInvite = (access: Access): string =>
     ? "Check Invites for the new Invite, revoke it if it is there, then create another."
     : "Check Invites for the new Invite. If it is there, ask a Member who can revoke Invites to revoke it, then create another.";
 
-const creationErrorMessage = (failure: MutationError, access: Access) => {
+const creationErrorMessage = (error: MutationError, access: Access) => {
   const nextStep = formatUncertainInvite(access);
 
-  return Match.valueTags(failure, {
-    MutationClientError: mutationErrorMessage,
-    MutationServerError: mutationErrorMessage,
-    MutationSubmissionError: () =>
-      `An unexpected error interrupted sending the Invite. ${nextStep}`,
-    MutationDefect: () => `An unexpected error interrupted Invite creation. ${nextStep}`,
-    MutationSyncError: ({ phase }) =>
+  return MutationFailure.match(error.reason, {
+    Refused: () => mutationErrorMessage(error),
+    MutatorFailed: () => mutationErrorMessage(error),
+    SubmissionFailed: () => `An unexpected error interrupted sending the Invite. ${nextStep}`,
+    WorkflowCrashed: () => `An unexpected error interrupted Invite creation. ${nextStep}`,
+    SyncFailed: ({ phase }) =>
       phase === "client"
         ? `An unexpected error interrupted Invite creation on this device. ${nextStep}`
         : `An unexpected error interrupted Invite creation on the server. ${nextStep}`,
-    MutationTransportError: ({ phase }) =>
+    ConfirmationFailed: ({ phase }) =>
       phase === "client"
         ? `This device could not confirm Invite creation. ${nextStep}`
         : `The server could not confirm Invite creation. ${nextStep}`,

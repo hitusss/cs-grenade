@@ -1,7 +1,7 @@
 import type { ImageKind } from "./image-formats";
 import type { MediaChoice } from "./media-choice";
 
-import { Array, Effect, Option } from "effect";
+import { Array, Option } from "effect";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -9,10 +9,11 @@ import {
   LoaderCircleIcon,
   XIcon,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
+import { useLifetime } from "@/hooks/use-lifetime";
 import { cn } from "@/lib/utils";
 import { imageConversionMessage } from "./image-conversion-message";
 import { imageFormatsOf } from "./image-formats";
@@ -60,19 +61,9 @@ export function ImagesPicker({
 }) {
   const formats = imageFormatsOf(kind);
   const input = useRef<HTMLInputElement>(null);
-  const conversions = useRef(new globalThis.Set<AbortController>());
+  const { run } = useLifetime();
   const [converting, setConverting] = useState(0);
   const [errors, setErrors] = useState<ReadonlyArray<ImageSelectionError>>([]);
-
-  useEffect(() => {
-    const running = conversions.current;
-
-    return () => {
-      for (const controller of running) {
-        controller.abort();
-      }
-    };
-  }, []);
 
   const busy = converting > 0;
   useReportConverting(busy, onConvertingChange);
@@ -95,15 +86,8 @@ export function ImagesPicker({
     ]);
 
     const accepted = Array.take(files, room);
-    const controller = new AbortController();
-    conversions.current.add(controller);
     setConverting((count) => count + accepted.length);
-    Effect.runFork(
-      convertInOrder(accepted, { kind, onConverted: showConverted }).pipe(
-        Effect.ensuring(Effect.sync(() => conversions.current.delete(controller))),
-      ),
-      { signal: controller.signal },
-    );
+    run(convertInOrder(accepted, { kind, onConverted: showConverted }));
   };
 
   return (

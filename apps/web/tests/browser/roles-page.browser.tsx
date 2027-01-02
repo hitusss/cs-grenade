@@ -6,6 +6,7 @@ import { page } from "vite-plus/test/browser";
 import { Rejection } from "@cs-grenade/sync";
 
 import { RolesPage } from "@/features/roles/roles-page";
+import { discardQuestion } from "./discard-question";
 import { heldMutation, zero } from "./fake-zero";
 import { goTo, InRouter, routerPath } from "./in-router";
 import { roleNamed } from "./role-named";
@@ -67,7 +68,6 @@ const saveOptimistically = async (name: string) => {
 
 const roleName = page.getByRole("textbox", { name: "Role name" });
 const unsavedChanges = page.getByRole("region", { name: "Unsaved changes" });
-const discardQuestion = page.getByRole("alertdialog", { name: "Discard changes?" });
 
 beforeEach(() => showPlayersNamed("Players"));
 

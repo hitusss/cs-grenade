@@ -18,26 +18,24 @@ import {
 } from "@cs-grenade/sync";
 
 import { ConfirmButton } from "@/components/confirmation";
+import { TextField } from "@/components/text-field";
 import { Button } from "@/components/ui/button";
 import {
   Field,
   FieldContent,
   FieldDescription,
-  FieldError,
   FieldLabel,
   FieldLegend,
   FieldSet,
 } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { invalidOf } from "@/lib/form";
 import { locale } from "@/lib/locale";
 import { cn } from "@/lib/utils";
 import { permissionGroups, permissionLabelOf } from "./permission-catalog";
 import { defaultRoleColor } from "./role-badge";
 import {
   EditedRoleName,
-  editRole,
+  editedRoleOf,
   editsAfterSave,
   nextPermissionChangesOf,
   noPermissionChanges,
@@ -75,14 +73,13 @@ export function RoleEditor({
   onSave: (save: { readonly changes: RoleChanges; readonly onSaved: () => void }) => void;
   onDelete: () => void;
 }) {
-  const nameId = useId();
   const form = useForm({
     defaultValues: noEdits,
     onSubmit: ({ value }) =>
-      onSave({ changes: editRole(role, value).changes, onSaved: () => clearSaved(value) }),
+      onSave({ changes: editedRoleOf(role, value).changes, onSaved: () => clearSaved(value) }),
   });
   const edits = useSelector(form.store, ({ values }) => values);
-  const { saved, draft, dirty } = editRole(role, edits);
+  const { saved, draft, dirty } = editedRoleOf(role, edits);
   const canSubmit = useSelector(form.store, (state) => state.canSubmit);
   const isEveryone = role.id === everyoneRoleId;
   const editable = canEditRole(access, role);
@@ -145,25 +142,16 @@ export function RoleEditor({
               name="name"
               validators={{ onMount: nameValidator, onChange: nameValidator }}
             >
-              {(field) => {
-                const invalid = invalidOf(field.state.meta);
-
-                return (
-                  <Field data-invalid={invalid}>
-                    <FieldLabel htmlFor={nameId}>Role name</FieldLabel>
-                    <Input
-                      id={nameId}
-                      autoComplete="off"
-                      value={draft.name}
-                      disabled={!editable}
-                      aria-invalid={invalid}
-                      onBlur={field.handleBlur}
-                      onChange={(event) => field.handleChange(event.target.value)}
-                    />
-                    {invalid && <FieldError errors={field.state.meta.errors} />}
-                  </Field>
-                );
-              }}
+              {(field) => (
+                <TextField
+                  label="Role name"
+                  value={draft.name}
+                  meta={field.state.meta}
+                  disabled={!editable}
+                  onBlur={field.handleBlur}
+                  onChange={field.handleChange}
+                />
+              )}
             </form.Field>
             <form.Field name="color">
               {(field) => (

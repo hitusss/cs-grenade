@@ -1,4 +1,4 @@
-import type { TacticDraft } from "@cs-grenade/contracts/tactics";
+import type { EncodedTacticDraft } from "@cs-grenade/contracts/tactics";
 import type { Tactic } from "@cs-grenade/sync";
 import type { AvailableTacticContentIds } from "./available-tactic-content";
 
@@ -20,7 +20,7 @@ import { availableTacticContentOf } from "./available-tactic-content";
 
 export const TacticFields = Schema.Struct({
   name: Schema.String,
-  mapId: Schema.String,
+  mapId: Schema.Option(Schema.String),
   side: Side,
   description: Schema.String,
   drawings: Drawings,
@@ -30,7 +30,7 @@ export type TacticFields = typeof TacticFields.Type;
 
 export const emptyTacticFields: TacticFields = {
   name: "",
-  mapId: "",
+  mapId: Option.none(),
   side: "any",
   description: "",
   drawings: [],
@@ -48,8 +48,9 @@ export const tacticFieldsOf = (
   ...availableTacticContentOf({ drawings, grenadeLineupIds }, available),
 });
 
-export const tacticDraftOf = (fields: TacticFields): typeof TacticDraft.Encoded => ({
+export const tacticDraftOf = (fields: TacticFields, mapId: string): EncodedTacticDraft => ({
   ...fields,
+  mapId,
   name: fields.name.trim(),
   description: fields.description.trim() || null,
 });
@@ -84,7 +85,7 @@ export const currentTacticOf = (
 ): CurrentTactic => ({
   id: tactic.id,
   name: tactic.name,
-  mapId: tactic.mapId,
+  mapId: Option.some(tactic.mapId),
   side: tactic.side,
   description: tactic.description ?? "",
   createdById: Option.fromNullishOr(tactic.createdById),

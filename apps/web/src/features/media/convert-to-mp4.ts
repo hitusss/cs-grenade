@@ -8,50 +8,22 @@ import { videoTypeOf } from "@cs-grenade/contracts/media-type";
 import { observeConversion } from "./conversion-telemetry";
 import { VideoEncoding, videoEncodingOf } from "./video-encoding";
 
-export class UnsupportedVideo extends Schema.TaggedError<
-  UnsupportedVideo,
-  { readonly brand: unique symbol }
->()("UnsupportedVideo", {}) {}
+export const VideoConversionFailure = Schema.TaggedUnion({
+  UnsupportedVideo: {},
+  VideoTooLarge: { maxBytes: Schema.Finite },
+  VideoEncodingUnavailable: {},
+  VideoConversionFailed: { cause: Schema.Defect() },
+  VideoReadFailed: { cause: Schema.Defect() },
+  VideoConverterUnavailable: { cause: Schema.Defect() },
+  VideoInitializationFailed: { cause: Schema.Defect() },
+  VideoTrackUnavailable: {},
+  VideoOutputMissing: {},
+});
 
-export class VideoTooLarge extends Schema.TaggedError<
-  VideoTooLarge,
+export class VideoConversionError extends Schema.TaggedError<
+  VideoConversionError,
   { readonly brand: unique symbol }
->()("VideoTooLarge", { maxBytes: Schema.Finite }) {}
-
-class VideoEncodingUnavailable extends Schema.TaggedError<
-  VideoEncodingUnavailable,
-  { readonly brand: unique symbol }
->()("VideoEncodingUnavailable", {}) {}
-
-class VideoConversionFailed extends Schema.TaggedError<
-  VideoConversionFailed,
-  { readonly brand: unique symbol }
->()("VideoConversionFailed", { cause: Schema.Defect() }) {}
-
-class VideoReadFailed extends Schema.TaggedError<
-  VideoReadFailed,
-  { readonly brand: unique symbol }
->()("VideoReadFailed", { cause: Schema.Defect() }) {}
-
-class VideoConverterUnavailable extends Schema.TaggedError<
-  VideoConverterUnavailable,
-  { readonly brand: unique symbol }
->()("VideoConverterUnavailable", { cause: Schema.Defect() }) {}
-
-class VideoInitializationFailed extends Schema.TaggedError<
-  VideoInitializationFailed,
-  { readonly brand: unique symbol }
->()("VideoInitializationFailed", { cause: Schema.Defect() }) {}
-
-class VideoTrackUnavailable extends Schema.TaggedError<
-  VideoTrackUnavailable,
-  { readonly brand: unique symbol }
->()("VideoTrackUnavailable", {}) {}
-
-class VideoOutputMissing extends Schema.TaggedError<
-  VideoOutputMissing,
-  { readonly brand: unique symbol }
->()("VideoOutputMissing", {}) {}
+>()("VideoConversionError", { reason: VideoConversionFailure }) {}
 
 export const acceptedVideos = "video/mp4";
 
@@ -71,7 +43,10 @@ const loadMediabunny = Effect.runSync(
 
         return mediabunny;
       },
-      catch: (cause) => new VideoConverterUnavailable({ cause }),
+      catch: (cause) =>
+        new VideoConversionError({
+          reason: VideoConversionFailure.cases.VideoConverterUnavailable.make({ cause }),
+        }),
     }),
     (exit) => (Exit.isSuccess(exit) ? Duration.infinity : Duration.zero),
   ),
@@ -131,8 +106,12 @@ const convertInput = Effect.fnUntraced(function* (
       }),
     catch: (cause) =>
       cause instanceof mediabunny.UnsupportedInputFormatError
-        ? new UnsupportedVideo()
-        : new VideoInitializationFailed({ cause }),
+        ? new VideoConversionError({
+            reason: VideoConversionFailure.cases.UnsupportedVideo.make({}),
+          })
+        : new VideoConversionError({
+            reason: VideoConversionFailure.cases.VideoInitializationFailed.make({ cause }),
+          }),
   });
   const video = Array.some(conversion.utilizedTracks, (track) => track.isVideoTrack());
   if (!video || !conversion.isValid) {
@@ -141,7 +120,13 @@ const convertInput = Effect.fnUntraced(function* (
       ({ track, reason }) => track.isVideoTrack() && reason === "no_encodable_target_codec",
     );
 
-    return yield* unencodable ? new VideoEncodingUnavailable() : new VideoTrackUnavailable();
+    return yield* unencodable
+      ? new VideoConversionError({
+          reason: VideoConversionFailure.cases.VideoEncodingUnavailable.make({}),
+        })
+      : new VideoConversionError({
+          reason: VideoConversionFailure.cases.VideoTrackUnavailable.make({}),
+        });
   }
 
   if (onProgress !== undefined) {
@@ -154,17 +139,24 @@ const convertInput = Effect.fnUntraced(function* (
 
       return conversion.execute();
     },
-    catch: (cause) => new VideoConversionFailed({ cause }),
+    catch: (cause) =>
+      new VideoConversionError({
+        reason: VideoConversionFailure.cases.VideoConversionFailed.make({ cause }),
+      }),
   });
 
   const buffer = output.target.buffer;
   if (buffer === null) {
-    return yield* new VideoOutputMissing();
+    return yield* new VideoConversionError({
+      reason: VideoConversionFailure.cases.VideoOutputMissing.make({}),
+    });
   }
 
   const { maxBytes } = mediaKindRules.grenadeLineupVideo;
   if (buffer.byteLength > maxBytes) {
-    return yield* new VideoTooLarge({ maxBytes });
+    return yield* new VideoConversionError({
+      reason: VideoConversionFailure.cases.VideoTooLarge.make({ maxBytes }),
+    });
   }
 
   return new Uint8Array(buffer);
@@ -176,10 +168,15 @@ export const convertToMp4 = Effect.fn("Media.convertVideo")(function* (
 ) {
   const header = yield* Effect.tryPromise({
     try: () => file.slice(0, 16).arrayBuffer(),
-    catch: (cause) => new VideoReadFailed({ cause }),
+    catch: (cause) =>
+      new VideoConversionError({
+        reason: VideoConversionFailure.cases.VideoReadFailed.make({ cause }),
+      }),
   });
   if (Option.isNone(videoTypeOf(new Uint8Array(header)))) {
-    return yield* new UnsupportedVideo();
+    return yield* new VideoConversionError({
+      reason: VideoConversionFailure.cases.UnsupportedVideo.make({}),
+    });
   }
 
   const mediabunny = yield* loadMediabunny;
@@ -196,16 +193,3 @@ export const convertToMp4 = Effect.fn("Media.convertVideo")(function* (
     (input) => Effect.sync(() => input.dispose()),
   );
 }, observeConversion("mp4"));
-
-export const VideoConversionError = Schema.Union([
-  UnsupportedVideo,
-  VideoTooLarge,
-  VideoEncodingUnavailable,
-  VideoConversionFailed,
-  VideoReadFailed,
-  VideoConverterUnavailable,
-  VideoInitializationFailed,
-  VideoTrackUnavailable,
-  VideoOutputMissing,
-]);
-export type VideoConversionError = typeof VideoConversionError.Type;

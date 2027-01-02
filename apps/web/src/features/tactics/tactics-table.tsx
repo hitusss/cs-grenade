@@ -1,32 +1,33 @@
 import type { Side } from "@cs-grenade/contracts/sides";
 import type { Map, Tactic } from "@cs-grenade/sync";
+import type { ProfileContributions } from "@/features/members/profile-contributions";
 
 import { useQuery } from "@rocicorp/zero/react";
 import { Link } from "@tanstack/react-router";
 import { useTable } from "@tanstack/react-table";
-import { Array, Option, pipe } from "effect";
+import { Array, Option, pipe, String } from "effect";
 import { PlusIcon, WaypointsIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { can, queries } from "@cs-grenade/sync";
 
 import { ContentState } from "@/components/content-state";
+import { DataTable } from "@/components/data-table";
 import {
   activeColumnFilters,
-  DataTable,
   dataTableColumns,
   dataTableFeatures,
-  useTablePages,
-} from "@/components/data-table";
+} from "@/components/data-table-features";
 import { MatchCount, ResetFiltersButton } from "@/components/data-table-filters";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useTablePages } from "@/components/use-table-pages";
 import { useAccess } from "@/features/access/access-provider";
 import { MapName } from "@/features/maps/map-name";
 import { MapPicker } from "@/features/maps/map-picker";
 import { useMapFilter } from "@/features/maps/use-map-filter";
 import { sideLabels } from "@/features/sides/labels";
-import { matchesSide, sideFilterValueOf } from "@/features/sides/side-filter";
+import { activeSideOf, matchesSide } from "@/features/sides/side-filter";
 import { SideIcon } from "@/features/sides/side-icon";
 import { SidePicker } from "@/features/sides/side-picker";
 import { EmptyResult } from "@/features/sync/empty-result";
@@ -40,11 +41,11 @@ interface TacticRow {
 
 interface Filters {
   readonly search: string;
-  readonly mapId: string;
+  readonly mapId: Option.Option<string>;
   readonly side: Side;
 }
 
-const defaults: Filters = { search: "", mapId: "", side: "any" };
+const defaults: Filters = { search: "", mapId: Option.none(), side: "any" };
 
 const column = dataTableColumns<TacticRow>();
 
@@ -89,7 +90,7 @@ const columnStyles: globalThis.Record<string, string> = {
   side: "w-32",
 };
 
-export function TacticsTable({ profile }: { profile?: { memberId: string; emptyHint: string } }) {
+export function TacticsTable({ profile }: { profile?: ProfileContributions }) {
   const memberId = profile?.memberId;
   const access = useAccess();
   const [entries, details] = useQuery(
@@ -112,9 +113,9 @@ export function TacticsTable({ profile }: { profile?: { memberId: string; emptyH
   const columnFilters = useMemo(
     () =>
       activeColumnFilters({
-        name: search.trim().toLowerCase(),
+        name: Option.liftPredicate(search.trim().toLowerCase(), String.isNonEmpty),
         map: mapId,
-        side: sideFilterValueOf(side),
+        side: activeSideOf(side),
       }),
     [search, mapId, side],
   );

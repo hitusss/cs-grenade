@@ -107,7 +107,7 @@ test("a refused report is counted by its reason", async () => {
 });
 
 test("a wait for sync is exported with whether the Member saw it connect", async () => {
-  const wait = { phase: "initial", durationMs: 7000 };
+  const wait = { phase: "initial", durationMillis: 7000 };
 
   const connected = await exportsOf(send([{ type: "sync", ...wait }]));
   expect(connected.exported).toContain("success");
@@ -115,6 +115,16 @@ test("a wait for sync is exported with whether the Member saw it connect", async
   const abandoned = await exportsOf(send([{ type: "syncAbandoned", ...wait }]));
   expect(abandoned.exported).toContain("browser.zero.connect.duration");
   expect(abandoned.exported).toContain("interrupted");
+});
+
+test("a failed save is exported with its reason and where it failed", async () => {
+  const { exported } = await exportsOf(
+    send([{ type: "mutation", reason: "ConfirmationFailed", phase: "client" }]),
+  );
+
+  expect(exported).toContain("browser.mutation.failures");
+  expect(exported).toContain("ConfirmationFailed");
+  expect(exported).toContain("mutation.phase");
 });
 
 test("a browser exception is logged with where in our scripts it happened", async () => {
@@ -168,9 +178,10 @@ test("a batch that is incomplete or holds unbounded fields is refused without ex
     [{ ...valid, page: "/maps/private-canary" }],
     [{ ...valid, frames: ["/invite/private-canary.js:1:1"] }],
     [{ ...valid, frames: Array.replicate(frame, 4) }],
-    [{ type: "media", initiator: "img", durationMs: 2, url: "private-canary" }],
+    [{ type: "media", initiator: "img", durationMillis: 2, url: "private-canary" }],
     [{ type: "uploadFailure", kind: "radar", reason: "private-canary" }],
-    [{ type: "sync", phase: "private-canary", durationMs: 2 }],
+    [{ type: "sync", phase: "private-canary", durationMillis: 2 }],
+    [{ type: "mutation", reason: "private-canary", phase: "client" }],
     [{ type: "CLS", page: "/", value: -1 }],
     [{ type: "INP", page: "/", value: 3_600_001 }],
   ]) {

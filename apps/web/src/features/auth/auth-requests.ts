@@ -4,32 +4,24 @@ import { Effect, Schema } from "effect";
 
 import { authClient } from "./auth-client";
 
-const requestFailure = {
-  operation: Schema.Literals(["signInWithDiscord", "signOut"]),
-  cause: Schema.Defect(),
+const requestFailures = {
+  RequestFailed: { cause: Schema.Defect() },
+  RequestRejected: { cause: Schema.Defect() },
 };
 
-class AuthRequestFailed extends Schema.TaggedError<
-  AuthRequestFailed,
-  { readonly brand: unique symbol }
->()("AuthRequestFailed", requestFailure) {}
+export const SignInFailure = Schema.TaggedUnion({ ...requestFailures, RedirectMissing: {} });
 
-class AuthRequestRejected extends Schema.TaggedError<
-  AuthRequestRejected,
+export class SignInError extends Schema.TaggedError<
+  SignInError,
   { readonly brand: unique symbol }
->()("AuthRequestRejected", requestFailure) {}
+>()("SignInError", { reason: SignInFailure }) {}
 
-class MissingDiscordRedirect extends Schema.TaggedError<
-  MissingDiscordRedirect,
-  { readonly brand: unique symbol }
->()("MissingDiscordRedirect", {}) {}
+export const SignOutFailure = Schema.TaggedUnion(requestFailures);
 
-export const SignInError = Schema.Union([
-  AuthRequestFailed,
-  AuthRequestRejected,
-  MissingDiscordRedirect,
-]);
-export type SignInError = typeof SignInError.Type;
+class SignOutError extends Schema.TaggedError<SignOutError, { readonly brand: unique symbol }>()(
+  "SignOutError",
+  { reason: SignOutFailure },
+) {}
 
 export const signInWithDiscord = Effect.fn("Auth.signInWithDiscord")(function* (
   errorCallbackURL: string,
@@ -48,25 +40,31 @@ export const signInWithDiscord = Effect.fn("Auth.signInWithDiscord")(function* (
               additionalData: { admission } satisfies AdmissionState,
             }),
       }),
-    catch: (cause) => new AuthRequestFailed({ operation: "signInWithDiscord", cause }),
+    catch: (cause) =>
+      new SignInError({ reason: SignInFailure.cases.RequestFailed.make({ cause }) }),
   });
 
   if (error) {
-    return yield* new AuthRequestRejected({ operation: "signInWithDiscord", cause: error });
+    return yield* new SignInError({
+      reason: SignInFailure.cases.RequestRejected.make({ cause: error }),
+    });
   }
 
   if (!data?.redirect || !data.url) {
-    return yield* new MissingDiscordRedirect();
+    return yield* new SignInError({ reason: SignInFailure.cases.RedirectMissing.make({}) });
   }
 });
 
 export const signOut = Effect.fn("Auth.signOut")(function* () {
   const { error } = yield* Effect.tryPromise({
     try: () => authClient.signOut(),
-    catch: (cause) => new AuthRequestFailed({ operation: "signOut", cause }),
+    catch: (cause) =>
+      new SignOutError({ reason: SignOutFailure.cases.RequestFailed.make({ cause }) }),
   });
 
   if (error) {
-    return yield* new AuthRequestRejected({ operation: "signOut", cause: error });
+    return yield* new SignOutError({
+      reason: SignOutFailure.cases.RequestRejected.make({ cause: error }),
+    });
   }
 });

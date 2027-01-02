@@ -1,8 +1,7 @@
-import { join } from "node:path";
 import { readDrizzleDirRecords } from "@alchemy.run/sql/Migrations";
 import { Config, ConfigProvider, Effect, Record } from "effect";
 
-export const migrationsDir = join(import.meta.dirname, "../../packages/db/migrations");
+import { migrationsDir } from "@cs-grenade/db/migrations-dir";
 
 export const migrationHashes = readDrizzleDirRecords(migrationsDir).pipe(
   Effect.map((records) => Record.fromIterableWith(records, ({ name, hash }) => [name, hash])),

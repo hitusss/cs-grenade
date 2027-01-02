@@ -7,8 +7,11 @@ import * as Output from "alchemy/Output";
 import * as RemovalPolicy from "alchemy/RemovalPolicy";
 import { Effect, Option } from "effect";
 
+import { migrationsDir } from "@cs-grenade/db/migrations-dir";
+import { postgresVersion } from "@cs-grenade/db/postgres-version";
+
 import { LocalDatabase } from "./database.local.ts";
-import { migrationHashes, migrationsDir } from "./migrations.ts";
+import { migrationHashes } from "./migration-hashes.ts";
 import { postgresUrlOf } from "./postgres-url.ts";
 import { isPersistentStage } from "./stage.ts";
 
@@ -16,7 +19,7 @@ const HostedDatabase = Effect.fn("HostedDatabase")(function* (region: NeonRegion
   const { stage } = yield* Alchemy.Stack;
   const project = yield* Neon.Project("Database", {
     region,
-    pgVersion: 17,
+    pgVersion: postgresVersion,
     enableLogicalReplication: true,
     migrations: migrationsDir,
   }).pipe(RemovalPolicy.protect(isPersistentStage(stage)));

@@ -1,4 +1,4 @@
-import { Array, pipe } from "effect";
+import { Array } from "effect";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -7,6 +7,7 @@ import { Rejection } from "@cs-grenade/sync";
 import { AccessProvider } from "@/features/access/access-provider";
 import { NewTacticPage } from "@/features/tactics/new-tactic-page";
 import { TacticPage } from "@/features/tactics/tactic-page";
+import { discardQuestion } from "./discard-question";
 import { failedQuery, heldMutation, refusedMutation, zero } from "./fake-zero";
 import { goTo, InRouter, routerPath } from "./in-router";
 import { mediaId } from "./media-id";
@@ -14,20 +15,31 @@ import { createTestRoot } from "./test-root";
 import { accessResults, AsOwner } from "./viewer";
 
 import "@/styles.css";
+import "./serve-images";
 
-const mirage = { id: "mirage", name: "Mirage", radars: [] };
+const mirage = {
+  id: "mirage",
+  name: "Mirage",
+  radars: [{ id: "main", name: "Main", imageMediaId: mediaId(2) }],
+};
 
 const landingSpots = [
   {
     id: "mid",
     name: "Mid",
+    radarId: "main",
+    x: 0.5,
+    y: 0.5,
     grenadeLineups: Array.map(["Window", "Short"], (name) => ({
       id: name.toLowerCase(),
       name: `${name} smoke`,
       grenade: "smoke",
       side: "t",
-      images: [{ mediaId: `${name}-aim` }, { mediaId: `${name}-throw` }],
-      videoMediaId: `${name}-video`,
+      throwRadarId: "main",
+      throwX: 0.1,
+      throwY: 0.9,
+      images: [{ mediaId: mediaId(3) }, { mediaId: mediaId(4) }],
+      videoMediaId: null,
     })),
   },
 ];
@@ -44,31 +56,11 @@ const tactic = {
   links: [{ grenadeLineupId: "window" }],
 };
 
-vi.mock("@/features/media/preload-media", () => ({
-  preloadImage: vi.fn(),
-  preloadVideos: vi.fn(),
-}));
-
-vi.mock("@/features/media/save-data", () => ({
-  savesData: () => false,
-}));
-
 vi.mock("@rocicorp/zero/react", () => import("./fake-zero"));
 
-vi.mock("@/features/tactics/tactic-board", () => ({
-  TacticBoard: ({ landingSpots }: { readonly landingSpots: { name: string }[] }) => (
-    <div>
-      Radar:{" "}
-      {pipe(
-        landingSpots,
-        Array.map((item) => item.name),
-        Array.join(", "),
-      )}
-    </div>
-  ),
-}));
-
 const root = createTestRoot();
+
+const midOnRadar = page.getByRole("button", { name: /^Mid, / });
 
 beforeEach(() =>
   zero.show({
@@ -99,7 +91,7 @@ test("creates a Tactic with a Map, Side and Grenade Lineup independent of Markdo
   await page.getByRole("button", { name: "Add Grenade Lineup" }).click();
   await page.getByRole("searchbox").fill("window");
   await page.getByRole("button", { name: /Window smoke/ }).click();
-  await expect.element(page.getByText("Radar: Mid")).toBeVisible();
+  await expect.element(midOnRadar).toBeVisible();
 
   await save.click();
   await expect.poll(() => zero.mutate.mock.calls.length).toBe(1);
@@ -356,7 +348,7 @@ test("a Map that fails to refresh says why its Tactic can't be edited and can be
     .toHaveTextContent(
       "Could not load this Map because the server could not answer the request. Try again.",
     );
-  await expect.element(page.getByText("Radar: Mid")).toBeVisible();
+  await expect.element(midOnRadar).toBeVisible();
   const edit = page.getByRole("button", { name: "Edit Tactic" });
   await expect.element(edit).toBeDisabled();
   await page.getByRole("button", { name: "Try again" }).click();
@@ -461,7 +453,9 @@ test("cancelling a mention in a Tactic without a description leaves its Grenade 
 
   await page.getByRole("button", { name: "Cancel" }).click();
   await page.getByRole("button", { name: "Discard changes" }).click();
-  await expect.element(page.getByRole("button", { name: /Window smoke/ })).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Window smoke", exact: true }))
+    .toBeVisible();
   await expect.element(page.getByRole("button", { name: /Short smoke/ })).not.toBeInTheDocument();
 });
 
@@ -480,10 +474,7 @@ test("leaving the page with a changed Tactic asks first", async () => {
   const startPath = routerPath();
 
   goTo("/elsewhere");
-  await page
-    .getByRole("alertdialog", { name: "Discard changes?" })
-    .getByRole("button", { name: "Keep editing" })
-    .click();
+  await discardQuestion.getByRole("button", { name: "Keep editing" }).click();
   await expect.element(name).toHaveValue("My name");
   expect(routerPath()).toBe(startPath);
 });

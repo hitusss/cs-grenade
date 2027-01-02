@@ -3,13 +3,18 @@ import type { Permission } from "./access.ts";
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 
+import { apiPrefix } from "./api-prefix.ts";
 import { SignInRequired } from "./auth.ts";
 import { ServiceUnavailable } from "./service-unavailable.ts";
 
 export const MediaId = Schema.String.pipe(Schema.check(Schema.isUUID(4)), Schema.brand("MediaId"));
 export type MediaId = typeof MediaId.Type;
 
-export const mediaUrlOf = (id: MediaId): string => `/api/media/${id}`;
+const mediaRoute = "/media";
+
+export const mediaPath = `${apiPrefix}${mediaRoute}` as const;
+
+export const mediaUrlOf = (id: MediaId): string => `${mediaPath}/${id}`;
 
 const mebibyte = 1024 * 1024;
 
@@ -24,7 +29,8 @@ interface MediaKindRules {
   readonly read: Permission;
 }
 
-export const mediaKinds = ["mapLogo", "radar", "grenadeLineupImage", "grenadeLineupVideo"] as const;
+export const imageKinds = ["mapLogo", "radar", "grenadeLineupImage"] as const;
+export const mediaKinds = [...imageKinds, "grenadeLineupVideo"] as const;
 export const MediaKind = Schema.Literals(mediaKinds);
 export type MediaKind = typeof MediaKind.Type;
 
@@ -99,7 +105,7 @@ const Bytes = Schema.Uint8Array.pipe(HttpApiSchema.asUint8Array());
 
 export const Media = HttpApiGroup.make("media")
   .add(
-    HttpApiEndpoint.post("upload", "/media", {
+    HttpApiEndpoint.post("upload", mediaRoute, {
       query: { kind: MediaKind },
       payload: Bytes,
       success: UploadedMedia,
@@ -113,7 +119,7 @@ export const Media = HttpApiGroup.make("media")
     }),
   )
   .add(
-    HttpApiEndpoint.get("download", "/media/:mediaId", {
+    HttpApiEndpoint.get("download", `${mediaRoute}/:mediaId`, {
       params: { mediaId: Schema.String },
       success: Bytes,
       error: [SignInRequired, MediaNotFound, ServiceUnavailable],

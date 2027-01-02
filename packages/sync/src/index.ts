@@ -22,7 +22,7 @@ export type { ServerSyncContext, SyncContext } from "./context.ts";
 export { MutationRejected, SyncOperationError, syncOperationErrors } from "./errors.ts";
 
 export { hashInviteSecret } from "./invites/hash-secret.ts";
-export { canGiveRoleByInvite, InviteBlock, inviteBlock } from "./invites/invite-block.ts";
+export { canGiveRoleByInvite, InviteBlock, inviteBlockOf } from "./invites/invite-block.ts";
 export { findUsableInvite, type UsableInvite } from "./invites/find-usable-invite.ts";
 
 export { canDeleteMap } from "./maps/can-delete-map.ts";

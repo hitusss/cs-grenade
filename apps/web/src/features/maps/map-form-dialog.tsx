@@ -5,12 +5,12 @@ import type { Mutation } from "@/features/sync/mutation";
 import { useForm, useSelector } from "@tanstack/react-form";
 import { Array, Equal, Option, Schema } from "effect";
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, TrashIcon } from "lucide-react";
-import { useId } from "react";
 
 import { maxRadarsPerMap } from "@cs-grenade/contracts/maps";
 
 import { useDiscardChanges } from "@/components/discard-changes";
 import { SaveDialogFooter } from "@/components/save-dialog-footer";
+import { TextField } from "@/components/text-field";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -28,7 +28,6 @@ import {
   FieldLegend,
   FieldSet,
 } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { ImagePicker } from "@/features/media/image-picker";
 import { mediaSaveErrorMessage } from "@/features/media/media-save-error-message";
 import { usePendingConversions } from "@/features/media/use-pending-conversions";
@@ -57,8 +56,6 @@ export function MapFormDialog({
   onClose: () => void;
   onSave: (map: MapDraft) => Mutation;
 }) {
-  const id = useId();
-  const nameId = `${id}-name`;
   const { save, saveStatus } = useSaveForm(mediaSaveErrorMessage);
   const { pendingConversions, onConvertingChange } = usePendingConversions();
   const isConverting = pendingConversions > 0;
@@ -97,26 +94,17 @@ export function MapFormDialog({
         >
           <FieldGroup inert={isSaving}>
             <form.Field name="name">
-              {(field) => {
-                const invalid = invalidOf(field.state.meta);
-
-                return (
-                  <Field data-invalid={invalid}>
-                    <FieldLabel htmlFor={nameId}>Name</FieldLabel>
-                    <Input
-                      id={nameId}
-                      name={field.name}
-                      placeholder="Mirage"
-                      autoComplete="off"
-                      value={field.state.value}
-                      aria-invalid={invalid}
-                      onBlur={field.handleBlur}
-                      onChange={(event) => field.handleChange(event.target.value)}
-                    />
-                    {invalid && <FieldError errors={field.state.meta.errors} />}
-                  </Field>
-                );
-              }}
+              {(field) => (
+                <TextField
+                  label="Name"
+                  placeholder="Mirage"
+                  name={field.name}
+                  value={field.state.value}
+                  meta={field.state.meta}
+                  onBlur={field.handleBlur}
+                  onChange={field.handleChange}
+                />
+              )}
             </form.Field>
             <form.Field name="logo">
               {(field) => {
@@ -159,30 +147,18 @@ export function MapFormDialog({
                       >
                         <div className="flex items-start gap-2">
                           <form.Field name={`radars[${index}].name`}>
-                            {(field) => {
-                              const invalid = invalidOf(field.state.meta);
-
-                              return (
-                                <Field data-invalid={invalid} className="flex-1">
-                                  <FieldLabel
-                                    htmlFor={`${id}-radar-${radar.id}-name`}
-                                    className="sr-only"
-                                  >
-                                    Radar {index + 1} name
-                                  </FieldLabel>
-                                  <Input
-                                    id={`${id}-radar-${radar.id}-name`}
-                                    placeholder="Upper"
-                                    autoComplete="off"
-                                    value={field.state.value}
-                                    aria-invalid={invalid}
-                                    onBlur={field.handleBlur}
-                                    onChange={(event) => field.handleChange(event.target.value)}
-                                  />
-                                  {invalid && <FieldError errors={field.state.meta.errors} />}
-                                </Field>
-                              );
-                            }}
+                            {(field) => (
+                              <TextField
+                                className="flex-1"
+                                label={`Radar ${index + 1} name`}
+                                labelClassName="sr-only"
+                                placeholder="Upper"
+                                value={field.state.value}
+                                meta={field.state.meta}
+                                onBlur={field.handleBlur}
+                                onChange={field.handleChange}
+                              />
+                            )}
                           </form.Field>
                           <Button
                             type="button"

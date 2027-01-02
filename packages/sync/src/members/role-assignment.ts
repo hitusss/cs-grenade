@@ -7,7 +7,7 @@ import { everyoneRoleId } from "@cs-grenade/contracts/roles";
 import { can, holdsPermissionsOf, outranksMember, outranksRole } from "../access/access.ts";
 import { RoleChangeBlock, RoleGrantBlock } from "./rejections.ts";
 
-export const roleChangeBlock = (
+export const roleChangeBlockOf = (
   access: Access,
   { member, role }: { readonly member: MemberRank; readonly role: RankedRole },
 ): Option.Option<RoleChangeBlock> => {
@@ -30,11 +30,11 @@ export const roleChangeBlock = (
   return Option.none();
 };
 
-export const roleGrantBlock = (
+export const roleGrantBlockOf = (
   access: Access,
   assignment: { readonly member: MemberRank; readonly role: RoleGrant },
 ): Option.Option<RoleGrantBlock> =>
-  Option.orElse(roleChangeBlock(access, assignment), () =>
+  Option.orElse(roleChangeBlockOf(access, assignment), () =>
     holdsPermissionsOf(access, assignment.role)
       ? Option.none()
       : Option.some(RoleGrantBlock.cases.MissingPermissions.make({})),
@@ -43,9 +43,9 @@ export const roleGrantBlock = (
 export const canTakeRole = (
   access: Access,
   assignment: { readonly member: MemberRank; readonly role: RankedRole },
-): boolean => can(access, "member.update") && Option.isNone(roleChangeBlock(access, assignment));
+): boolean => can(access, "member.update") && Option.isNone(roleChangeBlockOf(access, assignment));
 
 export const canGiveRole = (
   access: Access,
   assignment: { readonly member: MemberRank; readonly role: RoleGrant },
-): boolean => can(access, "member.update") && Option.isNone(roleGrantBlock(access, assignment));
+): boolean => can(access, "member.update") && Option.isNone(roleGrantBlockOf(access, assignment));

@@ -22,8 +22,9 @@ const requestFailures = {
     "Worker request failed unexpectedly. Check the request trace for the failing operation.",
 } satisfies globalThis.Record<ErrorCategory | "internal", string>;
 
-export const slowRequest =
-  "Worker request took at least two seconds. Check the request trace for slow operations.";
+export const slowRequestMillis = 2000;
+
+export const slowRequest = `Worker request took at least ${slowRequestMillis / 1000} seconds. Check the request trace for slow operations.`;
 
 export const requestFields = {
   method: "http.request.method",

@@ -34,9 +34,9 @@ export const connectionReporter = ({
     countedUntil = nowMillis;
   };
 
-  const currentWait = (): { readonly phase: SyncPhase; readonly durationMs: number } => ({
+  const currentWait = (): { readonly phase: SyncPhase; readonly durationMillis: number } => ({
     phase: hasConnected ? "reconnect" : "initial",
-    durationMs: waitedMillis,
+    durationMillis: waitedMillis,
   });
 
   const recordWait = (wait: Option.Option<BrowserEvent>) => {

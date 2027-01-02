@@ -136,6 +136,22 @@ interface LandingSpotWithMedia extends LandingSpot {
   readonly grenadeLineups: ReadonlyArray<GrenadeLineup & GrenadeLineupMediaIds>;
 }
 
+interface MapDetailsProps {
+  map: Map;
+  radars: RadarsUppermostFirst;
+  landingSpots: ReadonlyArray<LandingSpotWithMedia>;
+  landingSpotDetails: QueryResultDetails;
+  filter: GrenadeLineupFilter;
+  view: MapPageView;
+  onViewChange: (change: MapPageView) => void;
+  deletionStatus: SubmitStatus;
+  onAddGrenadeLineup: () => void;
+  onEditGrenadeLineup: (grenadeLineupId: string, edit: GrenadeLineupEdit) => void;
+  isGrenadeLineupFormOpen: boolean;
+  onEdit: () => void;
+  onDelete: () => void;
+}
+
 function MapDetails({
   map,
   radars,
@@ -150,21 +166,7 @@ function MapDetails({
   isGrenadeLineupFormOpen,
   onEdit,
   onDelete,
-}: {
-  map: Map;
-  radars: RadarsUppermostFirst;
-  landingSpots: ReadonlyArray<LandingSpotWithMedia>;
-  landingSpotDetails: QueryResultDetails;
-  filter: GrenadeLineupFilter;
-  view: MapPageView;
-  onViewChange: (change: MapPageView) => void;
-  deletionStatus: SubmitStatus;
-  onAddGrenadeLineup: () => void;
-  onEditGrenadeLineup: (grenadeLineupId: string, edit: GrenadeLineupEdit) => void;
-  isGrenadeLineupFormOpen: boolean;
-  onEdit: () => void;
-  onDelete: () => void;
-}) {
+}: MapDetailsProps) {
   const access = useAccess();
   const [mapWidth, measureMap] = useWidth();
   const widthStyle = { maxWidth: Option.getOrUndefined(mapWidth) };

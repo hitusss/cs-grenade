@@ -2,26 +2,27 @@ import type { MediaId } from "@cs-grenade/contracts/media";
 import type { Side } from "@cs-grenade/contracts/sides";
 import type { GrenadeLineup, LandingSpot, Map } from "@cs-grenade/sync";
 import type { GrenadeChoice } from "@/features/grenades/grenade-picker";
+import type { ProfileContributions } from "@/features/members/profile-contributions";
 
 import { useQuery } from "@rocicorp/zero/react";
 import { Link } from "@tanstack/react-router";
 import { useTable } from "@tanstack/react-table";
-import { Array, Option, pipe } from "effect";
+import { Array, Option, pipe, String } from "effect";
 import { CrosshairIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { can, queries } from "@cs-grenade/sync";
 
 import { ContentState } from "@/components/content-state";
+import { DataTable } from "@/components/data-table";
 import {
   activeColumnFilters,
-  DataTable,
   dataTableColumns,
   dataTableFeatures,
-  useTablePages,
-} from "@/components/data-table";
+} from "@/components/data-table-features";
 import { MatchCount, ResetFiltersButton } from "@/components/data-table-filters";
 import { Input } from "@/components/ui/input";
+import { useTablePages } from "@/components/use-table-pages";
 import { useAccess } from "@/features/access/access-provider";
 import { GrenadeIcon } from "@/features/grenades/grenade-icon";
 import { GrenadePicker } from "@/features/grenades/grenade-picker";
@@ -32,7 +33,7 @@ import { MapPicker } from "@/features/maps/map-picker";
 import { useMapFilter } from "@/features/maps/use-map-filter";
 import { viewedRadarOf } from "@/features/maps/viewed-radar";
 import { sideLabels } from "@/features/sides/labels";
-import { matchesSide, sideFilterValueOf } from "@/features/sides/side-filter";
+import { activeSideOf, matchesSide } from "@/features/sides/side-filter";
 import { SideIcon } from "@/features/sides/side-icon";
 import { SidePicker } from "@/features/sides/side-picker";
 import { EmptyResult } from "@/features/sync/empty-result";
@@ -56,12 +57,12 @@ interface GrenadeLineupRow {
 
 interface Filters {
   readonly search: string;
-  readonly mapId: string;
+  readonly mapId: Option.Option<string>;
   readonly side: Side;
   readonly grenade: GrenadeChoice;
 }
 
-const defaults: Filters = { search: "", mapId: "", side: "any", grenade: "all" };
+const defaults: Filters = { search: "", mapId: Option.none(), side: "any", grenade: "all" };
 
 interface OpenedGuide {
   readonly grenadeLineupId: string;
@@ -195,11 +196,7 @@ const columnStyles: globalThis.Record<string, string> = {
   grenade: "hidden w-32 md:table-cell",
 };
 
-export function GrenadeLineupsTable({
-  profile,
-}: {
-  profile?: { memberId: string; emptyHint: string };
-}) {
+export function GrenadeLineupsTable({ profile }: { profile?: ProfileContributions }) {
   const memberId = profile?.memberId;
   const access = useAccess();
   const [entries, details] = useQuery(
@@ -234,10 +231,10 @@ export function GrenadeLineupsTable({
   const columnFilters = useMemo(
     () =>
       activeColumnFilters({
-        name: search.trim().toLowerCase(),
+        name: Option.liftPredicate(search.trim().toLowerCase(), String.isNonEmpty),
         map: mapId,
-        side: sideFilterValueOf(side),
-        grenade: grenade === "all" ? "" : grenade,
+        side: activeSideOf(side),
+        grenade: Option.liftPredicate(grenade, (choice) => choice !== "all"),
       }),
     [search, mapId, side, grenade],
   );

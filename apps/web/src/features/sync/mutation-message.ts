@@ -1,40 +1,26 @@
-import type {
-  MutationClientError,
-  MutationError,
-  MutationServerError,
-  MutationSyncError,
-  MutationTransportError,
-} from "./mutation";
-
-import { Match, Option } from "effect";
+import type { MutationError } from "./mutation";
 
 import { rejectionMessage } from "@cs-grenade/sync";
 
-export const mutationErrorMessages = {
-  MutationSubmissionError: () =>
-    "An unexpected error interrupted sending your changes. Check whether your changes were saved.",
-  MutationDefect: () =>
-    "An unexpected error interrupted saving. Check whether your changes were saved.",
-  MutationClientError: ({ reason }: MutationClientError) =>
-    Option.match(reason, {
-      onNone: () =>
-        "Your changes could not be applied on this device. Check the data and try again.",
-      onSome: rejectionMessage,
-    }),
-  MutationServerError: ({ reason }: MutationServerError) =>
-    Option.match(reason, {
-      onNone: () => "The server rejected the changes. Review the latest data before trying again.",
-      onSome: rejectionMessage,
-    }),
-  MutationSyncError: ({ phase }: MutationSyncError) =>
-    phase === "client"
-      ? "An unexpected error interrupted saving on this device. Check whether your changes were saved."
-      : "An unexpected error interrupted saving on the server. Check whether your changes were saved.",
-  MutationTransportError: ({ phase }: MutationTransportError) =>
-    phase === "client"
-      ? "This device could not confirm your changes. Check whether your changes were saved."
-      : "The server could not confirm your changes. Check whether your changes were saved.",
-};
+import { MutationFailure } from "./mutation";
 
-export const mutationErrorMessage = (failure: MutationError): string =>
-  Match.valueTags(failure, mutationErrorMessages);
+export const mutationErrorMessage = ({ reason }: MutationError): string =>
+  MutationFailure.match(reason, {
+    SubmissionFailed: () =>
+      "An unexpected error interrupted sending your changes. Check whether your changes were saved.",
+    WorkflowCrashed: () =>
+      "An unexpected error interrupted saving. Check whether your changes were saved.",
+    Refused: ({ rejection }) => rejectionMessage(rejection),
+    MutatorFailed: ({ phase }) =>
+      phase === "client"
+        ? "Your changes could not be applied on this device. Check the data and try again."
+        : "The server rejected the changes. Review the latest data before trying again.",
+    SyncFailed: ({ phase }) =>
+      phase === "client"
+        ? "An unexpected error interrupted saving on this device. Check whether your changes were saved."
+        : "An unexpected error interrupted saving on the server. Check whether your changes were saved.",
+    ConfirmationFailed: ({ phase }) =>
+      phase === "client"
+        ? "This device could not confirm your changes. Check whether your changes were saved."
+        : "The server could not confirm your changes. Check whether your changes were saved.",
+  });

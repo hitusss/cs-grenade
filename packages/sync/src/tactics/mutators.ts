@@ -17,8 +17,8 @@ import { rejectExistingId } from "../reject-existing-id.ts";
 import { rejectStaleVersion } from "../reject-stale-version.ts";
 import { Rejection } from "../rejection.ts";
 import { zql } from "../schema.ts";
-import { checkMap } from "./check-map.ts";
 import { keepRadarsWhileSaving } from "./keep-radars-while-saving.ts";
+import { rejectContentOutsideMap } from "./reject-content-outside-map.ts";
 import { saveLinks } from "./save-links.ts";
 
 const CreateTactic = Schema.Struct({ id: TacticId, ...TacticDraft.fields });
@@ -64,7 +64,7 @@ export const tacticMutators = {
       });
 
       yield* keepRadarsWhileSaving(tx, args.mapId);
-      yield* checkMap(tx, args);
+      yield* rejectContentOutsideMap(tx, args);
 
       const now = yield* Clock.currentTimeMillis;
 
@@ -121,7 +121,7 @@ export const tacticMutators = {
         onStale: Rejection.cases.StaleTactic.make({ tacticId: args.id }),
       });
 
-      yield* checkMap(tx, args);
+      yield* rejectContentOutsideMap(tx, args);
 
       const nextUpdatedAt = yield* Clock.currentTimeMillis;
 

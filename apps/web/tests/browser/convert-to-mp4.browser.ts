@@ -16,7 +16,7 @@ import {
   WebMOutputFormat,
 } from "mediabunny";
 
-import { convertToMp4, UnsupportedVideo } from "@/features/media/convert-to-mp4";
+import { convertToMp4 } from "@/features/media/convert-to-mp4";
 
 const makeVideo = async (options: {
   readonly width: number;
@@ -99,12 +99,12 @@ it.effect("refuses anything but an MP4, even another video format", () =>
     );
     const error = yield* Effect.flip(convertToMp4(webm));
 
-    assert.instanceOf(error, UnsupportedVideo);
+    assert.strictEqual(error.reason._tag, "UnsupportedVideo");
 
     const fake = new Blob([new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 1, 2, 3])]);
     const invalidHeader = yield* Effect.flip(convertToMp4(fake));
 
-    assert.instanceOf(invalidHeader, UnsupportedVideo);
+    assert.strictEqual(invalidHeader.reason._tag, "UnsupportedVideo");
   }),
 );
 

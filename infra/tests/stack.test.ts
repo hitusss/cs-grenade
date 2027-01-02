@@ -178,7 +178,7 @@ test(
         { type: "INP", page: "/", value: 100 },
         { type: "CLS", page: "/", value: 0.1 },
         { type: "exception", kind: "react", name: "TypeError", page: "/maps/$mapId", frames: [] },
-        { type: "conversion", format: "webp", durationMs: 200 },
+        { type: "conversion", format: "webp", durationMillis: 200 },
         { type: "uploadFailure", kind: "radar", reason: "TransportError" },
       ]),
     });

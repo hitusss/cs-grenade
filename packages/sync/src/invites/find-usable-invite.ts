@@ -11,7 +11,7 @@ import { loadAccess } from "../access/load-access.ts";
 import { GrantedRole } from "../access/stored-role.ts";
 import { query } from "../database.ts";
 import { zql } from "../schema.ts";
-import { inviteBlock } from "./invite-block.ts";
+import { inviteBlockOf } from "./invite-block.ts";
 
 const StoredInvite = Schema.Struct({
   id: InviteId,
@@ -50,7 +50,7 @@ export const findUsableInvite = Effect.fn("Invites.findUsable")(function* (
   const invite = storedInvite.value;
   const creator = yield* loadAccess(db, invite.createdById);
   const roles = Array.map(invite.inviteRoles, ({ role }) => roleGrantOf(role));
-  if (Option.isSome(inviteBlock(creator, roles))) {
+  if (Option.isSome(inviteBlockOf(creator, roles))) {
     return Option.none<UsableInvite>();
   }
 

@@ -21,8 +21,3 @@ export const removeMember =
   (userId: string): MutationWorkflow =>
   (submit) =>
     submit(mutators.members.remove({ userId }));
-
-export const transferOwnership =
-  (userId: string): MutationWorkflow =>
-  (submit) =>
-    submit(mutators.ownership.transfer({ userId }));

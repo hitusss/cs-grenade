@@ -6,6 +6,7 @@ import * as Alchemy from "alchemy";
 import * as Output from "alchemy/Output";
 import { Effect } from "effect";
 
+import { zeroImageName } from "@cs-grenade/server/container-settings";
 import { syncMutatePath, syncQueryPath } from "@cs-grenade/server/sync-paths";
 
 export const zeroImage = "docker.io/rocicorp/zero:1.14.0";
@@ -20,7 +21,7 @@ export const ZeroCacheBindings = Effect.fn("ZeroCacheBindings")(function* (props
   return {
     ZERO_CACHE: Cloudflare.DurableObject("ZeroCache", {
       containers: [
-        Cloudflare.Container("ZeroImage", {
+        Cloudflare.Container(zeroImageName, {
           schedulingPolicy: "durable_object",
           image: zeroImage,
           observability: { logs: { enabled: true } },

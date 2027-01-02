@@ -69,10 +69,10 @@ export class Readiness<E> {
         }
 
         const now = yield* Clock.currentTimeMillis;
-        const elapsed = now - start;
+        const elapsedMillis = now - start;
         yield* Metric.update(
           Metric.withAttributes(readinessDuration, { [outcomeField]: outcomeOf(exit) }),
-          elapsed / 1000,
+          elapsedMillis / 1000,
         );
 
         return yield* exit;

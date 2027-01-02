@@ -1,37 +1,26 @@
-import type { ImageConversionError } from "@/features/media/convert-to-webp";
 import type { MediaChoice } from "@/features/media/media-choice";
 
-import { Array, Deferred, Effect } from "effect";
+import { Array } from "effect";
 import { useState } from "react";
-import { afterEach, expect, test, vi } from "vite-plus/test";
+import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
-import { UnsupportedImage } from "@/features/media/convert-to-webp";
 import { ImagesPicker } from "@/features/media/images-picker";
+import { holdDecoding } from "./hold-decoding";
+import { pngFile } from "./png-file";
 import { createTestRoot } from "./test-root";
 
 import "@/styles.css";
 
-const conversions = vi.hoisted(
-  () => new globalThis.Map<string, Deferred.Deferred<Uint8Array, ImageConversionError>>(),
-);
-
-const conversionOf = (fileName: string) => {
-  const conversion =
-    conversions.get(fileName) ?? Deferred.makeUnsafe<Uint8Array, ImageConversionError>();
-  conversions.set(fileName, conversion);
-
-  return conversion;
-};
-
-vi.mock("@/features/media/convert-to-webp", async (original) => ({
-  ...(await original<object>()),
-  convertToWebp: (file: File) => Deferred.await(conversionOf(file.name)),
-}));
-
 const root = createTestRoot();
 
-afterEach(() => conversions.clear());
+let decoding = holdDecoding();
+
+beforeEach(() => {
+  decoding = holdDecoding();
+});
+
+afterEach(() => vi.unstubAllGlobals());
 
 function Picker({ maxImages }: { maxImages: number }) {
   const [images, setImages] = useState<ReadonlyArray<MediaChoice>>([]);
@@ -51,18 +40,10 @@ function Picker({ maxImages }: { maxImages: number }) {
   );
 }
 
-const choose = (...fileNames: ReadonlyArray<string>) =>
-  page
-    .getByLabelText("Image files")
-    .upload(Array.map(fileNames, (name) => new File(["image"], name, { type: "image/png" })));
-
-const refuse = (fileName: string) =>
-  Effect.runPromise(
-    Deferred.fail(conversionOf(fileName), new UnsupportedImage({ kind: "grenadeLineupImage" })),
-  );
-
-const finish = (fileName: string) =>
-  Effect.runPromise(Deferred.succeed(conversionOf(fileName), new Uint8Array(1)));
+const choose = async (...fileNames: ReadonlyArray<string>) => {
+  const files = await Promise.all(Array.map(fileNames, (name) => pngFile(name, { width: 1 })));
+  await page.getByLabelText("Image files").upload(files);
+};
 
 const alert = page.getByRole("alert");
 const alertText = () => alert.element().textContent;
@@ -71,17 +52,17 @@ const converting = page.getByRole("listitem", { name: "Converting image" });
 test("choosing more images while some convert keeps the errors already shown", async () => {
   root.render(<Picker maxImages={10} />);
   await choose("broken.png", "slow.png");
-  await refuse("broken.png");
+  await decoding.refuse("broken.png");
   await expect.poll(alertText).toMatch(/Could not add broken\.png\./);
 
   await choose("second.png");
   await expect.poll(() => converting.elements().length).toBe(2);
   await expect.poll(alertText).toMatch(/Could not add broken\.png\./);
 
-  await refuse("second.png");
+  await decoding.refuse("second.png");
   await expect.poll(alertText).toMatch(/broken\.png.*second\.png/);
 
-  await finish("slow.png");
+  await decoding.finish("slow.png");
   await expect.poll(() => converting.elements().length).toBe(0);
   await choose("third.png");
   await expect.element(alert).not.toBeInTheDocument();
@@ -91,7 +72,7 @@ test("the image limit message goes away once a later choice fits, without hiding
   root.render(<Picker maxImages={2} />);
   await choose("broken.png", "slow.png", "skipped.png");
   await expect.poll(alertText).toMatch(/the limit is 2\. Files skipped: 1\./);
-  await refuse("broken.png");
+  await decoding.refuse("broken.png");
   await expect.poll(alertText).toMatch(/Could not add broken\.png\./);
 
   await choose("skipped.png");

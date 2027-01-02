@@ -3,61 +3,35 @@ import type {
   MutateRequest,
   MutatorResult,
   MutatorResultDetails,
+  MutatorResultErrorDetails,
   ReadonlyJSONValue,
 } from "@rocicorp/zero";
 
 import { Effect, Option, Schema } from "effect";
 
-import { BrowserEvent } from "@cs-grenade/contracts/observability";
+import { BrowserEvent, MutationPhase } from "@cs-grenade/contracts/observability";
 import { operationField } from "@cs-grenade/observability/dependency";
 import { requestFields } from "@cs-grenade/observability/policy";
 import { Rejection } from "@cs-grenade/sync";
 
 import { recordBrowserEvent, recordBrowserException } from "@/features/observability/browser";
 
-const refusal = { reason: Schema.Option(Rejection), cause: Schema.Defect() };
+const phaseFailure = { phase: MutationPhase, cause: Schema.Defect() };
 
-class MutationSubmissionError extends Schema.TaggedError<
-  MutationSubmissionError,
+export const MutationFailure = Schema.TaggedUnion({
+  SubmissionFailed: { cause: Schema.Defect() },
+  WorkflowCrashed: { cause: Schema.Defect() },
+  Refused: { phase: MutationPhase, rejection: Rejection },
+  MutatorFailed: phaseFailure,
+  SyncFailed: phaseFailure,
+  ConfirmationFailed: phaseFailure,
+});
+export type MutationFailure = typeof MutationFailure.Type;
+
+export class MutationError extends Schema.TaggedError<
+  MutationError,
   { readonly brand: unique symbol }
->()("MutationSubmissionError", { cause: Schema.Defect() }) {}
-
-class MutationDefect extends Schema.TaggedError<
-  MutationDefect,
-  { readonly brand: unique symbol }
->()("MutationDefect", { cause: Schema.Defect() }) {}
-
-export class MutationClientError extends Schema.TaggedError<
-  MutationClientError,
-  { readonly brand: unique symbol }
->()("MutationClientError", refusal) {}
-
-export class MutationServerError extends Schema.TaggedError<
-  MutationServerError,
-  { readonly brand: unique symbol }
->()("MutationServerError", refusal) {}
-
-const syncFailure = { phase: Schema.Literals(["client", "server"]), cause: Schema.Defect() };
-
-export class MutationSyncError extends Schema.TaggedError<
-  MutationSyncError,
-  { readonly brand: unique symbol }
->()("MutationSyncError", syncFailure) {}
-
-export class MutationTransportError extends Schema.TaggedError<
-  MutationTransportError,
-  { readonly brand: unique symbol }
->()("MutationTransportError", syncFailure) {}
-
-export const MutationError = Schema.Union([
-  MutationSubmissionError,
-  MutationDefect,
-  MutationClientError,
-  MutationServerError,
-  MutationSyncError,
-  MutationTransportError,
-]);
-export type MutationError = typeof MutationError.Type;
+>()("MutationError", { reason: MutationFailure }) {}
 
 export type Mutation<A = void> = Effect.Effect<A, MutationError>;
 
@@ -69,36 +43,43 @@ type SubmitMutation = SyncRequest<Mutation>;
 
 export type MutationWorkflow<A = void> = (submit: SubmitMutation) => Mutation<A>;
 
-const recordMutationFailure = (failure: MutationError) =>
-  Effect.sync(() => recordBrowserEvent(BrowserEvent.cases.mutation.make({ error: failure._tag })));
+const failedOnDevice = MutationFailure.isAnyOf(["SubmissionFailed", "WorkflowCrashed"]);
+
+const phaseOf = (reason: MutationFailure): MutationPhase =>
+  failedOnDevice(reason) ? "client" : reason.phase;
+
+const recordMutationFailure = (reason: MutationFailure) =>
+  Effect.sync(() =>
+    recordBrowserEvent(
+      BrowserEvent.cases.mutation.make({ reason: reason._tag, phase: phaseOf(reason) }),
+    ),
+  );
 
 export const mutationDefect = Effect.fnUntraced(function* (cause: unknown) {
-  const failure = new MutationDefect({ cause });
+  const reason = MutationFailure.cases.WorkflowCrashed.make({ cause });
   yield* Effect.annotateLogs(
     Effect.logError(
       "Saving changes failed unexpectedly. Inspect the browser exception reported with it.",
     ),
-    { [requestFields.errorType]: failure._tag },
+    { [requestFields.errorType]: reason._tag },
   );
-  yield* recordMutationFailure(failure);
+  yield* recordMutationFailure(reason);
   yield* Effect.sync(() => recordBrowserException("error", cause));
 
-  return yield* failure;
+  return yield* new MutationError({ reason });
 });
 
-const reportMutationFailure = (failure: SubmissionFailure) =>
+const reportMutationFailure = ({ reason }: MutationError) =>
   Effect.gen(function* () {
     yield* Effect.logWarning(
       "Saving changes failed or could not be confirmed. Inspect the error type, phase and rejection logged with this message.",
     );
-    yield* recordMutationFailure(failure);
+    yield* recordMutationFailure(reason);
   }).pipe(
     Effect.annotateLogs({
-      [requestFields.errorType]: failure._tag,
-      ...("phase" in failure ? { phase: failure.phase } : {}),
-      ...("reason" in failure && Option.isSome(failure.reason)
-        ? { rejection: failure.reason.value._tag }
-        : {}),
+      [requestFields.errorType]: reason._tag,
+      phase: phaseOf(reason),
+      ...(MutationFailure.guards.Refused(reason) ? { rejection: reason.rejection._tag } : {}),
     }),
   );
 
@@ -114,35 +95,43 @@ export const runMutation = <A>(workflow: MutationWorkflow<A>, send: SyncRequest<
 
 const decodeRejection = Schema.decodeUnknownOption(Rejection);
 
+const failureOf = (
+  error: MutatorResultErrorDetails["error"],
+  phase: MutationPhase,
+): MutationFailure => {
+  if (error.type === "zero") {
+    return MutationFailure.cases.SyncFailed.make({ phase, cause: error });
+  }
+
+  return Option.match(decodeRejection(error.details), {
+    onNone: () => MutationFailure.cases.MutatorFailed.make({ phase, cause: error }),
+    onSome: (rejection) => MutationFailure.cases.Refused.make({ phase, rejection }),
+  });
+};
+
 const checkResult = Effect.fn("Sync.checkResult")(function* (
-  phase: "client" | "server",
+  phase: MutationPhase,
   result: Promise<MutatorResultDetails>,
 ) {
   const details = yield* Effect.tryPromise({
     try: () => result,
-    catch: (cause) => new MutationTransportError({ phase, cause }),
+    catch: (cause) =>
+      new MutationError({
+        reason: MutationFailure.cases.ConfirmationFailed.make({ phase, cause }),
+      }),
   });
   if (details.type === "error") {
-    if (details.error.type === "zero") {
-      return yield* new MutationSyncError({ phase, cause: details.error });
-    }
-
-    const fields = { reason: decodeRejection(details.error.details), cause: details.error };
-
-    return yield* phase === "client"
-      ? new MutationClientError(fields)
-      : new MutationServerError(fields);
+    return yield* new MutationError({ reason: failureOf(details.error, phase) });
   }
 });
 
 export const submitMutation = Effect.fn("Sync.mutate")(function* (submit: () => MutatorResult) {
   const result = yield* Effect.try({
     try: submit,
-    catch: (cause) => new MutationSubmissionError({ cause }),
+    catch: (cause) =>
+      new MutationError({ reason: MutationFailure.cases.SubmissionFailed.make({ cause }) }),
   });
   yield* Effect.all([checkResult("client", result.client), checkResult("server", result.server)], {
     concurrency: "unbounded",
   });
 });
-
-type SubmissionFailure = Effect.Error<ReturnType<typeof submitMutation>>;

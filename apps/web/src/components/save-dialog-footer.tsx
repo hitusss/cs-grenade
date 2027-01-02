@@ -1,9 +1,9 @@
 import type { SubmitStatus } from "@/lib/submit-status";
 
-import { SubmitFailure } from "@/components/submit-failure";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { saveLabelOf } from "@/lib/submit-status";
+import { SubmitFailure } from "./submit-failure";
 
 export function SaveDialogFooter({
   saveStatus,

@@ -19,7 +19,7 @@ export const Gesture = Schema.TaggedUnion({
   Stroking: {
     pointerId: Schema.Int,
     points: Schema.NonEmptyArray(RadarPoint),
-    preview: Schema.optionalKey(Drawing),
+    preview: Schema.Option(Drawing),
   },
   Dragging: {
     pointerId: Schema.Int,

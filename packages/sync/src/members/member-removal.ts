@@ -5,7 +5,7 @@ import { Option } from "effect";
 import { can, outranksMember } from "../access/access.ts";
 import { MemberRemovalBlock } from "./rejections.ts";
 
-export const memberRemovalBlock = (
+export const memberRemovalBlockOf = (
   access: Access,
   member: MemberRank,
 ): Option.Option<MemberRemovalBlock> => {
@@ -25,4 +25,4 @@ export const memberRemovalBlock = (
 };
 
 export const canRemoveMember = (access: Access, member: MemberRank): boolean =>
-  can(access, "member.delete") && Option.isNone(memberRemovalBlock(access, member));
+  can(access, "member.delete") && Option.isNone(memberRemovalBlockOf(access, member));

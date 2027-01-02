@@ -22,8 +22,9 @@ import { signedInUser } from "@/features/auth/signed-in-user";
 import { unavailable } from "@/http/unavailable";
 import { MediaRecords } from "./media-records.ts";
 import { serveMedia } from "./media-response.ts";
-import { uploadMedia, visibleMedia } from "./media.ts";
 import { fields, operations } from "./telemetry-names.ts";
+import { uploadMedia } from "./upload-media.ts";
+import { visibleMedia } from "./visible-media.ts";
 
 const MediaServices = Layer.provide(
   Layer.mergeAll(Auth.layer, MemberAccess.layer, MediaRecords.layer),

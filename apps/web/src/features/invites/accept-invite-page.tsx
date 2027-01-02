@@ -39,7 +39,7 @@ export function AcceptInvitePage({
   const expiresAt = ApiResult.guards.Success(preview)
     ? Option.map(Option.fromNullishOr(preview.value.expiresAt), DateTime.toEpochMillis)
     : Option.none();
-  const expired = Option.exists(expiresAt, (time) => hasExpired(time, now));
+  const expired = hasExpired({ expiresAt, now });
   const shownExpiry = expired ? Option.none() : expiresAt;
 
   useEffect(() => {

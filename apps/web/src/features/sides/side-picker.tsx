@@ -14,7 +14,7 @@ export function SidePicker({ value, onChange }: { value: Side; onChange: (side: 
       <SegmentedControl<Side>
         label="Side"
         options={sides}
-        names={sideLabels}
+        labels={sideLabels}
         value={value}
         onChange={onChange}
         appearance="icons"

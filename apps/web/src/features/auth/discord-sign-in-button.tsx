@@ -1,7 +1,20 @@
-import { Match } from "effect";
+import type { SignInError } from "./auth-requests";
+
+import { Option } from "effect";
 
 import { Button } from "@/components/ui/button";
+import { SignInFailure } from "./auth-requests";
 import { DiscordSignIn } from "./use-discord-sign-in";
+
+const signInErrorMessage = ({ reason }: SignInError) =>
+  SignInFailure.match(reason, {
+    RequestFailed: () =>
+      "Could not sign in with Discord because the request failed. Check your connection and try again.",
+    RequestRejected: () =>
+      "Could not sign in with Discord because the server refused the request. Wait a minute, then try again.",
+    RedirectMissing: () =>
+      "Could not open Discord because the sign-in response had no redirect link. Try signing in again.",
+  });
 
 export function DiscordSignInButton({
   state,
@@ -14,19 +27,13 @@ export function DiscordSignInButton({
 }) {
   const connecting = DiscordSignIn.guards.Connecting(state);
   const message = DiscordSignIn.match(state, {
-    Idle: () => null,
-    Connecting: () => null,
+    Idle: () => Option.none<string>(),
+    Connecting: () => Option.none<string>(),
     CallbackFailed: () =>
-      "Could not sign in with Discord. Try again with the Discord account you joined with.",
-    Failed: ({ error }) =>
-      Match.valueTags(error, {
-        AuthRequestFailed: () =>
-          "Could not sign in with Discord because the request failed. Check your connection and try again.",
-        AuthRequestRejected: () =>
-          "Could not sign in with Discord because the server refused the request. Wait a minute, then try again.",
-        MissingDiscordRedirect: () =>
-          "Could not open Discord because the sign-in response had no redirect link. Try signing in again.",
-      }),
+      Option.some(
+        "Could not sign in with Discord. Try again with the Discord account you joined with.",
+      ),
+    Failed: ({ error }) => Option.some(signInErrorMessage(error)),
   });
 
   return (
@@ -34,9 +41,9 @@ export function DiscordSignInButton({
       <Button size="lg" onClick={onSignIn} disabled={connecting}>
         {connecting ? "Connecting to Discord…" : children}
       </Button>
-      {message !== null && (
+      {Option.isSome(message) && (
         <p role="alert" className="text-sm text-destructive">
-          {message}
+          {message.value}
         </p>
       )}
     </>

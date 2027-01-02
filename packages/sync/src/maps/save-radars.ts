@@ -61,7 +61,6 @@ const findRadarUse = Effect.fn("Maps.findRadarUse")(function* (
     schema: Schema.OptionFromUndefinedOr(Schema.Struct({ id: GrenadeLineupId })),
     run: () => tx.run(zql.grenadeLineup.where("throwRadarId", radarId).one()),
   });
-
   if (Option.isSome(grenadeLineup)) {
     return Option.some(RadarUse.cases.ThrowPosition.make({}));
   }

@@ -28,7 +28,9 @@ it.effect(
         yield* Effect.flip(convertToWebp(image, "radar"));
 
         for (let i = 0; i < 20; i++) {
-          recordBrowserEvent(BrowserEvent.cases.mutation.make({ error: "MutationDefect" }));
+          recordBrowserEvent(
+            BrowserEvent.cases.mutation.make({ reason: "WorkflowCrashed", phase: "client" }),
+          );
         }
 
         window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));

@@ -5,21 +5,22 @@ import type { CacheContainer } from "./cache-container.ts";
 import type { ConnectionSlot } from "./connection-limits.ts";
 import type { RunShared } from "./shared-work.ts";
 
-import { Deferred, Effect, Metric, Option, Schedule, Schema } from "effect";
+import { Deferred, Effect, Match, Metric, Option, Schedule, Schema } from "effect";
 
 import { failureAttributesOf } from "@cs-grenade/observability/policy";
 
 import {
-  getImage,
-  getPort,
   inspectStarted,
   isRunning,
+  loadImage,
+  loadPort,
   setIdleTimeout,
   waitUntilListening,
 } from "./cache-container.ts";
 import { connectingUserOf } from "./connecting-user.ts";
 import { ConnectionLimits } from "./connection-limits.ts";
 import { containerEnv, settingsHashOf } from "./container-env.ts";
+import { startupDeadline } from "./container-settings.ts";
 import { Readiness } from "./readiness.ts";
 import { recordRefusal } from "./refusal-telemetry.ts";
 import { refuseTooManyConnections } from "./refused-socket.ts";
@@ -46,7 +47,7 @@ const startupRetries = Schedule.min([
 ]);
 
 const deadline = Effect.timeoutOrElse({
-  duration: "1 minute",
+  duration: startupDeadline,
   orElse: () =>
     Effect.fail(new ZeroCacheError({ reason: ZeroCacheFailure.cases.StartupTimedOut.make({}) })),
 });
@@ -169,7 +170,7 @@ export class ZeroCacheProxy {
         this.phase = StartupPhase.cases.Idle.make({});
       }
 
-      const port = yield* getPort(container);
+      const port = yield* loadPort(container);
 
       const response = yield* Effect.tryPromise({
         try: () => port.fetch(request.url.replace(/^https:/, "http:"), request),
@@ -242,11 +243,13 @@ export class ZeroCacheProxy {
             this.startContainer(container).pipe(
               Effect.retry({
                 schedule: startupRetries,
-                while: (error) =>
-                  error._tag === "ZeroCacheError" &&
-                  !ZeroCacheFailure.guards.ImageMissing(error.reason)
-                    ? Effect.map(isRunning(container), (live) => !live)
-                    : Effect.succeed(false),
+                while: Match.valueTags({
+                  ZeroCacheError: ({ reason }) =>
+                    ZeroCacheFailure.guards.ImageMissing(reason)
+                      ? Effect.succeed(false)
+                      : Effect.map(isRunning(container), (live) => !live),
+                  ConfigError: () => Effect.succeed(false),
+                }),
               }),
             ),
           ),
@@ -284,7 +287,7 @@ export class ZeroCacheProxy {
       }
 
       const { image, labels } = started.value;
-      const deployedImage = yield* getImage(container);
+      const deployedImage = yield* loadImage(container);
       const env = yield* containerEnv;
       if (image === deployedImage && labels[settingsLabel] === settingsHashOf(env)) {
         this.isUpToDate = true;
@@ -315,7 +318,7 @@ export class ZeroCacheProxy {
 
       const env = yield* containerEnv;
       const version = yield* deployedVersionEnv;
-      const image = yield* getImage(container);
+      const image = yield* loadImage(container);
       yield* Effect.logInfo(messages.starting);
       yield* Effect.try({
         try: () =>

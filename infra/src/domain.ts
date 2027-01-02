@@ -4,7 +4,7 @@ import * as Provider from "alchemy/Provider";
 import { Config, Effect, Option, Result, Schema, String } from "effect";
 
 import { cancelDeploy } from "./cancel-deploy.ts";
-import { savedAnswer } from "./saved-answer.ts";
+import { findSavedAnswer } from "./find-saved-answer.ts";
 import { isLocalRun } from "./stage.ts";
 
 const domainId = "Domain";
@@ -70,7 +70,7 @@ const chosenDomain = Effect.gen(function* () {
     return Option.some(Option.filter(configured, (domain) => domain !== "none"));
   }
 
-  const saved = yield* savedAnswer(domainId, DomainAnswer);
+  const saved = yield* findSavedAnswer(domainId, DomainAnswer);
   if (Option.isSome(saved)) {
     return Option.some(Option.fromNullishOr(saved.value.domain));
   }

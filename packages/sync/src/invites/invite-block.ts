@@ -18,7 +18,7 @@ export const canGiveRoleByInvite = (access: Access, role: RoleGrant): boolean =>
   outranksRole(access, role) &&
   holdsPermissionsOf(access, role);
 
-export const inviteBlock = (
+export const inviteBlockOf = (
   creator: Access,
   roles: ReadonlyArray<RoleGrant>,
 ): Option.Option<InviteBlock> => {

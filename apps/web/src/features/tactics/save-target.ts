@@ -39,7 +39,7 @@ export const saveConflictOf = (
       }),
   });
 
-interface NextSave {
+export interface NextSave {
   readonly mapId: string;
   readonly target: SaveTarget;
 }

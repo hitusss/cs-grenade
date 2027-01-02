@@ -1,21 +1,18 @@
-import type { GrenadeLineupDraft } from "@cs-grenade/contracts/grenade-lineups";
-import type { Mutation } from "@/features/sync/mutation";
-
-import { Effect, Schema } from "effect";
+import { Schema } from "effect";
 import { expect, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
-import { LandingSpotChoice, LandingSpotId } from "@cs-grenade/contracts/grenade-lineups";
-import { RadarId } from "@cs-grenade/contracts/maps";
-
 import { GrenadeLineupsPage } from "@/features/grenade-lineups/grenade-lineups-page";
 import { zero } from "./fake-zero";
+import { addImage, clickRadar, radarShown } from "./grenade-lineup-form";
 import { InRouter } from "./in-router";
 import { mediaId } from "./media-id";
 import { createTestRoot } from "./test-root";
+import { upload, uploaded } from "./upload";
 import { accessResults, AsOwner } from "./viewer";
 
 import "@/styles.css";
+import "./serve-images";
 
 const mirage = {
   id: "mirage",
@@ -24,46 +21,11 @@ const mirage = {
   radars: [{ id: "main", name: "Main", imageMediaId: mediaId(2) }],
 };
 
-const filledForm: GrenadeLineupDraft = {
-  landingSpot: LandingSpotChoice.cases.New.make({
-    id: LandingSpotId.make("window"),
-    radarId: RadarId.make("main"),
-    name: "Window",
-    x: 0.5,
-    y: 0.5,
-  }),
-  name: "Window smoke",
-  grenade: "smoke",
-  side: "t",
-  throwPosition: { radarId: RadarId.make("main"), x: 0.1, y: 0.9 },
-  mouseButton: "left",
-  jumpThrow: false,
-  movement: "standing",
-  otherMovement: null,
-  airTime: null,
-  description: null,
-  media: { imageMediaIds: [mediaId(3)], videoMediaId: null },
-};
-
 const decodeCreation = Schema.decodeUnknownSync(
   Schema.Struct({ args: Schema.Struct({ id: Schema.String }) }),
 );
 
 vi.mock("@rocicorp/zero/react", () => import("./fake-zero"));
-
-vi.mock("@/features/grenade-lineups/grenade-lineup-form-dialog", () => ({
-  GrenadeLineupFormDialog: ({
-    onSave,
-    onClose,
-  }: {
-    readonly onSave: (draft: GrenadeLineupDraft) => Mutation;
-    readonly onClose: () => void;
-  }) => (
-    <button onClick={() => void Effect.runPromise(onSave(filledForm)).then(onClose)}>
-      Submit the filled form
-    </button>
-  ),
-}));
 
 const root = createTestRoot();
 
@@ -86,7 +48,15 @@ test("a Grenade Lineup added from the list opens in its guide", async () => {
 
   await page.getByRole("button", { name: "Add Grenade Lineup" }).click();
   await page.getByRole("menuitem", { name: "Mirage" }).click();
-  await page.getByRole("button", { name: "Submit the filled form" }).click();
+
+  await radarShown("Main");
+  await clickRadar("Main", { x: 0.5, y: 0.5 });
+  await page.getByLabelText("Landing Spot name").fill("Window");
+  await clickRadar("Main", { x: 0.1, y: 0.9 });
+  await page.getByLabelText("Name", { exact: true }).fill("Window smoke");
+  upload.mockResolvedValueOnce(uploaded(3));
+  await addImage({ width: 1 });
+  await page.getByRole("dialog").getByRole("button", { name: "Add Grenade Lineup" }).click();
 
   await expect.poll(() => zero.mutate.mock.calls.length).toBe(1);
   const [request] = zero.mutate.mock.calls[0]!;

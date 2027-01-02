@@ -2,8 +2,9 @@ import type { ImageKind } from "./image-formats";
 
 import { Array, Effect, Option, Schema } from "effect";
 
+import { newUuid } from "@/lib/new-uuid";
 import { convertToWebp, ImageConversionError } from "./convert-to-webp";
-import { MediaChoice, picked } from "./media-choice";
+import { MediaChoice } from "./media-choice";
 
 export const ImageSelectionError = Schema.TaggedUnion({
   ImageLimitExceeded: { maxImages: Schema.Finite, skipped: Schema.Finite },
@@ -40,9 +41,13 @@ const refused = (error: ImageSelectionError) =>
   Effect.succeed(SelectedImage.cases.Refused.make({ error }));
 
 const convertSelected = (file: File, kind: ImageKind): Effect.Effect<SelectedImage> =>
-  convertToWebp(file, kind).pipe(
-    Effect.map((bytes) => SelectedImage.cases.Added.make({ image: picked(bytes) })),
-    Effect.catch((error) =>
+  Effect.gen(function* () {
+    const bytes = yield* convertToWebp(file, kind);
+    const key = yield* newUuid;
+
+    return SelectedImage.cases.Added.make({ image: MediaChoice.cases.Picked.make({ key, bytes }) });
+  }).pipe(
+    Effect.catchTag("ImageConversionError", (error) =>
       refused(ImageSelectionError.cases.ConversionFailed.make({ fileName: file.name, error })),
     ),
     Effect.catchDefect(() =>

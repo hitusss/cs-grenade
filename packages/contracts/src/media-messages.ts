@@ -13,14 +13,14 @@ import { formatBytes } from "@cs-grenade/utils";
 
 import { mediaKindRules, SvgProblem, UnsupportedMediaReason } from "./media.ts";
 
-export const mediaNames: globalThis.Record<MediaKind, string> = {
+export const mediaLabels: globalThis.Record<MediaKind, string> = {
   mapLogo: "Map logo",
   radar: "Radar",
   grenadeLineupImage: "Grenade Lineup image",
   grenadeLineupVideo: "Grenade Lineup video",
 };
 
-const formatNames: globalThis.Record<StoredType, string> = {
+const formatLabels: globalThis.Record<StoredType, string> = {
   "image/webp": "WebP",
   "image/svg+xml": "SVG",
   "video/mp4": "MP4",
@@ -29,7 +29,7 @@ const formatNames: globalThis.Record<StoredType, string> = {
 const formatAcceptedTypes = (kind: MediaKind) =>
   pipe(
     mediaKindRules[kind].types,
-    Array.map((type) => formatNames[type]),
+    Array.map((type) => formatLabels[type]),
     Array.join(" or "),
   );
 
@@ -51,13 +51,13 @@ export const svgProblemMessage = (problem: SvgProblem) =>
 const unsupportedMediaMessage = ({ reason }: UnsupportedMediaType) =>
   UnsupportedMediaReason.match(reason, {
     ContentTypeNotAllowed: ({ kind }) =>
-      `Could not upload the ${mediaNames[kind]} because the browser didn't send it as a file. Reload the page and select the file again.`,
+      `Could not upload the ${mediaLabels[kind]} because the browser didn't send it as a file. Reload the page and select the file again.`,
     UnrecognizedMediaType: ({ kind }) =>
-      `Could not upload the ${mediaNames[kind]} because its file isn't ${formatAcceptedTypes(kind)}. Select the file again.`,
+      `Could not upload the ${mediaLabels[kind]} because its file isn't ${formatAcceptedTypes(kind)}. Select the file again.`,
     MediaTypeNotAllowed: ({ kind, contentType }) =>
-      `Could not upload the ${mediaNames[kind]} because its file is ${formatNames[contentType]} instead of ${formatAcceptedTypes(kind)}. Select a different file.`,
+      `Could not upload the ${mediaLabels[kind]} because its file is ${formatLabels[contentType]} instead of ${formatAcceptedTypes(kind)}. Select a different file.`,
     UnusableSvg: ({ kind, problem }) =>
-      `Could not upload the ${mediaNames[kind]} SVG because ${svgProblemReason(problem)}`,
+      `Could not upload the ${mediaLabels[kind]} SVG because ${svgProblemReason(problem)}`,
   });
 
 type UploadRefusal = SignInRequired | UploadNotAllowed | MediaTooLarge | UnsupportedMediaType;

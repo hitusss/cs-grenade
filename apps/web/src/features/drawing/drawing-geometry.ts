@@ -1,5 +1,5 @@
 import type { RadarPoint } from "@cs-grenade/contracts/maps";
-import type { PointerEvent } from "react";
+import type { MouseEvent, PointerEvent } from "react";
 
 import { Array, Schema } from "effect";
 
@@ -14,7 +14,16 @@ export const Handle = Schema.TaggedUnion({
 });
 export type Handle = typeof Handle.Type;
 
-export const fraction = (n: number) => Math.min(1, Math.max(0, n));
+const fraction = (n: number) => Math.min(1, Math.max(0, n));
+
+export const pointOf = (event: MouseEvent<SVGRectElement>): RadarPoint => {
+  const rect = event.currentTarget.getBoundingClientRect();
+
+  return {
+    x: fraction((event.clientX - rect.left) / rect.width),
+    y: fraction((event.clientY - rect.top) / rect.height),
+  };
+};
 
 export const fontSizeOf = ({ fontSize }: { readonly fontSize?: number }) =>
   fontSize ?? textSize.initial;

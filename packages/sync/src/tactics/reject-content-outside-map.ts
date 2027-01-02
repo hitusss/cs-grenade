@@ -12,9 +12,13 @@ import { Rejection } from "../rejection.ts";
 import { zql } from "../schema.ts";
 import { TacticGrenadeLineupConflict } from "./rejections.ts";
 
-export const checkMap = Effect.fn("Tactics.checkMap")(function* (
+interface IdentifiedTactic extends TacticDraft {
+  readonly id: TacticId;
+}
+
+export const rejectContentOutsideMap = Effect.fn("Tactics.rejectContentOutsideMap")(function* (
   tx: Transaction<SyncSchema>,
-  tactic: TacticDraft & { readonly id: TacticId },
+  tactic: IdentifiedTactic,
 ) {
   const map = yield* query("Tactics.map", {
     schema: Schema.OptionFromUndefinedOr(

@@ -3,7 +3,9 @@ import { HttpApi } from "effect/http-api";
 
 import { admissionErrors } from "@cs-grenade/auth";
 import { ServerApi } from "@cs-grenade/contracts/api";
+import { mediaPath } from "@cs-grenade/contracts/media";
 import { databaseMessages } from "@cs-grenade/db";
+import { syncConnectRoute } from "@cs-grenade/observability";
 import { workerTelemetry } from "@cs-grenade/observability/policy";
 import { MutationRejected, syncOperationErrors } from "@cs-grenade/sync";
 import { rateLimitErrors } from "@cs-grenade/utils";
@@ -59,5 +61,5 @@ export const telemetry = workerTelemetry("server", {
     ...syncOperationErrors,
   },
   expectedErrors,
-  expectedSlow: new globalThis.Set(["GET /api/sync/:version/connect", "POST /api/media"]),
+  expectedSlow: new globalThis.Set([`GET ${syncConnectRoute}`, `POST ${mediaPath}`] as const),
 });

@@ -5,9 +5,10 @@ import type { Mutation } from "@/features/sync/mutation";
 import { assert, it } from "@effect/vitest";
 import { Array, Deferred, Effect, Option, Schema } from "effect";
 import { useState } from "react";
-import { beforeEach, expect, test, vi } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
+import { imageTypeOf } from "@cs-grenade/contracts/media-type";
 import { BrowserEvent } from "@cs-grenade/contracts/observability";
 import { Rejection } from "@cs-grenade/sync";
 
@@ -15,33 +16,19 @@ import { emptyMapFields } from "@/features/maps/map-form";
 import { MapFormDialog } from "@/features/maps/map-form-dialog";
 import { saveMap } from "@/features/maps/save-map";
 import { MediaChoice, picked } from "@/features/media/media-choice";
-import { recordBrowserEvent } from "@/features/observability/browser";
-import { MutationServerError } from "@/features/sync/mutation";
+import { MutationError, MutationFailure } from "@/features/sync/mutation";
+import { discardQuestion } from "./discard-question";
+import { holdDecoding } from "./hold-decoding";
 import { goTo, InRouter, routerPath } from "./in-router";
 import { mediaId } from "./media-id";
+import { pngFile } from "./png-file";
+import { reportedEvents, startReporting } from "./reported-events";
 import { createTestRoot } from "./test-root";
 import { upload, uploaded, uploadLayer } from "./upload";
 
 import "@/styles.css";
 
-const conversions: ((bytes: Uint8Array) => void)[] = [];
-
-vi.mock("@/features/media/convert-to-webp", async (original) => ({
-  ...(await original<typeof import("@/features/media/convert-to-webp")>()),
-  convertToWebp: () =>
-    Effect.promise(() => new Promise<Uint8Array>((resolve) => conversions.push(resolve))),
-}));
-
-vi.mock("@/features/observability/browser", async (original) => ({
-  ...(await original<typeof import("@/features/observability/browser")>()),
-  recordBrowserEvent: vi.fn(),
-}));
-
 const root = createTestRoot();
-
-beforeEach(() => {
-  conversions.length = 0;
-});
 
 const stored = (n: number) => Option.some(MediaChoice.cases.Stored.make({ mediaId: mediaId(n) }));
 
@@ -184,9 +171,11 @@ test("server refusal leaves the Map dialog open for correction", async () => {
   const submit = await openDialog(savedMap);
   submit.mockReturnValueOnce(
     Effect.fail(
-      new MutationServerError({
-        reason: Option.some(Rejection.cases.MapNameTaken.make({ mapId: "nuke", name: "Nuke" })),
-        cause: null,
+      new MutationError({
+        reason: MutationFailure.cases.Refused.make({
+          phase: "server",
+          rejection: Rejection.cases.MapNameTaken.make({ mapId: "nuke", name: "Nuke" }),
+        }),
       }),
     ),
   );
@@ -201,6 +190,7 @@ test("server refusal leaves the Map dialog open for correction", async () => {
 });
 
 test("a save that crashes is reported and sends the Member to check the Map", async () => {
+  startReporting();
   const submit = await openDialog(savedMap);
   submit.mockReturnValueOnce(Effect.die(new Error("private address")));
 
@@ -211,45 +201,45 @@ test("a save that crashes is reported and sends the Member to check the Map", as
     .toHaveTextContent(
       "An unexpected error interrupted saving. Check whether your changes were saved.",
     );
-  expect(recordBrowserEvent).toHaveBeenCalledWith(
-    BrowserEvent.cases.mutation.make({ error: "MutationDefect" }),
+  expect(reportedEvents()).toContainEqual(
+    BrowserEvent.cases.mutation.make({ reason: "WorkflowCrashed", phase: "client" }),
   );
   await expect.element(save).toBeEnabled();
 });
 
-const pickImage = (label: string) =>
-  page.getByLabelText(label).upload(new File(["image"], "radar.png", { type: "image/png" }));
+const pickImage = async (label: string, fileName: string) =>
+  page.getByLabelText(label).upload(await pngFile(fileName, { width: 1 }));
 
-const conversionStarted = () => expect.poll(() => Array.isArrayNonEmpty(conversions)).toBe(true);
+const converting = page.getByRole("button", { name: "Converting images…" });
 
 test("saving waits for an image that's still converting, instead of saving the one it replaces", async () => {
+  const decoding = holdDecoding();
   const onSave = await openDialog(savedMap);
-  await pickImage("Radar 1 image");
-  await conversionStarted();
-
-  const save = page.getByRole("button", { name: "Converting images…" });
-  await expect.element(save).toBeDisabled();
+  await pickImage("Radar 1 image", "upper.png");
+  await expect.element(converting).toBeDisabled();
   await page.getByLabelText("Name").fill("Nuke 2");
   page.getByLabelText("Name").element().closest("form")!.requestSubmit();
   expect(onSave).not.toHaveBeenCalled();
 
   upload.mockResolvedValueOnce(uploaded(42));
-  conversions[0]!(new Uint8Array(42));
+  await decoding.finish("upper.png");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect.poll(() => onSave.mock.calls.length).toBe(1);
 
   const saved = onSave.mock.calls[0]![0];
-  expect(upload.mock.calls[0]?.[1]?.body).toEqual(new Uint8Array(42));
+  const sent = await new Response(upload.mock.calls[0]?.[1]?.body).arrayBuffer();
+  expect(imageTypeOf(new Uint8Array(sent))).toEqual(Option.some("image/webp"));
   expect(Array.map(saved.radars, (radar) => radar.imageMediaId.slice(-2))).toEqual(["42", "03"]);
 });
 
 test("an image finishing after its Radar was removed lands nowhere", async () => {
+  const decoding = holdDecoding();
   const onSave = await openDialog(savedMap);
-  await pickImage("Radar 1 image");
-  await conversionStarted();
+  await pickImage("Radar 1 image", "upper.png");
+  await expect.element(converting).toBeVisible();
   await page.getByRole("button", { name: "Remove Radar 1" }).click();
 
-  conversions[0]!(new Uint8Array(42));
+  await decoding.finish("upper.png");
 
   const save = page.getByRole("button", { name: "Save changes" });
   await expect.element(save).toBeEnabled();
@@ -259,8 +249,6 @@ test("an image finishing after its Radar was removed lands nowhere", async () =>
   const saved = onSave.mock.calls[0]?.[0];
   expect(saved?.radars).toEqual([{ id: "lower", name: "Lower", imageMediaId: mediaId(3) }]);
 });
-
-const discardQuestion = page.getByRole("alertdialog", { name: "Discard changes?" });
 
 test("closing an unchanged Map form doesn't ask about changes", async () => {
   await openDialog(savedMap);
@@ -335,15 +323,13 @@ test("replacing a Radar image warns that what is placed on it stays where it is"
   );
   await expect.element(warning).not.toBeInTheDocument();
 
-  await pickImage("Radar 1 image");
-  await conversionStarted();
-  conversions[0]!(new Uint8Array(42));
+  await pickImage("Radar 1 image", "upper.png");
   await expect.element(warning).toBeVisible();
 
   await page.getByRole("button", { name: "Add Radar" }).click();
-  await pickImage("Radar 3 image");
-  await expect.poll(() => conversions.length).toBe(2);
-  conversions[1]!(new Uint8Array(43));
+  await pickImage("Radar 3 image", "roof.png");
+  const addedRadar = page.getByRole("listitem", { name: "Radar 3" });
+  await expect.element(addedRadar.getByRole("button", { name: "Replace image" })).toBeVisible();
   await expect.element(page.getByRole("button", { name: "Save changes" })).toBeEnabled();
   expect(warning.elements()).toHaveLength(1);
 });

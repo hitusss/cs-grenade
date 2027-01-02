@@ -14,27 +14,24 @@ import { cn } from "@/lib/utils";
 import { imageConversionMessage } from "./image-conversion-message";
 import { imageFormatsOf } from "./image-formats";
 import { MediaChoice } from "./media-choice";
-import { prepareImage, PrepareImageError } from "./prepare-image";
+import { prepareImage, PrepareImageError, SvgFailure } from "./prepare-image";
 import { mediaConversion, useMediaConversion } from "./use-media-conversion";
 import { usePreviewUrl } from "./use-preview-url";
 
 const phases = mediaConversion(PrepareImageError);
 
 const prepareImageMessage = (error: PrepareImageError) =>
-  Match.value(error).pipe(
-    Match.tag("UnusableSvg", ({ problem }) => svgProblemMessage(problem)),
-    Match.tag(
-      "SvgTooLarge",
-      ({ maxBytes }) =>
-        `Could not use this SVG because it is larger than ${formatBytes(maxBytes)}. Simplify it and export it again.`,
-    ),
-    Match.tag(
-      "SvgCheckUnavailable",
-      () =>
-        "Could not check this SVG because the SVG checker didn't load. Check your connection and try again.",
-    ),
-    Match.orElse(imageConversionMessage),
-  );
+  Match.valueTags(error, {
+    ImageConversionError: imageConversionMessage,
+    SvgError: ({ reason }) =>
+      SvgFailure.match(reason, {
+        UnusableSvg: ({ problem }) => svgProblemMessage(problem),
+        SvgTooLarge: ({ maxBytes }) =>
+          `Could not use this SVG because it is larger than ${formatBytes(maxBytes)}. Simplify it and export it again.`,
+        SvgCheckUnavailable: () =>
+          "Could not check this SVG because the SVG checker didn't load. Check your connection and try again.",
+      }),
+  });
 
 export function ImagePicker({
   kind,

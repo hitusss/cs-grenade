@@ -1,5 +1,9 @@
 import type { ZeroCacheFailure } from "./zero-cache-errors.ts";
 
+import { Duration } from "effect";
+
+import { startupDeadline, zeroPort } from "./container-settings.ts";
+
 const refusedConnections = "sync.connection.refusals";
 const refusal = "sync.refusal.reason";
 
@@ -80,10 +84,8 @@ export const zeroCache = {
       "Sync connection failed because the container has no zero-cache image. Check the images attached to the Durable Object class.",
     InspectionFailed:
       "Sync connection failed because the container status could not be read. Inspect the zero-cache container logs.",
-    PortUnavailable:
-      "Sync connection failed because the zero-cache port is unavailable. Check port 4848 on the container.",
-    StartupTimedOut:
-      "Sync connection failed because zero-cache didn't become ready within a minute. Inspect the container startup logs.",
+    PortUnavailable: `Sync connection failed because the zero-cache port is unavailable. Check port ${zeroPort} on the container.`,
+    StartupTimedOut: `Sync connection failed because zero-cache didn't become ready within ${Duration.toSeconds(startupDeadline)} seconds. Inspect the container startup logs.`,
     ForwardFailed:
       "Sync connection failed because the request could not reach the zero-cache container. Inspect the container logs.",
     StartFailed:
@@ -92,8 +94,7 @@ export const zeroCache = {
       "The outdated zero-cache container could not be stopped. Check the container status.",
     IdleTimeoutFailed:
       "Sync connection failed because the container idle timeout could not be set. Inspect the container logs.",
-    ProbeFailed:
-      "Sync connection failed because the zero-cache readiness probe failed. Check whether the container is listening on port 4848.",
+    ProbeFailed: `Sync connection failed because the zero-cache readiness probe failed. Check whether the container is listening on port ${zeroPort}.`,
   } satisfies globalThis.Record<ZeroCacheFailure["_tag"], string>,
 } as const;
 

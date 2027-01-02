@@ -2,10 +2,10 @@
 
 import { Effect, Option, Schedule, String } from "effect";
 
+import { zeroImageName, zeroPort } from "./container-settings.ts";
 import { zeroCache } from "./telemetry-names.ts";
 import { ZeroCacheError, ZeroCacheFailure } from "./zero-cache-errors.ts";
 
-const zeroPort = 4848;
 const idleTimeoutMillis = 15 * 60_000;
 
 export interface CacheContainer extends Pick<
@@ -23,9 +23,9 @@ export const isRunning = (container: CacheContainer) =>
       new ZeroCacheError({ reason: ZeroCacheFailure.cases.InspectionFailed.make({ cause }) }),
   });
 
-export const getImage = (container: CacheContainer) =>
+export const loadImage = (container: CacheContainer) =>
   Effect.try({
-    try: () => Option.fromNullishOr(container.images["ZeroImage"]),
+    try: () => Option.fromNullishOr(container.images[zeroImageName]),
     catch: (cause) =>
       new ZeroCacheError({ reason: ZeroCacheFailure.cases.InspectionFailed.make({ cause }) }),
   }).pipe(
@@ -51,7 +51,7 @@ export const inspectStarted = (container: CacheContainer) =>
     ),
   );
 
-export const getPort = (container: CacheContainer) =>
+export const loadPort = (container: CacheContainer) =>
   Effect.try({
     try: () => container.getTcpPort(zeroPort),
     catch: (cause) =>
@@ -70,7 +70,7 @@ export const setIdleTimeout = (container: CacheContainer) =>
 export const waitUntilListening = Effect.fn(zeroCache.operations.probe)(function* (
   container: CacheContainer,
 ) {
-  const port = yield* getPort(container);
+  const port = yield* loadPort(container);
   yield* Effect.tryPromise({
     try: async (signal) => {
       const response = await port.fetch("http://zero-cache/", { signal });

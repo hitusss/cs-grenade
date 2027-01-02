@@ -21,7 +21,7 @@ const mutationFailures = Metric.counter(metrics.mutationFailures, { incremental:
 
 interface MutationFailure {
   readonly attributes: globalThis.Record<string, string>;
-  readonly details?: globalThis.Record<string, string>;
+  readonly details: globalThis.Record<string, string>;
   readonly logged: Option.Option<string>;
 }
 
@@ -32,11 +32,13 @@ const failureOf = (error: unknown): MutationFailure => {
         [requestFields.errorType]: MutationRejected.identifier,
         [fields.rejection]: error.reason._tag,
       },
+      details: {},
       logged: Option.none(),
     };
   } else if (error instanceof InputValidationError) {
     return {
       attributes: { [requestFields.errorType]: "InputValidationError" },
+      details: {},
       logged: Option.none(),
     };
   } else if (error instanceof SyncOperationError) {
@@ -45,6 +47,7 @@ const failureOf = (error: unknown): MutationFailure => {
         ...failureAttributesOf(error),
         [operationField]: error.operation,
       },
+      details: {},
       logged: Option.some(messages.mutationOperationFailed),
     };
   } else {
@@ -58,6 +61,7 @@ const failureOf = (error: unknown): MutationFailure => {
 
 const transactionFailure: MutationFailure = {
   attributes: { [requestFields.errorType]: "TransactionFailed" },
+  details: {},
   logged: Option.some(messages.mutationNotCommitted),
 };
 

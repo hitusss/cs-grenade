@@ -5,7 +5,13 @@ import type { TelemetryBindings } from "@cs-grenade/observability";
 import { DurableObject } from "cloudflare:workers";
 import { ConfigProvider, Effect, Option, Record, Struct } from "effect";
 
-import { runRequest, runWorker, stopOnDisconnect, telemetryKeys } from "@cs-grenade/observability";
+import {
+  runRequest,
+  runWorker,
+  stopOnDisconnect,
+  syncConnectRoute,
+  telemetryKeys,
+} from "@cs-grenade/observability";
 import { failureAttributesOf, workerTelemetry } from "@cs-grenade/observability/policy";
 
 import { containerKeys } from "./container-env.ts";
@@ -26,7 +32,7 @@ const telemetry = workerTelemetry("zero-cache", {
     [ZeroCacheError.identifier]: "sync",
     ConfigError: "configuration",
   },
-  expectedSlow: new globalThis.Set(["GET /api/sync/:version/connect"]),
+  expectedSlow: new globalThis.Set([`GET ${syncConnectRoute}`]),
 });
 
 export class ZeroCache extends DurableObject<ZeroCacheBindings> {
@@ -57,7 +63,7 @@ export class ZeroCache extends DurableObject<ZeroCacheBindings> {
       env: this.env,
       lifetime: this.ctx,
       request,
-      route: "/api/sync/:version/connect",
+      route: syncConnectRoute,
       handle: () =>
         Effect.gen({ self: this }, function* () {
           const container = Option.fromNullishOr(this.ctx.container);

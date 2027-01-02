@@ -27,7 +27,7 @@ type Step = Placement["_tag"];
 
 const steps = Struct.keys(Placement.cases);
 
-const stepNames: globalThis.Record<Step, string> = {
+const stepLabels: globalThis.Record<Step, string> = {
   landingSpot: "1. Landing Spot",
   throwPosition: "2. Throw Position",
 };
@@ -104,7 +104,7 @@ export function PlacementPicker({
           appearance="outline"
           options={steps}
           disabledOptions={Option.isNone(landingSpot) ? ["throwPosition"] : []}
-          names={stepNames}
+          labels={stepLabels}
           value={step}
           onChange={(next) => setReselecting(next === "landingSpot")}
         />

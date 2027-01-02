@@ -192,7 +192,7 @@ test("a slow request is logged with what it recorded, and a known error keeps it
 
   const logs = exportedOf(batches, "logs");
   const traces = exportedOf(batches, "traces");
-  expect(logs).toContain("Worker request took at least two seconds.");
+  expect(logs).toContain("Worker request took at least 2 seconds.");
   expect(logs).toContain("57014");
   expect(traces).toContain("MediaStoreError");
   expect(logs + traces).not.toContain("private-canary");

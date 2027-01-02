@@ -20,6 +20,7 @@ export const browser = {
     mediaInitiator: "media.initiator",
     mediaKind: "media.kind",
     syncPhase: "zero.connect.phase",
+    mutationPhase: "mutation.phase",
   },
   messages: {
     error:

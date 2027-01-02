@@ -3,7 +3,9 @@ import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Alchemy from "alchemy";
 import * as Output from "alchemy/Output";
 import * as RemovalPolicy from "alchemy/RemovalPolicy";
-import { Config, Effect, Record, Schema } from "effect";
+import { Config, Effect, Record } from "effect";
+
+import { TraceRatio } from "@cs-grenade/observability";
 
 import { dashboardOf } from "./dashboard.ts";
 import { isLocalRun, isPersistentStage } from "./stage.ts";
@@ -17,10 +19,9 @@ export const workerObservability = {
 export const AxiomBindings = Effect.gen(function* () {
   const { stage } = yield* Alchemy.Stack;
 
-  const traceRatio = yield* Config.schema(
-    Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 1 })),
-    "AXIOM_TRACE_RATIO",
-  ).pipe(Config.withDefault(1));
+  const traceRatio = yield* Config.schema(TraceRatio, "AXIOM_TRACE_RATIO").pipe(
+    Config.withDefault(1),
+  );
   const prefix = `cs-grenade-${stage}`;
   const dataset = (signal: "logs" | "traces" | "metrics") =>
     Axiom.Dataset(`Axiom-${signal}`, {

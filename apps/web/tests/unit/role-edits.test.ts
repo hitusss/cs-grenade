@@ -5,24 +5,17 @@ import { expect, test } from "vite-plus/test";
 
 import {
   EditedRoleName,
-  editRole,
+  editedRoleOf,
   editsAfterSave,
   nextPermissionChangesOf,
   noPermissionChanges,
 } from "@/features/roles/role-edits";
-
-const role = {
-  id: "support",
-  name: "Support",
-  color: null,
-  rank: 1,
-  createdAt: 0,
-  updatedAt: 0,
-  rolePermissions: [],
-};
+import { supportRole } from "./support-role";
 
 test("Role edits only submit changed fields and validate trimmed names", () => {
-  expect(editRole(role, { name: " Support ", color: Option.some("#ffffff") }).changes).toEqual({
+  expect(
+    editedRoleOf(supportRole, { name: " Support ", color: Option.some("#ffffff") }).changes,
+  ).toEqual({
     color: "#ffffff",
   });
   expect(Schema.is(EditedRoleName)(" ")).toBe(false);

@@ -11,6 +11,7 @@ import {
   runRequest,
   runWorker,
   stopOnDisconnect,
+  syncConnectRoute,
   traceparentOf,
 } from "@cs-grenade/observability";
 import { requestFields } from "@cs-grenade/observability/policy";
@@ -68,7 +69,7 @@ export default {
             traceparent: traceparentOf(span),
           });
           if (Option.isSome(zeroRoute)) {
-            yield* Effect.annotateCurrentSpan(requestFields.route, "/api/sync/:version/connect");
+            yield* Effect.annotateCurrentSpan(requestFields.route, syncConnectRoute);
 
             return yield* zeroRoute.value.pipe(
               Effect.provide(ConnectionServices),

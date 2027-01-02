@@ -1,11 +1,10 @@
 import type { Drawings } from "@cs-grenade/contracts/drawing";
-import type { RadarPoint } from "@cs-grenade/contracts/maps";
-import type { MouseEvent, PointerEvent } from "react";
+import type { PointerEvent } from "react";
 import type { LabelDraft } from "./drawing-gesture";
 import type { Tool } from "./use-drawing";
 
 import { Array, Option, pipe } from "effect";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { SVGOverlay, useMap, useMapEvent } from "react-leaflet";
 
 import { Drawing, drawingLimits } from "@cs-grenade/contracts/drawing";
@@ -20,248 +19,12 @@ import {
   replaceDrawing,
   saveLabel,
 } from "./drawing-changes";
-import { fontSizeOf, fraction, gripRadius, handleAt } from "./drawing-geometry";
+import { handleAt, pointOf } from "./drawing-geometry";
 import { Gesture, idle } from "./drawing-gesture";
+import { DrawingLabel } from "./drawing-label";
+import { DrawingShape } from "./drawing-shape";
+import { drawingStyleOf } from "./drawing-style";
 import { useGesture } from "./use-gesture";
-
-const drawingStyle = (
-  drawing: Drawing,
-  { tool, selected }: { readonly tool: Tool; readonly selected: boolean },
-): React.CSSProperties => {
-  const canEdit = tool === "Select" || (tool === "Text" && Drawing.guards.Text(drawing));
-  const selectionCursor = tool === "Select" && selected ? "move" : "pointer";
-  const editEvents = canEdit ? "all" : "none";
-
-  return {
-    pointerEvents: tool === "Erase" ? "visiblePainted" : editEvents,
-    cursor: tool === "Text" ? "text" : selectionCursor,
-    touchAction: "none",
-  };
-};
-
-function ArrowHandle({
-  x,
-  y,
-  handle,
-  scale,
-}: {
-  x: number;
-  y: number;
-  handle: "from" | "to";
-  scale: number;
-}) {
-  return (
-    <g
-      className="group/grip"
-      transform={`translate(${x} ${y}) scale(${scale})`}
-      style={{ cursor: "grab" }}
-    >
-      <circle
-        r={7}
-        stroke="#171717"
-        strokeWidth={2}
-        fill="#ffffff"
-        className="group-hover/grip:stroke-orange-500"
-      />
-      <circle
-        data-handle={handle}
-        r={gripRadius}
-        fill="transparent"
-        className="hover:fill-orange-400/20"
-      >
-        <title>{handle === "from" ? "Move arrow start" : "Move arrowhead"}</title>
-      </circle>
-    </g>
-  );
-}
-
-function Shape({
-  drawing,
-  handleScale,
-  selectable = false,
-}: {
-  drawing: Drawing;
-  handleScale?: number | undefined;
-  selectable?: boolean;
-}) {
-  const { width, height } = useRadarSpaceContext();
-  const marker = useId();
-  const { color } = drawing;
-
-  return Drawing.match(drawing, {
-    Text: (drawing) => <Label drawing={drawing} handleScale={handleScale} />,
-    Pen: (drawing) => (
-      <polyline
-        points={pipe(
-          drawing.points,
-          Array.map(({ x, y }) => `${x * width},${y * height}`),
-          Array.join(" "),
-        )}
-        fill="none"
-        stroke={color}
-        strokeWidth={6}
-        style={{ filter: handleScale === undefined ? undefined : "drop-shadow(0 0 4px #ff9800)" }}
-        strokeLinejoin="round"
-        strokeLinecap="round"
-      />
-    ),
-    Arrow: (drawing) => (
-      <>
-        <defs>
-          <marker id={marker} markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto">
-            <path d="M0 0 L5 2.5 L0 5 Z" fill={color} />
-          </marker>
-        </defs>
-        <line
-          x1={drawing.from.x * width}
-          y1={drawing.from.y * height}
-          x2={drawing.to.x * width}
-          y2={drawing.to.y * height}
-          stroke={color}
-          strokeWidth={6}
-          markerEnd={`url(#${marker})`}
-        />
-        {selectable && (
-          <line
-            x1={drawing.from.x * width}
-            y1={drawing.from.y * height}
-            x2={drawing.to.x * width}
-            y2={drawing.to.y * height}
-            stroke="transparent"
-            strokeWidth={24}
-            vectorEffect="non-scaling-stroke"
-          >
-            <title>Move whole arrow</title>
-          </line>
-        )}
-        {handleScale !== undefined && (
-          <>
-            <ArrowHandle
-              scale={handleScale}
-              handle="from"
-              x={drawing.from.x * width}
-              y={drawing.from.y * height}
-            />
-            <ArrowHandle
-              scale={handleScale}
-              handle="to"
-              x={drawing.to.x * width}
-              y={drawing.to.y * height}
-            />
-          </>
-        )}
-      </>
-    ),
-  });
-}
-
-const pointOf = (event: MouseEvent<SVGRectElement>): RadarPoint => {
-  const rect = event.currentTarget.getBoundingClientRect();
-
-  return {
-    x: fraction((event.clientX - rect.left) / rect.width),
-    y: fraction((event.clientY - rect.top) / rect.height),
-  };
-};
-
-function Label({
-  drawing,
-  onFinish,
-  handleScale,
-}: {
-  drawing: LabelDraft;
-  onFinish?: (text: string) => void;
-  handleScale?: number | undefined;
-}) {
-  const size = fontSizeOf(drawing);
-  const { width, height } = useRadarSpaceContext();
-  const ref = useRef<HTMLDivElement>(null);
-  const editing = onFinish !== undefined;
-  useLayoutEffect(() => {
-    const label = ref.current;
-    if (!editing || !label) {
-      return;
-    }
-
-    label.textContent = drawing.text;
-    label.focus({ preventScroll: true });
-    window.getSelection()?.selectAllChildren(label);
-  }, [drawing, editing]);
-
-  return (
-    <foreignObject
-      x={width * drawing.at.x}
-      y={height * drawing.at.y - (size * 28) / 30}
-      width={1}
-      height={size * 1.2}
-      style={{ overflow: "visible" }}
-    >
-      <div
-        className="relative w-max"
-        style={{
-          outline: handleScale === undefined ? undefined : `${handleScale * 1.5}px solid #ff9800`,
-        }}
-      >
-        <div
-          ref={ref}
-          role={editing ? "textbox" : undefined}
-          aria-label={editing ? "Radar text" : undefined}
-          contentEditable={editing ? "plaintext-only" : undefined}
-          spellCheck={false}
-          className="w-max min-w-[2px] font-bold whitespace-pre outline-none"
-          style={{
-            fontSize: size,
-            lineHeight: 1.2,
-            color: drawing.color,
-            caretColor: drawing.color,
-            WebkitTextStroke: `${(size * 4) / 30}px black`,
-            paintOrder: "stroke",
-            pointerEvents: editing ? "auto" : undefined,
-            userSelect: editing ? "text" : "none",
-          }}
-          onInput={(event) => {
-            const label = event.currentTarget;
-            const text = label.textContent
-              .replace(/[\r\n]+/g, " ")
-              .slice(0, drawingLimits.characters);
-            if (text !== label.textContent) {
-              label.textContent = text;
-              window.getSelection()?.collapse(label, label.childNodes.length);
-            }
-          }}
-          onBlur={(event) => onFinish?.(event.currentTarget.textContent.trim())}
-          onKeyDown={(event) => {
-            event.stopPropagation();
-            if (event.nativeEvent.isComposing) {
-              return;
-            }
-
-            if (event.key === "Enter" || event.key === "Escape") {
-              event.preventDefault();
-              if (event.key === "Escape") {
-                event.currentTarget.textContent = drawing.text;
-              }
-
-              event.currentTarget.blur();
-            }
-          }}
-        >
-          {editing ? undefined : drawing.text}
-        </div>
-        {handleScale !== undefined && (
-          <span
-            data-handle="resize"
-            title="Resize text"
-            className="absolute bottom-full left-full flex size-7 origin-bottom-left cursor-nesw-resize touch-none items-end"
-            style={{ transform: `scale(${handleScale}) translate(-3px,3px)` }}
-          >
-            <span className="pointer-events-none size-3 rounded-sm border-2 border-orange-500 bg-white" />
-          </span>
-        )}
-      </div>
-    </foreignObject>
-  );
-}
 
 export function DrawingCanvas({
   radarId,
@@ -397,7 +160,11 @@ export function DrawingCanvas({
       onChange([...drawings, drawing]);
     } else {
       setGesture(
-        Gesture.cases.Stroking.make({ pointerId: current.pointerId, points, preview: drawing }),
+        Gesture.cases.Stroking.make({
+          pointerId: current.pointerId,
+          points,
+          preview: Option.some(drawing),
+        }),
       );
     }
   };
@@ -440,7 +207,7 @@ export function DrawingCanvas({
       {Array.map(visibleDrawings, ({ drawing, index: i }) => (
         <g
           key={i}
-          style={drawingStyle(drawing, { tool, selected: isSelected(drawing) })}
+          style={drawingStyleOf(drawing, { tool, selected: isSelected(drawing) })}
           onClick={() => {
             if (tool === "Text" && Drawing.guards.Text(drawing)) {
               editLabel(drawing);
@@ -487,7 +254,7 @@ export function DrawingCanvas({
           onPointerUp={(event) => dragDrawing(event, true)}
           onLostPointerCapture={() => endGesture(Gesture.guards.Dragging)}
         >
-          <Shape
+          <DrawingShape
             selectable={selectable}
             handleScale={isSelected(drawing) ? handleScale : undefined}
             drawing={
@@ -498,9 +265,11 @@ export function DrawingCanvas({
           />
         </g>
       ))}
-      {Gesture.guards.Stroking(gesture) && gesture.preview && <Shape drawing={gesture.preview} />}
+      {Gesture.guards.Stroking(gesture) && Option.isSome(gesture.preview) && (
+        <DrawingShape drawing={gesture.preview.value} />
+      )}
       {Gesture.guards.EditingLabel(gesture) && (
-        <Label drawing={gesture.label} onFinish={finishLabel} />
+        <DrawingLabel drawing={gesture.label} onFinish={finishLabel} />
       )}
       {(tool === "Arrow" || tool === "Pen") && (
         <rect
@@ -520,7 +289,13 @@ export function DrawingCanvas({
             onLineAtLimitChange(false);
             const at = pointOf(event);
             event.currentTarget.setPointerCapture(event.pointerId);
-            setGesture(Gesture.cases.Stroking.make({ pointerId: event.pointerId, points: [at] }));
+            setGesture(
+              Gesture.cases.Stroking.make({
+                pointerId: event.pointerId,
+                points: [at],
+                preview: Option.none(),
+              }),
+            );
           }}
           onPointerMove={(event) => move(event, false)}
           onPointerUp={(event) => move(event, true)}

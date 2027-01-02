@@ -13,6 +13,7 @@ import { createTestRoot } from "./test-root";
 import { accessResults, AsOwner } from "./viewer";
 
 import "@/styles.css";
+import "./serve-images";
 
 const nuke = {
   id: "nuke",
@@ -30,10 +31,6 @@ vi.mock("@rocicorp/zero/react", () => import("./fake-zero"));
 vi.mock(import("@tanstack/react-router"), async (importOriginal) => ({
   ...(await importOriginal()),
   useNavigate: () => navigate,
-}));
-
-vi.mock("@/features/maps/map-view", () => ({
-  MapView: () => <div className="aspect-square">Radar</div>,
 }));
 
 const root = createTestRoot();

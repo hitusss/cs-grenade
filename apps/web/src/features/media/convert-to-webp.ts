@@ -8,25 +8,20 @@ import { imageTypeOf } from "@cs-grenade/contracts/media-type";
 import { observeConversion } from "./conversion-telemetry";
 import { ImageKind } from "./image-formats";
 
-export class UnsupportedImage extends Schema.TaggedError<
-  UnsupportedImage,
-  { readonly brand: unique symbol }
->()("UnsupportedImage", { kind: ImageKind }) {}
+export const ImageConversionFailure = Schema.TaggedUnion({
+  UnsupportedImage: { kind: ImageKind },
+  ImageTooLarge: { maxBytes: Schema.Finite },
+  ImageConversionFailed: { cause: Schema.Defect() },
+  CanvasUnavailable: {},
+  ImageReadFailed: { cause: Schema.Defect() },
+  ImageDecodeFailed: { cause: Schema.Defect() },
+  WebpEncoderUnavailable: { cause: Schema.Defect() },
+});
 
-export class ImageTooLarge extends Schema.TaggedError<
-  ImageTooLarge,
+export class ImageConversionError extends Schema.TaggedError<
+  ImageConversionError,
   { readonly brand: unique symbol }
->()("ImageTooLarge", { maxBytes: Schema.Finite }) {}
-
-class ImageConversionFailed extends Schema.TaggedError<
-  ImageConversionFailed,
-  { readonly brand: unique symbol }
->()("ImageConversionFailed", { cause: Schema.Defect() }) {}
-
-class CanvasUnavailable extends Schema.TaggedError<
-  CanvasUnavailable,
-  { readonly brand: unique symbol }
->()("CanvasUnavailable", {}) {}
+>()("ImageConversionError", { reason: ImageConversionFailure }) {}
 
 const encodings: globalThis.Record<
   ImageKind,
@@ -36,21 +31,6 @@ const encodings: globalThis.Record<
   radar: { maxSide: Option.none(), options: { lossless: 1 } },
   grenadeLineupImage: { maxSide: Option.none(), options: { quality: 80 } },
 };
-
-export class ImageReadFailed extends Schema.TaggedError<
-  ImageReadFailed,
-  { readonly brand: unique symbol }
->()("ImageReadFailed", { cause: Schema.Defect() }) {}
-
-class ImageDecodeFailed extends Schema.TaggedError<
-  ImageDecodeFailed,
-  { readonly brand: unique symbol }
->()("ImageDecodeFailed", { cause: Schema.Defect() }) {}
-
-class WebpEncoderUnavailable extends Schema.TaggedError<
-  WebpEncoderUnavailable,
-  { readonly brand: unique symbol }
->()("WebpEncoderUnavailable", { cause: Schema.Defect() }) {}
 
 const drawPixels = Effect.fnUntraced(function* (
   bitmap: ImageBitmap,
@@ -66,7 +46,9 @@ const drawPixels = Effect.fnUntraced(function* (
   const canvas = new OffscreenCanvas(width, height);
   const context = canvas.getContext("2d");
   if (context === null) {
-    return yield* new CanvasUnavailable();
+    return yield* new ImageConversionError({
+      reason: ImageConversionFailure.cases.CanvasUnavailable.make({}),
+    });
   }
 
   context.imageSmoothingQuality = "high";
@@ -79,7 +61,10 @@ const pixelsOf = (file: Blob, maxSide: Option.Option<number>) =>
   Effect.acquireUseRelease(
     Effect.tryPromise({
       try: () => createImageBitmap(file),
-      catch: (cause) => new ImageDecodeFailed({ cause }),
+      catch: (cause) =>
+        new ImageConversionError({
+          reason: ImageConversionFailure.cases.ImageDecodeFailed.make({ cause }),
+        }),
     }),
     (bitmap) => drawPixels(bitmap, maxSide),
     (bitmap) => Effect.sync(() => bitmap.close()),
@@ -91,38 +76,42 @@ export const convertToWebp = Effect.fn("Media.convertToWebp")(function* (
 ) {
   const header = yield* Effect.tryPromise({
     try: () => file.slice(0, 16).arrayBuffer(),
-    catch: (cause) => new ImageReadFailed({ cause }),
+    catch: (cause) =>
+      new ImageConversionError({
+        reason: ImageConversionFailure.cases.ImageReadFailed.make({ cause }),
+      }),
   });
   if (Option.isNone(imageTypeOf(new Uint8Array(header)))) {
-    return yield* new UnsupportedImage({ kind });
+    return yield* new ImageConversionError({
+      reason: ImageConversionFailure.cases.UnsupportedImage.make({ kind }),
+    });
   }
 
   const encoding = encodings[kind];
   const pixels = yield* pixelsOf(file, encoding.maxSide);
   const { default: encode } = yield* Effect.tryPromise({
     try: () => import("@jsquash/webp/encode"),
-    catch: (cause) => new WebpEncoderUnavailable({ cause }),
+    catch: (cause) =>
+      new ImageConversionError({
+        reason: ImageConversionFailure.cases.WebpEncoderUnavailable.make({ cause }),
+      }),
   });
   const encoded = yield* Effect.tryPromise({
     try: () => encode(pixels, encoding.options),
-    catch: (cause) => new ImageConversionFailed({ cause }),
+    catch: (cause) =>
+      new ImageConversionError({
+        reason: ImageConversionFailure.cases.ImageConversionFailed.make({ cause }),
+      }),
   });
 
   const webp = new Uint8Array(encoded);
   if (webp.byteLength > mediaKindRules[kind].maxBytes) {
-    return yield* new ImageTooLarge({ maxBytes: mediaKindRules[kind].maxBytes });
+    return yield* new ImageConversionError({
+      reason: ImageConversionFailure.cases.ImageTooLarge.make({
+        maxBytes: mediaKindRules[kind].maxBytes,
+      }),
+    });
   }
 
   return webp;
 }, observeConversion("webp"));
-
-export const ImageConversionError = Schema.Union([
-  UnsupportedImage,
-  ImageTooLarge,
-  ImageConversionFailed,
-  CanvasUnavailable,
-  ImageReadFailed,
-  ImageDecodeFailed,
-  WebpEncoderUnavailable,
-]);
-export type ImageConversionError = typeof ImageConversionError.Type;

@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { assert, describe, it } from "@effect/vitest";
 import { assertSome } from "@effect/vitest/utils";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { ConfigProvider, Effect, Fiber, Layer, Logger, References } from "effect";
+import { Array, ConfigProvider, Effect, Fiber, Layer, Logger, References } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { Pool } from "pg";
 import { vi } from "vite-plus/test";
@@ -129,7 +129,7 @@ describe("Session lookups", () => {
     Effect.gen(function* () {
       const { userId, query, logged, loseConnection } = lookup();
       const pending = yield* Effect.forkScoped(Effect.flip(userId), { startImmediately: true });
-      yield* Effect.promise(() => vi.waitUntil(() => query.mock.calls.length > 0));
+      yield* Effect.promise(() => vi.waitUntil(() => Array.isArrayNonEmpty(query.mock.calls)));
 
       loseConnection();
       const failure = yield* Fiber.join(pending);
@@ -144,7 +144,7 @@ describe("Session lookups", () => {
     Effect.gen(function* () {
       const { userId, query, logged, loseConnection } = lookup();
       const pending = yield* Effect.forkScoped(userId, { startImmediately: true });
-      yield* Effect.promise(() => vi.waitUntil(() => query.mock.calls.length > 0));
+      yield* Effect.promise(() => vi.waitUntil(() => Array.isArrayNonEmpty(query.mock.calls)));
 
       yield* Fiber.interrupt(pending);
       loseConnection();

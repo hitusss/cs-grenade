@@ -21,6 +21,7 @@
     "./service-unavailable": "./src/service-unavailable.ts",
     "./sides": "./src/sides.ts",
     "./svg-problem": "./src/svg-problem.ts",
+    "./system": "./src/system.ts",
     "./too-many-requests": "./src/too-many-requests.ts",
     "./too-many-requests-messages": "./src/too-many-requests-messages.ts",
     "./observability": "./src/observability.ts",

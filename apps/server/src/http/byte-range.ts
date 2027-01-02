@@ -7,7 +7,7 @@ interface ByteRange {
 
 export type RangeRequest = Data.TaggedEnum<{
   Whole: {};
-  From: { readonly offset: number; readonly length?: number };
+  From: { readonly offset: number; readonly length: Option.Option<number> };
   Last: { readonly suffix: number };
 }>;
 
@@ -29,13 +29,13 @@ export const rangeRequestOf = (rangeHeader: string | undefined): RangeRequest =>
   } else {
     const offset = bytePositionOf(from);
     if (to === "") {
-      return RangeRequest.From({ offset });
+      return RangeRequest.From({ offset, length: Option.none() });
     } else {
       const last = bytePositionOf(to);
 
       return last < offset
         ? RangeRequest.Whole()
-        : RangeRequest.From({ offset, length: last - offset + 1 });
+        : RangeRequest.From({ offset, length: Option.some(last - offset + 1) });
     }
   }
 };
@@ -43,11 +43,17 @@ export const rangeRequestOf = (rangeHeader: string | undefined): RangeRequest =>
 export const servedRangeOf = (request: RangeRequest, size: number): Option.Option<ByteRange> =>
   RangeRequest.$match(request, {
     Whole: () => Option.none<ByteRange>(),
-    From: ({ offset, length = globalThis.Number.POSITIVE_INFINITY }) =>
-      Option.some({
+    From: ({ offset, length }) => {
+      const available = Math.max(0, size - offset);
+
+      return Option.some({
         offset,
-        length: Math.max(0, Math.min(length, size - offset)),
-      }),
+        length: Option.match(length, {
+          onNone: () => available,
+          onSome: (requested) => Math.min(requested, available),
+        }),
+      });
+    },
     Last: ({ suffix }) => {
       const length = Math.min(suffix, size);
 

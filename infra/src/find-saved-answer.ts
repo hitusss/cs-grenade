@@ -4,7 +4,7 @@ import { Effect, Option, Schema } from "effect";
 
 const SavedRow = Schema.Struct({ props: Schema.Unknown });
 
-export const savedAnswer = Effect.fnUntraced(function* <
+export const findSavedAnswer = Effect.fnUntraced(function* <
   S extends Schema.ConstraintDecoder<unknown>,
 >(fqn: string, answer: S) {
   const { name, stage } = yield* Alchemy.Stack;

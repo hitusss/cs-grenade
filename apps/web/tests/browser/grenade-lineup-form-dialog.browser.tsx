@@ -24,23 +24,14 @@ import {
 import { GrenadeLineupFormDialog } from "@/features/grenade-lineups/grenade-lineup-form-dialog";
 import { saveGrenadeLineup } from "@/features/grenade-lineups/save-grenade-lineup";
 import { picked } from "@/features/media/media-choice";
+import { addImage, clickRadar, radarShown } from "./grenade-lineup-form";
 import { InRouter } from "./in-router";
-import { radarImage } from "./radar-image";
+import { pngFile } from "./png-file";
+import { radars } from "./radars";
 import { createTestRoot } from "./test-root";
 import { upload, uploaded, uploadLayer } from "./upload";
 
 import "@/styles.css";
-
-vi.mock("@/features/media/convert-to-webp", async (original) => ({
-  ...(await original<typeof import("@/features/media/convert-to-webp")>()),
-  convertToWebp: (file: File) =>
-    Effect.tryPromise(async () => new Uint8Array(await file.arrayBuffer())),
-}));
-
-const radars = [
-  { id: "upper", name: "Upper", imageUrl: radarImage() },
-  { id: "lower", name: "Lower", imageUrl: radarImage() },
-];
 
 const window: LandingSpot = {
   id: "window",
@@ -113,48 +104,12 @@ it.effect("invalid movement fails before uploading any Grenade Lineup images", (
   }).pipe(Effect.provide(uploadLayer)),
 );
 
-const radarInDialog = (name: string) =>
-  page.getByRole("dialog").getByRole("img", { name, exact: true });
-
-const radarShown = async (name = "Upper") => {
-  await expect.element(radarInDialog(name), { timeout: 5000 }).toBeVisible();
-
-  const dialog = page.getByRole("dialog").element();
-  await Promise.all(Array.map(dialog.getAnimations(), (animation) => animation.finished));
-  await expect.element(page.getByRole("button", { name: "Fit the Radar" })).toBeEnabled();
-};
-
-const clickRadar = async ({
-  x,
-  y,
-  radar = "Upper",
-}: {
-  readonly x: number;
-  readonly y: number;
-  readonly radar?: string;
-}) => {
-  const map = document.querySelector<HTMLElement>("[role=dialog] .leaflet-container")!;
-  const image = radarInDialog(radar).element().getBoundingClientRect();
-  const box = map.getBoundingClientRect();
-
-  await page.elementLocator(map).click({
-    position: {
-      x: image.left - box.left + image.width * x,
-      y: image.top - box.top + image.height * y,
-    },
-  });
-};
-
-const addImage = (size: number) =>
-  page
-    .getByLabelText("Image files")
-    .upload(new File([new Uint8Array(size)], "aim.png", { type: "image/png" }));
-
 test("an oversized selection explains how to replace an image with a skipped file", async () => {
   openForm();
-  const files = globalThis.Array.from(
-    { length: maxGrenadeLineupImages + 1 },
-    (_, index) => new File([new Uint8Array(index + 1)], `aim-${index}.png`, { type: "image/png" }),
+  const files = await Promise.all(
+    Array.makeBy(maxGrenadeLineupImages + 1, (index) =>
+      pngFile(`aim-${index}.png`, { width: index + 1 }),
+    ),
   );
   await page.getByLabelText("Image files").upload(files);
   await expect
@@ -166,7 +121,7 @@ test("an oversized selection explains how to replace an image with a skipped fil
     .element(page.getByRole("tab", { name: `Images (${maxGrenadeLineupImages})` }))
     .toBeVisible();
   await page.getByRole("button", { name: "Remove image 1" }).click();
-  await addImage(maxGrenadeLineupImages + 1);
+  await addImage({ width: maxGrenadeLineupImages + 1 });
   await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
   await expect
     .element(page.getByRole("tab", { name: `Images (${maxGrenadeLineupImages})` }))
@@ -191,19 +146,28 @@ test("asks for what's missing before saving", async () => {
   expect(onSave).not.toHaveBeenCalled();
 });
 
+const uploadedImageWidths = () =>
+  Promise.all(
+    Array.map(upload.mock.calls, async ([, init]) => {
+      const { width } = await createImageBitmap(await new Response(init?.body).blob());
+
+      return width;
+    }),
+  );
+
 test("adds a Landing Spot and a Throw Position where the Radar is clicked", async () => {
   const onSave = openForm();
 
   const throwPositionStep = page.getByRole("button", { name: "2. Throw Position" });
   await expect.element(throwPositionStep).toBeDisabled();
-  await radarShown();
+  await radarShown("Upper");
 
-  await clickRadar({ x: 0.5, y: 0.5 });
+  await clickRadar("Upper", { x: 0.5, y: 0.5 });
   await expect.element(throwPositionStep).toBeEnabled();
   await expect.element(throwPositionStep).toHaveAttribute("aria-pressed", "true");
   await page.getByLabelText("Landing Spot name").fill("Mid");
 
-  await clickRadar({ x: 0.2, y: 0.8 });
+  await clickRadar("Upper", { x: 0.2, y: 0.8 });
 
   await page.getByLabelText("Name", { exact: true }).fill("Mid from T spawn");
   await page.getByRole("button", { name: "Flash" }).click();
@@ -211,8 +175,8 @@ test("adds a Landing Spot and a Throw Position where the Radar is clicked", asyn
   await page.getByLabelText("Air Time in seconds (optional)").fill("1,5");
 
   upload.mockResolvedValueOnce(uploaded(7)).mockResolvedValueOnce(uploaded(3));
-  await addImage(3);
-  await addImage(7);
+  await addImage({ width: 3 });
+  await addImage({ width: 7 });
   await expect.element(page.getByRole("listitem", { name: "Image 2" })).toBeVisible();
   await page.getByRole("button", { name: "Move image 2 earlier" }).click();
   await expect.element(page.getByRole("tab", { name: "Images (2)" })).toBeVisible();
@@ -226,10 +190,7 @@ test("adds a Landing Spot and a Throw Position where the Radar is clicked", asyn
   await expect.poll(() => onSave.mock.calls.length).toBe(1);
 
   const saved = onSave.mock.calls[0]![0];
-  expect(Array.map(upload.mock.calls, ([, init]) => init?.body)).toEqual([
-    new Uint8Array(7),
-    new Uint8Array(3),
-  ]);
+  expect(await uploadedImageWidths()).toEqual([7, 3]);
   expect(saved).toMatchObject({
     landingSpot: { _tag: "New", radarId: "upper", name: "Mid" },
     name: "Mid from T spawn",
@@ -264,7 +225,7 @@ test("adds a Landing Spot and a Throw Position where the Radar is clicked", asyn
 
 test("throws to a Landing Spot already on the Map, from another floor too", async () => {
   const onSave = openForm();
-  await radarShown();
+  await radarShown("Upper");
   await page.getByRole("button", { name: "Window" }).click();
   await expect
     .element(page.getByRole("button", { name: "2. Throw Position" }))
@@ -276,12 +237,12 @@ test("throws to a Landing Spot already on the Map, from another floor too", asyn
   await radarShown("Lower");
   await expect.element(page.getByRole("img", { name: "Window, on Upper" })).toBeVisible();
 
-  await clickRadar({ x: 0.4, y: 0.6, radar: "Lower" });
+  await clickRadar("Lower", { x: 0.4, y: 0.6 });
 
   await page.getByLabelText("Name", { exact: true }).fill("Window from top mid");
 
   upload.mockResolvedValueOnce(uploaded(4));
-  await addImage(4);
+  await addImage({ width: 4 });
   await page.getByRole("button", { name: "Add Grenade Lineup" }).click();
   await expect.poll(() => onSave.mock.calls.length).toBe(1);
 

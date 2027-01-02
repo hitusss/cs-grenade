@@ -19,7 +19,7 @@ export const saveGrenadeLineup = Effect.fn("GrenadeLineups.save")(function* (
 ) {
   const landingSpot = Option.map(fields.landingSpot, (placement) =>
     LandingSpotField.guards.New(placement)
-      ? { ...placement, name: placement.name.trim() }
+      ? LandingSpotField.cases.New.make({ ...placement, name: placement.name.trim() })
       : placement,
   );
   const draft = yield* Schema.decodeUnknownEffect(Schema.toType(PendingGrenadeLineup))({

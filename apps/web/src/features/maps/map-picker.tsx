@@ -1,6 +1,6 @@
 import type { Map } from "@cs-grenade/sync";
 
-import { Array } from "effect";
+import { Array, Option, String } from "effect";
 import { MapIcon } from "lucide-react";
 
 import { Field, FieldTitle } from "@/components/ui/field";
@@ -24,12 +24,13 @@ export function MapPicker({
   allowAll = false,
 }: {
   maps: ReadonlyMap<string, Map>;
-  value: string;
-  onChange: (id: string) => void;
+  value: Option.Option<string>;
+  onChange: (id: Option.Option<string>) => void;
   disabled?: boolean;
   allowAll?: boolean;
 }) {
-  const selected = maps.get(value);
+  const selected = Option.flatMap(value, (id) => Option.fromNullishOr(maps.get(id)));
+  const selectedId = Option.getOrElse(value, () => (allowAll ? "" : null));
   const placeholder = (
     <span className="flex items-center gap-2">
       <MapIcon className="size-6 p-0.5 text-muted-foreground" />
@@ -42,16 +43,16 @@ export function MapPicker({
       <FieldTitle className="text-sm font-semibold">Map</FieldTitle>
       <Select
         disabled={disabled}
-        value={value || (allowAll ? "" : null)}
+        value={selectedId}
         onValueChange={(id) => {
           if (id !== null) {
-            onChange(id);
+            onChange(Option.liftPredicate(id, String.isNonEmpty));
           }
         }}
       >
         <SelectTrigger aria-label="Map" className="w-full text-sm data-[size=default]:h-10">
           <SelectValue className="min-w-0">
-            {selected ? <MapName map={selected} /> : placeholder}
+            {Option.isSome(selected) ? <MapName map={selected.value} /> : placeholder}
           </SelectValue>
         </SelectTrigger>
         <SelectContent alignItemWithTrigger={false} className="bg-popover p-1">

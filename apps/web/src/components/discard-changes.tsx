@@ -3,8 +3,8 @@ import type { ShouldBlockFn } from "@tanstack/react-router";
 import { useBlocker } from "@tanstack/react-router";
 import { useState } from "react";
 
-import { ConfirmationContent } from "@/components/confirmation";
 import { AlertDialog } from "@/components/ui/alert-dialog";
+import { ConfirmationContent } from "./confirmation";
 
 const leavesPage: ShouldBlockFn = ({ current, next }) => current.pathname !== next.pathname;
 

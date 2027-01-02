@@ -6,7 +6,7 @@ import { Headers, HttpTraceContext } from "effect/http";
 
 import { clientClosedRequest } from "./disconnect.ts";
 import { observeExit } from "./outcome.ts";
-import { requestFields, slowRequest } from "./policy.ts";
+import { requestFields, slowRequest, slowRequestMillis } from "./policy.ts";
 
 const methods = new globalThis.Set([
   "GET",
@@ -26,7 +26,9 @@ interface HttpRequest {
   readonly headers: { get(name: string): string | null };
 }
 
-export type Route = "ssr" | "/api/*" | "/api/sync/:version/connect" | "unmatched";
+export const syncConnectRoute = "/api/sync/:version/connect";
+
+export type Route = "ssr" | "/api/*" | typeof syncConnectRoute | "unmatched";
 
 export const traceparentOf = (span: Tracer.Span) =>
   HttpTraceContext.toHeaders(span).traceparent ?? "";
@@ -96,7 +98,10 @@ const recordRequest = Effect.fnUntraced(function* (
       Effect.logError(telemetry.failureMessage(failure, category)),
       logged,
     );
-  } else if (elapsedMillis >= 2000 && !telemetry.isExpectedSlow({ method, route: template })) {
+  } else if (
+    elapsedMillis >= slowRequestMillis &&
+    !telemetry.isExpectedSlow({ method, route: template })
+  ) {
     yield* Effect.annotateLogs(Effect.logWarning(slowRequest), logged);
   }
 });

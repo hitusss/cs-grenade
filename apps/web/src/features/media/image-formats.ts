@@ -2,17 +2,17 @@ import type { ImageType } from "@cs-grenade/contracts/media-type";
 
 import { Array, Schema } from "effect";
 
-import { mediaKindRules } from "@cs-grenade/contracts/media";
+import { imageKinds, mediaKindRules } from "@cs-grenade/contracts/media";
 import { imageTypes } from "@cs-grenade/contracts/media-type";
 
 import { locale } from "@/lib/locale";
 
-export const ImageKind = Schema.Literals(["mapLogo", "radar", "grenadeLineupImage"]);
+export const ImageKind = Schema.Literals(imageKinds);
 export type ImageKind = typeof ImageKind.Type;
 
 const svgType = "image/svg+xml";
 
-const formatNames: globalThis.Record<typeof svgType | ImageType, string> = {
+const formatLabels: globalThis.Record<typeof svgType | ImageType, string> = {
   [svgType]: "SVG",
   "image/jpeg": "JPEG",
   "image/png": "PNG",
@@ -30,6 +30,6 @@ export const imageFormatsOf = (kind: ImageKind) => {
 
   return {
     accept: Array.join(types, ","),
-    label: choiceFormat.format(Array.map(types, (type) => formatNames[type])),
+    label: choiceFormat.format(Array.map(types, (type) => formatLabels[type])),
   };
 };

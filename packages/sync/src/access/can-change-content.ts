@@ -4,7 +4,7 @@ import { Option } from "effect";
 
 import { can } from "./access.ts";
 
-type Content = "map" | "grenadeLineup" | "tactic";
+export type Content = "map" | "grenadeLineup" | "tactic";
 
 export const canChangeContent = (
   access: Access,

@@ -6,12 +6,13 @@ import start from "@tanstack/react-start/server-entry";
 import { Effect, Record, Schema } from "effect";
 
 import { browserTelemetryPath } from "@cs-grenade/contracts/observability";
+import { healthPath } from "@cs-grenade/contracts/system";
 import { runRequest, stopOnDisconnect } from "@cs-grenade/observability";
 import { workerTelemetry } from "@cs-grenade/observability/policy";
 
 import { collectBrowserTelemetry } from "@/features/observability/collect";
 import { forwardToServer, ServerUnreachable } from "@/lib/forward-to-server";
-import { web } from "@/telemetry-names";
+import { web } from "./telemetry-names";
 
 interface WebBindings extends BrowserBindings {
   readonly SERVER: Server;
@@ -21,8 +22,6 @@ class RenderFailed extends Schema.TaggedError<RenderFailed, { readonly brand: un
   "RenderFailed",
   { cause: Schema.Defect() },
 ) {}
-
-const healthPath = "/api/health";
 
 const telemetry = workerTelemetry("web", {
   fields: Record.values(web.fields),

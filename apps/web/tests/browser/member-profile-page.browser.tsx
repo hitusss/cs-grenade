@@ -13,6 +13,7 @@ import { createTestRoot } from "./test-root";
 import { accessResults } from "./viewer";
 
 import "@/styles.css";
+import "./serve-images";
 
 const grenadeLineupOn = ({
   id,
@@ -29,8 +30,8 @@ const grenadeLineupOn = ({
   name,
   grenade: "flash",
   side,
-  images: [{ mediaId: `${id}-image` }],
-  videoMediaId: `${id}-video`,
+  images: [{ mediaId: mediaId(4) }],
+  videoMediaId: null,
   landingSpot: {
     id: `${id}-spot`,
     name: `${name} Spot`,
@@ -41,12 +42,6 @@ const grenadeLineupOn = ({
 
 const mirage = { id: "mirage", name: "Mirage", logoMediaId: mediaId(1) };
 const inferno = { id: "inferno", name: "Inferno", logoMediaId: mediaId(2) };
-
-vi.mock("@/features/media/preload-media", async (original) => ({
-  ...(await original<object>()),
-  preloadImage: vi.fn(),
-  preloadVideos: vi.fn(),
-}));
 
 vi.mock("@rocicorp/zero/react", () => import("./fake-zero"));
 

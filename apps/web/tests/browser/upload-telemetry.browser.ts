@@ -2,18 +2,16 @@ import { assert, it } from "@effect/vitest";
 import { Effect } from "effect";
 
 import { uploadMedia } from "@/features/media/upload-media";
-import { startBrowserTelemetry } from "@/features/observability/browser";
+import { reportedEvents, startReporting } from "./reported-events";
 import { upload, uploadLayer } from "./upload";
 
 const reportedAfter = Effect.fnUntraced(function* (respond: () => Promise<Response>) {
-  startBrowserTelemetry({ current: () => "/maps", at: () => "/maps" });
+  startReporting();
   upload.mockImplementationOnce(respond);
-  upload.mockResolvedValue(new Response(null, { status: 204 }));
 
   yield* uploadMedia("radar", new Uint8Array([1])).pipe(Effect.provide(uploadLayer), Effect.flip);
-  window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
 
-  return JSON.parse(globalThis.String(upload.mock.lastCall?.[1]?.body));
+  return reportedEvents();
 });
 
 it.effect("an upload whose connection is lost is reported, although the Server never saw it", () =>

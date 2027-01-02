@@ -48,8 +48,8 @@ export function SegmentedControl<A extends string>({
   disabledOptions = [],
   value,
   onChange,
-  names,
-  render = (option) => names[option],
+  labels,
+  render = (option) => labels[option],
   appearance,
   className,
 }: {
@@ -59,7 +59,7 @@ export function SegmentedControl<A extends string>({
   disabledOptions?: ReadonlyArray<A>;
   value: A;
   onChange: (value: A) => void;
-  names: globalThis.Record<A, string>;
+  labels: globalThis.Record<A, string>;
   render?: (option: A) => ReactNode;
   appearance: Appearance;
   className?: string;
@@ -92,8 +92,8 @@ export function SegmentedControl<A extends string>({
           key={option}
           value={option}
           disabled={Array.contains(disabledOptions, option)}
-          aria-label={names[option]}
-          title={names[option]}
+          aria-label={labels[option]}
+          title={labels[option]}
           className={segmentedControlItemVariants({ appearance })}
         >
           {render(option)}

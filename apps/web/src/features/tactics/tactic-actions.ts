@@ -1,4 +1,4 @@
-import type { TacticDraft } from "@cs-grenade/contracts/tactics";
+import type { EncodedTacticDraft } from "@cs-grenade/contracts/tactics";
 import type { MutationWorkflow } from "@/features/sync/mutation";
 
 import { Effect } from "effect";
@@ -8,7 +8,7 @@ import { mutators } from "@cs-grenade/sync";
 
 import { newUuid } from "@/lib/new-uuid";
 
-export const createTactic = (draft: typeof TacticDraft.Encoded): MutationWorkflow<TacticId> =>
+export const createTactic = (draft: EncodedTacticDraft): MutationWorkflow<TacticId> =>
   Effect.fn("Tactics.create")(function* (submit) {
     const uuid = yield* newUuid;
     const id = TacticId.make(uuid);
@@ -23,7 +23,7 @@ export const updateTactic =
     {
       changes,
       expectedVersion,
-    }: { readonly changes: typeof TacticDraft.Encoded; readonly expectedVersion: number },
+    }: { readonly changes: EncodedTacticDraft; readonly expectedVersion: number },
   ): MutationWorkflow =>
   (submit) =>
     submit(mutators.tactics.update({ ...changes, id, expectedVersion }));

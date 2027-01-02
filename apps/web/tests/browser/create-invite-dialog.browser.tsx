@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Array, Effect } from "effect";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -37,7 +37,7 @@ test("after an Invite is created, opening the dialog again creates a new one", a
   const links = new globalThis.Set<string>();
 
   for (const close of ["Done", "Close"]) {
-    if (page.getByRole("dialog").elements().length === 0) {
+    if (Array.isArrayEmpty(page.getByRole("dialog").elements())) {
       await page.getByRole("button", { name: "Create Invite" }).click();
     }
 

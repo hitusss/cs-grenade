@@ -127,7 +127,11 @@ const isUnsatisfiableRange = (cause: unknown) =>
 const bucketRangeOf = (range: RangeRequest) =>
   RangeRequest.$match(range, {
     Whole: () => undefined,
-    From: ({ offset, length }) => (length === undefined ? { offset } : { offset, length }),
+    From: ({ offset, length }) =>
+      Option.match(length, {
+        onNone: () => ({ offset }),
+        onSome: (requested) => ({ offset, length: requested }),
+      }),
     Last: ({ suffix }) => ({ suffix }),
   });
 

@@ -1,76 +1,57 @@
 import type { Drawings } from "@cs-grenade/contracts/drawing";
-import type { ReactNode } from "react";
 import type { CurrentTactic, TacticFields } from "./tactic-form";
 
 import { useQuery } from "@rocicorp/zero/react";
-import { useForm, useSelector } from "@tanstack/react-form";
+import { useSelector } from "@tanstack/react-form";
 import { useNavigate } from "@tanstack/react-router";
-import { Array, Effect, Equal, Function, Option, Schema } from "effect";
-import { MapIcon, PencilIcon } from "lucide-react";
+import { Array, Effect, Equal, Option } from "effect";
 import { useId, useMemo, useState } from "react";
 
-import { can, canChangeContent, queries } from "@cs-grenade/sync";
+import { can, queries } from "@cs-grenade/sync";
 
-import { ConfirmButton } from "@/components/confirmation";
-import { ContentState } from "@/components/content-state";
-import { MarkdownEditor, MarkdownView } from "@/components/markdown/markdown";
 import { SubmitFailure } from "@/components/submit-failure";
-import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { useAccess } from "@/features/access/access-provider";
 import { defaultFilter } from "@/features/grenade-lineups/grenade-lineup-filter";
 import { GrenadeLineupGuide } from "@/features/grenade-lineups/grenade-lineup-guide";
 import { grenadeLineupLinks } from "@/features/grenade-lineups/mention-links";
 import { useGrenadeLineupEditor } from "@/features/grenade-lineups/use-grenade-lineup-editor";
 import { usePreloadGrenadeLineupMedia } from "@/features/grenade-lineups/use-preload-grenade-lineup-media";
-import { mapChoicesOf } from "@/features/maps/map-choices";
-import { MapPicker } from "@/features/maps/map-picker";
-import { noMapsHintOf } from "@/features/maps/no-maps-hint";
 import { viewedRadarOf } from "@/features/maps/viewed-radar";
-import { AddedBy } from "@/features/members/added-by";
-import { sideLabels } from "@/features/sides/labels";
-import { SidePicker } from "@/features/sides/side-picker";
-import { EmptyResult } from "@/features/sync/empty-result";
 import { isComplete } from "@/features/sync/is-complete";
 import { mutationErrorMessage } from "@/features/sync/mutation-message";
 import { QueryFailure } from "@/features/sync/query-failure";
 import { useMutate } from "@/features/sync/use-mutate";
 import { useSaveForm } from "@/features/sync/use-save-form";
-import { invalidOf } from "@/lib/form";
 import { conflictFailureOf, SubmitStatus } from "@/lib/submit-status";
-import { availableTacticContentOf } from "./available-tactic-content";
+import { availableTacticContentOf, deletedTacticContentOf } from "./available-tactic-content";
 import { DeletedTacticContent } from "./deleted-tactic-content";
 import { LinkedGrenadeLineups } from "./linked-grenade-lineups";
 import { grenadeLineupMentionsOf, linkedGrenadeLineupsOf } from "./mentioned-grenade-lineups";
+import { MissingTacticMap } from "./missing-tactic-map";
+import { OpenedTactic } from "./opened-tactic";
+import { saveTactic } from "./save-tactic";
 import { newTarget, nextSaveOf, saveConflictOf, SaveTarget } from "./save-target";
-import { createTactic, updateTactic } from "./tactic-actions";
 import { TacticBoard } from "./tactic-board";
+import { TacticDetails } from "./tactic-details";
 import { editing, TacticEditing, viewing } from "./tactic-editing";
-import { emptyTacticFields, tacticDraftOf, tacticFieldsOf, ValidTacticFields } from "./tactic-form";
+import { emptyTacticFields, tacticFieldsOf } from "./tactic-form";
 import { TacticFormActions } from "./tactic-form-actions";
+import { TacticFormFields } from "./tactic-form-fields";
 import { tacticFormLabelsOf } from "./tactic-form-labels";
-
-const validator = Schema.toStandardSchemaV1(Schema.toType(ValidTacticFields));
+import { TacticViewActions } from "./tactic-view-actions";
+import { useTacticForm } from "./use-tactic-form";
 
 const noLandingSpots = Array.empty<never>();
 
 export function TacticEditor({
   initial,
-  current,
-  deleted = false,
-  unavailable = null,
-  onDelete,
+  opened,
 }: {
   initial: TacticEditing;
-  current: Option.Option<CurrentTactic>;
-  deleted?: boolean;
-  unavailable?: ReactNode;
-  onDelete?: (name: string) => void;
+  opened: OpenedTactic;
 }) {
   const access = useAccess();
   const navigate = useNavigate();
-  const back = () => void navigate({ to: "/tactics", ignoreBlocker: true });
   const openNewTactic = (tacticId: string) =>
     Effect.promise(() =>
       navigate({
@@ -80,19 +61,12 @@ export function TacticEditor({
         ignoreBlocker: true,
       }),
     );
-  const id = useId();
-  const formId = `${id}-form`;
-  const nameId = `${id}-name`;
-  const descriptionId = `${id}-description`;
+  const formId = useId();
   const [editState, setEditState] = useState(initial);
   const isEditing = TacticEditing.guards.Editing(editState);
   const { save, saveStatus, stopSaving } = useSaveForm(mutationErrorMessage);
 
-  const form = useForm({
-    defaultValues: emptyTacticFields,
-    validators: { onChange: validator, onSubmit: validator },
-    onSubmit: ({ value }) => saveTactic(value),
-  });
+  const form = useTacticForm({ onSubmit: (fields) => submit(fields) });
   const values = useSelector(form.store, (state) => state.values);
   const fields = isEditing ? Option.some(values) : Option.none();
   const target = isEditing ? editState.target : newTarget;
@@ -104,9 +78,13 @@ export function TacticEditor({
   const { mutateConfirmed } = useMutate();
   const [maps, mapDetails] = useQuery(queries.maps.list());
 
+  const current = OpenedTactic.$is("Saved")(opened)
+    ? Option.some(opened.tactic)
+    : Option.none<CurrentTactic>();
+  const deleted = OpenedTactic.$is("Deleted")(opened);
   const shownTactic = Option.orElse(fields, (): Option.Option<TacticFields> => current);
   const tacticMap = Option.flatMap(shownTactic, ({ mapId }) =>
-    Array.findFirst(maps, (map) => map.id === mapId),
+    Array.findFirst(maps, (map) => Option.contains(mapId, map.id)),
   );
   const canSaveAsNew = can(access, "tactic.create") && Option.isSome(tacticMap);
   const conflict = saveConflictOf(target, { current, deleted, canSaveAsNew });
@@ -155,22 +133,16 @@ export function TacticEditor({
     radarIds: Array.map(radars, (radar) => radar.id),
     grenadeLineupIds: Array.map(mentions, ({ id }) => id),
   };
+  const deletedContent = Option.map(fields, (content) =>
+    deletedTacticContentOf(content, availableIds),
+  );
   const hasDeletedDrawings =
     Option.isSome(tacticMap) &&
     isComplete(mapDetails) &&
-    Option.exists(
-      fields,
-      (content) =>
-        availableTacticContentOf(content, availableIds).drawings.length < content.drawings.length,
-    );
+    Option.exists(deletedContent, ({ hasDrawings }) => hasDrawings);
   const hasDeletedGrenadeLineups =
     isComplete(landingSpotDetails) &&
-    Option.exists(
-      fields,
-      (content) =>
-        availableTacticContentOf(content, availableIds).grenadeLineupIds.length <
-        content.grenadeLineupIds.length,
-    );
+    Option.exists(deletedContent, ({ hasGrenadeLineups }) => hasGrenadeLineups);
   const nextSave = nextSaveOf(target, {
     map: tacticMap,
     saving,
@@ -180,32 +152,39 @@ export function TacticEditor({
   });
   const canSave = Option.isSome(nextSave);
 
-  const saveTactic = (fields: TacticFields) => {
+  const submit = (fields: TacticFields) => {
     if (Option.isNone(nextSave)) {
       return;
     }
 
-    const { mapId, target: nextTarget } = nextSave.value;
+    const { target: nextTarget } = nextSave.value;
     setEditState((previous) =>
-      TacticEditing.guards.Editing(previous) ? { ...previous, target: nextTarget } : previous,
+      TacticEditing.guards.Editing(previous)
+        ? editing(nextTarget, { initial: previous.initial })
+        : previous,
     );
 
-    const draft = tacticDraftOf({ ...fields, mapId });
-
-    SaveTarget.match(nextTarget, {
-      New: () => {
-        const creation = mutateConfirmed(createTactic(draft));
-        save(Effect.flatMap(creation, openNewTactic), Function.constVoid);
+    save(
+      saveTactic(fields, {
+        nextSave: nextSave.value,
+        mutate: mutateConfirmed,
+        onCreated: openNewTactic,
+      }),
+      () => {
+        if (SaveTarget.guards.Existing(nextTarget)) {
+          setEditState(viewing);
+        }
       },
-      Existing: ({ tacticId, expectedVersion }) =>
-        save(mutateConfirmed(updateTactic(tacticId, { changes: draft, expectedVersion })), () =>
-          setEditState(viewing),
-        ),
-    });
+    );
   };
 
   if (Option.isNone(shownTactic)) {
-    return unavailable;
+    return OpenedTactic.$match(opened, {
+      New: () => null,
+      Loading: ({ notice }) => notice,
+      Saved: () => null,
+      Deleted: ({ notice }) => notice,
+    });
   }
 
   const tactic = shownTactic.value;
@@ -216,13 +195,9 @@ export function TacticEditor({
     onOpen: openGuide,
   };
 
-  const startEditing = () => {
-    if (Option.isNone(current)) {
-      return;
-    }
-
-    const { id: tacticId, version: expectedVersion } = current.value;
-    const nextFields = tacticFieldsOf(current.value, availableIds);
+  const startEditing = (saved: CurrentTactic) => {
+    const { id: tacticId, version: expectedVersion } = saved;
+    const nextFields = tacticFieldsOf(saved, availableIds);
 
     form.reset(nextFields, { keepDefaultValues: true });
     setEditState(
@@ -235,21 +210,6 @@ export function TacticEditor({
   const hasMapContent =
     Option.exists(fields, ({ drawings }) => Array.isReadonlyArrayNonEmpty(drawings)) ||
     linkedIds.size > 0;
-  const noMaps = Array.isReadonlyArrayEmpty(maps);
-  const mapPrompt = noMaps
-    ? noMapsHintOf(access, { adding: "a Tactic" })
-    : "Choose a Map to see its Radar.";
-  const noMapTitle = tactic.mapId
-    ? "Map not found. Return to Tactics and choose another Tactic."
-    : mapPrompt;
-  const missingMap =
-    noMaps || tactic.mapId ? (
-      <EmptyResult details={mapDetails} loadingLabel="Loading Map…" subject="the Map">
-        <ContentState icon={MapIcon} title={noMapTitle} />
-      </EmptyResult>
-    ) : (
-      <ContentState icon={MapIcon} title={noMapTitle} />
-    );
   const boardMode = Option.isSome(fields) ? "edit" : "view";
   const updateDrawings = Option.isSome(fields)
     ? (drawings: Drawings) => form.setFieldValue("drawings", drawings)
@@ -273,7 +233,7 @@ export function TacticEditor({
   const cancel = () => {
     stopSaving();
     if (isNew) {
-      back();
+      void navigate({ to: "/tactics", ignoreBlocker: true });
     } else {
       setEditState(viewing);
     }
@@ -284,156 +244,29 @@ export function TacticEditor({
     savesAsNew,
     name: initialFields.name,
   });
-  const createdById = Option.flatMap(current, (saved) => saved.createdById);
-  const canEdit = canChangeContent(access, { content: "tactic", action: "update", createdById });
-  const canDelete = canChangeContent(access, { content: "tactic", action: "delete", createdById });
-
-  const actions = (
-    <footer className="flex flex-wrap justify-end gap-2 empty:hidden">
-      {Option.isSome(fields) ? (
-        <TacticFormActions
-          formId={formId}
-          saveStatus={saveStatus}
-          canSave={canSave}
-          idleLabel={submitLabel}
-          hasChanges={!Equal.equals(values, initialFields)}
-          onCancel={cancel}
-        />
-      ) : (
-        <>
-          {canEdit && (
-            <Button
-              variant="outline"
-              disabled={
-                Option.isNone(tacticMap) ||
-                !isComplete(mapDetails) ||
-                !isComplete(landingSpotDetails)
-              }
-              onClick={startEditing}
-            >
-              <PencilIcon />
-              Edit Tactic
-            </Button>
-          )}
-          {canDelete && (
-            <ConfirmButton
-              title={`Delete ${tactic.name}?`}
-              description="Its Drawings are deleted with it. Its Grenade Lineups stay. This can't be undone."
-              action="Delete Tactic"
-              onConfirm={() => onDelete?.(tactic.name)}
-            >
-              Delete Tactic
-            </ConfirmButton>
-          )}
-        </>
-      )}
-    </footer>
-  );
 
   return (
     <section className="flex min-w-0 flex-col gap-4">
       <div inert={saving} className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="flex min-w-0 flex-col gap-4 wrap-anywhere">
           {Option.isSome(fields) ? (
-            <form
-              id={formId}
-              noValidate
-              className="flex min-w-0 flex-col gap-4"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (canSave) {
-                  void form.handleSubmit();
-                }
-              }}
-            >
-              <h1 className="text-2xl font-bold wrap-anywhere">{title}</h1>
-              <form.Field name="name">
-                {(field) => {
-                  const invalid = invalidOf(field.state.meta);
-
-                  return (
-                    <Field data-invalid={invalid}>
-                      <FieldLabel htmlFor={nameId} className="text-sm font-semibold">
-                        Name
-                      </FieldLabel>
-                      <Input
-                        id={nameId}
-                        placeholder="B execute"
-                        autoComplete="off"
-                        className="h-10"
-                        value={field.state.value}
-                        aria-invalid={invalid}
-                        onBlur={field.handleBlur}
-                        onChange={(event) => field.handleChange(event.target.value)}
-                      />
-                      {invalid && <FieldError errors={field.state.meta.errors} />}
-                    </Field>
-                  );
-                }}
-              </form.Field>
-              <div className="flex flex-wrap items-end gap-3">
-                <form.Field name="mapId">
-                  {(field) => (
-                    <MapPicker
-                      maps={mapChoicesOf(maps)}
-                      value={field.state.value}
-                      disabled={!isNew || hasMapContent}
-                      onChange={field.handleChange}
-                    />
-                  )}
-                </form.Field>
-                <form.Field name="side">
-                  {(field) => (
-                    <SidePicker value={field.state.value} onChange={field.handleChange} />
-                  )}
-                </form.Field>
-              </div>
-              {isNew && hasMapContent && (
-                <FieldDescription>
-                  Remove Drawings and linked Grenade Lineups to change the Map.
-                </FieldDescription>
-              )}
-              <form.Field name="description">
-                {(field) => {
-                  const invalid = invalidOf(field.state.meta);
-
-                  return (
-                    <Field data-invalid={invalid}>
-                      <FieldLabel htmlFor={descriptionId} className="text-sm font-semibold">
-                        Description (optional)
-                      </FieldLabel>
-                      <MarkdownEditor
-                        id={descriptionId}
-                        className="[&_[contenteditable]]:min-h-96"
-                        label="Description"
-                        defaultValue={field.state.value}
-                        placeholder="Describe the round…"
-                        mentions={editorMentions}
-                        invalid={invalid}
-                        onChange={field.handleChange}
-                        onBlur={field.handleBlur}
-                      />
-                      <FieldDescription>
-                        Type @ to mention a Grenade Lineup by name and show it on the Radar.
-                      </FieldDescription>
-                      {invalid && <FieldError errors={field.state.meta.errors} />}
-                    </Field>
-                  );
-                }}
-              </form.Field>
-            </form>
+            <TacticFormFields
+              form={form}
+              formId={formId}
+              title={title}
+              maps={maps}
+              isNew={isNew}
+              hasMapContent={hasMapContent}
+              mentions={editorMentions}
+              canSave={canSave}
+            />
           ) : (
-            <>
-              <h1 className="text-2xl font-bold wrap-anywhere">{tactic.name}</h1>
-              <p className="text-sm font-semibold">
-                {Option.isSome(tacticMap) && `${tacticMap.value.name} · `}
-                {sideLabels[tactic.side]}
-              </p>
-              {Option.isSome(createdById) && <AddedBy memberId={createdById.value} />}
-              {tactic.description !== "" && (
-                <MarkdownView markdown={tactic.description} mentions={editorMentions} />
-              )}
-            </>
+            <TacticDetails
+              tactic={tactic}
+              mapName={Option.map(tacticMap, ({ name }) => name)}
+              createdById={Option.flatMap(current, ({ createdById }) => createdById)}
+              mentions={editorMentions}
+            />
           )}
           {Option.isSome(tacticMap) && (
             <LinkedGrenadeLineups
@@ -462,13 +295,39 @@ export function TacticEditor({
             onChange={updateDrawings}
           />
         ) : (
-          missingMap
+          <MissingTacticMap
+            isChosen={Option.isSome(tactic.mapId)}
+            hasMaps={Array.isReadonlyArrayNonEmpty(maps)}
+            mapDetails={mapDetails}
+          />
         )}
       </div>
       <SubmitFailure status={shownStatus} />
       {Option.isSome(tacticMap) && <QueryFailure details={mapDetails} subject="this Map" />}
       <QueryFailure details={landingSpotDetails} subject="this Map's Grenade Lineups" />
-      {actions}
+      <footer className="flex flex-wrap justify-end gap-2 empty:hidden">
+        {Option.isSome(fields) && (
+          <TacticFormActions
+            formId={formId}
+            saveStatus={saveStatus}
+            canSave={canSave}
+            idleLabel={submitLabel}
+            hasChanges={!Equal.equals(values, initialFields)}
+            onCancel={cancel}
+          />
+        )}
+        {!isEditing && OpenedTactic.$is("Saved")(opened) && (
+          <TacticViewActions
+            name={opened.tactic.name}
+            createdById={opened.tactic.createdById}
+            isLoaded={
+              Option.isSome(tacticMap) && isComplete(mapDetails) && isComplete(landingSpotDetails)
+            }
+            onEdit={() => startEditing(opened.tactic)}
+            onDelete={opened.onDelete}
+          />
+        )}
+      </footer>
       {Option.isSome(guide) &&
         (editor.isOpen ? (
           editor.dialog

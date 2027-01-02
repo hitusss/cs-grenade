@@ -11,7 +11,7 @@ export type GrenadeChoice = Grenade | "all";
 
 const allGrenadeChoices: ReadonlyArray<GrenadeChoice> = ["all", ...grenades];
 
-const allGrenadeNames: globalThis.Record<GrenadeChoice, string> = {
+const grenadeChoiceLabels: globalThis.Record<GrenadeChoice, string> = {
   all: "All Grenades",
   ...grenadeLabels,
 };
@@ -46,7 +46,7 @@ function GrenadeControl<Choice extends GrenadeChoice>({
     <SegmentedControl<Choice>
       label="Grenade"
       options={options}
-      names={allGrenadeNames}
+      labels={grenadeChoiceLabels}
       value={value}
       onChange={onChange}
       appearance="icons"

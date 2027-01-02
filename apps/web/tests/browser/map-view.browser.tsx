@@ -3,6 +3,7 @@ import { page } from "vite-plus/test/browser";
 
 import { MapLine, MapMarker } from "@/features/maps/map-marker";
 import { MapView, preloadMapCanvas } from "@/features/maps/map-view";
+import { MarkerAction } from "@/features/maps/marker-action";
 import { holdImages } from "./hold-images";
 import { radarImage } from "./radar-image";
 import { createTestRoot } from "./test-root";
@@ -67,10 +68,14 @@ test("draws markers where they sit on the Radar shown, and clicking one selects 
       overlays={(radarId) =>
         radarId === "upper" && (
           <>
-            <MapMarker point={{ x: 0.25, y: 0.75 }} label="Window" onSelect={onSelect}>
+            <MapMarker
+              point={{ x: 0.25, y: 0.75 }}
+              label="Window"
+              action={MarkerAction.Select({ onSelect })}
+            >
               <span className="block size-4 bg-primary" />
             </MapMarker>
-            <MapMarker point={{ x: 0.5, y: 0.5 }} label="Shown only">
+            <MapMarker point={{ x: 0.5, y: 0.5 }} label="Shown only" action={MarkerAction.None()}>
               <span className="block size-4 bg-primary" />
             </MapMarker>
             <MapLine from={{ x: 0.25, y: 0.75 }} to={{ x: 0.5, y: 0.5 }} />
@@ -106,7 +111,11 @@ test("clicking the Radar picks a point as fractions of its size, but not through
       placingMarker
       onPointSelect={onPointSelect}
       overlays={() => (
-        <MapMarker point={{ x: 0.75, y: 0.25 }} label="Jungle" onSelect={onSelect}>
+        <MapMarker
+          point={{ x: 0.75, y: 0.25 }}
+          label="Jungle"
+          action={MarkerAction.Select({ onSelect })}
+        >
           <span className="block size-6" />
         </MapMarker>
       )}

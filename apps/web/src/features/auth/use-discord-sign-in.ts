@@ -33,15 +33,10 @@ export function useDiscordSignIn({
   const signIn = () => {
     setState(DiscordSignIn.cases.Connecting.make({}));
 
-    const failed = (error: SignInError) =>
-      Effect.sync(() => setState(DiscordSignIn.cases.Failed.make({ error })));
-
     signInWithDiscord(failureUrl, admission).pipe(
-      Effect.catchTags({
-        AuthRequestFailed: failed,
-        AuthRequestRejected: failed,
-        MissingDiscordRedirect: failed,
-      }),
+      Effect.catchTag("SignInError", (error) =>
+        Effect.sync(() => setState(DiscordSignIn.cases.Failed.make({ error }))),
+      ),
       Effect.satisfiesErrorType<never>(),
       run,
     );

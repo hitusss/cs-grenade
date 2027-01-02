@@ -70,11 +70,11 @@ export const recordLimiterFailure = (failure: RateLimiterUnavailable) =>
 
 const recordSyncWait = (
   outcome: Outcome,
-  { phase, durationMs }: { readonly phase: SyncPhase; readonly durationMs: number },
+  { phase, durationMillis }: { readonly phase: SyncPhase; readonly durationMillis: number },
 ) =>
   Metric.update(
     Metric.withAttributes(sync, { [fields.syncPhase]: phase, [outcomeField]: outcome }),
-    durationMs / 1000,
+    durationMillis / 1000,
   );
 
 export const record = (event: BrowserEvent) =>
@@ -87,20 +87,20 @@ export const record = (event: BrowserEvent) =>
       Metric.update(Metric.withAttributes(layout, { [fields.page]: page }), value),
     sync: (wait) => recordSyncWait("success", wait),
     syncAbandoned: (wait) => recordSyncWait("interrupted", wait),
-    media: ({ initiator, durationMs }) =>
+    media: ({ initiator, durationMillis }) =>
       Metric.update(
         Metric.withAttributes(media, { [fields.mediaInitiator]: initiator }),
-        durationMs / 1000,
+        durationMillis / 1000,
       ),
     mediaFailure: ({ initiator }) =>
       Metric.update(
         Metric.withAttributes(mediaFailures, { [fields.mediaInitiator]: initiator }),
         1,
       ),
-    conversion: ({ format, durationMs }) =>
+    conversion: ({ format, durationMillis }) =>
       Metric.update(
         Metric.withAttributes(conversion, { [fields.conversionFormat]: format }),
-        durationMs / 1000,
+        durationMillis / 1000,
       ),
     conversionFailure: ({ format, reason }) =>
       Metric.update(
@@ -118,9 +118,12 @@ export const record = (event: BrowserEvent) =>
         }),
         1,
       ),
-    mutation: ({ error }) =>
+    mutation: ({ reason, phase }) =>
       Metric.update(
-        Metric.withAttributes(mutationFailures, { [requestFields.errorType]: error }),
+        Metric.withAttributes(mutationFailures, {
+          [requestFields.errorType]: reason,
+          [fields.mutationPhase]: phase,
+        }),
         1,
       ),
     exception: ({ kind, name, page, frames }) =>

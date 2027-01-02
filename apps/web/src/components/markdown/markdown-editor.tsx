@@ -21,7 +21,7 @@ import { MarkdownShortcutPlugin } from "@lexical/react/LexicalMarkdownShortcutPl
 import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin";
 import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
 import { $getNearestNodeOfType } from "@lexical/utils";
-import { Array, pipe } from "effect";
+import { Array, Option, pipe } from "effect";
 import { $getSelection, $isRangeSelection, FORMAT_TEXT_COMMAND } from "lexical";
 import { BoldIcon, ItalicIcon, ListIcon, ListOrderedIcon, StrikethroughIcon } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -115,10 +115,18 @@ const textFormats: ReadonlyArray<{ format: TextFormatType; label: string; icon: 
 
 type ListType = "bullet" | "number";
 
+interface SelectionFormat {
+  readonly formats: ReadonlySet<TextFormatType>;
+  readonly list: Option.Option<ListType>;
+}
+
+const isListType = (type: string): type is ListType => type === "bullet" || type === "number";
+
 function useSelectionFormat() {
   const [editor] = useLexicalComposerContext();
-  const [state, setState] = useState<{ formats: ReadonlySet<TextFormatType>; list?: ListType }>({
+  const [state, setState] = useState<SelectionFormat>({
     formats: new globalThis.Set(),
+    list: Option.none(),
   });
 
   useEffect(
@@ -138,11 +146,12 @@ function useSelectionFormat() {
             ),
           );
           const list = $getNearestNodeOfType(selection.anchor.getNode(), ListNode);
-          const listType = $isListNode(list) ? list.getListType() : undefined;
 
           setState({
             formats,
-            ...(listType === "bullet" || listType === "number" ? { list: listType } : {}),
+            list: $isListNode(list)
+              ? Option.liftPredicate(list.getListType(), isListType)
+              : Option.none(),
           });
         }),
       ),
@@ -159,7 +168,10 @@ function Toolbar() {
   const toggleList = (type: ListType) => {
     const insert = type === "bullet" ? INSERT_UNORDERED_LIST_COMMAND : INSERT_ORDERED_LIST_COMMAND;
 
-    return editor.dispatchCommand(list === type ? REMOVE_LIST_COMMAND : insert, undefined);
+    return editor.dispatchCommand(
+      Option.contains(list, type) ? REMOVE_LIST_COMMAND : insert,
+      undefined,
+    );
   };
 
   return (
@@ -184,7 +196,7 @@ function Toolbar() {
         size="sm"
         aria-label="Bulleted list"
         title="Bulleted list"
-        pressed={list === "bullet"}
+        pressed={Option.contains(list, "bullet")}
         onPressedChange={() => toggleList("bullet")}
       >
         <ListIcon />
@@ -193,7 +205,7 @@ function Toolbar() {
         size="sm"
         aria-label="Numbered list"
         title="Numbered list"
-        pressed={list === "number"}
+        pressed={Option.contains(list, "number")}
         onPressedChange={() => toggleList("number")}
       >
         <ListOrderedIcon />

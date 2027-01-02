@@ -92,7 +92,7 @@ interface SavedRole {
   readonly rolePermissions: ReadonlyArray<{ readonly permission: string }>;
 }
 
-export const editRole = (role: SavedRole, edits: RoleEdits) => {
+export const editedRoleOf = (role: SavedRole, edits: RoleEdits) => {
   const saved = permissionsOf(role);
   const edited = edits.permissions ?? noPermissionChanges;
   const permissions: PermissionChanges = {
@@ -126,5 +126,5 @@ export const hasUnsavedEdits = (
   editsByRoleId: globalThis.Record<string, RoleEdits>,
 ): boolean =>
   Array.some(roles, (role) =>
-    Option.exists(Record.get(editsByRoleId, role.id), (edits) => editRole(role, edits).dirty),
+    Option.exists(Record.get(editsByRoleId, role.id), (edits) => editedRoleOf(role, edits).dirty),
   );

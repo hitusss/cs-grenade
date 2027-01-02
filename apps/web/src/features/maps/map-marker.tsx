@@ -1,13 +1,13 @@
 import type { RadarPoint } from "@cs-grenade/contracts/maps";
 import type { ReactNode } from "react";
+import type { MarkerAction } from "./marker-action";
 
 import { lazyRouteComponent } from "@tanstack/react-router";
 
 export interface MapMarkerProps {
   point: RadarPoint;
   label: string;
-  onSelect?: (() => void) | undefined;
-  renderChoices?: ((close: () => void) => ReactNode) | undefined;
+  action: MarkerAction;
   selected?: boolean | undefined;
   stackingPriority?: number | undefined;
   className?: string | undefined;

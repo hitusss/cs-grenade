@@ -28,7 +28,7 @@ test("loads from the network are sampled, and cached ones aren't timed", () => {
 
   expect(downloads.length).toBeGreaterThan(0);
   expect(downloads.length).toBeLessThan(100);
-  expect(downloads[0]).toEqual({ type: "media", initiator: "img", durationMs: 120 });
+  expect(downloads[0]).toEqual({ type: "media", initiator: "img", durationMillis: 120 });
   expect(repeated({ ...load, transferSize: 0 })).toEqual([]);
 });
 

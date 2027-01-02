@@ -1,5 +1,6 @@
 import { Effect, Option, Random } from "effect";
 
+import { mediaPath } from "@cs-grenade/contracts/media";
 import { BrowserEvent } from "@cs-grenade/contracts/observability";
 
 interface MediaResource {
@@ -16,12 +17,12 @@ export const mediaEventOf = (
   entry: MediaResource,
   { origin }: { readonly origin: string },
 ): Option.Option<BrowserEvent> => {
-  const { initiatorType: initiator, duration: durationMs } = entry;
+  const { initiatorType: initiator, duration: durationMillis } = entry;
   if (initiator !== "img" && initiator !== "fetch" && initiator !== "video") {
     return Option.none();
   }
 
-  if (!entry.name.startsWith(`${origin}/api/media/`)) {
+  if (!entry.name.startsWith(`${origin}${mediaPath}/`)) {
     return Option.none();
   }
 
@@ -31,7 +32,9 @@ export const mediaEventOf = (
 
   const isSampled = entry.transferSize > 0 && Effect.runSync(Random.next) < mediaSampleRate;
 
-  return isSampled ? BrowserEvent.cases.media.makeOption({ initiator, durationMs }) : Option.none();
+  return isSampled
+    ? BrowserEvent.cases.media.makeOption({ initiator, durationMillis })
+    : Option.none();
 };
 
 export const observeMedia = (record: (event: BrowserEvent) => void, signal: AbortSignal) => {

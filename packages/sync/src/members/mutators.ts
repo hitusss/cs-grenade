@@ -11,8 +11,8 @@ import { defineWorkflow } from "../define.ts";
 import { Rejection } from "../rejection.ts";
 import { zql } from "../schema.ts";
 import { deleteInvitesOfMemberOnClient } from "./delete-invites-of-member.ts";
-import { memberRemovalBlock } from "./member-removal.ts";
-import { roleChangeBlock, roleGrantBlock } from "./role-assignment.ts";
+import { memberRemovalBlockOf } from "./member-removal.ts";
+import { roleChangeBlockOf, roleGrantBlockOf } from "./role-assignment.ts";
 
 const ChangeMemberRole = Schema.Struct({ userId: UserId, roleId: RoleId });
 
@@ -40,7 +40,7 @@ export const memberMutators = {
           return yield* Effect.fail(Rejection.cases.MissingRole.make({ roleId: args.roleId }));
         }
 
-        const block = roleGrantBlock(ctx.access, {
+        const block = roleGrantBlockOf(ctx.access, {
           member: memberRank.value,
           role: roleGrantOf(role.value),
         });
@@ -79,7 +79,7 @@ export const memberMutators = {
           return;
         }
 
-        const block = roleChangeBlock(ctx.access, { member: memberRank.value, role: role.value });
+        const block = roleChangeBlockOf(ctx.access, { member: memberRank.value, role: role.value });
         if (Option.isSome(block)) {
           return yield* Effect.fail(
             Rejection.cases.CannotTakeRole.make({ ...args, block: block.value }),
@@ -105,7 +105,7 @@ export const memberMutators = {
           return;
         }
 
-        const block = memberRemovalBlock(ctx.access, memberRank.value);
+        const block = memberRemovalBlockOf(ctx.access, memberRank.value);
         if (Option.isSome(block)) {
           return yield* Effect.fail(
             Rejection.cases.ProtectedMember.make({ ...args, block: block.value }),

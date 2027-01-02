@@ -4,10 +4,8 @@ import { Clock, Effect, Option, Schema } from "effect";
 
 import { handlingTimeOf, traceparentOf } from "@cs-grenade/observability";
 
-import { web } from "@/telemetry-names";
+import { serverStallMillis, web } from "@/telemetry-names";
 import { traceIdHeader } from "./trace-id";
-
-const stallMillis = 1000;
 
 export interface Server {
   fetch(request: globalThis.Request): Promise<Response>;
@@ -39,7 +37,7 @@ const recordServerWait = Effect.fnUntraced(function* (waitMillis: number) {
   const attributes = { [web.fields.serverWait]: waitMillis };
   yield* Effect.annotateCurrentSpan(attributes);
 
-  if (waitMillis >= stallMillis) {
+  if (waitMillis >= serverStallMillis) {
     yield* Effect.annotateLogs(Effect.logWarning(web.messages.serverStalled), attributes);
   }
 });

@@ -2,9 +2,11 @@ import { Config, ConfigProvider, Schema, Struct } from "effect";
 
 const Dataset = Schema.Struct({ name: Schema.NonEmptyString, url: Schema.URLFromString });
 
+export const TraceRatio = Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 1 }));
+
 const Axiom = Schema.Struct({
   stage: Schema.NonEmptyString,
-  traceRatio: Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 1 })),
+  traceRatio: TraceRatio,
   logs: Dataset,
   traces: Dataset,
   metrics: Dataset,

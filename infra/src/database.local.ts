@@ -10,9 +10,9 @@ import * as Alchemy from "alchemy";
 import * as Output from "alchemy/Output";
 import { Data, Effect, Redacted } from "effect";
 
-import { postgresImage } from "@cs-grenade/db/postgres-image";
+import { migrationsDir } from "@cs-grenade/db/migrations-dir";
+import { postgresImage } from "@cs-grenade/db/postgres-version";
 
-import { migrationsDir } from "./migrations.ts";
 import { postgresUrlOf } from "./postgres-url.ts";
 
 const database = "cs_grenade";
