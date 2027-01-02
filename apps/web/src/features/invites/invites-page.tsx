@@ -120,7 +120,7 @@ export function InvitesPage() {
                   </div>
                   {canRevoke &&
                     (expired ? (
-                      <Button variant="destructive" size="sm" onClick={revoke}>
+                      <Button variant="outline" size="sm" onClick={revoke}>
                         <TrashIcon /> Delete
                       </Button>
                     ) : (
