@@ -9,6 +9,7 @@ import { operationField } from "@cs-grenade/observability/dependency";
 import { errorCodeAttributesOf } from "@cs-grenade/observability/error-code";
 import { MutationRejected, mutatorNameOf, SyncOperationError } from "@cs-grenade/sync";
 
+import { isLostRace } from "./is-lost-race.ts";
 import { fields, messages, metrics } from "./telemetry-names.ts";
 
 type MutationResult = Extract<
@@ -63,6 +64,7 @@ const transactionFailure: MutationFailure = {
 export const mutationTelemetry = (name: string) => {
   const mutation = { [fields.mutation]: Option.getOrElse(mutatorNameOf(name), () => "unknown") };
   let recorded = false;
+  let lastLostRace = Option.none<MutationFailure>();
 
   const record = Effect.fnUntraced(function* (failure: MutationFailure) {
     recorded = true;
@@ -81,18 +83,25 @@ export const mutationTelemetry = (name: string) => {
       return;
     }
 
-    yield* record(failureOf(Cause.squash(cause)));
+    const error = Cause.squash(cause);
+    const failure = failureOf(error);
+    if (isLostRace(error)) {
+      lastLostRace = Option.some(failure);
+    } else {
+      yield* record(failure);
+    }
   });
 
   return {
     observe: <A, E, R>(run: Effect.Effect<A, E, R>) => Effect.tapCause(run, recordCause),
-    // Zero reports a transaction that fails outside the mutator only through its result.
+    // Zero reports how its retries and the COMMIT ended only through the result:
+    // @rocicorp/zero/out/zero-server/src/process-mutations.js
     checkResult: Effect.fnUntraced(function* (result: MutationResult) {
       if (recorded || !("error" in result) || result.error !== "app") {
         return;
       }
 
-      yield* record(transactionFailure);
+      yield* record(Option.getOrElse(lastLostRace, () => transactionFailure));
     }),
   };
 };

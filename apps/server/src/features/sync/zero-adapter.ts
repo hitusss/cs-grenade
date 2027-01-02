@@ -16,6 +16,7 @@ import { queries, runMutationWithFreshAccess, schema } from "@cs-grenade/sync";
 import { MemberAccess } from "@/features/access/member-access";
 import { observeOperation } from "@/operation-telemetry";
 import { recordBatch, recordBatchFailure } from "./batch-telemetry.ts";
+import { isLostRace } from "./is-lost-race.ts";
 import { mutationTelemetry } from "./mutation-telemetry.ts";
 import { applyQueryLimits, RequestedQuery } from "./query-limits.ts";
 import { batchOperations, messages, operations } from "./telemetry-names.ts";
@@ -111,11 +112,13 @@ export const mutateBatch = Effect.fn(operations.mutate)(function* (
       },
       handler: async (transact, { name }) => {
         const telemetry = mutationTelemetry(name);
-        const response = await transact((tx, mutatorName, args) =>
-          runMutation(
+        const response = await transact((tx, mutatorName, args) => {
+          tx.retryOn(isLostRace);
+
+          return runMutation(
             telemetry.observe(runMutationWithFreshAccess(tx, { userId, name: mutatorName, args })),
-          ),
-        );
+          );
+        });
         await runMutation(telemetry.checkResult(response.result));
 
         return response;

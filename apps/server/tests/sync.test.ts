@@ -31,6 +31,7 @@ import { messages } from "@/features/sync/telemetry-names";
 import { routeToZeroCache } from "@/features/sync/zero-route";
 import { socketPairs, stubWebSockets } from "./fake-web-sockets.ts";
 import { zeroErrorOf } from "./zero-error.ts";
+import { createZeroTables } from "./zero-tables.ts";
 
 const zeroApiKey = "test-zero-api-key";
 
@@ -249,14 +250,7 @@ describe("Zero mutation telemetry", () => {
 
   beforeAll(async () => {
     await database().$client.query(`
-      CREATE SCHEMA zero_0;
-      CREATE TABLE zero_0.clients (
-        "clientGroupID" text, "clientID" text, "lastMutationID" bigint,
-        PRIMARY KEY ("clientGroupID", "clientID")
-      );
-      CREATE TABLE zero_0.mutations (
-        "clientGroupID" text, "clientID" text, "mutationID" bigint, "result" json
-      );
+      ${createZeroTables}
       INSERT INTO zero_0.clients VALUES ('cg1', 'reloaded', 5);
 
       INSERT INTO "user" (id, name, email) VALUES ('owner', 'Owner', 'owner@test');

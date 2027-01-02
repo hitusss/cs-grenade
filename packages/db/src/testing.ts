@@ -128,7 +128,7 @@ export const postgresForSuite = () => {
   return () => database;
 };
 
-export const waitForBlockedTransaction = async (pool: Pool) => {
+export const waitForBlockedTransactions = async (pool: Pool, count: number) => {
   const countBlocked = async () => {
     const { rowCount } = await pool.query(
       "select pid from pg_stat_activity where wait_event_type = 'Lock'",
@@ -137,5 +137,5 @@ export const waitForBlockedTransaction = async (pool: Pool) => {
     return rowCount;
   };
 
-  await expect.poll(countBlocked, { timeout: 3000 }).toBe(1);
+  await expect.poll(countBlocked, { timeout: 3000 }).toBe(count);
 };

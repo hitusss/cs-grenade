@@ -3,7 +3,7 @@ import { Array, Effect, pipe } from "effect";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 
 import { Admission, UserId } from "@cs-grenade/contracts/auth";
-import { postgresForSuite, waitForBlockedTransaction } from "@cs-grenade/db/testing";
+import { postgresForSuite, waitForBlockedTransactions } from "@cs-grenade/db/testing";
 import { mutators, runMutationWithFreshAccess, schema } from "@cs-grenade/sync";
 
 import { createAuth } from "../src/index.ts";
@@ -144,7 +144,7 @@ test("an Invite stops working when its creator loses the Role that allowed it du
       "alex",
       Admission.cases.invite.make({ secret: "secret-of-demoted-mod-invite" }),
     );
-    await waitForBlockedTransaction(pool);
+    await waitForBlockedTransactions(pool, 1);
 
     return { signup };
   });

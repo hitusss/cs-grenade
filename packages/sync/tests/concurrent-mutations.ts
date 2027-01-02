@@ -8,7 +8,7 @@ import { zeroDrizzle } from "@rocicorp/zero/server/adapters/drizzle";
 import { Effect, Option } from "effect";
 
 import { UserId } from "@cs-grenade/contracts/auth";
-import { waitForBlockedTransaction } from "@cs-grenade/db/testing";
+import { waitForBlockedTransactions } from "@cs-grenade/db/testing";
 
 import { MutationRejected } from "../src/errors.ts";
 import { runMutationWithFreshAccess } from "../src/run-mutation.ts";
@@ -60,7 +60,7 @@ export const concurrentMutations = (database: ReturnType<typeof postgresForSuite
         const { rejection } = await zql.transaction(async (tx) => {
           await mutate(tx, ongoing);
           const rejection = runNext();
-          await waitForBlockedTransaction(database().$client);
+          await waitForBlockedTransactions(database().$client, 1);
 
           return { rejection };
         });
