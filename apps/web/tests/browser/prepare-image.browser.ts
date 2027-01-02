@@ -16,7 +16,7 @@ it.effect("a Radar's SVG is kept exactly as chosen", () =>
     const prepared = yield* prepareImage(file, "radar");
     const original = yield* Effect.promise(() => file.arrayBuffer());
 
-    assert.deepStrictEqual(prepared, new Uint8Array(original));
+    assert.deepEqual(prepared, new Uint8Array(original));
   }),
 );
 
@@ -27,6 +27,6 @@ it.effect("a Radar's PNG still becomes WebP", () =>
     const png = yield* Effect.promise(() => canvas.convertToBlob());
     const prepared = yield* prepareImage(png, "radar");
 
-    assert.deepStrictEqual(imageTypeOf(prepared), Option.some("image/webp"));
+    assert.deepEqual(imageTypeOf(prepared), Option.some("image/webp"));
   }),
 );

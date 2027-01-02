@@ -1,5 +1,5 @@
 import { assert, it } from "@effect/vitest";
-import { deepStrictEqual } from "@effect/vitest/utils";
+import { assertSome, deepStrictEqual } from "@effect/vitest/utils";
 import {
   Array,
   ConfigProvider,
@@ -10,7 +10,6 @@ import {
   Logger,
   Metric,
   Option,
-  pipe,
   Record,
   References,
 } from "effect";
@@ -136,7 +135,7 @@ it.effect("zero-cache exports only its metrics to the stage's Axiom dataset", ()
   Effect.gen(function* () {
     const env = yield* startedEnv(axiom);
 
-    assert.deepStrictEqual(exporterSettings(env), {
+    assert.deepEqual(exporterSettings(env), {
       OTEL_SERVICE_NAME: "zero-cache-container",
       OTEL_RESOURCE_ATTRIBUTES: "deployment.environment.name=prod,cloud.provider=cloudflare",
       OTEL_NODE_RESOURCE_DETECTORS: "env",
@@ -298,6 +297,7 @@ it.effect("tabs still connect when the running image cannot be checked or stoppe
       const response = yield* connect();
       assert.strictEqual(response.status, 204);
     }
+
     assert.isEmpty(container.start.mock.calls);
     assert.deepEqual(reported, ["InspectionFailed", "StopFailed"]);
   }).pipe(Effect.provide(logs));
@@ -310,7 +310,7 @@ it.effect("a restarted Durable Object restores the idle timeout of a running con
 
     cache.renewIdleTimeout(container);
     yield* TestClock.adjust(500);
-    assert.deepStrictEqual(container.setInactivityTimeout.mock.calls, [[900_000], [900_000]]);
+    assert.deepEqual(container.setInactivityTimeout.mock.calls, [[900_000], [900_000]]);
     assert.isEmpty(container.start.mock.calls);
   }),
 );
@@ -332,6 +332,7 @@ const openSocket = Effect.fnUntraced(function* ({
   if (awaitsReadinessProbe) {
     fetch.mockResolvedValueOnce(new Response(null, { status: 204 }));
   }
+
   fetch.mockResolvedValueOnce(upgrade);
 
   const response = yield* connect(userId);
@@ -386,11 +387,11 @@ it.effect("a connection carries text, binary messages and close codes both ways"
     upstream.receive(chunk);
     downstream.receive("ping");
     assert.strictEqual(upstream.binaryType, "arraybuffer");
-    assert.deepStrictEqual(downstream.send.mock.calls, [[chunk]]);
-    assert.deepStrictEqual(upstream.send.mock.calls, [["ping"]]);
+    assert.deepEqual(downstream.send.mock.calls, [[chunk]]);
+    assert.deepEqual(upstream.send.mock.calls, [["ping"]]);
 
     downstream.end({ code: 4000, reason: "done" });
-    assert.deepStrictEqual(upstream.close.mock.calls, [[4000, "done"]]);
+    assert.deepEqual(upstream.close.mock.calls, [[4000, "done"]]);
 
     upstream.receive("late");
     assert.lengthOf(downstream.send.mock.calls, 1);
@@ -403,7 +404,7 @@ it.effect("a container that disappears closes the tab's connection so it can rec
     const { upstream, downstream } = yield* openSocket(connection);
 
     upstream.end({ code: 1006, reason: "" });
-    assert.deepStrictEqual(downstream.close.mock.calls, [[1011]]);
+    assert.deepEqual(downstream.close.mock.calls, [[1011]]);
   }),
 );
 
@@ -411,10 +412,7 @@ const connectionLimit = 30;
 const queueLimit = 32 * 1024 * 1024;
 
 const refusalOf = ({ downstream }: { readonly downstream: FakeSocket }) =>
-  pipe(
-    Array.head(downstream.send.mock.calls),
-    Option.map(([sent]) => zeroErrorOf(sent)[1].kind),
-  );
+  Option.map(Array.head(downstream.send.mock.calls), ([sent]) => zeroErrorOf(sent)[1].kind);
 
 it.effect("a signed-in person with too many tabs is refused until one of them closes", () =>
   Effect.gen(function* () {
@@ -426,11 +424,11 @@ it.effect("a signed-in person with too many tabs is refused until one of them cl
 
     yield* connect();
     const refused = yield* Effect.fromOption(Array.last(socketPairs));
-    assert.deepStrictEqual(refusalOf(refused), Option.some("ServerOverloaded"));
+    assertSome(refusalOf(refused), "ServerOverloaded");
     const snapshots = yield* Metric.snapshot;
     const refusals = Array.findFirst(snapshots, ({ id }) => id === "sync.connection.refusals");
     const { attributes } = yield* Effect.fromOption(refusals);
-    assert.deepStrictEqual(attributes, { "sync.refusal.reason": "too_many_connections" });
+    assert.deepEqual(attributes, { "sync.refusal.reason": "too_many_connections" });
     assert.strictEqual(refused.downstream.close.mock.calls[0]?.[0], 1013);
     assert.lengthOf(fetch.mock.calls, forwarded);
 
@@ -494,8 +492,8 @@ it.effect("a tab is disconnected when its person has too much data waiting for z
     second.downstream.receive("too much");
     other.downstream.receive("unaffected");
     const closed = [[1008, "Sync stopped because too much data is waiting. Reload CS-Grenade."]];
-    assert.deepStrictEqual(second.downstream.close.mock.calls, closed);
-    assert.deepStrictEqual(second.upstream.close.mock.calls, closed);
+    assert.deepEqual(second.downstream.close.mock.calls, closed);
+    assert.deepEqual(second.upstream.close.mock.calls, closed);
     assert.isEmpty(other.downstream.close.mock.calls);
   }),
 );

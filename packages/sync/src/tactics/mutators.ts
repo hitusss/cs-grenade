@@ -6,6 +6,7 @@ import { Array, Option, Clock, Effect, Schema } from "effect";
 import { GrenadeLineupId } from "@cs-grenade/contracts/grenade-lineups";
 import { MapId } from "@cs-grenade/contracts/maps";
 import { TacticDraft, TacticId } from "@cs-grenade/contracts/tactics";
+import { initialVersion } from "@cs-grenade/contracts/version";
 
 import { can } from "../access/access.ts";
 import { canChangeContent } from "../access/can-change-content.ts";
@@ -16,7 +17,6 @@ import { rejectExistingId } from "../reject-existing-id.ts";
 import { rejectStaleVersion } from "../reject-stale-version.ts";
 import { Rejection } from "../rejection.ts";
 import { zql } from "../schema.ts";
-import { initialVersion } from "../version.ts";
 import { checkMap } from "./check-map.ts";
 import { keepRadarsWhileSaving } from "./keep-radars-while-saving.ts";
 import { saveLinks } from "./save-links.ts";

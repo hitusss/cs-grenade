@@ -9,6 +9,7 @@ export const publicationMigrationName = "zero_publication_tables";
 const quoteIdentifier = (name: string): string => `"${name.replaceAll('"', '""')}"`;
 
 // Postgres `SET TABLE` replaces the whole list, and a publication can't be set to no tables.
+// https://www.postgresql.org/docs/17/sql-alterpublication.html
 export const publicationMigration = (schema: Schema): Option.Option<string> => {
   const tables = pipe(
     Record.values(schema.tables),

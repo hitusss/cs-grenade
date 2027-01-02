@@ -1,7 +1,8 @@
 import { createHmac } from "node:crypto";
 import { assert, describe, it } from "@effect/vitest";
+import { assertSome } from "@effect/vitest/utils";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { ConfigProvider, Effect, Fiber, Layer, Logger, Option, References } from "effect";
+import { ConfigProvider, Effect, Fiber, Layer, Logger, References } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { Pool } from "pg";
 import { vi } from "vite-plus/test";
@@ -134,8 +135,8 @@ describe("Session lookups", () => {
       const failure = yield* Fiber.join(pending);
 
       assert.strictEqual(failure._tag, "AuthError");
-      assert.deepStrictEqual(errorCodeOf(failure), Option.some("ECONNRESET"));
-      assert.deepStrictEqual(logged[0], [messages.authError, "ECONNRESET"]);
+      assertSome(errorCodeOf(failure), "ECONNRESET");
+      assert.deepEqual(logged[0], [messages.authError, "ECONNRESET"]);
     }),
   );
 

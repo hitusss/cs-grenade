@@ -1,4 +1,6 @@
 import type { MapDraft } from "@cs-grenade/contracts/maps";
+import type { MapFields } from "@/features/maps/map-form";
+import type { Mutation } from "@/features/sync/mutation";
 
 import { assert, it } from "@effect/vitest";
 import { Array, Deferred, Effect, Option, Schema } from "effect";
@@ -9,12 +11,12 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { BrowserEvent } from "@cs-grenade/contracts/observability";
 import { Rejection } from "@cs-grenade/sync";
 
-import { emptyMapFields, type MapFields } from "@/features/maps/map-form";
+import { emptyMapFields } from "@/features/maps/map-form";
 import { MapFormDialog } from "@/features/maps/map-form-dialog";
 import { saveMap } from "@/features/maps/save-map";
 import { MediaChoice, picked } from "@/features/media/media-choice";
 import { recordBrowserEvent } from "@/features/observability/browser";
-import { MutationServerError, type Mutation } from "@/features/sync/mutation";
+import { MutationServerError } from "@/features/sync/mutation";
 import { goTo, InRouter, routerPath } from "./in-router";
 import { mediaId } from "./media-id";
 import { createTestRoot } from "./test-root";

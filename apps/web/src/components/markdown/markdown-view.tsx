@@ -1,3 +1,5 @@
+import type { Mentions } from "./mentions";
+
 import { ClickableLinkPlugin } from "@lexical/react/LexicalClickableLinkPlugin";
 import { ContentEditable } from "@lexical/react/LexicalContentEditable";
 import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
@@ -7,7 +9,7 @@ import { useMemo } from "react";
 
 import { cn } from "@/lib/utils";
 import { markdownExtension } from "./markdown-config";
-import { MentionLinks, type Mentions } from "./mentions";
+import { MentionLinks } from "./mentions";
 
 export function MarkdownView({
   markdown,

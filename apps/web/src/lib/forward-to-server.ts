@@ -52,6 +52,7 @@ export const forwardToServer = Effect.fn(web.operations.forward)(function* (
   for (const name of untrustedTraceHeaders) {
     headers.delete(name);
   }
+
   headers.set("traceparent", traceparentOf(span));
 
   const sentAt = yield* Clock.currentTimeMillis;

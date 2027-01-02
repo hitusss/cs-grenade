@@ -1,7 +1,8 @@
+import type { Headers } from "effect/http";
 import type { StoredMedia } from "./media-store.ts";
 
 import { Effect, Option } from "effect";
-import { HttpServerResponse, type Headers } from "effect/http";
+import { HttpServerResponse } from "effect/http";
 
 import { MediaNotFound } from "@cs-grenade/contracts/media";
 

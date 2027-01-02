@@ -9,7 +9,7 @@ export interface VisibilityTimeline {
   readonly wasHiddenDuring: (interaction: Interaction) => boolean;
 }
 
-export function visibilityTimeline(signal: AbortSignal): VisibilityTimeline {
+export const visibilityTimeline = (signal: AbortSignal): VisibilityTimeline => {
   const isHidden = () => document.visibilityState === "hidden";
   const changes = [{ hidden: isHidden(), sinceMs: 0 }];
   document.addEventListener(
@@ -31,4 +31,4 @@ export function visibilityTimeline(signal: AbortSignal): VisibilityTimeline {
       return wentHidden || Option.exists(atStart, ({ hidden }) => hidden);
     },
   };
-}
+};

@@ -14,13 +14,13 @@ import { deleteInvitesOfMember } from "./delete-invites-of-member.ts";
 import { memberRemovalBlock } from "./member-removal.ts";
 import { roleChangeBlock, roleGrantBlock } from "./role-assignment.ts";
 
-const MemberRoleChange = Schema.Struct({ userId: UserId, roleId: RoleId });
+const ChangeMemberRole = Schema.Struct({ userId: UserId, roleId: RoleId });
 
 const RemoveMember = Schema.Struct({ userId: UserId });
 
 export const memberMutators = {
   addRole: defineWorkflow("Members.addRole", {
-    schema: MemberRoleChange,
+    schema: ChangeMemberRole,
     body: function* ({ tx, ctx, args }) {
       if (ctx.location === "server") {
         if (!can(ctx.access, "member.update")) {
@@ -59,7 +59,7 @@ export const memberMutators = {
     },
   }),
   removeRole: defineWorkflow("Members.removeRole", {
-    schema: MemberRoleChange,
+    schema: ChangeMemberRole,
     body: function* ({ tx, ctx, args }) {
       if (ctx.location === "server") {
         if (!can(ctx.access, "member.update")) {

@@ -1,8 +1,9 @@
 import type { Drawings } from "@cs-grenade/contracts/drawing";
+import type { Side } from "@cs-grenade/contracts/sides";
 
 import { check, index, jsonb, pgTable, primaryKey, text } from "drizzle-orm/pg-core";
 
-import { sides, type Side } from "@cs-grenade/contracts/sides";
+import { sides } from "@cs-grenade/contracts/sides";
 
 import { user } from "./auth.ts";
 import { timestamps, version } from "./columns.ts";

@@ -20,6 +20,7 @@ export const makeMediaFixtures = (client: PGlite) => {
         userId,
       ]);
     }
+
     pending.length = 0;
   };
   const attached = async (mediaId: string) => {
@@ -27,6 +28,7 @@ export const makeMediaFixtures = (client: PGlite) => {
       `select attached_at from media where id = $1`,
       [mediaId],
     );
+
     return rows[0]?.attached_at != null;
   };
 

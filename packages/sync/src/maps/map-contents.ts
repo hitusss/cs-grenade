@@ -58,14 +58,17 @@ export const deleteMapContents = Effect.fn("Maps.deleteMapContents")(function* (
   for (const tactic of contents.tactics) {
     yield* operation("Maps.deleteTactic", () => use.tx.mutate.tactic.delete({ id: tactic.id }));
   }
+
   for (const grenadeLineup of contents.grenadeLineups) {
     yield* deleteGrenadeLineupKeepingLandingSpot(use, grenadeLineup);
   }
+
   for (const landingSpot of contents.landingSpots) {
     yield* operation("Maps.deleteLandingSpot", () =>
       use.tx.mutate.landingSpot.delete({ id: landingSpot.id }),
     );
   }
+
   for (const radar of contents.radars) {
     yield* deleteRadar(use, radar);
   }

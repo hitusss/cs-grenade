@@ -1,9 +1,11 @@
+import type { Permission } from "@cs-grenade/contracts/access";
+
 import { assert, it, describe } from "@effect/vitest";
 import { assertSome } from "@effect/vitest/utils";
 import { InputValidationError } from "@rocicorp/zero";
 import { Array, Effect, Record, Schema } from "effect";
 
-import { type Permission, RoleId } from "@cs-grenade/contracts/access";
+import { RoleId } from "@cs-grenade/contracts/access";
 import { UserId } from "@cs-grenade/contracts/auth";
 import { InviteId } from "@cs-grenade/contracts/invites";
 
@@ -15,7 +17,7 @@ import { queries } from "../src/queries.ts";
 import { Rejection } from "../src/rejection.ts";
 import { createInvite, makeZeroWithMembers } from "./zero-with-members.ts";
 
-const { client, zql, mutateAs, rejectionOf } = makeZeroWithMembers();
+const { client, zql, mutateAs, rejectionOf, serverContextOf } = makeZeroWithMembers();
 
 describe("server mutations", () => {
   it.effect(
@@ -133,9 +135,7 @@ describe("server queries", () => {
 
   it.effect("lists show a Member the Permissions of their own Roles only, without View Roles", () =>
     Effect.gen(function* () {
-      const userId = UserId.make("viewer");
-      const access = yield* loadAccess(zql, userId);
-      const ctx = { location: "server", userId, access } as const;
+      const ctx = yield* serverContextOf("viewer");
       const args = undefined;
       const results = yield* Effect.promise(() =>
         Promise.all([

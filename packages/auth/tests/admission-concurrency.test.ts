@@ -32,6 +32,7 @@ const race = async (admission: Admission) => {
        where relation = $1::regclass and mode = 'RowExclusiveLock' and not granted`,
       [table],
     );
+
     return rowCount;
   };
   const gate = await pool.connect();

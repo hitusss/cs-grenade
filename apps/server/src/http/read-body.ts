@@ -1,6 +1,6 @@
 import type { HttpServerRequest } from "effect/http";
 
-import { Data, Effect, Option, pipe, Schema, Stream } from "effect";
+import { Data, Effect, Option, Schema, Stream } from "effect";
 
 class BodyTooLarge extends Data.TaggedError("BodyTooLarge")<{
   readonly maxBytes: number;
@@ -11,7 +11,7 @@ const decodeByteCount = Schema.decodeUnknownOption(
 );
 
 const declaredSizeOf = (request: HttpServerRequest.HttpServerRequest) =>
-  pipe(Option.fromNullishOr(request.headers["content-length"]), Option.flatMap(decodeByteCount));
+  Option.flatMap(Option.fromNullishOr(request.headers["content-length"]), decodeByteCount);
 
 export const readBody = Effect.fnUntraced(function* (
   request: HttpServerRequest.HttpServerRequest,

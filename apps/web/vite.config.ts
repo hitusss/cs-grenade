@@ -8,12 +8,15 @@ import { playwright } from "vite-plus/test/browser-playwright";
 export default defineConfig({
   resolve: { tsconfigPaths: true },
   // TanStack Devtools already pipes console messages between the browser and server.
+  // https://tanstack.com/devtools/latest/docs/vite-plugin#consolepiping
   server: { forwardConsole: false },
   optimizeDeps: {
     // Scan every source file at startup. Without an index.html, Vite only finds a route's dependencies when the
     // route first loads, and the re-optimization that follows can leave the page with two React instances.
+    // https://vite.dev/config/dep-optimization-options#optimizedeps-entries
     entries: ["src/**/*.{ts,tsx}"],
-    // jsquash loads its WebAssembly from a URL next to its module, which prebundling would break.
+    // Prebundling breaks how jSquash loads its WebAssembly.
+    // https://github.com/jamsinclair/jSquash#issues-with-vite-and-vue-build-environments
     exclude: ["@jsquash/webp"],
   },
   environments: {
@@ -49,7 +52,8 @@ export default defineConfig({
         extends: true,
         optimizeDeps: {
           include: ["effect/crypto"],
-          // Prebundling the Effect test adapter can give it a separate Vitest runner.
+          // Prebundling the Effect test adapter can give it its own copy of Vitest, which it re-exports:
+          // @effect/vitest/src/index.ts
           exclude: ["@effect/vitest"],
         },
         test: {

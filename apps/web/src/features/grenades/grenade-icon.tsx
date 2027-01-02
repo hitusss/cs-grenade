@@ -10,6 +10,7 @@ const grenadeIcons: globalThis.Record<Grenade, string> = { smoke, flash, molotov
 
 export function GrenadeIcon({ grenade, className }: { grenade: Grenade; className?: string }) {
   const mask = `url("${grenadeIcons[grenade]}") center / contain no-repeat`;
+
   return (
     <span
       aria-hidden

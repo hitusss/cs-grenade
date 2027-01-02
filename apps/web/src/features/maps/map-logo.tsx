@@ -1,4 +1,6 @@
-import { mediaUrlOf, type MediaId } from "@cs-grenade/contracts/media";
+import type { MediaId } from "@cs-grenade/contracts/media";
+
+import { mediaUrlOf } from "@cs-grenade/contracts/media";
 
 import { cn } from "@/lib/utils";
 

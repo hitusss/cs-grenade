@@ -1,3 +1,5 @@
+import type { RoleEdits } from "@/features/roles/role-edits";
+
 import { Option, Schema } from "effect";
 import { expect, test } from "vite-plus/test";
 
@@ -7,7 +9,6 @@ import {
   editsAfterSave,
   nextPermissionChangesOf,
   noPermissionChanges,
-  type RoleEdits,
 } from "@/features/roles/role-edits";
 
 const role = {

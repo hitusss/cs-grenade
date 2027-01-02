@@ -16,6 +16,7 @@ const isJoinError = Schema.is(JoinError);
 
 export const joinErrorOf = (code: string): JoinError => {
   const failure = { _tag: code };
+
   return isJoinError(failure) ? failure : CallbackError.cases.UnknownJoinError.make({});
 };
 

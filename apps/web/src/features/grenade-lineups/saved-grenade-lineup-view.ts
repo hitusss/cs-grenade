@@ -2,12 +2,13 @@ import type { GrenadeLineupDraft } from "@cs-grenade/contracts/grenade-lineups";
 import type { Grenade } from "@cs-grenade/contracts/grenades";
 import type { Side } from "@cs-grenade/contracts/sides";
 import type { LandingSpot } from "@cs-grenade/sync";
+import type { GrenadeLineupFilter } from "./grenade-lineup-filter";
 
 import { Array, Option, pipe } from "effect";
 
 import { LandingSpotChoice } from "@cs-grenade/contracts/grenade-lineups";
 
-import { type GrenadeLineupFilter, matchesFilter } from "./grenade-lineup-filter";
+import { matchesFilter } from "./grenade-lineup-filter";
 
 export interface SavedGrenadeLineupView {
   readonly radar: Option.Option<string>;

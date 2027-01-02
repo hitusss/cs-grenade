@@ -1,4 +1,5 @@
 import type { MapDraft } from "@cs-grenade/contracts/maps";
+import type { MapFields } from "./map-form";
 import type { Mutation } from "@/features/sync/mutation";
 
 import { useForm, useSelector } from "@tanstack/react-form";
@@ -34,7 +35,7 @@ import { usePendingConversions } from "@/features/media/use-pending-conversions"
 import { useSaveForm } from "@/features/sync/use-save-form";
 import { invalidOf } from "@/lib/form";
 import { conflictFailureOf, SubmitStatus } from "@/lib/submit-status";
-import { type MapFields, newRadar, replacesRadarImage, ValidMapFields } from "./map-form";
+import { newRadar, replacesRadarImage, ValidMapFields } from "./map-form";
 import { saveMap } from "./save-map";
 
 const validator = Schema.toStandardSchemaV1(ValidMapFields);
@@ -98,6 +99,7 @@ export function MapFormDialog({
             <form.Field name="name">
               {(field) => {
                 const invalid = invalidOf(field.state.meta);
+
                 return (
                   <Field data-invalid={invalid}>
                     <FieldLabel htmlFor={nameId}>Name</FieldLabel>
@@ -119,6 +121,7 @@ export function MapFormDialog({
             <form.Field name="logo">
               {(field) => {
                 const invalid = invalidOf(field.state.meta);
+
                 return (
                   <Field data-invalid={invalid}>
                     <FieldLabel>Logo</FieldLabel>
@@ -158,6 +161,7 @@ export function MapFormDialog({
                           <form.Field name={`radars[${index}].name`}>
                             {(field) => {
                               const invalid = invalidOf(field.state.meta);
+
                               return (
                                 <Field data-invalid={invalid} className="flex-1">
                                   <FieldLabel
@@ -214,6 +218,7 @@ export function MapFormDialog({
                         <form.Field name={`radars[${index}].image`}>
                           {(field) => {
                             const invalid = invalidOf(field.state.meta);
+
                             return (
                               <Field data-invalid={invalid}>
                                 <ImagePicker

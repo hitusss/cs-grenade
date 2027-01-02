@@ -97,7 +97,7 @@ it.effect("a request that stalls before the Server handles it is logged with its
   Effect.gen(function* () {
     const logged = yield* waitLogsOf({ startsAfter: 1200, handlesIn: 300 });
 
-    assert.deepStrictEqual(logged, [[web.messages.serverStalled, 1200]]);
+    assert.deepEqual(logged, [[web.messages.serverStalled, 1200]]);
   }),
 );
 

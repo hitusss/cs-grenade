@@ -1,10 +1,12 @@
+import type { ImageKind } from "./image-formats";
+
 import { Effect, Option, Schema } from "effect";
 
 import { mediaKindRules, SvgProblem } from "@cs-grenade/contracts/media";
 import { isSvg, svgHeaderBytes } from "@cs-grenade/contracts/media-type";
 
 import { convertToWebp, ImageConversionError, ImageReadFailed } from "./convert-to-webp";
-import { acceptsSvg, type ImageKind } from "./image-formats";
+import { acceptsSvg } from "./image-formats";
 
 class UnusableSvg extends Schema.TaggedError<UnusableSvg, { readonly brand: unique symbol }>()(
   "UnusableSvg",

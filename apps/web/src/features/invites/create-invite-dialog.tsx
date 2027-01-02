@@ -1,3 +1,6 @@
+import type { InviteLifetime } from "@cs-grenade/contracts/invites";
+import type { Access } from "@cs-grenade/sync";
+import type { InviteFields } from "./invite-form";
 import type { MutationError } from "@/features/sync/mutation";
 
 import { useQuery } from "@rocicorp/zero/react";
@@ -6,8 +9,8 @@ import { Array, Effect, Match } from "effect";
 import { PlusIcon } from "lucide-react";
 import { useId, useState } from "react";
 
-import { inviteLifetimes, type InviteLifetime } from "@cs-grenade/contracts/invites";
-import { type Access, can, canGiveRoleByInvite, queries, roleGrantOf } from "@cs-grenade/sync";
+import { inviteLifetimes } from "@cs-grenade/contracts/invites";
+import { can, canGiveRoleByInvite, queries, roleGrantOf } from "@cs-grenade/sync";
 
 import { CopyButton } from "@/components/copy-button";
 import { SubmitFailure } from "@/components/submit-failure";
@@ -46,13 +49,9 @@ import { QueryFailure } from "@/features/sync/query-failure";
 import { useMutate } from "@/features/sync/use-mutate";
 import { useLifetime } from "@/hooks/use-lifetime";
 import { submitFailed } from "@/lib/submit-status";
-import { draft, InviteCreation, submitInvite } from "./invite-creation";
-import {
-  emptyInviteFields,
-  type InviteFields,
-  nextRoleIdsOf,
-  unavailableRolesOf,
-} from "./invite-form";
+import { createInvite } from "./invite-actions";
+import { creationOutcomeOf, draft, InviteCreation } from "./invite-creation";
+import { emptyInviteFields, nextRoleIdsOf, unavailableRolesOf } from "./invite-form";
 import { inviteLinkOf } from "./invite-link";
 
 const lifetimeLabels: globalThis.Record<InviteLifetime, string> = {
@@ -143,7 +142,8 @@ export function CreateInviteDialog() {
   const create = (fields: InviteFields) => {
     setCreation(InviteCreation.cases.Pending.make({}));
 
-    run(Effect.map(submitInvite(fields, mutateConfirmed), setCreation));
+    const creation = mutateConfirmed(createInvite(fields));
+    run(Effect.map(creationOutcomeOf(creation), setCreation));
   };
 
   return (
@@ -211,6 +211,7 @@ export function CreateInviteDialog() {
                       <FieldGroup data-slot="checkbox-group">
                         {Array.map(choices, (role) => {
                           const roleFieldId = `${id}-role-${role.id}`;
+
                           return (
                             <Field key={role.id} orientation="horizontal" data-disabled={pending}>
                               <Checkbox

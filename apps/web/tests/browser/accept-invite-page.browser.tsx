@@ -17,6 +17,7 @@ const openInvite = (previews: ReadonlyArray<() => Response>) => {
   for (const preview of previews) {
     answerPreview.mockImplementationOnce(preview);
   }
+
   const fetchFromServer = window.fetch;
   vi.spyOn(window, "fetch").mockImplementation(async (input, init) => {
     const { url } = new globalThis.Request(input, init);

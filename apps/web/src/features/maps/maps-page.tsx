@@ -1,3 +1,5 @@
+import type { MapFields } from "./map-form";
+
 import { useQuery } from "@rocicorp/zero/react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Array, Effect, Option } from "effect";
@@ -17,7 +19,7 @@ import { QueryFailure } from "@/features/sync/query-failure";
 import { useMutate } from "@/features/sync/use-mutate";
 import { sortedByName } from "@/lib/names";
 import { createMap } from "./map-actions";
-import { emptyMapFields, type MapFields } from "./map-form";
+import { emptyMapFields } from "./map-form";
 import { MapFormDialog } from "./map-form-dialog";
 import { MapLogo } from "./map-logo";
 
@@ -61,7 +63,7 @@ export function MapsPage() {
           initial={newMap.value}
           onClose={() => setNewMap(Option.none())}
           onSave={(map) =>
-            Effect.flatMap(createMap(map, mutateConfirmed), (mapId) =>
+            Effect.flatMap(mutateConfirmed(createMap(map)), (mapId) =>
               Effect.sync(() => {
                 void navigate({ to: "/maps/$mapId", params: { mapId }, ignoreBlocker: true });
               }),

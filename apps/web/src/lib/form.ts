@@ -1,2 +1,2 @@
-export const invalidOf = (meta: { isTouched: boolean; isValid: boolean }) =>
+export const invalidOf = (meta: { readonly isTouched: boolean; readonly isValid: boolean }) =>
   meta.isTouched && !meta.isValid;

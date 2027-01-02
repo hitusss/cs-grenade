@@ -20,6 +20,7 @@ import { signInToStack } from "./sign-in-to-stack.ts";
 
 vi.mock(import("../src/observability.ts"), async (load) => {
   const actual = await load();
+
   return { ...actual, Observability: actual.AxiomBindings };
 });
 
@@ -156,7 +157,7 @@ test(
 
     const health = yield* Test.getWhenReady(`${url}/api/health`, { times: 3 });
     const status = yield* health.json;
-    assert.deepStrictEqual(status, { status: "ok" });
+    assert.deepEqual(status, { status: "ok" });
   }),
   { timeout: 120_000 },
 );
@@ -203,6 +204,7 @@ test(
     ]) {
       assert.isTrue(metrics.body.includes(`browser.${name}`));
     }
+
     assert.strictEqual(
       Array.some(browser(), ({ body }) => body.includes("Browser exception")),
       true,
@@ -229,7 +231,7 @@ test(
       `${prefix}-${signal}`,
       { ingest: ["create"] },
     ]);
-    assert.deepStrictEqual(token.datasetCapabilities, capabilities);
+    assert.deepEqual(token.datasetCapabilities, capabilities);
 
     assert.lengthOf(axiom.dashboards, 1);
     assert.include(JSON.stringify(axiom.dashboards), `${prefix}-metrics`);
@@ -291,7 +293,8 @@ test(
   "the Server writes to the migrated database through Hyperdrive",
   Effect.gen(function* () {
     const { url } = yield* stack;
-    // Starting a Discord sign-in stores its OAuth state in `verification`.
+    // Better Auth saves a started sign-in's OAuth state in the `verification` table:
+    // better-auth/dist/context/create-context.mjs
     const response = yield* request(`${url}/api/auth/sign-in/social`, {
       method: "POST",
       headers: { "content-type": "application/json", origin: url },
@@ -360,7 +363,7 @@ test(
       catch: (cause) => new SetupStatusReadFailed({ cause }),
     });
     const status = yield* setupStatus(body);
-    assert.deepStrictEqual(status, { claimed: false });
+    assert.deepEqual(status, { claimed: false });
 
     const invite = yield* request(`${url}/api/invites/aaaaaaaaaaaaaaaaaaaaaa`);
     assert.strictEqual(invite.status, 404);

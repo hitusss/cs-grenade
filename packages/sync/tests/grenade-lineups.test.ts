@@ -6,7 +6,6 @@ import { InputValidationError } from "@rocicorp/zero";
 import { Array, Effect, Option, pipe } from "effect";
 import { TestClock } from "effect/testing";
 
-import { UserId } from "@cs-grenade/contracts/auth";
 import {
   LandingSpotId,
   LandingSpotChoice,
@@ -15,7 +14,6 @@ import {
 } from "@cs-grenade/contracts/grenade-lineups";
 import { RadarId } from "@cs-grenade/contracts/maps";
 
-import { loadAccess } from "../src/access/load-access.ts";
 import { RadarUse } from "../src/maps/rejections.ts";
 import { mutators } from "../src/mutators.ts";
 import { queries } from "../src/queries.ts";
@@ -32,6 +30,7 @@ const {
   attached,
   grenadeLineupWithMedia,
   mapUpdateRejectionOf,
+  serverContextOf,
 } = makeZero();
 
 const newLandingSpot = (
@@ -95,6 +94,7 @@ beforeAll(() =>
         yield* mutateAs("owner", mutators.members.addRole({ userId, roleId: id }));
       }
     }
+
     yield* mutateAs(
       "owner",
       mutators.maps.create({
@@ -789,13 +789,6 @@ describe("deleting a Map with Grenade Lineups", () => {
 });
 
 describe("a Member Profile", () => {
-  const serverContextOf = Effect.fnUntraced(function* (id: string) {
-    const userId = UserId.make(id);
-    const access = yield* loadAccess(zql, userId);
-
-    return { location: "server", userId, access } as const;
-  });
-
   beforeAll(() =>
     Effect.gen(function* () {
       for (const map of ["ancient", "anubis"]) {

@@ -12,18 +12,20 @@ import { preloadMapOverlays } from "./map-marker";
 export type PointSelectHandler = (radarId: string, point: RadarPoint) => void;
 
 export interface MapViewProps {
-  readonly radars: RadarsUppermostFirst;
-  readonly radarId?: string | undefined;
-  readonly onRadarChange?: ((radarId: string) => void) | undefined;
-  readonly overlays?: ((radarId: string) => ReactNode) | undefined;
-  readonly onPointSelect?: PointSelectHandler | undefined;
-  readonly placingMarker?: boolean | undefined;
-  readonly className?: string | undefined;
+  radars: RadarsUppermostFirst;
+  radarId?: string | undefined;
+  onRadarChange?: ((radarId: string) => void) | undefined;
+  overlays?: ((radarId: string) => ReactNode) | undefined;
+  onPointSelect?: PointSelectHandler | undefined;
+  placingMarker?: boolean | undefined;
+  className?: string | undefined;
 }
 
 // Leaflet reads `window` when it loads, so it only loads in the browser.
+// https://github.com/Leaflet/Leaflet/blob/v1.9.4/src/core/Browser.js
 const MapCanvas = lazyRouteComponent(async () => {
   const [canvas] = await Promise.all([import("./map-canvas"), preloadMapOverlays()]);
+
   return canvas;
 }, "MapCanvas");
 
@@ -31,6 +33,7 @@ export const preloadMapCanvas = () => MapCanvas.preload?.();
 
 export function MapView({ className, ...props }: MapViewProps) {
   const fallback = <Skeleton className="absolute inset-0 rounded-none" />;
+
   return (
     <div
       className={cn(

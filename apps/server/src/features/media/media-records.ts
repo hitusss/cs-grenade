@@ -63,7 +63,7 @@ export interface MediaRecordsService {
 }
 
 export class MediaRecords extends Context.Service<MediaRecords, MediaRecordsService>()(
-  "@cs-grenade/server/features/media/MediaRecords",
+  "@cs-grenade/server/features/media/media-records/MediaRecords",
 ) {
   static readonly layer = Layer.effect(
     MediaRecords,

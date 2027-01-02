@@ -20,7 +20,8 @@ const insertInviteSql = `
     to_timestamp($5::float8 / 1000) at time zone 'UTC'
   )`;
 
-// Zero's insert writes only columns in its schema, and every column there syncs to Members.
+// Zero's insert writes only columns in its schema, and every column there syncs to Members:
+// @rocicorp/zero/out/zero-server/src/custom.js
 export const storeInvite = (tx: Transaction<SyncSchema>, { secretHash, ...invite }: NewInvite) =>
   operation("Invites.insert", async () => {
     if (tx.location === "server") {

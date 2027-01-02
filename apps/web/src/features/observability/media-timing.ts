@@ -12,10 +12,10 @@ interface MediaResource {
 
 const mediaSampleRate = 0.05;
 
-export function mediaEventOf(
+export const mediaEventOf = (
   entry: MediaResource,
   { origin }: { readonly origin: string },
-): Option.Option<BrowserEvent> {
+): Option.Option<BrowserEvent> => {
   const { initiatorType: initiator, duration: durationMs } = entry;
   if (initiator !== "img" && initiator !== "fetch" && initiator !== "video") {
     return Option.none();
@@ -32,9 +32,9 @@ export function mediaEventOf(
   const isSampled = entry.transferSize > 0 && Effect.runSync(Random.next) < mediaSampleRate;
 
   return isSampled ? BrowserEvent.cases.media.makeOption({ initiator, durationMs }) : Option.none();
-}
+};
 
-export function observeMedia(record: (event: BrowserEvent) => void, signal: AbortSignal) {
+export const observeMedia = (record: (event: BrowserEvent) => void, signal: AbortSignal) => {
   if (!globalThis.PerformanceObserver?.supportedEntryTypes?.includes("resource")) {
     return;
   }
@@ -54,4 +54,4 @@ export function observeMedia(record: (event: BrowserEvent) => void, signal: Abor
 
   observer.observe({ type: "resource", buffered: true });
   signal.addEventListener("abort", () => observer.disconnect(), { once: true });
-}
+};

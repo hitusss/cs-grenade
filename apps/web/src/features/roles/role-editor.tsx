@@ -1,17 +1,20 @@
+import type { Permission } from "@cs-grenade/contracts/access";
+import type { Access, RoleWithPermissions } from "@cs-grenade/sync";
+import type { PermissionInfo } from "./permission-catalog";
+import type { RoleChanges, RoleEdits } from "./role-edits";
+
 import { useForm, useSelector } from "@tanstack/react-form";
 import { Array, Option, Schema } from "effect";
 import { TriangleAlertIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useId } from "react";
 
-import { everyoneRoleId, type Permission } from "@cs-grenade/contracts/access";
+import { everyoneRoleId } from "@cs-grenade/contracts/access";
 import {
   can,
   canChangePermissions,
   canDeleteRole,
   canEditRole,
   permissionsImplying,
-  type Access,
-  type RoleWithPermissions,
 } from "@cs-grenade/sync";
 
 import { ConfirmButton } from "@/components/confirmation";
@@ -30,7 +33,7 @@ import { Switch } from "@/components/ui/switch";
 import { invalidOf } from "@/lib/form";
 import { locale } from "@/lib/locale";
 import { cn } from "@/lib/utils";
-import { permissionGroups, permissionLabelOf, type PermissionInfo } from "./permission-catalog";
+import { permissionGroups, permissionLabelOf } from "./permission-catalog";
 import { defaultRoleColor } from "./role-badge";
 import {
   EditedRoleName,
@@ -38,8 +41,6 @@ import {
   editsAfterSave,
   nextPermissionChangesOf,
   noPermissionChanges,
-  type RoleChanges,
-  type RoleEdits,
 } from "./role-edits";
 
 const nameValidator = Schema.toStandardSchemaV1(EditedRoleName);
@@ -141,6 +142,7 @@ export function RoleEditor({
             >
               {(field) => {
                 const invalid = invalidOf(field.state.meta);
+
                 return (
                   <Field data-invalid={invalid}>
                     <FieldLabel htmlFor={nameId}>Role name</FieldLabel>

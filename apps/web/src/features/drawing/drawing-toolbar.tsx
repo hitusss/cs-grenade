@@ -1,3 +1,5 @@
+import type { DrawingControls } from "./use-drawing";
+
 import { Array } from "effect";
 import {
   EraserIcon,
@@ -15,7 +17,7 @@ import { drawingLimits } from "@cs-grenade/contracts/drawing";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { formatNumber } from "@/lib/format-number";
-import { tools, type DrawingControls } from "./use-drawing";
+import { tools } from "./use-drawing";
 
 const toolIcons = {
   Pan: HandIcon,

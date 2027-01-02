@@ -1,10 +1,11 @@
 import type { MapDraft } from "@cs-grenade/contracts/maps";
+import type { MapFields } from "./map-form";
 import type { Mutation } from "@/features/sync/mutation";
 
 import { Effect, Schema } from "effect";
 
 import { mediaIdOf } from "@/features/media/upload-media";
-import { type MapFields, ValidMapFields } from "./map-form";
+import { ValidMapFields } from "./map-form";
 
 export const saveMap = Effect.fn("Maps.save")(function* (
   fields: MapFields,

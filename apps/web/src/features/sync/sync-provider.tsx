@@ -1,10 +1,11 @@
+import type { SyncContext } from "@cs-grenade/sync";
 import type { ReactNode } from "react";
 
 import { useZero, ZeroProvider } from "@rocicorp/zero/react";
 import { Clock, Effect } from "effect";
 import { useEffect, useMemo } from "react";
 
-import { mutators, schema, type SyncContext } from "@cs-grenade/sync";
+import { mutators, schema } from "@cs-grenade/sync";
 
 import { recordBrowserEvent, reportOnLeaving } from "@/features/observability/browser";
 import { connectionReporter } from "./connection-telemetry";
@@ -36,6 +37,7 @@ function ConnectionTelemetry() {
 
 export function SyncProvider({ userId, children }: { userId: string; children: ReactNode }) {
   const context = useMemo<SyncContext>(() => ({ location: "client", userId }), [userId]);
+
   return (
     <ZeroProvider
       userID={userId}

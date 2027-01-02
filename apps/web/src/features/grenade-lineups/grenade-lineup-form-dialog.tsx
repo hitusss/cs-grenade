@@ -1,5 +1,7 @@
+import type { GrenadeLineupDraft } from "@cs-grenade/contracts/grenade-lineups";
 import type { LandingSpot } from "@cs-grenade/sync";
 import type { QueryResultDetails } from "@rocicorp/zero";
+import type { GrenadeLineupFields } from "./grenade-lineup-form";
 import type { RadarsUppermostFirst } from "@/features/maps/viewed-radar";
 import type { Mutation } from "@/features/sync/mutation";
 
@@ -8,7 +10,6 @@ import { Array, Equal, Option, Schema } from "effect";
 import { useId } from "react";
 
 import {
-  type GrenadeLineupDraft,
   maxGrenadeLineupImages,
   mouseButtons,
   movements,
@@ -51,8 +52,7 @@ import { invalidOf } from "@/lib/form";
 import { conflictFailureOf, SubmitStatus } from "@/lib/submit-status";
 import {
   LandingSpotField,
-  otherMovementErrorOf,
-  type GrenadeLineupFields,
+  otherMovementErrorMessage,
   ValidGrenadeLineupFields,
 } from "./grenade-lineup-form";
 import { mouseButtonLabels, movementLabels } from "./labels";
@@ -107,6 +107,7 @@ export function GrenadeLineupFormDialog({
   });
   const otherMovementInvalid = useSelector(form.store, ({ values }) => {
     const meta = form.getFieldMeta("otherMovement");
+
     return values.movement === "other" && meta !== undefined && invalidOf(meta);
   });
 
@@ -205,6 +206,7 @@ export function GrenadeLineupFormDialog({
                 <form.Field name="name">
                   {(field) => {
                     const invalid = invalidOf(field.state.meta);
+
                     return (
                       <Field data-invalid={invalid}>
                         <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
@@ -265,12 +267,13 @@ export function GrenadeLineupFormDialog({
                         <form.Field
                           name="otherMovement"
                           validators={{
-                            onChange: ({ value }) => otherMovementErrorOf(value),
-                            onSubmit: ({ value }) => otherMovementErrorOf(value),
+                            onChange: ({ value }) => otherMovementErrorMessage(value),
+                            onSubmit: ({ value }) => otherMovementErrorMessage(value),
                           }}
                         >
                           {(otherField) => {
                             const invalid = invalidOf(otherField.state.meta);
+
                             return (
                               <>
                                 <Input
@@ -313,6 +316,7 @@ export function GrenadeLineupFormDialog({
                 <form.Field name="airTime">
                   {(field) => {
                     const invalid = invalidOf(field.state.meta);
+
                     return (
                       <Field data-invalid={invalid}>
                         <FieldLabel htmlFor={`${id}-air-time`}>
@@ -415,6 +419,7 @@ export function GrenadeLineupFormDialog({
             <form.Field name="description">
               {(field) => {
                 const invalid = invalidOf(field.state.meta);
+
                 return (
                   <Field data-invalid={invalid}>
                     <FieldLabel htmlFor={`${id}-description`}>Description (optional)</FieldLabel>

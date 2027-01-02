@@ -1,6 +1,7 @@
 import type { Grenade } from "@cs-grenade/contracts/grenades";
 import type { Side } from "@cs-grenade/contracts/sides";
 import type { GrenadeLineup } from "@cs-grenade/sync";
+import type { GrenadeLineupFilter } from "@/features/grenade-lineups/grenade-lineup-filter";
 import type { LandingSpotWithGrenadeLineups } from "@/features/grenade-lineups/landing-spot-with-grenade-lineups";
 
 import { Array, Option } from "effect";
@@ -11,7 +12,6 @@ import { page } from "vite-plus/test/browser";
 import {
   defaultFilter,
   filterLandingSpots,
-  type GrenadeLineupFilter,
 } from "@/features/grenade-lineups/grenade-lineup-filter";
 import { GrenadeLineupFilterBar } from "@/features/grenade-lineups/grenade-lineup-filter-bar";
 import { GrenadeLineupOverlays } from "@/features/grenade-lineups/grenade-lineup-overlays";

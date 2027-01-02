@@ -4,7 +4,7 @@ import type { QueryResultDetails } from "@rocicorp/zero";
 import { useQuery } from "@rocicorp/zero/react";
 import { Array } from "effect";
 
-import { can, canDeleteMap, queries } from "@cs-grenade/sync";
+import { can, canChangeContent, canDeleteMap, queries } from "@cs-grenade/sync";
 
 import { useAccess } from "@/features/access/access-provider";
 import { isConfirmed } from "@/features/sync/is-confirmed";
@@ -20,9 +20,15 @@ export function useCanDeleteMap(
     }>;
     readonly landingSpotDetails: QueryResultDetails;
   },
-): boolean {
+): { readonly canDelete: boolean; readonly tacticDetails: QueryResultDetails } {
   const access = useAccess();
-  const tacticsMayBlock = can(access, "tactic.read") && !can(access, "tactic.delete");
+  const mayDeleteAlone = canChangeContent(access, {
+    content: "map",
+    action: "delete",
+    createdById: map.createdById,
+  });
+  const tacticsMayBlock =
+    mayDeleteAlone && can(access, "tactic.read") && !can(access, "tactic.delete");
   const grenadeLineupsMayBlock =
     can(access, "grenadeLineup.read") && !can(access, "grenadeLineup.delete");
   const [tactics = [], tacticDetails] = useQuery(
@@ -32,12 +38,13 @@ export function useCanDeleteMap(
     (!tacticsMayBlock || isConfirmed(tacticDetails)) &&
     (!grenadeLineupsMayBlock || isConfirmed(landingSpotDetails));
 
-  return (
+  const canDelete =
     isContentKnown &&
     canDeleteMap(access, {
       map,
       grenadeLineups: Array.flatMap(landingSpots, ({ grenadeLineups }) => grenadeLineups),
       tactics,
-    })
-  );
+    });
+
+  return { canDelete, tacticDetails };
 }

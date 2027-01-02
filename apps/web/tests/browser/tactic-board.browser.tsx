@@ -1,9 +1,12 @@
+import type { Drawings } from "@cs-grenade/contracts/drawing";
+import type { ReactNode } from "react";
+
 import { Array } from "effect";
-import { StrictMode, useState, type ReactNode } from "react";
+import { StrictMode, useState } from "react";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
-import { Drawing, drawingLimits, type Drawings } from "@cs-grenade/contracts/drawing";
+import { Drawing, drawingLimits } from "@cs-grenade/contracts/drawing";
 import { RadarId } from "@cs-grenade/contracts/maps";
 
 import { MapView } from "@/features/maps/map-view";
@@ -21,6 +24,7 @@ const radars = [
 
 function Board({ initialDrawings = [] }: { initialDrawings?: Drawings }) {
   const [drawings, setDrawings] = useState(initialDrawings);
+
   return (
     <TacticBoard
       radars={radars}

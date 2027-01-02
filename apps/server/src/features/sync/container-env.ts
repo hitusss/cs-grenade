@@ -40,15 +40,19 @@ export const containerEnv = Effect.gen(function* () {
     ZERO_ENABLE_CRUD_MUTATIONS: "false",
     ZERO_APP_ID: "zero",
     ZERO_APP_PUBLICATIONS: zeroPublication,
-    // The container disk is ephemeral; the replica is rebuilt on start.
+    // A container starts with a fresh disk, so zero-cache rebuilds its replica each time.
+    // https://developers.cloudflare.com/containers/concepts/architecture/
     ZERO_REPLICA_FILE: "/tmp/zero.db",
-    // Zero waits 20 seconds by default for the previous container to reclaim its slot.
+    // Zero waits 20 seconds by default for the previous container to reclaim its slot:
+    // @rocicorp/zero/out/zero-cache/src/config/zero-config.js
     ZERO_UPSTREAM_PG_RESUME_ORPHANED_SLOT_GRACE_PERIOD_MS: "0",
     ZERO_NUM_SYNC_WORKERS: "1",
     // This is Zero's usage reporting to Rocicorp, not our Axiom export.
+    // https://zero.rocicorp.dev/docs/zero-cache-config#enable-telemetry
     ZERO_ENABLE_TELEMETRY: "false",
   };
 });
+
 type ContainerEnv = Effect.Success<typeof containerEnv>;
 
 export const settingsHashOf = (env: ContainerEnv) =>

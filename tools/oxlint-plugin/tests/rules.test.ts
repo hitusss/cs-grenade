@@ -2,11 +2,15 @@ import { Array } from "effect";
 import { RuleTester } from "vite-plus/lint/plugins-dev";
 import { describe, it } from "vite-plus/test";
 
+import { blankLines } from "../src/blank-lines.ts";
 import { copyStyle } from "../src/copy-style.ts";
+import { functionStyle } from "../src/function-style.ts";
 import { noInlineYield } from "../src/no-inline-yield.ts";
 import { noNestedTernary } from "../src/no-nested-ternary.ts";
 import { noSwitch } from "../src/no-switch.ts";
 import { qualifyNativeGlobals } from "../src/qualify-native-globals.ts";
+import { readonlyOptions } from "../src/readonly-options.ts";
+import { spanName } from "../src/span-name.ts";
 import { taggedErrorCarriesData } from "../src/tagged-error-carries-data.ts";
 
 RuleTester.describe = describe;
@@ -187,5 +191,104 @@ ruleTester.run("copy-style", copyStyle, {
       "const message = `The Radar ${name} cannot be removed.`;",
       "<p>This link does\n not work.</p>;",
     ]),
+    ...reported("couldNot", ['const message = "Couldn\'t load the Map. Try again.";']),
   ],
+});
+
+ruleTester.run("blank-lines", blankLines, {
+  valid: [
+    "import { a } from 'a';\nimport { b } from 'b';",
+    "const a = 1;\nconst b = 2;",
+    "const A = Struct({\n  b,\n});\ntype A = typeof A.Type;",
+    "export const A = Struct({\n  b,\n});\nexport type A = typeof A.Type;",
+    "const f = () => {\n  const a = b();\n\n  return a;\n};",
+    "const f = () => {\n  const a = b({\n    c,\n  });\n  d(a);\n};",
+    "const f = () => { a(); return b; };",
+  ],
+  invalid: [
+    {
+      code: "const a = {\n  b,\n};\nconst c = 1;",
+      output: "const a = {\n  b,\n};\n\nconst c = 1;",
+      errors: [{ messageId: "definition" }],
+    },
+    {
+      code: "const a = 1; // One.\n// Two.\nconst b = {\n  c,\n};",
+      output: "const a = 1; // One.\n\n// Two.\nconst b = {\n  c,\n};",
+      errors: [{ messageId: "definition" }],
+    },
+    {
+      code: "const f = () => {\n  const a = b();\n  return a;\n};",
+      output: "const f = () => {\n  const a = b();\n\n  return a;\n};",
+      errors: [{ messageId: "phase" }],
+    },
+    {
+      code: "const f = () => {\n  if (a) {\n    b();\n  }\n  c();\n};",
+      output: "const f = () => {\n  if (a) {\n    b();\n  }\n\n  c();\n};",
+      errors: [{ messageId: "phase" }],
+    },
+  ],
+});
+
+ruleTester.run("function-style", functionStyle, {
+  valid: [
+    "const nameOf = (role) => role.name;",
+    "function MapCard() { return <p />; }",
+    "function useMap() { return useContext(MapContext); }",
+    "function* ids() { yield 1; }",
+    "const useful = () => true;",
+  ],
+  invalid: [
+    ...reported("declaration", [
+      "function nameOf(role) { return role.name; }",
+      "export async function load() { await a(); }",
+      "function MapCard() { function open() { a(); } return <p onClick={open} />; }",
+    ]),
+    ...reported("hook", ["const useMap = () => useContext(MapContext);"]),
+  ],
+});
+
+ruleTester.run("readonly-options", readonlyOptions, {
+  valid: [
+    "const cropOf = (image: Image, { width }: { readonly width: number }) => width;",
+    "function MapCard({ name }: { name: string }) { return <p>{name}</p>; }",
+    "interface MapCardProps { name: string }",
+    "const sizeOf = ({ width }: Size) => width;",
+  ],
+  invalid: [
+    {
+      code: "const cropOf = ({ width }: { width: number }) => width;",
+      output: "const cropOf = ({ width }: { readonly width: number }) => width;",
+      errors: [{ messageId: "option" }],
+    },
+    {
+      code: "function useMap({ id = 1 }: { id?: number } = {}) { return id; }",
+      output: "function useMap({ id = 1 }: { readonly id?: number } = {}) { return id; }",
+      errors: [{ messageId: "option" }],
+    },
+    {
+      code: "function MapCard({ name }: { readonly name: string }) { return <p>{name}</p>; }",
+      output: "function MapCard({ name }: { name: string }) { return <p>{name}</p>; }",
+      errors: [{ messageId: "prop" }],
+    },
+    {
+      code: "interface MapCardProps { readonly name: string }",
+      output: "interface MapCardProps { name: string }",
+      errors: [{ messageId: "prop" }],
+    },
+  ],
+});
+
+ruleTester.run("span-name", spanName, {
+  valid: [
+    'Effect.fn("Maps.saveRadars")(save);',
+    "Effect.fn(operations.load)(load);",
+    'Effect.withSpan("Maps.list", { kind: "server" });',
+    "Effect.withSpan(operation);",
+  ],
+  invalid: reported("pattern", [
+    'Effect.fn("saveRadars")(save);',
+    'Effect.fn("Media.convertToMp4")(convert);',
+    "Effect.fn(`Maps.${name}`)(save);",
+    'effect.pipe(Effect.withSpan("maps.list"));',
+  ]),
 });

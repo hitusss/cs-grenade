@@ -1,4 +1,7 @@
+import type { MouseButton, Movement } from "@cs-grenade/contracts/grenade-lineups";
+import type { Grenade } from "@cs-grenade/contracts/grenades";
 import type { MediaId } from "@cs-grenade/contracts/media";
+import type { Side } from "@cs-grenade/contracts/sides";
 
 import { sql } from "drizzle-orm";
 import {
@@ -11,14 +14,9 @@ import {
   text,
 } from "drizzle-orm/pg-core";
 
-import {
-  type MouseButton,
-  mouseButtons,
-  type Movement,
-  movements,
-} from "@cs-grenade/contracts/grenade-lineups";
-import { type Grenade, grenades } from "@cs-grenade/contracts/grenades";
-import { type Side, sides } from "@cs-grenade/contracts/sides";
+import { mouseButtons, movements } from "@cs-grenade/contracts/grenade-lineups";
+import { grenades } from "@cs-grenade/contracts/grenades";
+import { sides } from "@cs-grenade/contracts/sides";
 
 import { user } from "./auth.ts";
 import { timestamps, version } from "./columns.ts";

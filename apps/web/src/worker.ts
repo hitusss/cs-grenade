@@ -1,16 +1,15 @@
+import type { Lifetime } from "@cs-grenade/observability";
+import type { BrowserBindings } from "@/features/observability/collect";
+import type { Server } from "@/lib/forward-to-server";
+
 import start from "@tanstack/react-start/server-entry";
 import { Effect, Record, Schema } from "effect";
 
 import { browserTelemetryPath } from "@cs-grenade/contracts/observability";
-import {
-  runRequest,
-  stopOnDisconnect,
-  workerTelemetry,
-  type Lifetime,
-} from "@cs-grenade/observability";
+import { runRequest, stopOnDisconnect, workerTelemetry } from "@cs-grenade/observability";
 
-import { collectBrowserTelemetry, type BrowserBindings } from "@/features/observability/collect";
-import { forwardToServer, ServerUnreachable, type Server } from "@/lib/forward-to-server";
+import { collectBrowserTelemetry } from "@/features/observability/collect";
+import { forwardToServer, ServerUnreachable } from "@/lib/forward-to-server";
 import { web } from "@/telemetry-names";
 
 interface WebBindings extends BrowserBindings {

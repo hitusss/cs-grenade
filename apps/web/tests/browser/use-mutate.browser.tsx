@@ -16,6 +16,7 @@ const root = createTestRoot();
 
 function Actions({ interrupted }: { interrupted: () => void }) {
   const { optimistic, status } = useMutate();
+
   return (
     <>
       <button

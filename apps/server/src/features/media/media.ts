@@ -1,4 +1,5 @@
 import type { UserId } from "@cs-grenade/contracts/auth";
+import type { MediaKind } from "@cs-grenade/contracts/media";
 import type { HttpServerRequest } from "effect/http";
 
 import { Array, Effect, Option } from "effect";
@@ -12,7 +13,6 @@ import {
   UnsupportedMediaReason,
   UnsupportedMediaType,
   UploadNotAllowed,
-  type MediaKind,
 } from "@cs-grenade/contracts/media";
 import { storedTypeOf } from "@cs-grenade/contracts/media-type";
 import { svgProblemOf } from "@cs-grenade/contracts/svg-problem";

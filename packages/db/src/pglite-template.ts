@@ -7,7 +7,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 
 export const pgliteTemplateVariable = "CS_GRENADE_PGLITE_TEMPLATE";
 
-export default async function setup() {
+const setup = async () => {
   const client = new PGlite();
   await migrate(drizzle({ client }), {
     migrationsFolder: resolve(import.meta.dirname, "../migrations"),
@@ -21,4 +21,6 @@ export default async function setup() {
   process.env[pgliteTemplateVariable] = template;
 
   return () => rm(directory, { recursive: true, force: true });
-}
+};
+
+export default setup;

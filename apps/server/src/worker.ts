@@ -1,4 +1,5 @@
 import type { RateLimiter } from "@cs-grenade/utils";
+import type { ConfigBindings } from "./config.ts";
 import type { ZeroCache, ZeroCacheBindings } from "@/features/sync/zero-cache";
 
 import { ConfigProvider, Context, Effect, Layer, Option } from "effect";
@@ -21,7 +22,7 @@ import { routeToZeroCache } from "@/features/sync/zero-route";
 import { ApiRateLimiter } from "@/http/limit-requests";
 import { ServerRoutes } from "@/http/router";
 import { unavailableResponse } from "@/http/unavailable";
-import { AppOrigin, requestConfig, type ConfigBindings } from "./config.ts";
+import { AppOrigin, requestConfig } from "./config.ts";
 import { telemetry } from "./observability.ts";
 import { fields } from "./telemetry-names.ts";
 
@@ -68,6 +69,7 @@ export default {
           });
           if (Option.isSome(zeroRoute)) {
             yield* Effect.annotateCurrentSpan(requestFields.route, "/api/sync/:version/connect");
+
             return yield* zeroRoute.value.pipe(
               Effect.provide(ConnectionServices),
               Effect.provideService(ConfigProvider.ConfigProvider, configOf(env)),

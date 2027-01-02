@@ -1,14 +1,10 @@
 import type { DashboardProps } from "@alchemy.run/axiom";
 import type { Route } from "@cs-grenade/observability";
+import type { Dependency } from "@cs-grenade/observability/dependency";
 
 import { Array, pipe } from "effect";
 
-import {
-  database,
-  type Dependency,
-  dependencyField,
-  operationField,
-} from "@cs-grenade/observability/dependency";
+import { database, dependencyField, operationField } from "@cs-grenade/observability/dependency";
 import { outcomeField } from "@cs-grenade/observability/outcome";
 import { requestFields } from "@cs-grenade/observability/policy";
 import { mediaStorage } from "@cs-grenade/server/dependencies";

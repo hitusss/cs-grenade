@@ -2,6 +2,8 @@ import type { GrenadeLineupDraft } from "@cs-grenade/contracts/grenade-lineups";
 import type { LandingSpot } from "@cs-grenade/sync";
 import type { QueryResultDetails } from "@rocicorp/zero";
 import type { GrenadeLineupFilter } from "./grenade-lineup-filter";
+import type { GrenadeLineupEdit } from "./grenade-lineup-form";
+import type { SavedGrenadeLineupView } from "./saved-grenade-lineup-view";
 import type { RadarsUppermostFirst } from "@/features/maps/viewed-radar";
 
 import { useQuery } from "@rocicorp/zero/react";
@@ -14,13 +16,9 @@ import { isComplete } from "@/features/sync/is-complete";
 import { useMutate } from "@/features/sync/use-mutate";
 import { versionConflictOf } from "@/features/sync/version-conflict";
 import { createOrUpdateGrenadeLineup } from "./grenade-lineup-actions";
-import {
-  emptyGrenadeLineupFields,
-  type GrenadeLineupEdit,
-  GrenadeLineupFields,
-} from "./grenade-lineup-form";
+import { emptyGrenadeLineupFields, GrenadeLineupFields } from "./grenade-lineup-form";
 import { GrenadeLineupFormDialog } from "./grenade-lineup-form-dialog";
-import { savedGrenadeLineupViewOf, type SavedGrenadeLineupView } from "./saved-grenade-lineup-view";
+import { savedGrenadeLineupViewOf } from "./saved-grenade-lineup-view";
 
 const Editing = Schema.TaggedUnion({
   Closed: {},
@@ -40,11 +38,11 @@ export function useGrenadeLineupEditor({
   filter,
   onSaved,
 }: {
-  radars: RadarsUppermostFirst;
-  landingSpots: ReadonlyArray<LandingSpot>;
-  requiredData: ReadonlyArray<QueryResultDetails>;
-  filter: GrenadeLineupFilter;
-  onSaved?: (view: SavedGrenadeLineupView) => void;
+  readonly radars: RadarsUppermostFirst;
+  readonly landingSpots: ReadonlyArray<LandingSpot>;
+  readonly requiredData: ReadonlyArray<QueryResultDetails>;
+  readonly filter: GrenadeLineupFilter;
+  readonly onSaved?: (view: SavedGrenadeLineupView) => void;
 }) {
   const [editing, setEditing] = useState<Editing>(() => Editing.cases.Closed.make({}));
   const isOpen = !Editing.guards.Closed(editing);
@@ -70,10 +68,12 @@ export function useGrenadeLineupEditor({
       return yield* Effect.interrupt;
     }
 
-    const grenadeLineupId = yield* createOrUpdateGrenadeLineup(draft, {
-      edited: Editing.guards.Edit(editing) ? Option.some(editing) : Option.none(),
-      submit: mutateConfirmed,
-    });
+    const grenadeLineupId = yield* mutateConfirmed(
+      createOrUpdateGrenadeLineup(
+        draft,
+        Editing.guards.Edit(editing) ? Option.some(editing) : Option.none(),
+      ),
+    );
     onSaved?.(savedGrenadeLineupViewOf(draft, { grenadeLineupId, landingSpots, filter }));
   });
 

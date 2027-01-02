@@ -1,3 +1,4 @@
+import type { AdmissionDatabase } from "./admission-persistence.ts";
 import type { AuthTransaction } from "./auth-transaction.ts";
 
 import { Clock, Effect, Option, Predicate, Schema } from "effect";
@@ -5,13 +6,7 @@ import { Clock, Effect, Option, Predicate, Schema } from "effect";
 import { Admission, AdmissionError, AdmissionState, UserId } from "@cs-grenade/contracts/auth";
 import { InviteSecret } from "@cs-grenade/contracts/invites";
 
-import {
-  type AdmissionDatabase,
-  claimOwnership,
-  consumeInvite,
-  findInvite,
-  hasOwner,
-} from "./admission-persistence.ts";
+import { claimOwnership, consumeInvite, findInvite, hasOwner } from "./admission-persistence.ts";
 import { secretsMatch } from "./secrets.ts";
 
 const SignupAccount = Schema.Struct({ userId: UserId });

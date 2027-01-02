@@ -1,4 +1,6 @@
-import { sides, type Side } from "@cs-grenade/contracts/sides";
+import type { Side } from "@cs-grenade/contracts/sides";
+
+import { sides } from "@cs-grenade/contracts/sides";
 
 import { SegmentedControl } from "@/components/segmented-control";
 import { Field, FieldTitle } from "@/components/ui/field";

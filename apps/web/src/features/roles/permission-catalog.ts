@@ -1,6 +1,8 @@
+import type { Permission } from "@cs-grenade/contracts/access";
+
 import { Array, Order, Record, pipe } from "effect";
 
-import { permissions, type Permission } from "@cs-grenade/contracts/access";
+import { permissions } from "@cs-grenade/contracts/access";
 
 export interface PermissionInfo {
   readonly label: string;

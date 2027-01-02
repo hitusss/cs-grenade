@@ -16,6 +16,7 @@ const LinkingTo = Schema.Struct({ grenadeLineupId: GrenadeLineupId });
 export const tacticQueries = {
   list: defineQuery(Schema.toStandardSchemaV1(OptionallyByMember), ({ args, ctx }) => {
     const tactics = readable(ctx, "tactic.read") ? zql.tactic : nothing.tactic();
+
     return (args.memberId === undefined ? tactics : tactics.where("createdById", args.memberId))
       .related("map")
       .related("links")

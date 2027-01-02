@@ -1,7 +1,10 @@
-import { Cause, Effect, Exit, Schema } from "effect";
+import type { Effect } from "effect";
+import type { ApiClient } from "@/lib/api";
+
+import { Cause, Exit, Schema } from "effect";
 import { useEffect, useEffectEvent, useState } from "react";
 
-import { callApi, runtime, type ApiClient } from "@/lib/api";
+import { callApi, runtime } from "@/lib/api";
 
 const apiResult = <A, E>(value: Schema.Schema<A>, error: Schema.Schema<E>) =>
   Schema.TaggedUnion({
@@ -18,6 +21,7 @@ export function useApi<A, E>(
   call: (api: ApiClient["Service"]) => Effect.Effect<A, E>,
   key?: string,
 ): ApiResult<A, E>;
+
 export function useApi(
   call: (api: ApiClient["Service"]) => Effect.Effect<unknown, unknown>,
   key?: string,
@@ -32,11 +36,15 @@ export function useApi(
 
     setResult(ApiResult.cases.Loading.make({}));
     void runtime.runPromiseExit(request(), { signal: abort.signal }).then((exit) => {
-      if (Exit.isSuccess(exit)) {
-        setResult(ApiResult.cases.Success.make({ value: exit.value }));
-      } else if (!Cause.hasInterruptsOnly(exit.cause)) {
-        setResult(ApiResult.cases.Failure.make({ error: Cause.findErrorOption(exit.cause) }));
+      if (abort.signal.aborted) {
+        return;
       }
+
+      setResult(
+        Exit.isSuccess(exit)
+          ? ApiResult.cases.Success.make({ value: exit.value })
+          : ApiResult.cases.Failure.make({ error: Cause.findErrorOption(exit.cause) }),
+      );
     });
 
     return () => abort.abort();

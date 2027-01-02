@@ -1,6 +1,8 @@
+import type { Gesture } from "./drawing-gesture";
+
 import { useCallback, useRef, useState } from "react";
 
-import { Gesture, idle } from "./drawing-gesture";
+import { idle } from "./drawing-gesture";
 
 export function useGesture() {
   const latest = useRef<Gesture>(idle);

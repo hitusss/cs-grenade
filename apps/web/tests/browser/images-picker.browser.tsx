@@ -1,11 +1,13 @@
+import type { ImageConversionError } from "@/features/media/convert-to-webp";
+import type { MediaChoice } from "@/features/media/media-choice";
+
 import { Array, Deferred, Effect } from "effect";
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
-import { type ImageConversionError, UnsupportedImage } from "@/features/media/convert-to-webp";
+import { UnsupportedImage } from "@/features/media/convert-to-webp";
 import { ImagesPicker } from "@/features/media/images-picker";
-import { MediaChoice } from "@/features/media/media-choice";
 import { createTestRoot } from "./test-root";
 
 import "@/styles.css";

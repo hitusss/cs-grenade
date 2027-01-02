@@ -26,7 +26,7 @@ export class Auth extends Context.Service<
     readonly handler: (request: globalThis.Request) => Promise<Response>;
     readonly userId: (headers: Headers) => Effect.Effect<Option.Option<UserId>, AuthError>;
   }
->()("@cs-grenade/server/features/auth/Auth") {
+>()("@cs-grenade/server/features/auth/auth") {
   static readonly layer = Layer.effect(
     Auth,
     Effect.gen(function* () {

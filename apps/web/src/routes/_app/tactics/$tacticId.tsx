@@ -10,6 +10,7 @@ export const Route = createFileRoute("/_app/tactics/$tacticId")({
 
 function TacticRoute() {
   const { tacticId } = Route.useParams();
+
   return <TacticPage key={tacticId} tacticId={tacticId} />;
 }
 

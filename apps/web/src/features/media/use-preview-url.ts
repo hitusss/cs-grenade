@@ -13,8 +13,7 @@ export function usePreviewUrl(choice: MediaChoice, mimeType: string): Option.Opt
       return;
     }
 
-    // Schema types the bytes as backed by any `ArrayBufferLike`, which `Blob` won't take.
-    const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: mimeType }));
+    const url = URL.createObjectURL(new Blob([bytes], { type: mimeType }));
     setObjectUrl(Option.some(url));
 
     return () => {

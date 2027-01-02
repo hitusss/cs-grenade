@@ -1,12 +1,14 @@
 import type { SyncContext, SyncSchema } from "@cs-grenade/sync";
+import type { MutationWorkflow } from "./mutation";
+import type { SubmitStatus } from "@/lib/submit-status";
 
 import { useZero } from "@rocicorp/zero/react";
 import { Effect } from "effect";
 import { useCallback, useState } from "react";
 
 import { useLifetime } from "@/hooks/use-lifetime";
-import { submitFailed, submitIdle, type SubmitStatus } from "@/lib/submit-status";
-import { runMutation, type MutationWorkflow, type SubmitMutation } from "./mutation";
+import { submitFailed, submitIdle } from "@/lib/submit-status";
+import { runMutation } from "./mutation";
 import { mutationErrorMessage } from "./mutation-message";
 
 export function useMutate() {
@@ -14,8 +16,8 @@ export function useMutate() {
   const [status, setStatus] = useState<SubmitStatus>(submitIdle);
   const { lifetime, run } = useLifetime();
 
-  const runWorkflow = useCallback(
-    (workflow: MutationWorkflow) =>
+  const mutateConfirmed = useCallback(
+    <A>(workflow: MutationWorkflow<A>) =>
       Effect.suspend(() => {
         const signal = lifetime.current;
         if (!signal) {
@@ -38,13 +40,8 @@ export function useMutate() {
   );
 
   const optimistic = useCallback(
-    (workflow: MutationWorkflow) => run(Effect.result(runWorkflow(workflow))),
-    [runWorkflow, run],
-  );
-
-  const mutateConfirmed = useCallback<SubmitMutation>(
-    (request) => runWorkflow((submit) => submit(request)),
-    [runWorkflow],
+    (workflow: MutationWorkflow) => run(Effect.result(mutateConfirmed(workflow))),
+    [mutateConfirmed, run],
   );
 
   return { mutateConfirmed, optimistic, status };

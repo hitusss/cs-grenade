@@ -1,11 +1,14 @@
+import type { WorkerTelemetry } from "./policy.ts";
+
 import { Array, Effect, Layer, Option } from "effect";
 import { HttpBody } from "effect/http";
 import { OtlpSerialization } from "effect/observability";
 
 import { isOperationName } from "./operation-name.ts";
-import { requestFields, type WorkerTelemetry } from "./policy.ts";
+import { requestFields } from "./policy.ts";
 
-// Effect's default OTLP records include exception messages, stacks and log arguments.
+// Effect's default OTLP records include exception messages, stacks and log arguments:
+// effect/src/observability/OtlpTracer.ts and OtlpLogger.ts
 export const safeSerialization = ({
   fields,
   requestSpan,

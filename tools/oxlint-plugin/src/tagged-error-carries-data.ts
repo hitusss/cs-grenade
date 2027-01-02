@@ -18,6 +18,7 @@ const withoutTypeWrapper = (node: ESTree.Node | undefined): ESTree.Node | undefi
 
 const untaggedKindOf = (failure: ESTree.Node | undefined) => {
   const value = withoutTypeWrapper(failure);
+
   return value?.type === "Identifier" && value.name === "undefined"
     ? "undefined"
     : untaggedKinds[value?.type ?? ""];
@@ -62,12 +63,14 @@ const isReadonlyType = (node: ESTree.Node | undefined): node is ESTree.TSTypeRef
 const schemaFieldsOf = ({ superClass }: ESTree.Class): ReadonlyArray<ESTree.Node> => {
   const argument = superClass?.type === "CallExpression" ? superClass.arguments[1] : undefined;
   const fields = isSchemaStruct(argument) ? argument.arguments[0] : argument;
+
   return fields?.type === "ObjectExpression" ? fields.properties : [];
 };
 
 const dataFieldsOf = ({ superTypeArguments }: ESTree.Class): ReadonlyArray<ESTree.Node> => {
   const argument = superTypeArguments?.params[0];
   const fields = isReadonlyType(argument) ? argument.typeArguments?.params[0] : argument;
+
   return fields?.type === "TSTypeLiteral" ? fields.members : [];
 };
 

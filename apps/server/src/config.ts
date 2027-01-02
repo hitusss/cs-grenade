@@ -1,4 +1,6 @@
-import { Config, ConfigProvider, Context, Layer, Redacted, Schema, Struct } from "effect";
+import type { Redacted } from "effect";
+
+import { Config, ConfigProvider, Context, Layer, Schema, Struct } from "effect";
 
 import { Database } from "@cs-grenade/db";
 

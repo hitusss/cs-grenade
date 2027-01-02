@@ -3,6 +3,7 @@ import * as Interaction from "alchemy/Interaction";
 import * as Provider from "alchemy/Provider";
 import { Config, Effect, Option, Result, Schema, String } from "effect";
 
+import { cancelDeploy } from "./cancel-deploy.ts";
 import { savedAnswer } from "./saved-answer.ts";
 import { isLocalRun } from "./stage.ts";
 
@@ -55,8 +56,7 @@ const askForDomain = Interaction.text({
   Effect.map((answer) => Option.some(Option.liftPredicate(String.trim(answer), String.isNonEmpty))),
   Effect.catchTags({
     NonInteractiveTerminal: () => Effect.succeedNone,
-    // A stack can only fail with ConfigError; Alchemy reports this defect as a cancelled deploy.
-    TerminalCancelled: Effect.die,
+    TerminalCancelled: cancelDeploy,
   }),
 );
 

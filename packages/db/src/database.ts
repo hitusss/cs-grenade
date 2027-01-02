@@ -1,4 +1,6 @@
-import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+
+import { drizzle } from "drizzle-orm/node-postgres";
 import { Config, Context, Effect, Layer, Redacted } from "effect";
 import { Pool } from "pg";
 
@@ -14,7 +16,7 @@ export const databaseMessages = {
 };
 
 export class Database extends Context.Service<Database, NodePgDatabase<typeof relations>>()(
-  "@cs-grenade/db/Database",
+  "@cs-grenade/db/database",
 ) {
   static readonly urlKey = "DATABASE_URL";
   static readonly layer = Layer.effect(
@@ -32,7 +34,8 @@ export class Database extends Context.Service<Database, NodePgDatabase<typeof re
             connectionTimeoutMillis: 5_000,
             idleTimeoutMillis: 0,
           });
-          // Idle socket failures otherwise emit an unhandled EventEmitter error.
+          // Without a listener, pg's error about an idle connection is an uncaught exception.
+          // https://node-postgres.com/apis/pool#error
           pool.on("error", (error) => {
             if (!pool.ending) {
               runFork(

@@ -45,8 +45,8 @@ test(
     const first = yield* hosted.deploy(stackOf({ rows, interaction: picksSydney }));
     const second = yield* hosted.deploy(stackOf({ rows, configured: "virginia" }));
 
-    assert.deepStrictEqual(first.region, sydney);
-    assert.deepStrictEqual(second.region, sydney);
+    assert.deepEqual(first.region, sydney);
+    assert.deepEqual(second.region, sydney);
   }),
 );
 

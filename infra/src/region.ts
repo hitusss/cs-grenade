@@ -6,6 +6,7 @@ import * as Interaction from "alchemy/Interaction";
 import * as Provider from "alchemy/Provider";
 import { Array, Config, ConfigProvider, Effect, Option, Record, Schema } from "effect";
 
+import { cancelDeploy } from "./cancel-deploy.ts";
 import { savedAnswer } from "./saved-answer.ts";
 import { isLocalRun } from "./stage.ts";
 
@@ -23,6 +24,7 @@ interface HostRegions {
 }
 
 // Neon's types still list its Azure regions, but it refuses new projects there.
+// https://neon.com/docs/introduction/regions
 const regions = {
   virginia: {
     label: "US East (N. Virginia)",
@@ -104,8 +106,7 @@ const askForRegion = Interaction.select({
           }),
         ),
       ),
-    // A stack can only fail with ConfigError; Alchemy reports this defect as a cancelled deploy.
-    TerminalCancelled: Effect.die,
+    TerminalCancelled: cancelDeploy,
   }),
 );
 

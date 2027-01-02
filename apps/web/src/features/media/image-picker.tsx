@@ -1,3 +1,5 @@
+import type { ImageKind } from "./image-formats";
+
 import { Match, Option } from "effect";
 import { ImageIcon, LoaderCircleIcon } from "lucide-react";
 import { useId, useRef } from "react";
@@ -10,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
 import { imageConversionMessage } from "./image-conversion-message";
-import { imageFormatsOf, type ImageKind } from "./image-formats";
+import { imageFormatsOf } from "./image-formats";
 import { MediaChoice } from "./media-choice";
 import { prepareImage, PrepareImageError } from "./prepare-image";
 import { mediaConversion, useMediaConversion } from "./use-media-conversion";

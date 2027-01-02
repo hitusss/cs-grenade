@@ -1,3 +1,7 @@
+import type { MediaKind } from "@cs-grenade/contracts/media";
+import type { RoleGrant } from "@cs-grenade/sync";
+import type { MediaBucket } from "@/features/media/media-store";
+
 import { assert, describe, it } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
 import { eq } from "drizzle-orm";
@@ -16,12 +20,11 @@ import {
   MediaNotFound,
   SvgProblem,
   MediaId,
-  type MediaKind,
 } from "@cs-grenade/contracts/media";
 import { user } from "@cs-grenade/db/schema/auth";
 import { media as mediaTable, mediaDeletion } from "@cs-grenade/db/schema/media";
 import { migratedPGlite } from "@cs-grenade/db/testing";
-import { resolveAccess, type RoleGrant } from "@cs-grenade/sync";
+import { resolveAccess } from "@cs-grenade/sync";
 
 import { MemberAccess } from "@/features/access/member-access";
 import { Auth } from "@/features/auth/auth";
@@ -37,7 +40,6 @@ import {
   MediaStoreError,
   mediaKeyOf,
   mediaStoreFromBucket,
-  type MediaBucket,
 } from "@/features/media/media-store";
 import { operations } from "@/features/media/telemetry-names";
 import { withRecordedSpans } from "./recorded-spans.ts";
@@ -136,6 +138,7 @@ const storedMedia = Effect.gen(function* () {
     },
     head: async (key) => {
       const file = files.get(key);
+
       return file
         ? {
             size: file.bytes.byteLength,
@@ -150,6 +153,7 @@ const storedMedia = Effect.gen(function* () {
       }
 
       const file = files.get(key);
+
       return file
         ? {
             body: new Blob([Uint8Array.from(file.bytes)]).stream(),
@@ -169,6 +173,7 @@ const storedMedia = Effect.gen(function* () {
   const rows = Effect.promise(() => database.select().from(mediaTable));
   const pending = Effect.promise(async () => {
     const deletions = await database.select().from(mediaDeletion);
+
     return Array.map(deletions, ({ id }) => id);
   });
   const attach = (id: MediaId) =>
@@ -389,6 +394,7 @@ describe("uploading media", () => {
           }),
         );
       }
+
       assert.strictEqual(media.files.size, 0);
     }),
   );
@@ -818,6 +824,7 @@ describe("downloading parts of media", () => {
           requested,
         });
       }
+
       for (const unreadable of ["bytes=0-1,5-6", "bytes=5-3", "items=0-1"]) {
         const whole = yield* downloadRange(
           { range: unreadable },
@@ -898,6 +905,7 @@ describe("cleaning up media", () => {
     for (const id of ids) {
       media.files.set(mediaKeyOf(id), { bytes: webp(), contentType: "image/webp" });
     }
+
     yield* Effect.promise(() =>
       database
         .insert(mediaTable)

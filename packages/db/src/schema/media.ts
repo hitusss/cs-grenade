@@ -1,7 +1,9 @@
+import type { MediaId, MediaKind } from "@cs-grenade/contracts/media";
+
 import { sql } from "drizzle-orm";
 import { check, index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
-import { mediaKinds, type MediaId, type MediaKind } from "@cs-grenade/contracts/media";
+import { mediaKinds } from "@cs-grenade/contracts/media";
 
 import { user } from "./auth.ts";
 import { oneOf } from "./one-of.ts";

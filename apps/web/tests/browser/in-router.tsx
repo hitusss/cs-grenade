@@ -1,10 +1,12 @@
+import type { ReactNode } from "react";
+
 import {
   createMemoryHistory,
   createRootRoute,
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { createContext, use, type ReactNode } from "react";
+import { createContext, use } from "react";
 
 const Shown = createContext<ReactNode>(null);
 

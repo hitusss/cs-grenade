@@ -1,4 +1,4 @@
-import { Option, pipe, Schema } from "effect";
+import { Option, Schema } from "effect";
 
 import { UserId } from "@cs-grenade/contracts/auth";
 
@@ -10,4 +10,4 @@ export const setConnectingUser = (headers: Headers, userId: UserId) =>
   headers.set(userHeader, userId);
 
 export const connectingUserOf = (request: globalThis.Request) =>
-  pipe(Option.fromNullishOr(request.headers.get(userHeader)), Option.flatMap(decodeUserId));
+  Option.flatMap(Option.fromNullishOr(request.headers.get(userHeader)), decodeUserId);

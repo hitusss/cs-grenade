@@ -27,6 +27,7 @@ export const saveLinks = Effect.fn("Tactics.saveLinks")(function* (
       tx.mutate.tacticGrenadeLineup.delete({ tacticId, grenadeLineupId }),
     );
   }
+
   for (const grenadeLineupId of added) {
     yield* operation("Tactics.link", () =>
       tx.mutate.tacticGrenadeLineup.insert({ tacticId, grenadeLineupId }),

@@ -1,3 +1,4 @@
+import type { GrenadeLineupFields } from "./grenade-lineup-form";
 import type { Mutation } from "@/features/sync/mutation";
 
 import { Effect, Option, Schema } from "effect";
@@ -5,12 +6,7 @@ import { Effect, Option, Schema } from "effect";
 import { describesOtherMovement, GrenadeLineupDraft } from "@cs-grenade/contracts/grenade-lineups";
 
 import { mediaIdOf } from "@/features/media/upload-media";
-import {
-  airTimeOf,
-  LandingSpotField,
-  ValidGrenadeLineupFields,
-  type GrenadeLineupFields,
-} from "./grenade-lineup-form";
+import { airTimeOf, LandingSpotField, ValidGrenadeLineupFields } from "./grenade-lineup-form";
 
 const PendingGrenadeLineup = Schema.Struct({
   ...GrenadeLineupDraft.fields,

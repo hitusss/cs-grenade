@@ -1,4 +1,6 @@
-import { grenades, type Grenade } from "@cs-grenade/contracts/grenades";
+import type { Grenade } from "@cs-grenade/contracts/grenades";
+
+import { grenades } from "@cs-grenade/contracts/grenades";
 
 import { SegmentedControl } from "@/components/segmented-control";
 import { Field, FieldTitle } from "@/components/ui/field";

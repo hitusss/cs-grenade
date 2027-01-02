@@ -1,13 +1,8 @@
+import type { Access, InviteBlock, Role, RoleWithPermissions } from "@cs-grenade/sync";
+
 import { Array, Data, Option, pipe } from "effect";
 
-import {
-  inviteBlock,
-  permissionsOf,
-  type Access,
-  type InviteBlock,
-  type Role,
-  type RoleWithPermissions,
-} from "@cs-grenade/sync";
+import { inviteBlock, permissionsOf } from "@cs-grenade/sync";
 
 import { assignedRolesOf } from "@/features/roles/assigned-roles";
 

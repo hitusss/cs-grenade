@@ -46,6 +46,7 @@ export const inspectStarted = (container: CacheContainer) =>
   }).pipe(
     Effect.map((info) =>
       // Cloudflare reports an empty image while the container is starting.
+      // https://developers.cloudflare.com/containers/api/durable-object-container/#inspect
       Option.filter(Option.fromNullishOr(info), ({ image }) => String.isNonEmpty(image)),
     ),
   );
@@ -65,6 +66,7 @@ export const setIdleTimeout = (container: CacheContainer) =>
   });
 
 // The container counts as running before zero-cache opens its port.
+// https://developers.cloudflare.com/containers/api/durable-object-container/#running
 export const waitUntilListening = Effect.fn(zeroCache.operations.probe)(function* (
   container: CacheContainer,
 ) {

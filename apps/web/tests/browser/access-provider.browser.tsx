@@ -18,7 +18,7 @@ const member = ({
   permissions,
 }: {
   readonly rank: number;
-  readonly permissions: readonly Permission[];
+  readonly permissions: ReadonlyArray<Permission>;
 }): Access => ({
   userId: "member",
   isOwner: false,
@@ -28,6 +28,7 @@ const member = ({
 
 function Harness({ access }: { access: Access }) {
   useResyncOnPermissionChange(access);
+
   return null;
 }
 

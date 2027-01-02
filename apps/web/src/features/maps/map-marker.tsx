@@ -4,20 +4,20 @@ import type { ReactNode } from "react";
 import { lazyRouteComponent } from "@tanstack/react-router";
 
 export interface MapMarkerProps {
-  readonly point: RadarPoint;
-  readonly label: string;
-  readonly onSelect?: (() => void) | undefined;
-  readonly renderChoices?: ((close: () => void) => ReactNode) | undefined;
-  readonly selected?: boolean | undefined;
-  readonly stackingPriority?: number | undefined;
-  readonly className?: string | undefined;
-  readonly children: ReactNode;
+  point: RadarPoint;
+  label: string;
+  onSelect?: (() => void) | undefined;
+  renderChoices?: ((close: () => void) => ReactNode) | undefined;
+  selected?: boolean | undefined;
+  stackingPriority?: number | undefined;
+  className?: string | undefined;
+  children: ReactNode;
 }
 
 export interface MapLineProps {
-  readonly from: RadarPoint;
-  readonly to: RadarPoint;
-  readonly className?: string | undefined;
+  from: RadarPoint;
+  to: RadarPoint;
+  className?: string | undefined;
 }
 
 const loadOverlays = () => import("./map-overlays");

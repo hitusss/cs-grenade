@@ -139,6 +139,7 @@ export function VideoPicker({
 
 function VideoPreview({ video }: { video: MediaChoice }) {
   const url = usePreviewUrl(video, "video/mp4");
+
   return Option.isNone(url) ? null : (
     <video src={url.value} controls playsInline preload="metadata" className="size-full bg-black" />
   );

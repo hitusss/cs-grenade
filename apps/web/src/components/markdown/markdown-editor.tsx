@@ -1,4 +1,6 @@
 import type { EditorState, TextFormatType } from "lexical";
+import type { LucideIcon } from "lucide-react";
+import type { Mentions } from "./mentions";
 
 import {
   $isListNode,
@@ -21,20 +23,13 @@ import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
 import { $getNearestNodeOfType } from "@lexical/utils";
 import { Array, pipe } from "effect";
 import { $getSelection, $isRangeSelection, FORMAT_TEXT_COMMAND } from "lexical";
-import {
-  BoldIcon,
-  ItalicIcon,
-  ListIcon,
-  ListOrderedIcon,
-  StrikethroughIcon,
-  type LucideIcon,
-} from "lucide-react";
+import { BoldIcon, ItalicIcon, ListIcon, ListOrderedIcon, StrikethroughIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Toggle } from "@/components/ui/toggle";
 import { cn } from "@/lib/utils";
 import { markdownExtension, markdownTransformers } from "./markdown-config";
-import { MentionLinks, MentionPicker, type Mentions } from "./mentions";
+import { MentionLinks, MentionPicker } from "./mentions";
 
 export function MarkdownEditor({
   mentions,
@@ -163,6 +158,7 @@ function Toolbar() {
 
   const toggleList = (type: ListType) => {
     const insert = type === "bullet" ? INSERT_UNORDERED_LIST_COMMAND : INSERT_ORDERED_LIST_COMMAND;
+
     return editor.dispatchCommand(list === type ? REMOVE_LIST_COMMAND : insert, undefined);
   };
 

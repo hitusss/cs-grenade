@@ -7,6 +7,7 @@ const origin = "https://web.test";
 const dataset = { name: "test", url: "https://edge.test" };
 const config = { stage: "test", traceRatio: 1, logs: dataset, traces: dataset, metrics: dataset };
 const frame = "map-page-BhwqiASv.js:12:3456";
+
 const valid = {
   type: "exception",
   kind: "error",
@@ -15,7 +16,7 @@ const valid = {
   frames: [frame],
 };
 
-async function send(
+const send = async (
   events: unknown,
   {
     from = origin,
@@ -26,7 +27,7 @@ async function send(
     readonly success?: boolean | Error;
     readonly contentType?: string;
   } = {},
-) {
+) => {
   const body = JSON.stringify(events);
   const request = new globalThis.Request(`${origin}/api/telemetry/browser`, {
     method: "POST",
@@ -51,7 +52,7 @@ async function send(
   });
 
   return { status: response.status, pending };
-}
+};
 
 afterEach(() => {
   vi.unstubAllGlobals();

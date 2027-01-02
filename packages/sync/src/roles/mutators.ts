@@ -60,6 +60,7 @@ export const roleMutators = {
           tx.mutate.role.update({ id: role.id, rank: role.rank + 1, updatedAt: nextUpdatedAt }),
         );
       }
+
       yield* operation("Roles.insert", () =>
         tx.mutate.role.insert({
           id: args.id,
@@ -117,11 +118,13 @@ export const roleMutators = {
           }),
         );
       }
+
       for (const permission of Array.difference(before, after)) {
         yield* operation("Roles.deletePermission", () =>
           tx.mutate.rolePermission.delete({ roleId: role.id, permission }),
         );
       }
+
       for (const permission of Array.difference(after, before)) {
         yield* operation("Roles.insertPermission", () =>
           tx.mutate.rolePermission.insert({ roleId: role.id, permission }),

@@ -1,5 +1,22 @@
 import { recommended as effect } from "@effect/tsgo/oxlint-presets";
+import { Array } from "effect";
 import { defineConfig } from "vite-plus";
+
+const fromShell = {
+  group: ["@/features/shell/**"],
+  message: "The shell combines features, so no feature imports it.",
+};
+
+const fromParentFolder = {
+  group: ["../**"],
+  message: "Import from another folder through `@/`.",
+};
+
+const mutatorsOutsideActions = {
+  group: ["@cs-grenade/sync"],
+  importNames: ["mutators"],
+  message: "Call mutators in a `*-actions.ts` module, and run what it returns through `useMutate`.",
+};
 
 export default defineConfig({
   staged: {
@@ -58,10 +75,25 @@ export default defineConfig({
       "no-unused-private-class-members": "off",
       curly: "error",
       "typescript/ban-ts-comment": "error",
+      "typescript/array-type": ["error", { default: "array", readonly: "generic" }],
       "typescript/consistent-type-definitions": ["error", "interface"],
       "typescript/no-deprecated": "error",
       "typescript/no-explicit-any": "error",
+      "typescript/consistent-type-imports": [
+        "error",
+        { fixStyle: "separate-type-imports", disallowTypeAnnotations: false },
+      ],
+      "import/consistent-type-specifier-style": ["error", "prefer-top-level"],
       "import/no-cycle": "error",
+      "import/no-duplicates": "error",
+      "import/extensions": [
+        "error",
+        "ignorePackages",
+        {
+          pattern: { ts: "always", tsx: "always" },
+          pathGroupOverrides: [{ pattern: "@/**", action: "ignore" }],
+        },
+      ],
       "vitest/no-conditional-expect": "off",
       "vitest/require-mock-type-parameters": "off",
       "vitest/require-to-throw-message": "off",
@@ -82,19 +114,28 @@ export default defineConfig({
       "effecttsgo/prefer-effect-record": "error",
       "effecttsgo/prefer-schema-type-property": "error",
       "vite-plus/prefer-vite-plus-imports": "error",
+      "cs-grenade/blank-lines": "error",
       "cs-grenade/copy-style": "error",
+      "cs-grenade/function-style": "error",
       "cs-grenade/no-inline-yield": "error",
       "cs-grenade/no-nested-ternary": "error",
       "cs-grenade/no-switch": "error",
       "cs-grenade/qualify-native-globals": "error",
+      "cs-grenade/readonly-options": "error",
       "cs-grenade/tagged-error-carries-data": "error",
+      "effecttsgo/deterministic-keys": "error",
     },
     overrides: [
       {
         files: ["apps/web/**"],
         plugins: ["react", "jsx-a11y"],
         rules: {
+          "import/extensions": ["error", "ignorePackages", { ts: "never", tsx: "never" }],
           "react/exhaustive-deps": "error",
+          "react/function-component-definition": [
+            "error",
+            { namedComponents: "function-declaration", unnamedComponents: "arrow-function" },
+          ],
           "react/purity": "error",
           "react/rules-of-hooks": "error",
           "react/preserve-manual-memoization": "off",
@@ -109,29 +150,67 @@ export default defineConfig({
         },
       },
       {
+        files: ["{apps,packages}/*/src/**"],
+        rules: { "cs-grenade/span-name": "error" },
+      },
+      {
         files: ["apps/web/src/**", "packages/{contracts,observability,sync,utils}/src/**"],
         rules: { "no-restricted-globals": ["error", "Buffer", "process"] },
       },
       {
+        files: ["apps/{server,web}/src/**"],
+        rules: { "no-restricted-imports": ["error", { patterns: [fromParentFolder] }] },
+      },
+      {
         files: ["apps/web/src/features/**"],
-        excludeFiles: ["apps/web/src/features/shell/**"],
         rules: {
           "no-restricted-imports": [
             "error",
-            {
-              patterns: [
-                {
-                  group: ["@/features/shell/**"],
-                  message: "The shell combines features, so no feature imports it.",
-                },
-              ],
-            },
+            { patterns: [fromParentFolder, fromShell, mutatorsOutsideActions] },
+          ],
+        },
+      },
+      {
+        files: [
+          "apps/web/src/features/**/*-actions.ts",
+          "apps/web/src/features/sync/sync-provider.tsx",
+        ],
+        rules: {
+          "no-restricted-imports": ["error", { patterns: [fromParentFolder, fromShell] }],
+        },
+      },
+      {
+        files: ["apps/web/src/features/shell/**"],
+        rules: {
+          "no-restricted-imports": [
+            "error",
+            { patterns: [fromParentFolder, mutatorsOutsideActions] },
+          ],
+        },
+      },
+      {
+        files: ["**/src/**"],
+        rules: {
+          "typescript/no-non-null-assertion": "error",
+          "no-restricted-properties": [
+            "error",
+            ...Array.map(["ignore", "option", "orElseSucceed"], (property) => ({
+              object: "Effect",
+              property,
+              message:
+                "It also hides failures added later. Catch the tags you mean to drop by name.",
+            })),
           ],
         },
       },
       {
         files: ["**/tests/**"],
-        excludeFiles: ["**/*.test.{ts,tsx}", "**/*.browser.{ts,tsx}", "**/*.e2e.ts"],
+        excludeFiles: [
+          "{apps/server,infra,packages/*,tools/*}/tests/**/*.test.ts",
+          "apps/web/tests/unit/**/*.test.{ts,tsx}",
+          "apps/web/tests/browser/**/*.browser.{ts,tsx}",
+          "apps/web/tests/e2e/**/*.e2e.ts",
+        ],
         rules: {
           "no-restricted-imports": [
             "error",
@@ -141,9 +220,22 @@ export default defineConfig({
                   group: ["vite-plus/test", "@effect/vitest", "@playwright/test"],
                   importNames: ["describe", "it", "layer", "test"],
                   message:
-                    "No runner finds tests in a file with this name. Give it the suffix that CODING_STANDARDS.md lists.",
+                    "No runner finds tests in this file. Use a folder and suffix that CODING_STANDARDS.md lists.",
                 },
               ],
+            },
+          ],
+        },
+      },
+      {
+        files: ["**/tests/**"],
+        rules: {
+          "no-restricted-properties": [
+            "error",
+            {
+              object: "assert",
+              property: "deepStrictEqual",
+              message: "Use `assert.deepEqual`. In Chai it is the same strict check.",
             },
           ],
         },
@@ -161,6 +253,7 @@ export default defineConfig({
       {
         files: ["**/*.gen.ts"],
         rules: {
+          "cs-grenade/blank-lines": "off",
           "cs-grenade/copy-style": "off",
           "cs-grenade/qualify-native-globals": "off",
         },

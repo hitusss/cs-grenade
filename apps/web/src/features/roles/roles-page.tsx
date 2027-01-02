@@ -1,3 +1,5 @@
+import type { RoleEdits } from "./role-edits";
+
 import { useQuery } from "@rocicorp/zero/react";
 import { Array, Option } from "effect";
 import { PlusIcon, ShieldIcon } from "lucide-react";
@@ -17,7 +19,7 @@ import { useMutate } from "@/features/sync/use-mutate";
 import { submitFailed } from "@/lib/submit-status";
 import { createRole, deleteRole, reorderRoles, updateRole } from "./role-actions";
 import { RoleEditor } from "./role-editor";
-import { hasUnsavedEdits, type RoleEdits } from "./role-edits";
+import { hasUnsavedEdits } from "./role-edits";
 import { RoleList } from "./role-list";
 
 interface OpenedRole {

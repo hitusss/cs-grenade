@@ -1,7 +1,9 @@
+import type { ImageType } from "@cs-grenade/contracts/media-type";
+
 import { Array, Schema } from "effect";
 
 import { mediaKindRules } from "@cs-grenade/contracts/media";
-import { imageTypes, type ImageType } from "@cs-grenade/contracts/media-type";
+import { imageTypes } from "@cs-grenade/contracts/media-type";
 
 import { locale } from "@/lib/locale";
 

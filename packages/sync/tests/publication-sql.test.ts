@@ -1,8 +1,12 @@
+import { readdir, readFile } from "node:fs/promises";
 import { createSchema, string, table } from "@rocicorp/zero";
-import { Array, Option } from "effect";
+import { Array, Option, Order, pipe } from "effect";
 import { expect, test } from "vite-plus/test";
 
-import { publicationMigration } from "../scripts/publication-sql.ts";
+import { publicationMigration, publicationMigrationName } from "../scripts/publication-sql.ts";
+import { schema as syncedSchema } from "../src/schema.ts";
+
+const migrationsDir = new URL("../../db/migrations/", import.meta.url);
 
 test("publishes every table and column of the Zero schema under its server name", () => {
   const schema = createSchema({
@@ -32,4 +36,18 @@ test("publishes every table and column of the Zero schema under its server name"
       ),
     ),
   );
+});
+
+test("the latest publication migration publishes the tables and columns that Members sync", async () => {
+  const directories = await readdir(migrationsDir);
+  const latest = pipe(
+    directories,
+    Array.filter((directory) => directory.endsWith(`_${publicationMigrationName}`)),
+    Array.sort(Order.String),
+    Array.last,
+    Option.getOrThrow,
+  );
+  const sql = await readFile(new URL(`${latest}/migration.sql`, migrationsDir), "utf8");
+
+  expect(publicationMigration(syncedSchema)).toEqual(Option.some(sql));
 });

@@ -1,12 +1,11 @@
+import type { TriggerFn } from "@lexical/react/LexicalTypeaheadMenuPlugin";
+import type { EditorState } from "lexical";
+
 import { $createLinkNode, LinkNode } from "@lexical/link";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
-import {
-  LexicalTypeaheadMenuPlugin,
-  MenuOption,
-  type TriggerFn,
-} from "@lexical/react/LexicalTypeaheadMenuPlugin";
+import { LexicalTypeaheadMenuPlugin, MenuOption } from "@lexical/react/LexicalTypeaheadMenuPlugin";
 import { Array, Option, pipe } from "effect";
-import { $createTextNode, $nodesOfType, type EditorState } from "lexical";
+import { $createTextNode, $nodesOfType } from "lexical";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -20,7 +19,7 @@ export interface Mention {
 
 export interface Mentions {
   links: { prefix: string; urlOf: (id: string) => string };
-  options: readonly Mention[];
+  options: ReadonlyArray<Mention>;
   onChange: (ids: string[]) => void;
   onOpen: (id: string) => void;
 }
@@ -88,6 +87,7 @@ export function MentionLinks({ mentions }: { mentions: Mentions }) {
 
 const trigger: TriggerFn = (text) => {
   const match = /(?:^|\s)(@[^@\n]{0,100})$/.exec(text)?.[1];
+
   return match
     ? {
         leadOffset: text.length - match.length,
@@ -141,6 +141,7 @@ export function MentionPicker({ mentions }: { mentions: Mentions }) {
           link.insertAfter(space);
           space.selectEnd();
         }
+
         close();
       }}
       menuRenderFn={(anchor, { selectedIndex, setHighlightedIndex, selectOptionAndCleanUp }) =>

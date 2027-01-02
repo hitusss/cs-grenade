@@ -1,8 +1,9 @@
+import type { Schema } from "effect";
 import type { HttpClientError, HttpClientResponse } from "effect/http";
 import type { UploadError } from "./upload-media";
 import type { MutationError } from "@/features/sync/mutation";
 
-import { Match, Option, type Schema } from "effect";
+import { Match, Option } from "effect";
 import { Headers } from "effect/http";
 
 import { uploadErrorMessage } from "@cs-grenade/contracts/media-messages";

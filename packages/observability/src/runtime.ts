@@ -1,4 +1,7 @@
+import type { HttpClient } from "effect/http";
+import type { TelemetryBindings } from "./config.ts";
 import type { WorkerTelemetry } from "./policy.ts";
+import type { RequestHandler } from "./request.ts";
 
 import {
   Context,
@@ -13,12 +16,12 @@ import {
   Scope,
 } from "effect";
 import { SecureRandom } from "effect/crypto";
-import { FetchHttpClient, type HttpClient } from "effect/http";
+import { FetchHttpClient } from "effect/http";
 
-import { telemetryConfig, type TelemetryBindings } from "./config.ts";
+import { telemetryConfig } from "./config.ts";
 import { exportDeadline, exporters, reportExportIssue } from "./exporters.ts";
 import { fallbackLogger } from "./fallback.ts";
-import { observeRequest, type RequestHandler } from "./request.ts";
+import { observeRequest } from "./request.ts";
 
 export interface Lifetime {
   waitUntil(promise: Promise<unknown>): void;
@@ -72,6 +75,7 @@ const workerContext = Effect.fnUntraced(function* (
   const stage = Option.some(config.stage);
   if (!token || Redacted.value(token) === "") {
     reportExportIssue(telemetry, { stage, signal: "unknown", issue: "missing_token" });
+
     return localContext(telemetry);
   }
 

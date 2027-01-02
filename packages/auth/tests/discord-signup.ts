@@ -29,6 +29,7 @@ export const mockDiscord = () => {
     const request = new globalThis.Request(input, init);
     if (request.url.startsWith("https://discord.com/api/oauth2/token")) {
       const code = new URLSearchParams(await request.text()).get("code");
+
       return Response.json({ access_token: code, token_type: "Bearer", expires_in: 600 });
     }
 

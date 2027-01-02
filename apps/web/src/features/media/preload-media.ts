@@ -19,18 +19,18 @@ const imageSizes = Effect.runSync(Cache.makeWith(measureImage, cacheOptions));
 
 export const cachedImageSize = (url: string) => Effect.runSync(Cache.getSuccess(imageSizes, url));
 
-export function loadImageSize(url: string, priority: "auto" | "low" = "auto") {
+export const loadImageSize = (url: string, priority: "auto" | "low" = "auto") => {
   return Cache.get(imageSizes, url).pipe(
     Effect.provideService(imagePriority, priority),
     Effect.asSome,
     Effect.catchTag("ImageLoadFailed", () => Effect.succeedNone),
     Effect.runPromise,
   );
-}
+};
 
-export function preloadImage(mediaId: MediaId, priority: "auto" | "low" = "low") {
+export const preloadImage = (mediaId: MediaId, priority: "auto" | "low" = "low") => {
   void loadImageSize(mediaUrlOf(mediaId), priority);
-}
+};
 
 const fetchVideo = Effect.fn("Media.preloadVideo")(function* (mediaId: MediaId) {
   const response = yield* Effect.tryPromise({
@@ -60,7 +60,7 @@ const preloadVideo = (mediaId: MediaId) =>
     Semaphore.withPermit(videoSlots),
   );
 
-export function preloadVideos(mediaIds: ReadonlyArray<MediaId>): () => void {
+export const preloadVideos = (mediaIds: ReadonlyArray<MediaId>): (() => void) => {
   const downloads = pipe(
     mediaIds,
     Effect.forEach(preloadVideo, { concurrency: "unbounded", discard: true }),
@@ -70,4 +70,4 @@ export function preloadVideos(mediaIds: ReadonlyArray<MediaId>): () => void {
   return function cancelWaitingVideos() {
     Effect.runFork(Fiber.interrupt(downloads));
   };
-}
+};

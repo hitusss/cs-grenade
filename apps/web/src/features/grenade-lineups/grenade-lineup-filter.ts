@@ -1,10 +1,12 @@
+import type { Grenade } from "@cs-grenade/contracts/grenades";
+import type { Side } from "@cs-grenade/contracts/sides";
 import type { GrenadeLineup } from "@cs-grenade/sync";
 import type { LandingSpotWithGrenadeLineups } from "./landing-spot-with-grenade-lineups";
 
 import { Array, pipe } from "effect";
 
-import { grenades, type Grenade } from "@cs-grenade/contracts/grenades";
-import { sides, type Side } from "@cs-grenade/contracts/sides";
+import { grenades } from "@cs-grenade/contracts/grenades";
+import { sides } from "@cs-grenade/contracts/sides";
 
 import { matchesSide } from "@/features/sides/side-filter";
 

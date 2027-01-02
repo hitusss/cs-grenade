@@ -47,7 +47,7 @@ const open = (
   {
     maps = [inferno, mirage],
     grenadeLineups = [grenadeLineupOn(mirage, "Window"), grenadeLineupOn(inferno, "Coffins")],
-  }: { maps?: unknown[]; grenadeLineups?: unknown[] } = {},
+  }: { readonly maps?: unknown[]; readonly grenadeLineups?: unknown[] } = {},
 ) => {
   zero.show({
     ...accessResults({ ownerId: "owner", permissions }),

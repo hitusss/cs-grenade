@@ -14,7 +14,7 @@ export function GrenadeLineupPicker({
   onAdd,
   disabled,
 }: {
-  options: readonly Mention[];
+  options: ReadonlyArray<Mention>;
   onAdd: (id: string) => void;
   disabled: boolean;
 }) {

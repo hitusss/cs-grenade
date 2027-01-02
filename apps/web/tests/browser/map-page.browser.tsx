@@ -1,5 +1,3 @@
-import type { MutatorResultDetails } from "@rocicorp/zero";
-
 import { flushSync } from "react-dom";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
@@ -8,7 +6,7 @@ import { Rejection } from "@cs-grenade/sync";
 
 import { AccessProvider } from "@/features/access/access-provider";
 import { MapPage } from "@/features/maps/map-page";
-import { failedQuery, zero } from "./fake-zero";
+import { failedQuery, heldMutation, zero } from "./fake-zero";
 import { InRouter } from "./in-router";
 import { mediaId } from "./media-id";
 import { createTestRoot } from "./test-root";
@@ -42,7 +40,7 @@ const root = createTestRoot();
 
 const showMap = (map: unknown) => zero.show({ "maps.byId": map });
 
-let answer: (result: MutatorResultDetails) => void = () => {};
+let held = heldMutation();
 
 beforeEach(() => {
   zero.show({
@@ -50,15 +48,11 @@ beforeEach(() => {
     "grenadeLineups.landingSpotsOfMap": [],
     "members.byId": undefined,
   });
+  held = heldMutation();
   zero.mutate.mockImplementation(() => {
     showMap(undefined);
 
-    return {
-      client: Promise.resolve({ type: "success" }),
-      server: new Promise((resolve) => {
-        answer = resolve;
-      }),
-    };
+    return held.result;
   });
 });
 
@@ -142,14 +136,7 @@ const deleteNuke = async () => {
 test("a refused deletion stays on the Map and says why", async () => {
   await deleteNuke();
   showMap(nuke);
-  answer({
-    type: "error",
-    error: {
-      type: "app",
-      message: "",
-      details: Rejection.cases.CannotDeleteMap.make({ mapId: "nuke" }),
-    },
-  });
+  await held.refuse(Rejection.cases.CannotDeleteMap.make({ mapId: "nuke" }));
 
   await expect
     .element(page.getByRole("alert"))
@@ -161,7 +148,7 @@ test("a refused deletion stays on the Map and says why", async () => {
 test("a deletion moves on to all Maps once the server agrees", async () => {
   await deleteNuke();
   expect(navigate).not.toHaveBeenCalled();
-  answer({ type: "success" });
+  await held.confirm();
 
   await expect.poll(() => navigate.mock.calls).toEqual([[{ to: "/maps", replace: true }]]);
 });
@@ -178,7 +165,7 @@ test("leaving a Map during deletion prevents late navigation", async () => {
     ),
   );
   expect(page.getByText("Deleting Nuke…").elements()).toHaveLength(0);
-  answer({ type: "success" });
+  await held.confirm();
   showMap({ ...nuke, id: "mirage", name: "Mirage" });
   await expect.element(page.getByRole("heading", { name: "Mirage" })).toBeVisible();
   expect(navigate).not.toHaveBeenCalled();
@@ -269,12 +256,7 @@ test("a Member's own save locks the form and never warns while the server confir
   zero.mutate.mockImplementationOnce(() => {
     showMap({ ...nuke, version: 2 });
 
-    return {
-      client: Promise.resolve({ type: "success" }),
-      server: new Promise((resolve) => {
-        answer = resolve;
-      }),
-    };
+    return held.result;
   });
   showMap(nuke);
   await openEditor();
@@ -283,7 +265,7 @@ test("a Member's own save locks the form and never warns while the server confir
   expect(name.element().closest("[inert]")).not.toBeNull();
   await expect.element(alert).not.toBeInTheDocument();
 
-  answer({ type: "success" });
+  await held.confirm();
   await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
 });
 
@@ -343,7 +325,7 @@ const smokeBy = (createdById: string) => ({
   ],
 });
 
-test("a Map's creator isn't offered to delete it while it holds content they can't delete", async () => {
+const openMapAsItsCreator = () => {
   zero.show({
     ...accessResults({
       ownerId: "owner",
@@ -360,7 +342,12 @@ test("a Map's creator isn't offered to delete it while it holds content they can
       </AccessProvider>
     </InRouter>,
   );
-  const deleteMap = page.getByRole("button", { name: "Delete Map" });
+};
+
+const deleteMap = page.getByRole("button", { name: "Delete Map" });
+
+test("a Map's creator isn't offered to delete it while it holds content they can't delete", async () => {
+  openMapAsItsCreator();
   await expect.element(deleteMap).toBeVisible();
 
   zero.show({ "tactics.ofMap": [{ id: "execute", createdById: "someone" }] });
@@ -372,6 +359,24 @@ test("a Map's creator isn't offered to delete it while it holds content they can
   zero.show({ "grenadeLineups.landingSpotsOfMap": [smokeBy("someone")] });
   await expect.element(deleteMap).not.toBeInTheDocument();
   await expect.element(page.getByRole("button", { name: "Edit Map" })).toBeVisible();
+});
+
+test("a Map whose Tactics fail to load says why its creator can't delete it yet", async () => {
+  const retry = vi.fn();
+  zero.setDetails({ "tactics.ofMap": failedQuery(retry) });
+  openMapAsItsCreator();
+
+  await expect
+    .element(alert)
+    .toHaveTextContent(
+      "Could not load this Map's Tactics because the server could not answer the request. Try again.",
+    );
+  await expect.element(deleteMap).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Try again" }).click();
+  expect(retry).toHaveBeenCalledOnce();
+
+  zero.setDetails({ "tactics.ofMap": { type: "complete" } });
+  await expect.element(deleteMap).toBeVisible();
 });
 
 test("a Map says who added it", async () => {

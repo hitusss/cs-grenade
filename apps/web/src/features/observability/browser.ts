@@ -1,12 +1,13 @@
+import type { ExceptionKind } from "@cs-grenade/contracts/observability";
+import type { Metric } from "web-vitals";
 import type { PageTimeline } from "./page-timeline";
 
 import { Array, Deferred, Effect, Option, Schema } from "effect";
-import { onCLS, onINP, onLCP, type Metric } from "web-vitals";
+import { onCLS, onINP, onLCP } from "web-vitals";
 
 import {
   browserTelemetryPath,
   BrowserEvent,
-  type ExceptionKind,
   ExceptionName,
 } from "@cs-grenade/contracts/observability";
 
@@ -50,21 +51,21 @@ const sendBrowserBatch = Effect.fn("BrowserTelemetry.send")(function* (
   }
 });
 
-export function recordBrowserEvent(event: BrowserEvent) {
+export const recordBrowserEvent = (event: BrowserEvent) => {
   if (Option.isSome(recorder)) {
     recorder.value.record(event);
   }
-}
+};
 
 const leavingReports = new globalThis.Set<() => void>();
 
-export function reportOnLeaving(report: () => void) {
+export const reportOnLeaving = (report: () => void) => {
   leavingReports.add(report);
 
   return () => {
     leavingReports.delete(report);
   };
-}
+};
 
 const decodeExceptionName = Schema.decodeUnknownOption(ExceptionName);
 
@@ -73,7 +74,7 @@ const exceptionNameOf = (error: unknown): ExceptionName =>
     ? Option.getOrElse(decodeExceptionName(error.name), () => "other")
     : "other";
 
-export function recordBrowserException(kind: ExceptionKind, error: unknown) {
+export const recordBrowserException = (kind: ExceptionKind, error: unknown) => {
   if (Option.isSome(recorder)) {
     const { record, pages } = recorder.value;
     record(
@@ -85,7 +86,7 @@ export function recordBrowserException(kind: ExceptionKind, error: unknown) {
       }),
     );
   }
-}
+};
 
 const startOfLastEntry = ({ entries }: Metric) =>
   Option.match(Array.last(entries), { onNone: () => 0, onSome: ({ startTime }) => startTime });
@@ -154,7 +155,8 @@ const browserSession = Effect.fnUntraced(function* (pages: PageTimeline) {
         report();
       }
 
-      // Chromium can fire pagehide before Web Vitals reports CLS on visibilitychange.
+      // Chromium can fire pagehide before visibilitychange, when Web Vitals reports CLS:
+      // web-vitals/src/lib/getVisibilityWatcher.ts
       leaving = !event.persisted;
       flush();
     },
@@ -164,8 +166,8 @@ const browserSession = Effect.fnUntraced(function* (pages: PageTimeline) {
   yield* batch.awaitDelivery;
 }, Effect.scoped);
 
-export function startBrowserTelemetry(pages: PageTimeline) {
+export const startBrowserTelemetry = (pages: PageTimeline) => {
   if (Option.isNone(recorder)) {
     Effect.runFork(browserSession(pages));
   }
-}
+};

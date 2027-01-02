@@ -1,6 +1,9 @@
+import type { AddressInfo, Socket } from "node:net";
+
 import { once } from "node:events";
-import { createServer, type AddressInfo, type Socket } from "node:net";
+import { createServer } from "node:net";
 import { assert, it } from "@effect/vitest";
+import { assertSome } from "@effect/vitest/utils";
 import { Array, Effect, Option } from "effect";
 import { Pool } from "pg";
 
@@ -20,6 +23,7 @@ const poolFor = Effect.fnUntraced(function* (onConnection: (socket: Socket) => v
         for (const socket of sockets) {
           socket.destroy();
         }
+
         server.close();
       }),
   );
@@ -40,7 +44,7 @@ it.live("a database that never answers is recorded as a timeout, also by queries
       concurrency: "unbounded",
     });
 
-    assert.deepStrictEqual(Array.map(failures, errorCodeOf), [
+    assert.deepEqual(Array.map(failures, errorCodeOf), [
       Option.some("ETIMEDOUT"),
       Option.some("ETIMEDOUT"),
     ]);
@@ -53,6 +57,6 @@ it.live("a database that hangs up is recorded as a lost connection", () =>
 
     const failure = yield* failedQuery(pool);
 
-    assert.deepStrictEqual(errorCodeOf(failure), Option.some("ECONNRESET"));
+    assertSome(errorCodeOf(failure), "ECONNRESET");
   }),
 );

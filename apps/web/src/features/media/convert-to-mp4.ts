@@ -140,6 +140,7 @@ const convertInput = Effect.fnUntraced(function* (
       conversion.discardedTracks,
       ({ track, reason }) => track.isVideoTrack() && reason === "no_encodable_target_codec",
     );
+
     return yield* unencodable ? new VideoEncodingUnavailable() : new VideoTrackUnavailable();
   }
 
@@ -150,6 +151,7 @@ const convertInput = Effect.fnUntraced(function* (
   yield* Effect.tryPromise({
     try: (signal) => {
       signal.addEventListener("abort", () => void conversion.cancel(), { once: true });
+
       return conversion.execute();
     },
     catch: (cause) => new VideoConversionFailed({ cause }),
@@ -168,7 +170,7 @@ const convertInput = Effect.fnUntraced(function* (
   return new Uint8Array(buffer);
 });
 
-export const convertToMp4 = Effect.fn("Media.convertToMp4")(function* (
+export const convertToMp4 = Effect.fn("Media.convertVideo")(function* (
   file: Blob,
   onProgress?: (progress: number) => void,
 ) {

@@ -1,3 +1,4 @@
+import type { Access } from "@cs-grenade/sync";
 import type { AnyRelations } from "drizzle-orm";
 import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 
@@ -9,7 +10,7 @@ import { UserId } from "@cs-grenade/contracts/auth";
 import { Database } from "@cs-grenade/db";
 import { instance, memberRole, role, rolePermission } from "@cs-grenade/db/schema/access";
 import { user } from "@cs-grenade/db/schema/auth";
-import { resolveAccess, StoredRole, type Access } from "@cs-grenade/sync";
+import { resolveAccess, StoredRole } from "@cs-grenade/sync";
 
 import { observeOperation } from "@/operation-telemetry";
 import { operations } from "./telemetry-names.ts";
@@ -28,7 +29,7 @@ const accessError = (cause: unknown) => new MemberAccessError({ cause });
 export class MemberAccess extends Context.Service<
   MemberAccess,
   { readonly load: (userId: UserId) => Effect.Effect<Access, MemberAccessError> }
->()("@cs-grenade/server/features/access/MemberAccess") {
+>()("@cs-grenade/server/features/access/member-access/MemberAccess") {
   static readonly layer = Layer.effect(
     MemberAccess,
     Effect.gen(function* () {

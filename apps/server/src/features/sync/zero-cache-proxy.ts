@@ -1,8 +1,11 @@
 /// <reference types="@cloudflare/workers-types" />
 
+import type { Config } from "effect";
+import type { CacheContainer } from "./cache-container.ts";
+import type { ConnectionSlot } from "./connection-limits.ts";
 import type { RunShared } from "./shared-work.ts";
 
-import { type Config, Deferred, Effect, Metric, Option, Schedule, Schema } from "effect";
+import { Deferred, Effect, Metric, Option, Schedule, Schema } from "effect";
 
 import { failureAttributesOf } from "@cs-grenade/observability";
 
@@ -13,10 +16,9 @@ import {
   isRunning,
   setIdleTimeout,
   waitUntilListening,
-  type CacheContainer,
 } from "./cache-container.ts";
 import { connectingUserOf } from "./connecting-user.ts";
-import { ConnectionLimits, type ConnectionSlot } from "./connection-limits.ts";
+import { ConnectionLimits } from "./connection-limits.ts";
 import { containerEnv, settingsHashOf } from "./container-env.ts";
 import { Readiness } from "./readiness.ts";
 import { recordRefusal } from "./refusal-telemetry.ts";
@@ -92,6 +94,7 @@ export class ZeroCacheProxy {
   );
 
   // Cloudflare drops the idle timeout when the Durable Object restarts, even if the container lives on.
+  // https://developers.cloudflare.com/containers/api/durable-object-container/#setinactivitytimeout
   // Its countdown can also run out while a WebSocket is still open.
   renewIdleTimeout(container: CacheContainer) {
     this.runShared(
@@ -265,6 +268,7 @@ export class ZeroCacheProxy {
   );
 
   // A deploy restarts the Durable Object but leaves its container on the old image and settings.
+  // https://developers.cloudflare.com/containers/configuration/rollouts/
   private readonly stopOutdated = Effect.fn(operations.stopOutdated)(
     { self: this },
     function* (container: CacheContainer) {
@@ -283,6 +287,7 @@ export class ZeroCacheProxy {
       const env = yield* containerEnv;
       if (image === deployedImage && labels[settingsLabel] === settingsHashOf(env)) {
         this.isUpToDate = true;
+
         return;
       }
 
@@ -327,6 +332,7 @@ export class ZeroCacheProxy {
       if (StartupPhase.guards.Preparing(this.phase)) {
         this.phase = StartupPhase.cases.Starting.make({ result: this.phase.result });
       }
+
       yield* Metric.update(starts, 1);
       yield* setIdleTimeout(container).pipe(
         Effect.tapError(({ reason }) =>

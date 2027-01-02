@@ -21,13 +21,13 @@ interface MarkerProps {
   onOpenGrenadeLineup?: ((grenadeLineupId: string) => void) | undefined;
 }
 
-function markerActionsOf({
+const markerActionsOf = ({
   label,
   grenadeLineups,
   onSelect,
   onOpenGrenadeLineup,
   disabled,
-}: MarkerProps) {
+}: MarkerProps) => {
   if (disabled) {
     return { onSelect: undefined, renderChoices: undefined };
   }
@@ -63,7 +63,7 @@ function markerActionsOf({
         )
       : undefined,
   };
-}
+};
 
 function MarkerCount({ count }: { count: number }) {
   return count > 1 ? (

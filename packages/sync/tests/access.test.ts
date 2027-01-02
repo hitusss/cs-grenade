@@ -1,14 +1,11 @@
+import type { RoleGrant } from "../src/access/access.ts";
+
 import { Array, Option, Order } from "effect";
 import { describe, expect, test } from "vite-plus/test";
 
 import { permissions } from "@cs-grenade/contracts/access";
 
-import {
-  permissionsImplying,
-  permissionsOf,
-  resolveAccess,
-  type RoleGrant,
-} from "../src/access/access.ts";
+import { permissionsImplying, permissionsOf, resolveAccess } from "../src/access/access.ts";
 import { canGiveRoleByInvite, InviteBlock, inviteBlock } from "../src/invites/invite-block.ts";
 import { canRemoveMember } from "../src/members/member-removal.ts";
 import { canGiveRole, canTakeRole } from "../src/members/role-assignment.ts";
@@ -17,6 +14,7 @@ import { admin, everyone, member, moderator, owner, player } from "./access-fixt
 
 const rankOfMember = (userId: string, ...memberRoles: ReadonlyArray<RoleGrant>) => {
   const access = member(userId, ...memberRoles);
+
   return { userId, isOwner: access.isOwner, rank: access.rank };
 };
 

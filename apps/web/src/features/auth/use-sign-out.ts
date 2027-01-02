@@ -1,15 +1,17 @@
+import type { SubmitStatus } from "@/lib/submit-status";
+
 import { Effect } from "effect";
 import { useState } from "react";
 
 import { useLifetime } from "@/hooks/use-lifetime";
-import { submitFailed, submitIdle, type SubmitStatus, submitting } from "@/lib/submit-status";
+import { submitFailed, submitIdle, submitting } from "@/lib/submit-status";
 import { signOut as endSession } from "./auth-actions";
 
 export function useSignOut() {
   const { run } = useLifetime();
   const [status, setStatus] = useState<SubmitStatus>(submitIdle);
 
-  function signOut() {
+  const signOut = () => {
     setStatus(submitting);
 
     const failed = (message: string) => Effect.sync(() => setStatus(submitFailed(message)));
@@ -28,7 +30,7 @@ export function useSignOut() {
       Effect.satisfiesErrorType<never>(),
       run,
     );
-  }
+  };
 
   return { signOut, status };
 }

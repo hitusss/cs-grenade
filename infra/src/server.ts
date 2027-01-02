@@ -1,13 +1,15 @@
 import type * as Output from "alchemy/Output";
+import type { Redacted } from "effect";
+import type { ObservabilityBindings } from "./observability.ts";
 import type { CloudflareRegion } from "./region.ts";
 import type { ZeroCacheBindings } from "./zero.ts";
 
 import { join } from "node:path";
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Alchemy from "alchemy";
-import { Config, Effect, Option, type Redacted } from "effect";
+import { Config, Effect, Option } from "effect";
 
-import { workerObservability, type ObservabilityBindings } from "./observability.ts";
+import { workerObservability } from "./observability.ts";
 
 export const serverId = "Server";
 

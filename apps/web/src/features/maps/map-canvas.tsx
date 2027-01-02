@@ -1,4 +1,5 @@
 import type { MapViewProps, PointSelectHandler } from "./map-view";
+import type { RadarSpace } from "./radar-space";
 import type { RadarsUppermostFirst, ViewedRadar } from "./viewed-radar";
 
 import { Array, Option } from "effect";
@@ -23,7 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { boundsOf, radarPointOf, type RadarSpace } from "./radar-space";
+import { boundsOf, radarPointOf } from "./radar-space";
 import { RadarSpaceContext } from "./radar-space-context";
 import { RadarImage, useRadarImage } from "./use-radar-image";
 import { shownRadarOf } from "./viewed-radar";
@@ -32,8 +33,8 @@ import "leaflet/dist/leaflet.css";
 
 const zoomSnap = 0.25;
 
-// Not Leaflet's `getBoundsZoom`, which clamps to the current zoom limits that this sets.
-// In the simple CRS, zoom 0 draws one unit per pixel and each level doubles that.
+// Leaflet's own `getBoundsZoom` clamps to the current zoom limits, which this result sets.
+// https://github.com/Leaflet/Leaflet/blob/v1.9.4/src/map/Map.js
 const fitZoomOf = (size: L.Point, space: RadarSpace) =>
   Math.floor(Math.log2(Math.min(size.x / space.width, size.y / space.height)) / zoomSnap) *
   zoomSnap;
@@ -92,6 +93,7 @@ export function MapCanvas({
       >
         {Option.isSome(space) && (
           // Keyed, since react-leaflet only updates the image's URL, not its name.
+          // https://github.com/PaulLeCam/react-leaflet/blob/v5.0.0/packages/react-leaflet/src/ImageOverlay.tsx
           <ImageOverlay
             key={radar.id}
             url={radar.imageUrl}
@@ -224,9 +226,9 @@ function useFitRadar(map: L.Map | null, shownSpace: Option.Option<RadarSpace>): 
     const layout = () => {
       const refit = stillFitted();
 
-      // Leaflet answers `moveend` by panning back inside the max bounds, animated. Firing
-      // it straight away would start that pan from the old view and carry on after the
-      // refit below, pulling the Radar off-center; debounced, it sees the refitted view.
+      // Leaflet answers `moveend` by panning back inside the max bounds. Without the delay, that pan
+      // starts from the old view and pulls the Radar off-center after the refit below.
+      // https://github.com/Leaflet/Leaflet/blob/v1.9.4/src/map/Map.js
       map.invalidateSize({ pan: false, debounceMoveend: true });
       const size = map.getSize();
       if (size.x === 0 || size.y === 0) {

@@ -23,7 +23,7 @@ export interface PageTimeline {
   readonly at: (timeMs: number) => Page;
 }
 
-export function pageTimeline(router: AnyRouter): PageTimeline {
+export const pageTimeline = (router: AnyRouter): PageTimeline => {
   const landing = pageOf(router, window.location.pathname);
   const visits: { readonly page: Page; readonly sinceMs: number }[] = [];
   router.subscribe("onResolved", ({ toLocation }) => {
@@ -38,4 +38,4 @@ export function pageTimeline(router: AnyRouter): PageTimeline {
         { onNone: () => landing, onSome: ({ page }) => page },
       ),
   };
-}
+};

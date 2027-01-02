@@ -1,4 +1,5 @@
 import type { Map, Radar } from "@cs-grenade/sync";
+import type { MapFields } from "./map-form";
 
 import { Option } from "effect";
 import { useState } from "react";
@@ -8,7 +9,7 @@ import { Rejection, versionOf } from "@cs-grenade/sync";
 import { useMutate } from "@/features/sync/use-mutate";
 import { versionConflictOf } from "@/features/sync/version-conflict";
 import { updateMap } from "./map-actions";
-import { type MapFields, mapFieldsOf } from "./map-form";
+import { mapFieldsOf } from "./map-form";
 import { MapFormDialog } from "./map-form-dialog";
 
 interface EditedMap {
@@ -23,9 +24,9 @@ export function useMapEditor({
   latest,
   isComplete,
 }: {
-  mapId: string;
-  latest: Option.Option<Map>;
-  isComplete: boolean;
+  readonly mapId: string;
+  readonly latest: Option.Option<Map>;
+  readonly isComplete: boolean;
 }) {
   const { mutateConfirmed } = useMutate();
   const [opened, setOpened] = useState(Option.none<EditedMap>());
@@ -46,8 +47,8 @@ export function useMapEditor({
       })}
       onClose={() => setOpened(Option.none())}
       onSave={(changes) =>
-        updateMap(mapId, { changes, expectedVersion: edited.value.expectedVersion })(
-          mutateConfirmed,
+        mutateConfirmed(
+          updateMap(mapId, { changes, expectedVersion: edited.value.expectedVersion }),
         )
       }
     />

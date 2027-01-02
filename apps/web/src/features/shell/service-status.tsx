@@ -1,7 +1,10 @@
+import type { SyncStatus } from "@/features/sync/use-sync-status";
+import type { ApiStatus } from "@/features/system/use-api-status";
+
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { useSyncStatus, type SyncStatus } from "@/features/sync/use-sync-status";
-import { useApiStatus, type ApiStatus } from "@/features/system/use-api-status";
+import { useSyncStatus } from "@/features/sync/use-sync-status";
+import { useApiStatus } from "@/features/system/use-api-status";
 import { cn } from "@/lib/utils";
 
 type Tone = "ok" | "pending" | "down";

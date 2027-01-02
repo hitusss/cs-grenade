@@ -3,7 +3,7 @@ import { Effect } from "effect";
 
 import { uploadMedia } from "@/features/media/upload-media";
 import { startBrowserTelemetry } from "@/features/observability/browser";
-import { upload, uploadLayer } from "./upload.ts";
+import { upload, uploadLayer } from "./upload";
 
 const reportedAfter = Effect.fnUntraced(function* (respond: () => Promise<Response>) {
   startBrowserTelemetry({ current: () => "/maps", at: () => "/maps" });

@@ -15,6 +15,7 @@ afterEach(() => {
 
 function Harness({ signedOut }: { signedOut: boolean }) {
   useForgetSyncedData({ signedOut });
+
   return null;
 }
 

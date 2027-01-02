@@ -1,8 +1,10 @@
+import type { ObservabilityBindings } from "./observability.ts";
+
 import { join } from "node:path";
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { Data, Effect, Option } from "effect";
 
-import { workerObservability, type ObservabilityBindings } from "./observability.ts";
+import { workerObservability } from "./observability.ts";
 
 class WebWorkerUrlMissing extends Data.TaggedError("WebWorkerUrlMissing") {
   override get message() {

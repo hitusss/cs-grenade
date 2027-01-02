@@ -23,7 +23,7 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
     return () => clearTimeout(timeout);
   }, [copied]);
 
-  function copy() {
+  const copy = () => {
     Effect.tryPromise(() => navigator.clipboard.writeText(text)).pipe(
       Effect.match({
         onFailure: () => setStatus(CopyStatus.cases.Failed.make({})),
@@ -31,7 +31,7 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
       }),
       run,
     );
-  }
+  };
 
   return (
     <>

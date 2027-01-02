@@ -13,6 +13,7 @@ export const radarSpaceOf = (image: { readonly width: number; readonly height: n
 });
 
 // Leaflet's simple CRS grows `lat` upwards, so the image's top edge is at `lat = height`.
+// https://github.com/Leaflet/Leaflet/blob/v1.9.4/src/geo/crs/CRS.Simple.js
 export const boundsOf = (space: RadarSpace): [[number, number], [number, number]] => [
   [0, 0],
   [space.height, space.width],

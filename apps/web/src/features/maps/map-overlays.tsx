@@ -31,7 +31,8 @@ export function MarkerOverlay({
   useEffect(() => {
     const created = L.marker(L.latLng(0, 0), {
       icon: L.divIcon({ html: container, className: "", iconSize: undefined }),
-      // The button inside takes the focus and the keys; Leaflet's own would be a second stop.
+      // Leaflet makes the marker focusable by default, a second stop beside the button inside it.
+      // https://github.com/Leaflet/Leaflet/blob/v1.9.4/src/layer/marker/Marker.js
       keyboard: false,
       interactive,
     });

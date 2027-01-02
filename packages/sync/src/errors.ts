@@ -20,7 +20,8 @@ export class MutationRejected extends Schema.TaggedError<
 >()("MutationRejected", {
   reason: Rejection,
 }) {
-  // Zero sends a thrown error's `details` to the client as the application error's details.
+  // Zero sends a thrown error's `details` to the client as the application error's details:
+  // @rocicorp/zero/out/shared/src/error.js
   get details(): Rejection {
     return this.reason;
   }

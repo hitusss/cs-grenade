@@ -1,6 +1,9 @@
+import type { MediaKind } from "@cs-grenade/contracts/media";
+import type { HttpServerRequest } from "effect/http";
+
 import { Effect, Layer, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
-import { type HttpServerRequest, HttpServerResponse } from "effect/http";
+import { HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 
 import { ServerApi } from "@cs-grenade/contracts/api";
@@ -9,7 +12,6 @@ import {
   MediaNotFound,
   UnsupportedMediaReason,
   UnsupportedMediaType,
-  type MediaKind,
 } from "@cs-grenade/contracts/media";
 import { Database } from "@cs-grenade/db";
 import { clientClosedRequest } from "@cs-grenade/observability";

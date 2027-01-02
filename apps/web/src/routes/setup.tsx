@@ -18,6 +18,7 @@ export const Route = createFileRoute("/setup")({
 
 function Setup() {
   const { token, error } = Route.useSearch();
+
   return (
     <SetupPage
       token={Option.fromUndefinedOr(token)}

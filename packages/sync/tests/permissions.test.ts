@@ -1,18 +1,19 @@
+import type { Permission } from "@cs-grenade/contracts/access";
+import type { UserId } from "@cs-grenade/contracts/auth";
 import type { RoleGrant } from "../src/access/access.ts";
+import type { loadAccess } from "../src/access/load-access.ts";
 import type { Request } from "./zero.ts";
 
 import { assert, it, afterAll, beforeAll, describe } from "@effect/vitest";
 import { assertNone, assertSome } from "@effect/vitest/utils";
 import { Array, Effect, Match, Option, Order, pipe, Predicate, Record } from "effect";
 
-import { type Permission, permissions } from "@cs-grenade/contracts/access";
-import { UserId } from "@cs-grenade/contracts/auth";
+import { permissions } from "@cs-grenade/contracts/access";
 import { LandingSpotChoice, LandingSpotId } from "@cs-grenade/contracts/grenade-lineups";
 import { InviteSecretHash } from "@cs-grenade/contracts/invites";
 import { RadarId } from "@cs-grenade/contracts/maps";
 
 import { can } from "../src/access/access.ts";
-import { loadAccess } from "../src/access/load-access.ts";
 import { canDeleteMap } from "../src/maps/can-delete-map.ts";
 import { MemberRemovalBlock, RoleChangeBlock, RoleGrantBlock } from "../src/members/rejections.ts";
 import { mutators } from "../src/mutators.ts";
@@ -31,6 +32,7 @@ const {
   upload,
   mapUpdateRejectionOf,
   grenadeLineupWithMedia,
+  serverContextOf,
 } = makeZero();
 
 const holderOf = (permission: Permission) => `holds ${permission}`;
@@ -67,6 +69,7 @@ const insertAccess = Effect.promise(async () => {
   for (const { id } of members) {
     await client.query(`insert into "user" (id, name, email) values ($1, $1, $1)`, [id]);
   }
+
   await client.exec(`
     insert into instance (owner_id) values ('owner');
     insert into role (id, name, rank) values ('everyone', '@everyone', 0);
@@ -83,6 +86,7 @@ const insertAccess = Effect.promise(async () => {
       ]);
     }
   }
+
   for (const { id, roleIds } of members) {
     for (const roleId of roleIds) {
       await client.query(`insert into member_role (user_id, role_id) values ($1, $2)`, [
@@ -393,13 +397,6 @@ const guardedQueries: globalThis.Record<
 
 const isEmptyResult = (result: unknown) =>
   result === undefined || (Array.isArray(result) && Array.isArrayEmpty(result));
-
-const serverContextOf = Effect.fnUntraced(function* (id: string) {
-  const userId = UserId.make(id);
-  const access = yield* loadAccess(zql, userId);
-
-  return { location: "server", userId, access } as const;
-});
 
 describe("every query", () => {
   it("has a permission test, except a Member's own access", () => {

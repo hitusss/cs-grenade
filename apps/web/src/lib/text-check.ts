@@ -5,6 +5,7 @@ export const checkText = (
   messages: { readonly empty?: string; readonly invalid: string },
 ) => {
   const isValid = Schema.is(schema);
+
   return (typed: string): true | string => {
     const trimmed = typed.trim();
     if (trimmed === "") {

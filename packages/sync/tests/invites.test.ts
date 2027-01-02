@@ -3,15 +3,12 @@ import { assertNone, assertSome } from "@effect/vitest/utils";
 import { Array, DateTime, Effect } from "effect";
 import { TestClock } from "effect/testing";
 
-import { UserId } from "@cs-grenade/contracts/auth";
-
-import { loadAccess } from "../src/access/load-access.ts";
 import { mutators } from "../src/mutators.ts";
 import { queries } from "../src/queries.ts";
 import { Rejection } from "../src/rejection.ts";
 import { createInvite, secretHashOf, makeZeroWithMembers } from "./zero-with-members.ts";
 
-const { client, zql, mutateAs, rejectionOf } = makeZeroWithMembers();
+const { client, zql, mutateAs, rejectionOf, serverContextOf } = makeZeroWithMembers();
 
 describe("server mutations", () => {
   it.effect("the Zero callback uses the caller's Clock for Invite creation and expiry", () =>
@@ -68,9 +65,7 @@ describe("server queries", () => {
       const revoke = mutators.invites.revoke({ id: inviteId });
       const refusal = Rejection.cases.CannotRevokeInvite.make({ inviteId });
       const listedForMod = Effect.gen(function* () {
-        const userId = UserId.make("mod");
-        const access = yield* loadAccess(zql, userId);
-        const ctx = { location: "server", userId, access } as const;
+        const ctx = yield* serverContextOf("mod");
         const invites = yield* Effect.promise(() =>
           zql.run(queries.invites.list.fn({ args: undefined, ctx })),
         );
@@ -100,9 +95,7 @@ describe("server queries", () => {
 
   it.effect("the Invites list never includes the hash of an Invite's secret", () =>
     Effect.gen(function* () {
-      const userId = UserId.make("viewer");
-      const access = yield* loadAccess(zql, userId);
-      const ctx = { location: "server", userId, access } as const;
+      const ctx = yield* serverContextOf("viewer");
       const invites = yield* Effect.promise(() =>
         zql.run(queries.invites.list.fn({ args: undefined, ctx })),
       );

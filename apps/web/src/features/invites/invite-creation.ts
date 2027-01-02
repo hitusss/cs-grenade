@@ -1,12 +1,10 @@
-import type { InviteFields } from "./invite-form";
-import type { SubmitMutation } from "@/features/sync/mutation";
+import type { Mutation } from "@/features/sync/mutation";
 
 import { Effect, Schema } from "effect";
 
 import { InviteSecret } from "@cs-grenade/contracts/invites";
 
-import { mutationDefect, MutationError } from "@/features/sync/mutation";
-import { createInvite } from "./invite-actions";
+import { MutationError } from "@/features/sync/mutation";
 
 export const InviteCreation = Schema.TaggedUnion({
   Draft: {},
@@ -21,9 +19,8 @@ export const draft = InviteCreation.cases.Draft.make({});
 const creationFailed = (error: MutationError) =>
   Effect.succeed(InviteCreation.cases.Failed.make({ error }));
 
-export const submitInvite = (fields: InviteFields, submit: SubmitMutation) =>
-  createInvite(fields, submit).pipe(
-    Effect.catchDefect(mutationDefect),
+export const creationOutcomeOf = (creation: Mutation<InviteSecret>) =>
+  creation.pipe(
     Effect.map((secret) => InviteCreation.cases.Created.make({ secret })),
     Effect.catch(creationFailed),
   );

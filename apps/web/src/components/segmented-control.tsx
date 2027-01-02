@@ -1,7 +1,8 @@
+import type { VariantProps } from "class-variance-authority";
 import type { ReactNode } from "react";
 import type { toggleVariants } from "@/components/ui/toggle";
 
-import { cva, type VariantProps } from "class-variance-authority";
+import { cva } from "class-variance-authority";
 import { Array, Option } from "effect";
 
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";

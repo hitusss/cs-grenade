@@ -14,7 +14,7 @@ import { groupByThrowPosition, throwPositionOf } from "@/features/grenade-lineup
 import { MapLine } from "@/features/maps/map-marker";
 import { MapView } from "@/features/maps/map-view";
 
-function sharedGrenadeOf(landingSpot: LandingSpotWithGrenadeLineups) {
+const sharedGrenadeOf = (landingSpot: LandingSpotWithGrenadeLineups) => {
   return pipe(
     Array.head(landingSpot.grenadeLineups),
     Option.map((first) => first.grenade),
@@ -22,7 +22,7 @@ function sharedGrenadeOf(landingSpot: LandingSpotWithGrenadeLineups) {
       Array.every(landingSpot.grenadeLineups, (item) => item.grenade === grenade),
     ),
   );
-}
+};
 
 export function TacticBoard({
   radars,
@@ -31,13 +31,14 @@ export function TacticBoard({
   onChange,
   onOpen,
 }: {
-  radars: readonly ViewedRadar[];
-  landingSpots: readonly LandingSpotWithGrenadeLineups[];
+  radars: ReadonlyArray<ViewedRadar>;
+  landingSpots: ReadonlyArray<LandingSpotWithGrenadeLineups>;
   drawings: Drawings;
   onChange?: ((drawings: Drawings) => void) | undefined;
   onOpen: (id: string) => void;
 }) {
   const drawing = useDrawing(drawings, onChange);
+
   return (
     <section className="@container relative isolate mx-auto w-full max-w-[75dvh] min-w-0 self-start lg:mr-0">
       {drawing.toolbar && (

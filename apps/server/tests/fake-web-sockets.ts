@@ -23,7 +23,8 @@ export const socketPairs: globalThis.Array<{
   readonly downstream: FakeSocket;
 }> = [];
 
-// Node's Response accepts neither status 101 nor a WebSocket.
+// A standard Response accepts neither status 101 nor a WebSocket.
+// https://fetch.spec.whatwg.org/#initialize-a-response
 export class UpgradeResponse extends Response {
   constructor(
     body: BodyInit | null,

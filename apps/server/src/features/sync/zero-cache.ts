@@ -1,5 +1,7 @@
 /// <reference types="@cloudflare/workers-types" />
 
+import type { TelemetryBindings } from "@cs-grenade/observability";
+
 import { DurableObject } from "cloudflare:workers";
 import { ConfigProvider, Effect, Option, Record, Struct } from "effect";
 
@@ -10,7 +12,6 @@ import {
   stopOnDisconnect,
   telemetryKeys,
   workerTelemetry,
-  type TelemetryBindings,
 } from "@cs-grenade/observability";
 
 import { containerKeys } from "./container-env.ts";

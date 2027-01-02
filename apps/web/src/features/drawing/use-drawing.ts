@@ -27,7 +27,7 @@ export function useDrawing(drawings: Drawings, onChange?: (next: Drawings) => vo
   const [lineAtLimit, setLineAtLimit] = useState(false);
   const activeTool = onChange ? tool : "Pan";
 
-  function change(next: Drawings) {
+  const change = (next: Drawings) => {
     if (!onChange) {
       return;
     }
@@ -35,14 +35,14 @@ export function useDrawing(drawings: Drawings, onChange?: (next: Drawings) => vo
     setPast([...Array.takeRight(past, 49), drawings]);
     setFuture([]);
     onChange(next);
-  }
+  };
 
-  function chooseTool(next: Tool) {
+  const chooseTool = (next: Tool) => {
     setTool(next);
     setLineAtLimit(false);
-  }
+  };
 
-  function undo() {
+  const undo = () => {
     const last = Array.last(past);
     if (Option.isNone(last) || !onChange) {
       return;
@@ -51,9 +51,9 @@ export function useDrawing(drawings: Drawings, onChange?: (next: Drawings) => vo
     setFuture([...future, drawings]);
     setPast(Array.dropRight(past, 1));
     onChange(last.value);
-  }
+  };
 
-  function redo() {
+  const redo = () => {
     const last = Array.last(future);
     if (Option.isNone(last) || !onChange) {
       return;
@@ -62,7 +62,7 @@ export function useDrawing(drawings: Drawings, onChange?: (next: Drawings) => vo
     setPast([...past, drawings]);
     setFuture(Array.dropRight(future, 1));
     onChange(last.value);
-  }
+  };
 
   return {
     panning: activeTool === "Pan",

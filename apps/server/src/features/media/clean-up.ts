@@ -43,6 +43,7 @@ const deletePage = Effect.fn(operations.deletePage)(function* (page: ReadonlyArr
       } else {
         failure = Option.orElse(failure, () => deferredFailure);
       }
+
       continue;
     }
 

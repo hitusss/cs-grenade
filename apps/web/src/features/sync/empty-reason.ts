@@ -11,10 +11,10 @@ export type EmptyReason = Data.TaggedEnum<{
 }>;
 export const EmptyReason = Data.taggedEnum<EmptyReason>();
 
-export function emptyReasonOf(details: QueryResultDetails): EmptyReason {
+export const emptyReasonOf = (details: QueryResultDetails): EmptyReason => {
   if (details.type === "error") {
     return EmptyReason.Failed({ retry: details.retry });
   }
 
   return isComplete(details) ? EmptyReason.Missing() : EmptyReason.Loading();
-}
+};

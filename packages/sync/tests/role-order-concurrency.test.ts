@@ -1,6 +1,6 @@
 import { assert, it } from "@effect/vitest";
-import { assertNone, deepStrictEqual } from "@effect/vitest/utils";
-import { Array, Effect, Option } from "effect";
+import { assertNone, assertSome } from "@effect/vitest/utils";
+import { Array, Effect } from "effect";
 import { beforeEach } from "vite-plus/test";
 
 import { postgresForSuite } from "@cs-grenade/db/testing";
@@ -66,7 +66,7 @@ it.effect("a Member can't move down a Role that was just placed above theirs", (
       },
     });
 
-    deepStrictEqual(rejection, Option.some(Rejection.cases.RoleTooHighToMove.make({})));
+    assertSome(rejection, Rejection.cases.RoleTooHighToMove.make({}));
 
     const ids = yield* Effect.promise(rolesHighestFirst);
     assert.deepEqual(ids, ["coaches", "captains", "players", "everyone"]);

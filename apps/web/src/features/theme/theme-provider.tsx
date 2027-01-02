@@ -1,6 +1,8 @@
+import type { ReactNode } from "react";
+
 import { ScriptOnce } from "@tanstack/react-router";
 import { Schema } from "effect";
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 
 const themes = ["dark", "light", "system"] as const;
 const Theme = Schema.Literals(themes);
@@ -17,17 +19,17 @@ interface ThemeProviderState {
   setTheme: (theme: Theme) => void;
 }
 
-function getThemeScript() {
+const getThemeScript = () => {
   const key = JSON.stringify(storageKey);
   const fallback = JSON.stringify(defaultTheme);
   const known = JSON.stringify(themes);
 
   return `(function(){try{var t=localStorage.getItem(${key});if(${known}.indexOf(t)<0){t=${fallback}}var d=matchMedia('(prefers-color-scheme: dark)').matches;var r=t;if(t==='system'){r=d?'dark':'light'}var e=document.documentElement;e.classList.add(r);e.style.colorScheme=r}catch(e){}})();`;
-}
+};
 
 const ThemeProviderContext = createContext<ThemeProviderState | undefined>(undefined);
 
-function applyTheme(theme: Theme) {
+const applyTheme = (theme: Theme) => {
   const root = document.documentElement;
   root.classList.remove("light", "dark");
 
@@ -38,7 +40,7 @@ function applyTheme(theme: Theme) {
 
   root.classList.add(resolved);
   root.style.colorScheme = resolved;
-}
+};
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(defaultTheme);

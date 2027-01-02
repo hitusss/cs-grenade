@@ -1,9 +1,10 @@
 import type * as Input from "alchemy/Input";
+import type { Redacted } from "effect";
 
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Alchemy from "alchemy";
 import * as Output from "alchemy/Output";
-import { Effect, type Redacted } from "effect";
+import { Effect } from "effect";
 
 import { syncMutatePath, syncQueryPath } from "@cs-grenade/server/sync-paths";
 

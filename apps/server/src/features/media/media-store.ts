@@ -116,7 +116,7 @@ export interface MediaBucket {
 export const mediaKeyOf = (id: MediaId) => `media/${id}`;
 
 export class MediaStore extends Context.Service<MediaStore, MediaStoreService>()(
-  "@cs-grenade/server/features/media/MediaStore",
+  "@cs-grenade/server/features/media/media-store/MediaStore",
 ) {}
 
 const unsatisfiableRangeCode = "10039";

@@ -1,20 +1,18 @@
 # Coding standards
 
-The sections before **Web** apply to every change, and the later ones to the area they name.
+These rules apply to every line of TypeScript you write or change, tests included. Where nearby code or a library's guide differs, follow this document, and leave code outside your change as it is. Generated files, `packages/db/migrations/` and the shadcn files in `apps/web/src/components/ui/` are exempt.
 
-These rules apply to every line of TypeScript you write or change, tests included. Where nearby code or a library's guide differs, follow this document, and leave code outside your change as it is. Generated files and `packages/db/migrations/` are exempt.
-
-Lint and typecheck enforce further rules and explain them when they fail. They aren't repeated here.
+`vp check` enforces further rules and explains them when they fail. They aren't repeated here.
 
 ## Modules
 
 - **Owner**: put code in the narrowest feature whose requirements would make it change. Code that only _uses_ another feature stays in its own feature, and a feature's code stays home even when others import it.
-- **One job per module**, named for that job: `save-tactic.ts`, `radar-order.ts`. Parsing, formatting, settings and reusable rules each get their own module, and a module that wires others together holds only the wiring.
+- **One job per module**, named for that job: `save-tactic.ts`, `radar-order.ts`. Parsing, formatting, settings and reusable rules each get their own module, and a module that wires others together holds only the wiring. Helpers that do one job together share its module, as in `media/attach.ts`.
 - **Shared domain rules stand alone**: a validation schema, authorization decision or display label that several modules need lives in a module that imports no component, mutator or database adapter, so the UI and the server can share it. One that a single module uses stays private to it.
 - **One declaration**: a list, or a stored ID, limit or path that modules must agree on, is declared once, and other lists derive from it. A feature declares its own mutators, queries, rejections or endpoints, and the package root merges them. Tests may repeat a literal to pin it.
-- **Dependency direction**: features don't import each other in a circle, except through a `*-page.tsx` that combines them. No feature imports `shell`.
+- **Dependency direction**: features don't import each other in a circle, except through a `*-page.tsx` that combines them.
 - **Exports**: export only what another module imports, and from a package's entry point only what another package or app imports. Extract shared code when a second real use exists.
-- **Imports**: in the apps, `./` within a feature and `@/` across features; in a package, relative paths. Relative imports end in `.ts`, except in `apps/web`, which omits extensions. Import tables by domain: `@cs-grenade/db/schema/access`.
+- **Imports**: in the apps, `./` within a feature and `@/` across features; in a package, relative paths. An app file that another package imports, such as `telemetry-names.ts`, uses only relative paths, because `@/` doesn't resolve there. Import tables by domain: `@cs-grenade/db/schema/access`.
 
 ## Names and types
 
@@ -26,8 +24,7 @@ Lint and typecheck enforce further rules and explain them when they fail. They a
   - `<thing>Id` is an identifier. Write `ID` only where an external API does: `userID={userId}`.
   - `next<Field>` is a computed replacement value: `nextUpdatedAt`.
 - Name an option for the caller's purpose (`drawings`, `onSaved`), not its mechanics (`shows`). Pair counterparts (`reads`/`changes`), and use one name per concept: Effect's, when it has one.
-- After the main subject, pass related parameters as one object with `readonly` fields: `saveLinks(tx, { tactic, previous })`. Always do this when two parameters share a type. One or two obvious parameters may stay positional, and a callback keeps the shape its API calls it with.
-- Import Effect modules under their own names, `Schema` and not `S`.
+- After the main subject, pass related parameters as one object: `saveLinks(tx, { tactic, previous })`. Always do this when two parameters share a type. One or two obvious parameters may stay positional, and a callback keeps the shape its API calls it with.
 - Give a schema's type the schema's name, on the line after it: `export type TacticDraft = typeof TacticDraft.Type`. Annotate with a named type or let TypeScript infer. When a schema or variant has no named type, add one beside it instead of computing it where it is used. Compute a type, as in `ReturnType<typeof authClient.useSession>`, only when its owner exports no name. `Tag["Service"]` and `(typeof list)[number]` count as named.
 
 ## Values and state
@@ -50,26 +47,24 @@ SaveStatus.guards.Failed(status); // test one case
 SaveStatus.match(status, { Idle: …, Saving: …, Failed: … }); // handle every case
 ```
 
-An in-process value that never becomes workflow state, such as a pure function's result, may use `Data.taggedEnum`: `RangeRequest.Last({ suffix })`, `RangeRequest.$is("Last")`, `RangeRequest.$match(…)`. When an external shape fixes another discriminant, keep it with `Schema.toTaggedUnion("kind")`.
+For a pure function's result that is never stored, sent or kept in state, use `Data.taggedEnum` instead: `RangeRequest.Last({ suffix })`, `RangeRequest.$is("Last")`, `RangeRequest.$match(…)`. When an external shape fixes another discriminant, keep it with `Schema.toTaggedUnion("kind")`.
 
 ## Control flow
 
 - Dispatch on a closed union with its own `match`, an exhaustive `Match`, or a handler record typed with `satisfies`, so that a new variant is a type error. For an open set or a partial match, name the fallback.
 - Return early for guards: failed preconditions, stale input, nothing to do. Write two ordinary alternatives as `if`/`else`.
-- Put a blank line between phases: setup, a read with the guard that consumes it, each independent check, writes, the return. In a generator, that includes the line between the last `yield*` and the `return`, even in a two-line body. Keep one operation's statements together, and a trivial function unpadded.
-- Put a blank line between top-level definitions. A schema with its type, or a group of related constants, counts as one.
+- Lint puts a blank line around definitions, after blocks and before a `return`. Add one between the phases it can't see: setup, a read with the guard that consumes it, each independent check, writes. Keep one operation's statements together.
 
 ## Collections and Effects
 
-- Derive, search and fold with Effect's `Array`, `Record` and `Option` functions instead of native array methods. Keep a `for` loop for imperative work, such as effects with an early exit.
+- Keep a `for` loop for imperative work, such as effects with an early exit.
 - Test emptiness with `Array.isReadonlyArrayEmpty` and `Array.isReadonlyArrayNonEmpty` (`Array.isArrayEmpty` and `Array.isArrayNonEmpty` for mutable arrays), not with `length`. Use `Array.match` when both cases produce a value.
 - Use the combinator that already exists: `Option.getOrNull`, `Array.getSomes`, `Effect.fromResult`, `Record.map`.
 - Pass a function itself, `Array.map(radars, viewedRadarOf)`, when a lambda would only forward its argument. Keep the lambda when the combinator's index would land in an optional second parameter, when a method needs its receiver, or when the function's wider parameter would widen the inferred type.
 - Give each step one job: filter, transform or collect. Filter with a union's guard so that the type narrows, and keep `flatMap` for items that expand into several. Keep predicates pure, and compute the sets and counts they need first.
-- Call one step directly: `Array.map(radars, viewedRadarOf)`. Write two or more as one pipe that starts from the value: `pipe(tactic.drawings, Array.filter(…), Array.map(…))`. Use `.pipe` for one step on a multi-line subject, or for a step with no data-first form: `ClientChosenId.pipe(Schema.brand("MapId"))`.
+- Call one step directly: `Array.map(radars, viewedRadarOf)`. Write two or more as one pipe that starts from the value: `pipe(tactic.drawings, Array.filter(…), Array.map(…))`. A lookup or conversion may nest inside one step: `Option.map(Array.head(calls), kindOf)`. Use `.pipe` for one step on a multi-line subject, or for a step with no data-first form: `ClientChosenId.pipe(Schema.brand("MapId"))`.
 - When a later effect reads an earlier result, write `Effect.gen` or `Effect.fn` (or `Option.gen`, `Result.gen`) instead of nesting `flatMap`. A single `flatMap` into one last call can stay.
 - Keep what wraps the whole effect (`provide`, `catchTags`, `retry`, `withSpan`) outside the generator: in `.pipe`, or as extra arguments after an `Effect.fn` body.
-- Name a span with a fixed `Feature.operation` literal in letters alone, such as `Effect.fn("Maps.saveRadars")`. Workers export every name that fits this pattern, so a name built from data would leak it.
 
 ## Errors
 
@@ -89,7 +84,7 @@ export class MediaStoreError extends Schema.TaggedError<
 - Declare an error in the module that raises it or beside the service interface that promises it. Give errors their own file only when several modules raise them and none owns the failure, as in `packages/sync/src/errors.ts`. An error that an HTTP endpoint returns lives with that endpoint in `packages/contracts`, and the server raises it directly where it detects the failure.
 - Translate failures by name with `Effect.catchTag` or `Effect.catchTags`, and leave unknown tags in the error channel so that a new failure is a type error. Add `Effect.satisfiesErrorType<never>()` where every failure must be handled.
 - Handle a whole channel with `Effect.mapError`, `Effect.match` or `Effect.catch` only when it means one thing, or when the handler takes a named union such as `MutationError`, so that a new tag is a type error.
-- Outside tests, drop a failure only when the work is optional, such as preloading, and name the tags you drop. `Effect.ignore`, `Effect.option` and `Effect.orElseSucceed` also hide failures added later.
+- Drop a failure only when the work is optional, such as preloading, and name the tags you drop.
 - Classify exceptions from non-Effect code once, in the `catch` of `Effect.try` or `Effect.tryPromise`. Pass a failure that already has the right tag through unwrapped.
 
 ### Wording
@@ -105,8 +100,6 @@ A message starts with literal, searchable text, says **what failed and why** as 
 
 > The Tactic links to the same Grenade Lineup more than once. Remove the duplicate link and try again.
 
-In all copy, contract "not" ("can't", "isn't"), except in "could not".
-
 ## Comments
 
 Write a comment only for a surprise forced by something we can't change: an upstream bug, an external API's quirk or a platform limit. Name the cause and link the evidence, as `packages/observability/src/exporters.ts` does for Axiom. Text that a tool or license requires also stays.
@@ -115,28 +108,31 @@ A surprise in our own code is a sign to reshape it. Express our own constraints,
 
 ## Web
 
-Built with React, TanStack Start, Router, Form and Table, Tailwind CSS, and shadcn/ui on Base UI.
-
 ### Components
 
 - Route files only wire: params, search validated by an Effect schema, breadcrumb and a component from `src/features/`.
-- Write components and hooks as `function` declarations, with props typed inline and without `readonly`. Name the props type when it is reused or long.
+- Type props inline. Name the type `<Component>Props` when it is reused or long.
 - Move save workflows, draft rules and other logic out of components into plain modules that tests can call without rendering.
 - Load a heavy component with `lazyRouteComponent`, declared in the component file that callers import, as `map-view.tsx` does, and not in a separate `lazy-*` file. Export its preload function from the same file and call it in `features/preloading/preload-components.tsx`.
 - Read the clock and random values in event handlers or `useEffect` and keep the result in state, so that rendering stays pure.
-- Tie effects started by a component to its lifetime with the `run` function or `lifetime` signal from `useLifetime`, and set state only while it is live.
+- Stop a component's effects when it goes away, and set state only while they are live:
+  - Work that an event starts uses `run` or the `lifetime` signal from `useLifetime`.
+  - Work that a `useEffect` starts uses an `AbortController` that its cleanup aborts.
+  - Work the Member can cancel or replace gets its own controller, as in `use-media-conversion.ts`.
 - Call the HTTP API through `ApiClient` in `@/lib/api`.
 
 ### Pages
 
 - Gate a page with `can(access, …)` and `RestrictedPage`, or `SettingsPage`'s `allowed` in Settings.
-- When a query has no rows, render `EmptyResult`, which separates loading, failed and truly empty. Show `QueryFailure` beside rows that are already on screen. Build other states from `LoadingState` and `ContentState`, and put errors in an element with `role="alert"`.
+- When a page's main query has no rows, render `EmptyResult`, which separates loading, failed and truly empty. When its rows are on screen and only a refresh failed, keep them and show nothing.
+- When another query fails and that hides information or blocks an action, show `QueryFailure` beside the content, so that the Member can try again.
+- Build other states from `LoadingState` and `ContentState`, and put errors in an element with `role="alert"`.
 - Check a query with `isConfirmed` when cached data is good enough, and with `isComplete` before saying that something is missing or deleted.
 
 ### Mutations
 
-- Call `mutators` only in plain modules such as `role-actions.ts`. A workflow takes its subject first and `submit` last, as an option, or from the caller as a `MutationWorkflow`. It generates the IDs and random values that the mutator needs.
-- Submit through `useMutate`, and word failures with `mutationErrorMessage`.
+- Write each mutation as an action in the feature's `<thing>-actions.ts`. An action takes its subject and returns a `MutationWorkflow`, which generates the IDs and random values that the mutator needs and may return a result: `createMap(draft)` returns the new ID.
+- Run a workflow through `useMutate`, and word failures with `mutationErrorMessage`.
   - `mutateConfirmed` waits for the server. Use it when the next step depends on the answer: closing a form, leaving the page, showing an Invite link.
   - `optimistic` doesn't wait. Use it when the Member stays on the page, and show the returned `status`.
 - Confirm a destructive action with `ConfirmButton` or `ConfirmationContent` from `@/components/confirmation`. Use `usePendingDelete` when the page shows the thing being deleted.
@@ -146,7 +142,9 @@ Built with React, TanStack Start, Router, Form and Table, Tailwind CSS, and shad
 - Build forms with TanStack Form's `useForm`, validated by an Effect schema through `Schema.toStandardSchemaV1`.
 - When the content has a `version`, submit the `expectedVersion` from when editing started, and word a conflict with `versionConflictOf`.
 - Name what a form holds `<Thing>Fields`, in `<thing>-form.ts` with `empty<Thing>Fields` and `<thing>FieldsOf`. Saving turns it into the contract's `<Thing>Draft`.
-- Save content through `useSaveForm`, which reports crashes and stops when the form goes away. Word its failures with one function, such as `mutationErrorMessage` or `mediaSaveErrorMessage`. Create Invite differs because it shows a link that can't be seen again.
+- Save content through `useSaveForm`, which reports crashes and stops when the form goes away. Word its failures with one function, such as `mutationErrorMessage` or `mediaSaveErrorMessage`. Two forms differ:
+  - Create Invite shows a link that can't be seen again, so it keeps the submission and its result in one union, `InviteCreation`.
+  - The Role editor stays open over a live Role, so it holds only the edits (`RoleEdits`), saves them with `optimistic` and clears the ones the server confirmed.
 - Decide once whether a form can submit, and use that decision for both the submit handler and the button.
 - Show field errors with `FieldError` and a failed save with `SubmitFailure`. Guard unsaved work with `useDiscardChanges`.
 
@@ -172,8 +170,8 @@ A deploy migrates the database before it replaces the Workers, and open tabs run
 
 - Define mutators with `defineWorkflow`, wrap writes in `operation(name, …)`, and read through `query(name, { schema, run })` so that rows are decoded.
 - Name an operation after the feature whose module runs it: `Maps.deleteTactic` when deleting a Map deletes its Tactics. Name query argument schemas `ById` and `By<Parent>`.
-- Name the contract for what a Member writes `<Thing>Draft`, without an `id`. Name a mutator's argument schemas `Create<Thing>`, which adds the `id` to the draft, `Update<Thing>` and `Delete<Thing>`.
-- Give each traced helper, `Effect.fn("Tactics.saveLinks")`, its own module, even when only one mutator uses it.
+- Name the contract for what a Member writes `<Thing>Draft`, without an `id`. Name a mutator's argument schema by its verb: `Create<Thing>`, which adds the `id` to the draft, `Update<Thing>`, `RevokeInvite`.
+- Keep `mutators.ts` to argument schemas and mutators. A traced helper, such as `Effect.fn("Tactics.saveLinks")`, lives in the module for its job, even when only one mutator uses it.
 - Order a mutator as: permission, existing state, validation, writes.
   - When the permission depends on the stored row, such as its creator, read the row and handle its absence first, then check permission immediately.
   - A refusal reachable without permission reveals nothing about the stored data beyond the ID the caller sent.
@@ -183,7 +181,7 @@ A deploy migrates the database before it replaces the Workers, and open tabs run
 - Mutators run again on every rebase and on the server, so IDs and other random values arrive as args. A mutator may read `Clock`, because the server's run replaces the client's.
 - Call `rejectExistingId` before inserting a client-supplied ID: Zero's server insert silently keeps an existing row. For rows saved again with their parent, such as a Map's Radars, look only under other parents. Upserts, link rows keyed by the pair they connect, and rows keyed by a Media ID that `attachMedia` claimed need no check.
 - Content that several Members can edit has a `version`. Its update takes `expectedVersion`, calls `rejectStaleVersion` and stores the next version.
-- When a check on another row must still hold at the write, lock that row first with `lockRow`. Attach and release uploads only through `attachMedia`, `replaceMedia` and `detachMedia`.
+- When a check on another row must still hold at the write, lock that row first with `lockRow`, and lock several rows in one statement ordered by ID. Attach and release uploads only through `attachMedia`, `replaceMedia` and `detachMedia`. Deleting a Map is the exception: one statement in `delete-map.ts` deletes its content and releases all of their uploads.
 - In the client's run, delete the dependent rows a query would still show without their parent, children first: Postgres cascades don't reach the client store. Rows the UI already drops when their parent is missing can stay. In the server's run, leave dependents to the cascade and delete only those held by a foreign key that doesn't cascade, such as `throw_radar_id`.
 
 ## Server and telemetry
@@ -200,6 +198,10 @@ A deploy migrates the database before it replaces the Workers, and open tabs run
 ### Services
 
 Build a service that wraps a database, storage or API in a function that takes that boundary, as `mediaStoreFromBucket` and `memberAccessFromDatabase` do. Tests then pass a fake bucket or PGlite.
+
+Provide services that use the database inside each request, over one shared `Database.layer`, as `MediaServices` does. The request then owns one connection pool and closes it after the response.
+
+Build a runtime's `ConfigProvider` from only the keys it declares, as `requestConfig` does, and decode secrets as `Redacted`. A service then can't read a secret that belongs to another.
 
 ### Telemetry
 
@@ -219,15 +221,15 @@ Workers filter what they export by name, and nothing warns you about an unlisted
 - Add a new infrastructure error to its module's `…Errors` category map, such as `mediaStoreErrors`, and include the map in the `workerTelemetry` policy of every runtime that reports the error. If the error reaches `unavailable`, also add the message operators see to `failureMessages`, keyed by tag. Other errors are logged with their category's message.
 - When a Worker logs a failure or records one it recovered from, annotate it with `failureAttributesOf(error)`, or with `errorCodeAttributesOf(error)` for an exception without a tag. For an unexpected exception, `crashAttributesOf(error)` adds its name and where in our code it happened. The `cause` and its message are never exported.
 - Keep log messages constant and put values in `Effect.annotateLogs` under a registered field. When a message tells operators where to look, check that the place holds the data.
-- When you change telemetry, test what is exported, as `packages/observability/tests/observability.test.ts` does: expected fields are there and private values aren't. Then read the charts in `infra/src/dashboard.ts` that use it. No test checks their queries, so confirm that each one still measures what its title says.
+- When you change telemetry, test what is exported, as `packages/observability/tests/observability.test.ts` does: expected fields are there and private values aren't. Then read the charts in `infra/src/dashboard.ts` that use it. Its tests check that every metric has a chart, not what the chart measures, so confirm that each query still matches its title.
 
 ## Tests
 
 ### Where tests go
 
-Tests live in each package's `tests/` folder as `*.test.ts`. In `apps/web` the folder and suffix choose the runner, and a file with the wrong suffix never runs:
+Tests live in each package's `tests/` folder as `*.test.ts`. In `apps/web` the folder and suffix choose the runner:
 
-- Plain modules: `tests/unit/*.test.ts`
+- Plain modules: `tests/unit/*.test.ts` or `.tsx`
 - Rendered components: `tests/browser/*.browser.ts` or `.tsx`
 - Playwright specs for the whole app: `tests/e2e/*.e2e.ts`
 
@@ -239,7 +241,7 @@ Then:
 ### How to write them
 
 - Name a test for the behavior someone relies on, in glossary terms: "a refused Invite never displays a shareable link".
-- Test code that returns an Effect with `it.effect` from `@effect/vitest`: `assert` for values, `deepStrictEqual` from `@effect/vitest/utils` for errors, `Effect.flip` to reach a failure, `TestClock` to move time. Plain functions, rendered components and Playwright specs use their runner's `test` and `expect`.
+- Test code that returns an Effect with `it.effect` from `@effect/vitest`: `assert` for values, `assertSome`, `assertNone` and `deepStrictEqual` from `@effect/vitest/utils` for Options and errors, `Effect.flip` to reach a failure, `TestClock` to move time. Those utilities need Node, so browser tests compare with `assert.deepEqual`. Plain functions, rendered components and Playwright specs use their runner's `test` and `expect`.
 - Fake the outermost boundary and run our own services for real. When Effect provides the boundary service, fake that one: supply `FetchHttpClient.Fetch` beneath the real `ApiClient`, script its responses, then assert on what was sent. Otherwise fake our service that wraps the database or storage, such as `MediaStore` or `MemberAccess`. A fake returns or fails as scripted and leaves the far side's rules to the far side's tests.
 - Run mutators, queries and database code against PGlite from `@cs-grenade/db/testing`, which needs `globalSetup: ["@cs-grenade/db/pglite-template"]` in the package's `vite.config.ts`. Use its `postgresForSuite`, which starts Postgres in Docker, when the test needs concurrent transactions, row locks or a real connection.
 - In browser tests, find controls by role and accessible name, form inputs by role or label, and copy by its text. Use `querySelector` only for what none of these reach, such as SVG geometry.

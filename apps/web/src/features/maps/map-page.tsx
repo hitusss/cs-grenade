@@ -2,6 +2,7 @@ import type { GrenadeLineup, LandingSpot, Map } from "@cs-grenade/sync";
 import type { QueryResultDetails } from "@rocicorp/zero";
 import type { MapPageView } from "./map-page-view";
 import type { RadarsUppermostFirst } from "./viewed-radar";
+import type { GrenadeLineupFilter } from "@/features/grenade-lineups/grenade-lineup-filter";
 import type { GrenadeLineupEdit } from "@/features/grenade-lineups/grenade-lineup-form";
 import type { GrenadeLineupMediaIds } from "@/features/grenade-lineups/use-preload-grenade-lineup-media";
 import type { SubmitStatus } from "@/lib/submit-status";
@@ -23,7 +24,6 @@ import { RestrictedPage } from "@/features/access/restricted-page";
 import {
   defaultFilter,
   filterLandingSpots,
-  type GrenadeLineupFilter,
 } from "@/features/grenade-lineups/grenade-lineup-filter";
 import { GrenadeLineupFilterBar } from "@/features/grenade-lineups/grenade-lineup-filter-bar";
 import { GrenadeLineupGuide } from "@/features/grenade-lineups/grenade-lineup-guide";
@@ -120,7 +120,7 @@ export function MapPage({
           onDelete={() =>
             void confirmDelete({
               name: map.name,
-              mutation: deleteMap(map.id)(mutateConfirmed),
+              mutation: mutateConfirmed(deleteMap(map.id)),
               onDeleted: () => void navigate({ to: "/maps", replace: true }),
             })
           }
@@ -196,7 +196,7 @@ function MapDetails({
   const otherThrowRadarNames = Array.map(otherThrowRadars, (radar) => radar.name);
   const createdById = map.createdById;
   const canEdit = canChangeContent(access, { content: "map", action: "update", createdById });
-  const canDelete = useCanDeleteMap(map, { landingSpots, landingSpotDetails });
+  const { canDelete, tacticDetails } = useCanDeleteMap(map, { landingSpots, landingSpotDetails });
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
@@ -206,6 +206,7 @@ function MapDetails({
         {canReadGrenadeLineups && (
           <QueryFailure details={landingSpotDetails} subject="this Map's Grenade Lineups" />
         )}
+        <QueryFailure details={tacticDetails} subject="this Map's Tactics" />
         {canReadGrenadeLineups && (
           <div className="flex flex-wrap items-end justify-between gap-4">
             <GrenadeLineupFilterBar

@@ -32,6 +32,7 @@ export const rangeRequestOf = (rangeHeader: string | undefined): RangeRequest =>
       return RangeRequest.From({ offset });
     } else {
       const last = bytePositionOf(to);
+
       return last < offset
         ? RangeRequest.Whole()
         : RangeRequest.From({ offset, length: last - offset + 1 });
@@ -39,7 +40,6 @@ export const rangeRequestOf = (rangeHeader: string | undefined): RangeRequest =>
   }
 };
 
-// R2 refuses a range starting past the end, so it's never asked for here.
 export const servedRangeOf = (request: RangeRequest, size: number): Option.Option<ByteRange> =>
   RangeRequest.$match(request, {
     Whole: () => Option.none<ByteRange>(),
@@ -50,6 +50,7 @@ export const servedRangeOf = (request: RangeRequest, size: number): Option.Optio
       }),
     Last: ({ suffix }) => {
       const length = Math.min(suffix, size);
+
       return Option.some({ offset: size - length, length });
     },
   });

@@ -15,11 +15,13 @@ const pen = Drawing.cases.Pen.make({
     { x: 0.75, y: 0.5 },
   ],
 });
+
 const arrow = Drawing.cases.Arrow.make({
   ...style,
   from: { x: 0.25, y: 0.25 },
   to: { x: 0.5, y: 0.5 },
 });
+
 const label = Drawing.cases.Text.make({ ...style, at: { x: 0.5, y: 0.5 }, text: "Window" });
 
 test("a moved pen drawing keeps its shape and stops at the Radar's edge", () => {

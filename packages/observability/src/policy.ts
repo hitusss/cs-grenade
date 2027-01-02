@@ -52,9 +52,9 @@ export type ErrorCategory =
   | "upstream";
 
 interface TelemetryPolicy {
-  readonly fields?: readonly string[];
-  readonly messages?: readonly string[];
-  readonly metrics?: readonly string[];
+  readonly fields?: ReadonlyArray<string>;
+  readonly messages?: ReadonlyArray<string>;
+  readonly metrics?: ReadonlyArray<string>;
   readonly expectedErrors?: ReadonlySet<string>;
   readonly expectedSlow?: ReadonlySet<`${string} /${string}`>;
   readonly failureMessages?: Readonly<globalThis.Record<string, string>>;

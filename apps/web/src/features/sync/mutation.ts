@@ -59,7 +59,7 @@ export const MutationError = Schema.Union([
 ]);
 export type MutationError = typeof MutationError.Type;
 
-export type Mutation = Effect.Effect<void, MutationError>;
+export type Mutation<A = void> = Effect.Effect<A, MutationError>;
 
 export type SyncRequest<A> = <TInput extends ReadonlyJSONValue | undefined>(
   request: MutateRequest<TInput, SyncSchema, SyncContext, unknown>,
@@ -67,7 +67,7 @@ export type SyncRequest<A> = <TInput extends ReadonlyJSONValue | undefined>(
 
 export type SubmitMutation = SyncRequest<Mutation>;
 
-export type MutationWorkflow = (submit: SubmitMutation) => Mutation;
+export type MutationWorkflow<A = void> = (submit: SubmitMutation) => Mutation<A>;
 
 const recordMutationFailure = (failure: MutationError) =>
   Effect.sync(() => recordBrowserEvent(BrowserEvent.cases.mutation.make({ error: failure._tag })));
@@ -102,7 +102,7 @@ const reportMutationFailure = (failure: SubmissionFailure) =>
     }),
   );
 
-export const runMutation = (workflow: MutationWorkflow, send: SyncRequest<MutatorResult>) =>
+export const runMutation = <A>(workflow: MutationWorkflow<A>, send: SyncRequest<MutatorResult>) =>
   Effect.suspend(() =>
     workflow((request) =>
       submitMutation(() => send(request)).pipe(

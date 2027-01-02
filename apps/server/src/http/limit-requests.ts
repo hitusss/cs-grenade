@@ -1,17 +1,14 @@
+import type { RateLimiter, RateLimiterUnavailable } from "@cs-grenade/utils";
+
 import { Context, Effect } from "effect";
 import { Headers, HttpServerRequest, HttpServerResponse } from "effect/http";
 
 import { TooManyRequests } from "@cs-grenade/contracts/too-many-requests";
 import { failureAttributesOf } from "@cs-grenade/observability";
-import {
-  clientAddressHeader,
-  isWithinRateLimit,
-  type RateLimiter,
-  type RateLimiterUnavailable,
-} from "@cs-grenade/utils";
+import { clientAddressHeader, isWithinRateLimit } from "@cs-grenade/utils";
 
 export class ApiRateLimiter extends Context.Service<ApiRateLimiter, RateLimiter>()(
-  "@cs-grenade/server/http/ApiRateLimiter",
+  "@cs-grenade/server/http/limit-requests/ApiRateLimiter",
 ) {}
 
 const isAllowed = Effect.gen(function* () {

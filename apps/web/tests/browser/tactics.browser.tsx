@@ -7,7 +7,7 @@ import { Rejection } from "@cs-grenade/sync";
 import { AccessProvider } from "@/features/access/access-provider";
 import { NewTacticPage } from "@/features/tactics/new-tactic-page";
 import { TacticPage } from "@/features/tactics/tactic-page";
-import { heldMutation, refusedMutation, zero } from "./fake-zero";
+import { failedQuery, heldMutation, refusedMutation, zero } from "./fake-zero";
 import { goTo, InRouter, routerPath } from "./in-router";
 import { mediaId } from "./media-id";
 import { createTestRoot } from "./test-root";
@@ -56,7 +56,7 @@ vi.mock("@/features/media/save-data", () => ({
 vi.mock("@rocicorp/zero/react", () => import("./fake-zero"));
 
 vi.mock("@/features/tactics/tactic-board", () => ({
-  TacticBoard: ({ landingSpots }: { landingSpots: { name: string }[] }) => (
+  TacticBoard: ({ landingSpots }: { readonly landingSpots: { name: string }[] }) => (
     <div>
       Radar:{" "}
       {pipe(
@@ -338,6 +338,32 @@ test("a new Tactic saved without a name says the name is missing", async () => {
     .element(page.getByRole("alert"))
     .toHaveTextContent("The Tactic name is missing. Enter a name.");
   expect(zero.mutate).not.toHaveBeenCalled();
+});
+
+test("a Map that fails to refresh says why its Tactic can't be edited and can be tried again", async () => {
+  const retry = vi.fn();
+  zero.setDetails({ "maps.list": failedQuery(retry) });
+  root.render(
+    <InRouter>
+      <AsOwner>
+        <TacticPage tacticId="first" />
+      </AsOwner>
+    </InRouter>,
+  );
+
+  await expect
+    .element(page.getByRole("alert"))
+    .toHaveTextContent(
+      "Could not load this Map because the server could not answer the request. Try again.",
+    );
+  await expect.element(page.getByText("Radar: Mid")).toBeVisible();
+  const edit = page.getByRole("button", { name: "Edit Tactic" });
+  await expect.element(edit).toBeDisabled();
+  await page.getByRole("button", { name: "Try again" }).click();
+  expect(retry).toHaveBeenCalledOnce();
+
+  zero.setDetails({ "maps.list": { type: "complete" } });
+  await expect.element(edit).toBeEnabled();
 });
 
 test("Members who can add Tactics can edit and delete only the ones they added", async () => {

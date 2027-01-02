@@ -42,6 +42,7 @@
           "catchToOrElseSucceed": "off",
           "cryptoRandomUUID": "error",
           "cryptoRandomUUIDInEffect": "error",
+          "deterministicKeys": "error",
           "extendsNativeError": "error",
           "floatingEffectInVitest": "error",
           "forLoopPushToForEach": "error",

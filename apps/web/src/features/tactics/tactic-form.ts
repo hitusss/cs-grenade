@@ -1,3 +1,6 @@
+import type { Tactic } from "@cs-grenade/sync";
+import type { AvailableTacticContentIds } from "./available-tactic-content";
+
 import { Array, Schema } from "effect";
 
 import { Drawings } from "@cs-grenade/contracts/drawing";
@@ -8,14 +11,11 @@ import {
   TacticDescription,
   TacticName,
 } from "@cs-grenade/contracts/tactics";
-import { versionOf, type Tactic } from "@cs-grenade/sync";
+import { versionOf } from "@cs-grenade/sync";
 
 import { formatNumber } from "@/lib/format-number";
 import { checkName, checkText } from "@/lib/text-check";
-import {
-  type AvailableTacticContentIds,
-  availableTacticContentOf,
-} from "./available-tactic-content";
+import { availableTacticContentOf } from "./available-tactic-content";
 
 export const TacticFields = Schema.Struct({
   name: Schema.String,

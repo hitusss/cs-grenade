@@ -1,9 +1,12 @@
-import { Array, Cause, Effect, Exit, Option, pipe, Predicate, Record, type Tracer } from "effect";
+import type { Tracer } from "effect";
+import type { WorkerTelemetry } from "./policy.ts";
+
+import { Array, Cause, Effect, Exit, Option, pipe, Predicate, Record } from "effect";
 import { Headers, HttpTraceContext } from "effect/http";
 
 import { clientClosedRequest } from "./disconnect.ts";
 import { observeExit } from "./outcome.ts";
-import { requestFields, slowRequest, type WorkerTelemetry } from "./policy.ts";
+import { requestFields, slowRequest } from "./policy.ts";
 
 const methods = new globalThis.Set([
   "GET",
@@ -53,9 +56,9 @@ const recordRequest = Effect.fnUntraced(function* (
     onFailure: (cause) => (Cause.hasInterruptsOnly(cause) ? clientClosedRequest : 500),
   });
   const method = methods.has(request.method) ? request.method : "_OTHER";
-  const template = pipe(
+  const template = Option.getOrElse(
     Option.liftPredicate(span.attributes.get(requestFields.route), Predicate.isString),
-    Option.getOrElse(() => route),
+    () => route,
   );
 
   const recorded: globalThis.Record<string, unknown> = {

@@ -120,6 +120,7 @@ export const saveRadars = Effect.fn("Maps.saveRadars")(function* (
       yield* deleteRadar(use, radar);
     }
   }
+
   for (const [nextSortOrder, radar] of radarsUppermostFirst.entries()) {
     const { id, name, imageMediaId } = radar;
     const nextRadar = { id, name, imageMediaId, sortOrder: nextSortOrder, updatedAt: now };

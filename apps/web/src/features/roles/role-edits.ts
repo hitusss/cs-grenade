@@ -54,10 +54,13 @@ export const nextPermissionChangesOf = (
     : { added: otherAdded, removed: [...otherRemoved, permission] };
 };
 
-const unsavedPermissionsOf = (
-  edited: PermissionChanges,
-  saved: PermissionChanges,
-): PermissionChanges => ({
+const unsavedPermissionsOf = ({
+  edited,
+  saved,
+}: {
+  readonly edited: PermissionChanges;
+  readonly saved: PermissionChanges;
+}): PermissionChanges => ({
   added: Array.difference(edited.added, saved.added),
   removed: Array.difference(edited.removed, saved.removed),
 });
@@ -69,10 +72,10 @@ export const editsAfterSave = ({
   readonly edits: RoleEdits;
   readonly saved: RoleEdits;
 }): RoleEdits => {
-  const unsavedPermissions = unsavedPermissionsOf(
-    permissions,
-    saved.permissions ?? noPermissionChanges,
-  );
+  const unsavedPermissions = unsavedPermissionsOf({
+    edited: permissions,
+    saved: saved.permissions ?? noPermissionChanges,
+  });
 
   return {
     ...(name === undefined || name.trim() === saved.name?.trim() ? {} : { name }),
@@ -88,7 +91,7 @@ interface SavedRole {
   readonly rolePermissions: ReadonlyArray<{ readonly permission: string }>;
 }
 
-export function editRole(role: SavedRole, edits: RoleEdits) {
+export const editRole = (role: SavedRole, edits: RoleEdits) => {
   const saved = permissionsOf(role);
   const edited = edits.permissions ?? noPermissionChanges;
   const permissions: PermissionChanges = {
@@ -115,7 +118,7 @@ export function editRole(role: SavedRole, edits: RoleEdits) {
     changes,
     dirty: Array.isReadonlyArrayNonEmpty(Struct.keys(changes)),
   };
-}
+};
 
 export const hasUnsavedEdits = (
   roles: ReadonlyArray<SavedRole>,

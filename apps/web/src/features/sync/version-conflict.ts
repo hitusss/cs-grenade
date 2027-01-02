@@ -1,6 +1,8 @@
+import type { Rejection } from "@cs-grenade/sync";
+
 import { Option } from "effect";
 
-import { type Rejection, rejectionMessage, versionOf } from "@cs-grenade/sync";
+import { rejectionMessage, versionOf } from "@cs-grenade/sync";
 
 export const versionConflictOf = (
   expectedVersion: number,

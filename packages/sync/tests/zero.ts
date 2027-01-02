@@ -14,6 +14,7 @@ import { LandingSpotChoice } from "@cs-grenade/contracts/grenade-lineups";
 import { relations } from "@cs-grenade/db/relations";
 import { migratedPGlite } from "@cs-grenade/db/testing";
 
+import { loadAccess } from "../src/access/load-access.ts";
 import { MutationRejected, SyncOperationError } from "../src/errors.ts";
 import { radarsUppermostFirst } from "../src/maps/radar-order.ts";
 import { mutators } from "../src/mutators.ts";
@@ -53,6 +54,7 @@ class TransactionFailed extends Schema.TaggedError<
 >()("TransactionFailed", { cause: Schema.Defect(), mutatorName: Schema.String }) {
   override get message() {
     const reason = Predicate.isError(this.cause) ? this.cause.message : "unknown cause";
+
     return `The ${this.mutatorName} test transaction failed: ${reason}. Inspect the transaction cause.`;
   }
 }
@@ -99,6 +101,13 @@ export const makeZero = () => {
     });
   });
 
+  const serverContextOf = Effect.fnUntraced(function* (id: string) {
+    const userId = UserId.make(id);
+    const access = yield* loadAccess(zql, userId);
+
+    return { location: "server", userId, access } as const;
+  });
+
   const mutateAs = (userId: string, request: Request) => runTransaction(userId, { request });
 
   const mutateOnClient = (
@@ -110,6 +119,7 @@ export const makeZero = () => {
     Effect.promise(() =>
       zql.transaction(async (tx) => {
         // Zero's client store has no foreign keys, so this keeps Postgres from cascading.
+        // https://www.postgresql.org/docs/17/runtime-config-client.html#GUC-SESSION-REPLICATION-ROLE
         await tx.dbTransaction.query("set local session_replication_role = replica", []);
         await mutate({ tx, ctx: { location: "client", userId: "owner" } });
       }),
@@ -164,6 +174,7 @@ export const makeZero = () => {
   return {
     ...media,
     runTransaction,
+    serverContextOf,
     client,
     zql,
     mutateAs,

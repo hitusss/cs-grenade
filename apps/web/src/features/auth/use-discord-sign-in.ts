@@ -30,7 +30,7 @@ export function useDiscordSignIn({
       : DiscordSignIn.cases.Idle.make({}),
   );
 
-  function signIn() {
+  const signIn = () => {
     setState(DiscordSignIn.cases.Connecting.make({}));
 
     const failed = (error: SignInError) =>
@@ -45,7 +45,7 @@ export function useDiscordSignIn({
       Effect.satisfiesErrorType<never>(),
       run,
     );
-  }
+  };
 
   return { signIn, state };
 }

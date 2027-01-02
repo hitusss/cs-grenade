@@ -186,6 +186,7 @@ test("a slow request is logged with what it recorded, and a known error keeps it
   } finally {
     vi.useRealTimers();
   }
+
   await flush();
 
   const logs = exportedOf(batches, "logs");
@@ -400,6 +401,7 @@ test("invalid exporter settings and missing credentials fall back without export
       await runWorker(webTelemetry, { env: settings, lifetime, program: Effect.sync(work) }),
     ).toBe("done");
   }
+
   await flush();
 
   expect(work).toHaveBeenCalledTimes(3);

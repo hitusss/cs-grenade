@@ -14,10 +14,7 @@ export const scriptFramesOf = (
     stack.split(`${origin}/assets/`),
     Array.drop(1),
     Array.map((location) =>
-      pipe(
-        String.match(location, /^[^\s)]+/),
-        Option.flatMap(([frame]) => decodeFrame(frame)),
-      ),
+      Option.flatMap(String.match(location, /^[^\s)]+/), ([frame]) => decodeFrame(frame)),
     ),
     Array.getSomes,
     Array.take(maxExceptionFrames),

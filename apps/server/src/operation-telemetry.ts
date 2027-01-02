@@ -4,11 +4,11 @@ import { Record } from "effect";
 
 import { database, observeDependency } from "@cs-grenade/observability/dependency";
 
+import * as access from "@/features/access/telemetry-names";
+import * as auth from "@/features/auth/telemetry-names";
+import * as media from "@/features/media/telemetry-names";
+import * as sync from "@/features/sync/telemetry-names";
 import { mediaStorage, zero } from "./dependencies.ts";
-import * as access from "./features/access/telemetry-names.ts";
-import * as auth from "./features/auth/telemetry-names.ts";
-import * as media from "./features/media/telemetry-names.ts";
-import * as sync from "./features/sync/telemetry-names.ts";
 
 const observeDatabase = <Key extends string>(
   operations: Record.ReadonlyRecord<Key, OperationName>,

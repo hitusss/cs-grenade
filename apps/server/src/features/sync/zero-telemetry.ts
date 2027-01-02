@@ -5,6 +5,7 @@ import { telemetrySettings } from "@cs-grenade/observability";
 const exportInterval = Duration.minutes(1);
 
 // OpenTelemetry percent-decodes the values of its key=value lists.
+// https://opentelemetry.io/docs/specs/otel/resource/sdk/#specifying-resource-information-via-an-environment-variable
 const keyValueList = (values: Readonly<globalThis.Record<string, string>>) =>
   pipe(
     Record.toEntries(values),
@@ -12,7 +13,6 @@ const keyValueList = (values: Readonly<globalThis.Record<string, string>>) =>
     Array.join(","),
   );
 
-// The Worker runtime already reports telemetry settings it cannot read.
 const readableSettings = telemetrySettings.pipe(
   Effect.asSome,
   Effect.catchTag("ConfigError", () => Effect.succeedNone),
@@ -50,7 +50,8 @@ export const zeroTelemetryEnv = Effect.gen(function* () {
       "cloud.provider": "cloudflare",
     }),
     OTEL_NODE_RESOURCE_DETECTORS: "env",
-    // Zero's logs and traces would bypass the Workers' telemetry allowlist.
+    // Zero can't apply our telemetry allowlist to the logs and traces it exports:
+    // @rocicorp/zero/out/zero-cache/src/server/otel-start.js
     OTEL_LOGS_EXPORTER: "none",
     OTEL_TRACES_EXPORTER: "none",
     OTEL_METRICS_EXPORTER: "otlp",

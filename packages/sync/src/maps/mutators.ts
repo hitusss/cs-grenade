@@ -5,6 +5,7 @@ import { Option, Clock, Effect, Schema } from "effect";
 
 import { MapDraft, MapId, MapName } from "@cs-grenade/contracts/maps";
 import { MediaId } from "@cs-grenade/contracts/media";
+import { initialVersion } from "@cs-grenade/contracts/version";
 
 import { can } from "../access/access.ts";
 import { canChangeContent } from "../access/can-change-content.ts";
@@ -16,7 +17,6 @@ import { rejectExistingId } from "../reject-existing-id.ts";
 import { rejectStaleVersion } from "../reject-stale-version.ts";
 import { Rejection } from "../rejection.ts";
 import { zql } from "../schema.ts";
-import { initialVersion } from "../version.ts";
 import { deleteMapOnServer } from "./delete-map.ts";
 import { contentsOfMap, deleteMapContents } from "./map-contents.ts";
 import { rejectTakenName } from "./reject-taken-name.ts";
@@ -29,6 +29,7 @@ const VersionedMap = Schema.Struct({
   createdById: CreatorId,
   version: Schema.Int,
 });
+
 const CreateMap = Schema.Struct({ id: MapId, ...MapDraft.fields });
 
 const UpdateMap = Schema.Struct({ ...CreateMap.fields, expectedVersion: Schema.Int });

@@ -1,10 +1,12 @@
+import type { Role } from "@cs-grenade/sync";
+
 import { useQuery } from "@rocicorp/zero/react";
 import { Link } from "@tanstack/react-router";
 import { Array, Option } from "effect";
 import { CrownIcon, EllipsisIcon, PlusIcon, UsersIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 
-import { can, queries, type Role } from "@cs-grenade/sync";
+import { can, queries } from "@cs-grenade/sync";
 
 import { ConfirmationContent } from "@/components/confirmation";
 import { ContentState } from "@/components/content-state";
@@ -213,6 +215,7 @@ function AddRole({
   onAdd: (roleId: string) => void;
 }) {
   const [open, setOpen] = useState(false);
+
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger

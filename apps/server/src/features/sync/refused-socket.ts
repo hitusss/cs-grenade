@@ -16,8 +16,9 @@ interface Refusal {
   readonly closeCode: number;
 }
 
-// Browsers hide the status of a failed WebSocket handshake, so Zero learns why it was refused only
-// from an error message on an open connection.
+// Browsers hide why a WebSocket handshake failed, so Zero learns it only from an error message on an
+// open connection.
+// https://websockets.spec.whatwg.org/#feedback-from-the-protocol
 const refuse = (upgrade: globalThis.Request, { error, closeCode }: Refusal) => {
   const { 0: client, 1: server } = new WebSocketPair();
   server.accept();

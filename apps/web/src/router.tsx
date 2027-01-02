@@ -4,7 +4,7 @@ import { recordBrowserException, startBrowserTelemetry } from "@/features/observ
 import { pageTimeline } from "@/features/observability/page-timeline";
 import { routeTree } from "./routeTree.gen";
 
-export function getRouter() {
+export const getRouter = () => {
   const router = createTanStackRouter({
     defaultOnCatch: (error) => recordBrowserException("react", error),
     routeTree,
@@ -17,7 +17,7 @@ export function getRouter() {
   }
 
   return router;
-}
+};
 
 declare module "@tanstack/react-router" {
   interface Register {

@@ -108,10 +108,12 @@ const showGrenadeLineups = (grenadeLineups: unknown[]) => {
 
 const next = page.getByRole("button", { name: "Next page" });
 const previous = page.getByRole("button", { name: "Previous page" });
+
 const pickPageSize = async (size: string) => {
   await page.getByRole("combobox", { name: "Rows per page" }).click();
   await page.getByRole("option", { name: size, exact: true }).click();
 };
+
 const tactic = (position: number) => page.getByRole("link", { name: numbered("Round", position) });
 
 test("Tactics are split into pages while the count covers all of them", async () => {

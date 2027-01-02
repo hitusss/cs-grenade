@@ -52,8 +52,8 @@ vi.mock("@/features/grenade-lineups/grenade-lineup-form-dialog", () => ({
     onSave,
     onClose,
   }: {
-    onSave: (draft: GrenadeLineupDraft) => Mutation;
-    onClose: () => void;
+    readonly onSave: (draft: GrenadeLineupDraft) => Mutation;
+    readonly onClose: () => void;
   }) => (
     <button onClick={() => void Effect.runPromise(onSave(filledForm)).then(onClose)}>
       Submit the filled form

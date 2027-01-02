@@ -1,3 +1,4 @@
+import type { Access, Role, RoleWithPermissions } from "@cs-grenade/sync";
 import type { MutationWorkflow } from "@/features/sync/mutation";
 
 import { Array, Option, Schema } from "effect";
@@ -9,9 +10,6 @@ import {
   memberRankOf,
   mutators,
   roleGrantOf,
-  type Access,
-  type Role,
-  type RoleWithPermissions,
 } from "@cs-grenade/sync";
 
 import { assignedRolesOf } from "@/features/roles/assigned-roles";
@@ -29,7 +27,7 @@ export const confirmMemberChange =
       Transfer: ({ userId }) => submit(mutators.ownership.transfer({ userId })),
     });
 
-export function memberActionsOf(
+export const memberActionsOf = (
   access: Access,
   {
     ownerId,
@@ -43,7 +41,7 @@ export function memberActionsOf(
     };
     readonly roles: ReadonlyArray<RoleWithPermissions>;
   },
-) {
+) => {
   const userId = member.id;
   const memberRoles = assignedRolesOf(member.memberRoles);
   const isOwner = Option.contains(ownerId, userId);
@@ -72,4 +70,4 @@ export function memberActionsOf(
       (submit) =>
         submit(mutators.members.removeRole({ userId, roleId })),
   };
-}
+};

@@ -1,6 +1,7 @@
 import type { Drawings } from "@cs-grenade/contracts/drawing";
 import type { RadarPoint } from "@cs-grenade/contracts/maps";
 import type { MouseEvent, PointerEvent } from "react";
+import type { LabelDraft } from "./drawing-gesture";
 import type { Tool } from "./use-drawing";
 
 import { Array, Option, pipe } from "effect";
@@ -20,13 +21,13 @@ import {
   saveLabel,
 } from "./drawing-changes";
 import { fontSizeOf, fraction, gripRadius, handleAt } from "./drawing-geometry";
-import { Gesture, idle, type LabelDraft } from "./drawing-gesture";
+import { Gesture, idle } from "./drawing-gesture";
 import { useGesture } from "./use-gesture";
 
-function drawingStyle(
+const drawingStyle = (
   drawing: Drawing,
   { tool, selected }: { readonly tool: Tool; readonly selected: boolean },
-): React.CSSProperties {
+): React.CSSProperties => {
   const canEdit = tool === "Select" || (tool === "Text" && Drawing.guards.Text(drawing));
   const selectionCursor = tool === "Select" && selected ? "move" : "pointer";
   const editEvents = canEdit ? "all" : "none";
@@ -36,7 +37,7 @@ function drawingStyle(
     cursor: tool === "Text" ? "text" : selectionCursor,
     touchAction: "none",
   };
-}
+};
 
 function ArrowHandle({
   x,
@@ -154,13 +155,14 @@ function Shape({
   });
 }
 
-function pointOf(event: MouseEvent<SVGRectElement>): RadarPoint {
+const pointOf = (event: MouseEvent<SVGRectElement>): RadarPoint => {
   const rect = event.currentTarget.getBoundingClientRect();
+
   return {
     x: fraction((event.clientX - rect.left) / rect.width),
     y: fraction((event.clientY - rect.top) / rect.height),
   };
-}
+};
 
 function Label({
   drawing,
@@ -239,6 +241,7 @@ function Label({
               if (event.key === "Escape") {
                 event.currentTarget.textContent = drawing.text;
               }
+
               event.currentTarget.blur();
             }
           }}
@@ -305,7 +308,7 @@ export function DrawingCanvas({
     return () => document.removeEventListener("keydown", clear);
   }, [selectable, selected, editingLabel, endGesture]);
 
-  function dragDrawing(event: PointerEvent<SVGGElement>, finish: boolean) {
+  const dragDrawing = (event: PointerEvent<SVGGElement>, finish: boolean) => {
     const current = latest.current;
     const bounds = event.currentTarget.ownerSVGElement?.getBoundingClientRect();
     if (
@@ -329,13 +332,13 @@ export function DrawingCanvas({
         onChange(replaceDrawing(drawings, { previous: current.original, next: nextDrawing }));
       }
     }
-  }
+  };
 
-  function editLabel(label: LabelDraft) {
+  const editLabel = (label: LabelDraft) => {
     setGesture(Gesture.cases.EditingLabel.make({ label }));
-  }
+  };
 
-  function finishLabel(text: string) {
+  const finishLabel = (text: string) => {
     const current = latest.current;
     if (!Gesture.guards.EditingLabel(current)) {
       return;
@@ -352,7 +355,7 @@ export function DrawingCanvas({
     }
 
     onChange(saveLabel(drawings, { label: current.label, next: nextLabel.value }));
-  }
+  };
 
   const active = tool !== "Pan";
 
@@ -377,7 +380,7 @@ export function DrawingCanvas({
 
   const style = { radarId: RadarId.make(radarId), color };
 
-  function move(event: PointerEvent<SVGRectElement>, finish: boolean) {
+  const move = (event: PointerEvent<SVGRectElement>, finish: boolean) => {
     const current = latest.current;
     if (!Gesture.guards.Stroking(current) || current.pointerId !== event.pointerId) {
       return;
@@ -397,7 +400,7 @@ export function DrawingCanvas({
         Gesture.cases.Stroking.make({ pointerId: current.pointerId, points, preview: drawing }),
       );
     }
-  }
+  };
 
   const visibleDrawings = pipe(
     drawings,
@@ -456,6 +459,7 @@ export function DrawingCanvas({
             if (tool === "Erase") {
               onChange(Array.filter(drawings, (_, index) => index !== i));
             }
+
             if (!selectable) {
               return;
             }

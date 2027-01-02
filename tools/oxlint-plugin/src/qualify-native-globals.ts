@@ -14,6 +14,7 @@ const runtimeGlobals = new globalThis.Map(
     ([name, { value }]) => [name, value] as const,
   ),
 );
+
 const nativeTypes = new globalThis.Set([
   ...runtimeGlobals.keys(),
   "Cache",
@@ -31,6 +32,7 @@ const isNativeValue = (node: ESTree.Node, name: string) => {
 
   const { parent } = node;
   const native: unknown = runtimeGlobals.get(name);
+
   return (
     parent?.type !== "MemberExpression" ||
     parent.object !== node ||

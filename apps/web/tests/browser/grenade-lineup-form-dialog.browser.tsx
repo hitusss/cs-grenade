@@ -1,4 +1,6 @@
+import type { GrenadeLineupDraft } from "@cs-grenade/contracts/grenade-lineups";
 import type { LandingSpot } from "@cs-grenade/sync";
+import type { GrenadeLineupFields } from "@/features/grenade-lineups/grenade-lineup-form";
 import type { Mutation } from "@/features/sync/mutation";
 
 import { assert, it } from "@effect/vitest";
@@ -11,7 +13,6 @@ import {
   LandingSpotChoice,
   LandingSpotId,
   maxGrenadeLineupImages,
-  type GrenadeLineupDraft,
 } from "@cs-grenade/contracts/grenade-lineups";
 import { RadarId } from "@cs-grenade/contracts/maps";
 
@@ -19,7 +20,6 @@ import { defaultFilter } from "@/features/grenade-lineups/grenade-lineup-filter"
 import {
   LandingSpotField,
   emptyGrenadeLineupFields,
-  type GrenadeLineupFields,
 } from "@/features/grenade-lineups/grenade-lineup-form";
 import { GrenadeLineupFormDialog } from "@/features/grenade-lineups/grenade-lineup-form-dialog";
 import { saveGrenadeLineup } from "@/features/grenade-lineups/save-grenade-lineup";
@@ -62,6 +62,7 @@ function Harness({
   onSave: (grenadeLineup: GrenadeLineupDraft) => Mutation;
 }) {
   const [isOpen, setIsOpen] = useState(true);
+
   return (
     isOpen && (
       <GrenadeLineupFormDialog

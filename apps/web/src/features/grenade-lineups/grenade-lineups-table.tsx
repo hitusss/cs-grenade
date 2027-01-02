@@ -1,5 +1,7 @@
 import type { MediaId } from "@cs-grenade/contracts/media";
+import type { Side } from "@cs-grenade/contracts/sides";
 import type { GrenadeLineup, LandingSpot, Map } from "@cs-grenade/sync";
+import type { GrenadeChoice } from "@/features/grenades/grenade-picker";
 
 import { useQuery } from "@rocicorp/zero/react";
 import { Link } from "@tanstack/react-router";
@@ -8,7 +10,6 @@ import { Array, Option, pipe } from "effect";
 import { CrosshairIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 
-import { type Side } from "@cs-grenade/contracts/sides";
 import { can, queries } from "@cs-grenade/sync";
 
 import { ContentState } from "@/components/content-state";
@@ -23,7 +24,7 @@ import { MatchCount, ResetFiltersButton } from "@/components/data-table-filters"
 import { Input } from "@/components/ui/input";
 import { useAccess } from "@/features/access/access-provider";
 import { GrenadeIcon } from "@/features/grenades/grenade-icon";
-import { GrenadePicker, type GrenadeChoice } from "@/features/grenades/grenade-picker";
+import { GrenadePicker } from "@/features/grenades/grenade-picker";
 import { grenadeLabels } from "@/features/grenades/labels";
 import { MapName } from "@/features/maps/map-name";
 import { grenadeLineupViewOf } from "@/features/maps/map-page-view";

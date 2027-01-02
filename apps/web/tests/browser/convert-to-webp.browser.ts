@@ -38,14 +38,14 @@ it.effect("Radars become lossless WebP, keeping every pixel and their full size"
     const png = yield* Effect.promise(() => draw({ width: 300, height: 200, type: "image/png" }));
     const webp = yield* convertToWebp(png, "radar");
 
-    assert.deepStrictEqual(imageTypeOf(webp), Option.some("image/webp"));
+    assert.deepEqual(imageTypeOf(webp), Option.some("image/webp"));
 
     const original = yield* Effect.promise(() => png.arrayBuffer());
     const before = yield* Effect.promise(() => pixelsOf(new Uint8Array(original)));
     const after = yield* Effect.promise(() => pixelsOf(webp));
 
-    assert.deepStrictEqual([after.width, after.height], [300, 200]);
-    assert.deepStrictEqual(after.data, before.data);
+    assert.deepEqual([after.width, after.height], [300, 200]);
+    assert.deepEqual(after.data, before.data);
   }),
 );
 
@@ -56,11 +56,11 @@ it.effect("logos become lossy WebP, at most 512 pixels on their longer side", ()
     );
     const webp = yield* convertToWebp(jpeg, "mapLogo");
 
-    assert.deepStrictEqual(imageTypeOf(webp), Option.some("image/webp"));
+    assert.deepEqual(imageTypeOf(webp), Option.some("image/webp"));
 
     const after = yield* Effect.promise(() => pixelsOf(webp));
 
-    assert.deepStrictEqual([after.width, after.height], [512, 256]);
+    assert.deepEqual([after.width, after.height], [512, 256]);
   }),
 );
 

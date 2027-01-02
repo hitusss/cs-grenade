@@ -46,10 +46,8 @@ it.effect(
       const cause = { type: "app", message: "", details: reason } as const;
       const rejected = yield* Effect.flip(
         runMutation(workflow, (request) => {
-          assert.deepStrictEqual<unknown>(
-            request,
-            mutators.ownership.transfer({ userId: "other" }),
-          );
+          assert.deepEqual<unknown>(request, mutators.ownership.transfer({ userId: "other" }));
+
           return {
             client: Promise.resolve({ type: "success" }),
             server: Promise.resolve({

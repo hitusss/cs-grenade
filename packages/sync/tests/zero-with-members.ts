@@ -1,9 +1,11 @@
+import type { Permission } from "@cs-grenade/contracts/access";
+import type { InviteLifetime } from "@cs-grenade/contracts/invites";
+
 import { createHash } from "node:crypto";
 import { afterAll, beforeAll } from "@effect/vitest";
 import { Effect } from "effect";
 
-import { type Permission } from "@cs-grenade/contracts/access";
-import { type InviteLifetime, InviteSecretHash } from "@cs-grenade/contracts/invites";
+import { InviteSecretHash } from "@cs-grenade/contracts/invites";
 
 import { mutators } from "../src/mutators.ts";
 import { makeZero } from "./zero.ts";

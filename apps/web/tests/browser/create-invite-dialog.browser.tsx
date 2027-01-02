@@ -6,7 +6,7 @@ import { InviteSecret } from "@cs-grenade/contracts/invites";
 import { hashInviteSecret, Rejection } from "@cs-grenade/sync";
 
 import { CreateInviteDialog } from "@/features/invites/create-invite-dialog";
-import { failedQuery, refusedMutation, zero } from "./fake-zero";
+import { failedQuery, heldMutation, refusedMutation, zero } from "./fake-zero";
 import { roleNamed } from "./role-named";
 import { createTestRoot } from "./test-root";
 import { accessResults, AsOwner } from "./viewer";
@@ -204,13 +204,8 @@ test("Roles that fail to load are explained and can be loaded again", async () =
 });
 
 test("the dialog stays open while an Invite is created, so its link is never lost", async () => {
-  let confirm = () => {};
-  zero.mutate.mockReturnValueOnce({
-    client: Promise.resolve({ type: "success" }),
-    server: new Promise((resolve) => {
-      confirm = () => resolve({ type: "success" });
-    }),
-  });
+  const { result, confirm } = heldMutation();
+  zero.mutate.mockReturnValueOnce(result);
   await openDialog();
 
   const dialog = page.getByRole("dialog");
@@ -218,7 +213,7 @@ test("the dialog stays open while an Invite is created, so its link is never los
   await expect.element(dialog.getByRole("button", { name: "Creating…" })).toBeVisible();
   await userEvent.keyboard("{Escape}");
   await dialog.getByRole("button", { name: "Close" }).click();
-  confirm();
+  await confirm();
 
   await expect.element(dialog.getByRole("textbox", { name: "Invite link" })).toBeVisible();
 });

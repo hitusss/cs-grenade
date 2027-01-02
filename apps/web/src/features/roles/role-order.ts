@@ -1,9 +1,8 @@
 import type { Edge } from "@atlaskit/pragmatic-drag-and-drop-hitbox/types";
+import type { RoleId, RoleIdsHighestFirst } from "@cs-grenade/contracts/access";
 
 import { reorderWithEdge } from "@atlaskit/pragmatic-drag-and-drop-hitbox/util/reorder-with-edge";
 import { Array, Equal, Option, pipe } from "effect";
-
-import { type RoleId, type RoleIdsHighestFirst } from "@cs-grenade/contracts/access";
 
 export const moveRole = (
   order: RoleIdsHighestFirst,

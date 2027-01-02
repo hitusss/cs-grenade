@@ -1,5 +1,7 @@
+import type { Option } from "effect";
+
 import { useQuery } from "@rocicorp/zero/react";
-import { Array, Option } from "effect";
+import { Array } from "effect";
 import { MailIcon, TrashIcon } from "lucide-react";
 
 import { can, InviteBlock, queries } from "@cs-grenade/sync";
@@ -38,7 +40,7 @@ const formatInviteCreation = (invite: InviteOrigin, now: Option.Option<number>):
     : `Created ${formatRelativeOrDate(createdAt, now)} by ${creator}`;
 };
 
-const blockedMessageOf = (block: InviteBlock, creator: string) =>
+const blockedInviteMessage = (block: InviteBlock, creator: string) =>
   InviteBlock.match(block, {
     CannotCreateInvites: () =>
       `This link doesn't work because ${creator} can't create Invites now. Review the Roles of ${creator} to make it work again.`,
@@ -102,7 +104,7 @@ export function InvitesPage() {
                         Blocked: ({ block }) => (
                           <div className="flex flex-col items-start gap-1.5">
                             <Badge variant="destructive">Not working</Badge>
-                            <span>{blockedMessageOf(block, creatorNameOf(invite))}</span>
+                            <span>{blockedInviteMessage(block, creatorNameOf(invite))}</span>
                             <span>{expiration}</span>
                           </div>
                         ),

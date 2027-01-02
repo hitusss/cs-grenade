@@ -60,8 +60,9 @@ const checkOtherMovement = checkText(OtherMovement, {
   invalid: `The movement description is too long. Shorten it to ${maxOtherMovementLength} characters or fewer.`,
 });
 
-export const otherMovementErrorOf = (typed: string): string | undefined => {
+export const otherMovementErrorMessage = (typed: string): string | undefined => {
   const checked = checkOtherMovement(typed);
+
   return checked === true ? undefined : checked;
 };
 
@@ -69,11 +70,13 @@ const isAirTime = Schema.is(AirTime);
 
 export const airTimeOf = (typed: string): Option.Option<number> => {
   const trimmed = typed.trim().replace(",", ".");
+
   return trimmed === "" ? Option.none() : Option.some(globalThis.Number(trimmed));
 };
 
 const validAirTime = (typed: string) => {
   const airTime = airTimeOf(typed);
+
   return Option.isNone(airTime) || isAirTime(airTime.value);
 };
 
@@ -176,6 +179,7 @@ export const grenadeLineupFieldsOf = (
   },
 ): GrenadeLineupFields => {
   const { landingSpot, videoMediaId } = grenadeLineup;
+
   return {
     landingSpot: Option.map(Option.fromNullishOr(landingSpot), ({ id, radarId, name, x, y }) =>
       LandingSpotField.cases.Existing.make({ id, radarId, name, x, y }),

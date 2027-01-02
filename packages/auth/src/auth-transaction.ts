@@ -9,6 +9,7 @@ export type AuthTransaction = NodePgTransaction<typeof relations>;
 
 // Better Auth creates a user and their account in one transaction, but its
 // database hooks only see its own adapter.
+// https://better-auth.com/docs/concepts/database#transactions
 export const trackAuthTransactions = (database: Database["Service"]) => {
   const current = new AsyncLocalStorage<AuthTransaction>();
   const tracked = new Proxy(database, {

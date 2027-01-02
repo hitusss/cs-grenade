@@ -1,16 +1,14 @@
+import type { Lifetime, TelemetryBindings } from "@cs-grenade/observability";
+import type { RateLimiter } from "@cs-grenade/utils";
+import type { ReportRefusal } from "./metrics";
+
 import { Data, Effect, Option, Schema } from "effect";
 
 import { BrowserBatch } from "@cs-grenade/contracts/observability";
-import { runWorker, type Lifetime, type TelemetryBindings } from "@cs-grenade/observability";
-import { clientAddressHeader, isWithinRateLimit, type RateLimiter } from "@cs-grenade/utils";
+import { runWorker } from "@cs-grenade/observability";
+import { clientAddressHeader, isWithinRateLimit } from "@cs-grenade/utils";
 
-import {
-  record,
-  recordLimiterFailure,
-  recordRefusedReports,
-  type ReportRefusal,
-  telemetry,
-} from "./metrics";
+import { record, recordLimiterFailure, recordRefusedReports, telemetry } from "./metrics";
 
 export interface BrowserBindings extends TelemetryBindings {
   BROWSER_LIMIT: RateLimiter;
@@ -86,10 +84,10 @@ const refuse = ({ reason }: ReportRefused): Answer => {
   return { status, telemetry: Option.some(recordRefusedReports(reason, 1)) };
 };
 
-export async function collectBrowserTelemetry(
+export const collectBrowserTelemetry = async (
   request: globalThis.Request,
   { env, lifetime }: { readonly env: BrowserBindings; readonly lifetime: Lifetime },
-) {
+) => {
   if (request.method !== "POST") {
     return empty(405);
   }
@@ -124,4 +122,4 @@ export async function collectBrowserTelemetry(
   }
 
   return empty(answer.status);
-}
+};

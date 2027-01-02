@@ -1,6 +1,8 @@
+import type { BrowserEvent } from "@cs-grenade/contracts/observability";
+
 import { Array, Effect, FiberHandle, FiberSet, Queue } from "effect";
 
-import { maxBrowserEvents, type BrowserEvent } from "@cs-grenade/contracts/observability";
+import { maxBrowserEvents } from "@cs-grenade/contracts/observability";
 
 export const makeBrowserBatcher = Effect.fnUntraced(function* (
   send: (events: ReadonlyArray<BrowserEvent>) => Effect.Effect<void>,

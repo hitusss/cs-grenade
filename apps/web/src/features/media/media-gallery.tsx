@@ -1,9 +1,11 @@
+import type { MediaId } from "@cs-grenade/contracts/media";
+
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { Array, Option } from "effect";
 import { ChevronLeftIcon, ChevronRightIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { mediaUrlOf, type MediaId } from "@cs-grenade/contracts/media";
+import { mediaUrlOf } from "@cs-grenade/contracts/media";
 
 import { Button } from "@/components/ui/button";
 import {

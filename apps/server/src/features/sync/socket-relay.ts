@@ -5,11 +5,14 @@ import type { ConnectionSlot } from "./connection-limits.ts";
 const connectionLost = 1011;
 const policyViolation = 1008;
 
+// An event can carry these codes, but a Close frame can't.
+// https://www.rfc-editor.org/rfc/rfc6455#section-7.4.1
+const reservedCodes = { noStatus: 1005, abnormalClosure: 1006, tlsHandshakeFailed: 1015 };
+
 const close = (socket: WebSocket, { code, reason }: CloseEvent) => {
-  if (code === 1005) {
+  if (code === reservedCodes.noStatus) {
     socket.close();
-  } else if (code === 1006 || code === 1015) {
-    // These codes describe a lost connection and can't be sent in a Close frame.
+  } else if (code === reservedCodes.abnormalClosure || code === reservedCodes.tlsHandshakeFailed) {
     socket.close(connectionLost);
   } else {
     socket.close(code, reason);
@@ -73,6 +76,7 @@ export const relaySocket = (
     socket.addEventListener("close", () => ended.abort());
     socket.addEventListener("error", () => ended.abort());
     // Workers deliver binary messages as Blobs by default, which can only be read asynchronously.
+    // https://developers.cloudflare.com/workers/runtime-apis/websockets/#binarytype
     socket.binaryType = "arraybuffer";
     socket.accept();
   }

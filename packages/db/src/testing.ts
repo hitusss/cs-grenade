@@ -67,7 +67,7 @@ const connect = (port: number, password: string) =>
     relations,
   });
 
-export function postgresForSuite() {
+export const postgresForSuite = () => {
   let database: ReturnType<typeof connect>;
 
   beforeAll(async () => {
@@ -75,8 +75,9 @@ export function postgresForSuite() {
     const password = SecureRandom.uuidV4Unsafe();
     const port = await freePort();
 
-    // A bridged container adds a network interface, and Chromium cancels in-flight requests when interfaces
-    // change, which breaks browser tests running at the same time. Host networking adds no interface.
+    // A bridged container adds a network interface, and Chromium then cancels in-flight requests with
+    // ERR_NETWORK_CHANGED, which breaks browser tests running at the same time.
+    // https://chromium.googlesource.com/chromium/src/+/main/net/base/net_error_list.h
     await exec("docker", [
       "run",
       "--rm",
@@ -125,7 +126,7 @@ export function postgresForSuite() {
   }, 120000);
 
   return () => database;
-}
+};
 
 export const waitForBlockedTransaction = async (pool: Pool) => {
   const countBlocked = async () => {

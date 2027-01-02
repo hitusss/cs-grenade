@@ -53,7 +53,7 @@ export function TacticPage({ tacticId }: { tacticId: string }) {
         onDelete={(name) =>
           void confirmDelete({
             name,
-            mutation: deleteTactic(tacticId)(mutateConfirmed),
+            mutation: mutateConfirmed(deleteTactic(tacticId)),
             onDeleted: () => void navigate({ to: "/tactics", replace: true }),
           })
         }

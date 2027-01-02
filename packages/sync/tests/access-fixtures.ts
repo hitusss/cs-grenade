@@ -1,8 +1,10 @@
+import type { RoleGrant } from "../src/access/access.ts";
+
 import { Option } from "effect";
 
 import { everyoneRoleId } from "@cs-grenade/contracts/access";
 
-import { resolveAccess, type RoleGrant } from "../src/access/access.ts";
+import { resolveAccess } from "../src/access/access.ts";
 
 export const everyone: RoleGrant = { id: everyoneRoleId, rank: 0, permissions: [] };
 export const admin: RoleGrant = { id: "admin", rank: 3, permissions: ["administrator"] };

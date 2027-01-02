@@ -1,14 +1,10 @@
+import type { Access, RoleGrant } from "../access/access.ts";
+
 import { Array, Option, Schema } from "effect";
 
 import { everyoneRoleId } from "@cs-grenade/contracts/access";
 
-import {
-  can,
-  holdsPermissionsOf,
-  outranksRole,
-  type Access,
-  type RoleGrant,
-} from "../access/access.ts";
+import { can, holdsPermissionsOf, outranksRole } from "../access/access.ts";
 
 export const InviteBlock = Schema.TaggedUnion({
   CannotCreateInvites: {},

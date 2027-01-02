@@ -46,7 +46,8 @@ const MigrateLocalPostgres = Alchemy.Action(
             password: Redacted.value(input.origin.password),
           },
           apply,
-          // The container reports started before Postgres accepts connections.
+          // Alchemy waits for the container to run, not for its health check:
+          // @alchemy.run/docker/src/Container.ts
           { retryConnect: { while: () => true, times: 30, interval: "1 second" } },
         ),
     }).pipe(Effect.as(input.origin)),

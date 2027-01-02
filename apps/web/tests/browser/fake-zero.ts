@@ -48,24 +48,30 @@ export const zero = {
     update({ ...shown, details: { ...shown.details, ...details } }),
 };
 
+const refusalOf = (rejection: Rejection): MutatorResultDetails => ({
+  type: "error",
+  error: { type: "app", message: "", details: rejection },
+});
+
 export const refusedMutation = (rejection: Rejection): MutatorResult => ({
   client: Promise.resolve({ type: "success" }),
-  server: Promise.resolve({
-    type: "error",
-    error: { type: "app", message: "", details: rejection },
-  }),
+  server: Promise.resolve(refusalOf(rejection)),
 });
 
 export const heldMutation = () => {
-  const confirmation = Deferred.makeUnsafe<MutatorResultDetails>();
+  const answer = Deferred.makeUnsafe<MutatorResultDetails>();
+  const settle = (details: MutatorResultDetails) =>
+    Effect.runPromise(Deferred.succeed(answer, details));
+
   const result: MutatorResult = {
     client: Promise.resolve({ type: "success" }),
-    server: Effect.runPromise(Deferred.await(confirmation)),
+    server: Effect.runPromise(Deferred.await(answer)),
   };
 
   return {
     result,
-    confirm: () => Effect.runPromise(Deferred.succeed(confirmation, { type: "success" })),
+    confirm: () => settle({ type: "success" }),
+    refuse: (rejection: Rejection) => settle(refusalOf(rejection)),
   };
 };
 
@@ -78,7 +84,9 @@ export const failedQuery = (retry: () => void = () => {}): QueryResultDetails =>
   error: { type: "app", message: "" },
 });
 
-export const useZero = () => zero;
+export function useZero() {
+  return zero;
+}
 
 export function useQuery(request: Request | false) {
   const { results, details } = useSyncExternalStore(subscribe, () => shown);

@@ -61,7 +61,7 @@ const showAs = (permissions: ReadonlyArray<Permission>, shown: unknown) =>
   });
 
 const open = (
-  as: { userId: string; permissions: Permission[] },
+  as: { readonly userId: string; readonly permissions: Permission[] },
   shown: unknown = grenadeLineup,
 ) => {
   showAs(as.permissions, shown);

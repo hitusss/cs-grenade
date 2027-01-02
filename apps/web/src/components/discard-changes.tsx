@@ -1,4 +1,6 @@
-import { useBlocker, type ShouldBlockFn } from "@tanstack/react-router";
+import type { ShouldBlockFn } from "@tanstack/react-router";
+
+import { useBlocker } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { ConfirmationContent } from "@/components/confirmation";
@@ -25,9 +27,9 @@ export function useDiscardChanges({
   isSaving,
   onDiscard,
 }: {
-  hasChanges: boolean;
-  isSaving: boolean;
-  onDiscard?: () => void;
+  readonly hasChanges: boolean;
+  readonly isSaving: boolean;
+  readonly onDiscard?: () => void;
 }) {
   const [isClosing, setIsClosing] = useState(false);
   const blocker = useBlocker({

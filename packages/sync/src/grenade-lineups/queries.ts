@@ -32,6 +32,7 @@ export const grenadeLineupQueries = {
     const grenadeLineups = withImages(
       readable(ctx, "grenadeLineup.read") ? zql.grenadeLineup : nothing.grenadeLineup(),
     );
+
     return (
       args.memberId === undefined
         ? grenadeLineups

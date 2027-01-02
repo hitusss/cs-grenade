@@ -19,6 +19,7 @@ export const deleteGrenadeLineupKeepingLandingSpot = Effect.fn(
       yield* deleteImage(tx, image.mediaId);
     }
   }
+
   yield* operation("GrenadeLineups.deleteRow", () =>
     tx.mutate.grenadeLineup.delete({ id: grenadeLineup.id }),
   );
@@ -26,6 +27,7 @@ export const deleteGrenadeLineupKeepingLandingSpot = Effect.fn(
   for (const image of images) {
     yield* detachMedia(use, image.mediaId);
   }
+
   if (grenadeLineup.videoMediaId !== null) {
     yield* detachMedia(use, grenadeLineup.videoMediaId);
   }

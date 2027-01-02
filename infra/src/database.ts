@@ -24,7 +24,8 @@ const HostedDatabase = Effect.fn("HostedDatabase")(function* (region: NeonRegion
   return {
     origin: project.origin,
     developmentOrigin: project.pooledOrigin,
-    // Direct endpoint: Neon's pooler can't carry logical replication.
+    // Neon's pooler can't carry logical replication, so this is the direct endpoint.
+    // https://neon.com/docs/connect/connection-pooling
     replicationUrl: Output.map(project.origin, (origin) =>
       postgresUrlOf(origin, { sslmode: "require" }),
     ),

@@ -1,4 +1,5 @@
 import { describe, assert, it } from "@effect/vitest";
+import { assertSome } from "@effect/vitest/utils";
 import { drizzle } from "drizzle-orm/node-postgres";
 import {
   Array,
@@ -128,7 +129,8 @@ describe("Zero query endpoint", () => {
       const body = yield* Effect.tryPromise(() => response.json());
       assert.deepEqual(body, {
         kind: "QueryResponse",
-        // zero-cache refuses the client group if this differs from the client's userID.
+        // zero-cache refuses the client group if this differs from the client's userID:
+        // @rocicorp/zero/out/zero-cache/src/services/view-syncer/connection-context-manager.js
         userID: "user-1",
         queries: [
           {
@@ -448,7 +450,7 @@ describe("Zero connections", () => {
       const { fetch } = yield* connect();
       const [request, init] = yield* Effect.fromOption(Array.head(fetch.mock.calls));
       const forwarded = new globalThis.Request(request, init);
-      assert.deepStrictEqual(connectingUserOf(forwarded), Option.some(UserId.make("user-1")));
+      assertSome(connectingUserOf(forwarded), UserId.make("user-1"));
     }),
   );
 

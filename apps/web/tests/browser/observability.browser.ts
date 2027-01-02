@@ -30,6 +30,7 @@ it.effect(
         for (let i = 0; i < 20; i++) {
           recordBrowserEvent(BrowserEvent.cases.mutation.make({ error: "MutationDefect" }));
         }
+
         window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
         assert.lengthOf(send.mock.calls, 1);
         const [url, options] = send.mock.calls[0]!;

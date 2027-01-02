@@ -1,6 +1,8 @@
+import type { ReactNode } from "react";
+
 import { Link, useMatches } from "@tanstack/react-router";
 import { Array, Option, pipe } from "effect";
-import { Fragment, type ReactNode } from "react";
+import { Fragment } from "react";
 
 import {
   Breadcrumb,
@@ -43,6 +45,7 @@ export function AppBreadcrumb() {
       <BreadcrumbList className="flex-nowrap text-sm">
         {Array.map(crumbs, ({ id, pathname, breadcrumb }, index) => {
           const isPage = index === crumbs.length - 1;
+
           return (
             <Fragment key={id}>
               {index > 0 && <BreadcrumbSeparator />}

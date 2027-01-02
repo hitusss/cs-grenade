@@ -1,6 +1,8 @@
+import type { Access, MemberRank } from "../access/access.ts";
+
 import { Option } from "effect";
 
-import { can, outranksMember, type Access, type MemberRank } from "../access/access.ts";
+import { can, outranksMember } from "../access/access.ts";
 import { MemberRemovalBlock } from "./rejections.ts";
 
 export const memberRemovalBlock = (

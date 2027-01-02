@@ -1,8 +1,11 @@
+import type { Access } from "@cs-grenade/sync";
+import type { ReactNode } from "react";
+
 import { useQuery, useZero } from "@rocicorp/zero/react";
 import { Array, Option, Order } from "effect";
-import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef } from "react";
 
-import { queries, resolveAccess, roleGrantOf, type Access } from "@cs-grenade/sync";
+import { queries, resolveAccess, roleGrantOf } from "@cs-grenade/sync";
 
 const AccessContext = createContext<Access | undefined>(undefined);
 
@@ -60,5 +63,6 @@ export function useAccess(): Access {
 
 export function useOwnerId(): Option.Option<string> {
   const [instance] = useQuery(queries.access.instance());
+
   return Option.fromNullishOr(instance?.ownerId);
 }

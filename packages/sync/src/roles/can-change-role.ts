@@ -1,16 +1,11 @@
 import type { Permission } from "@cs-grenade/contracts/access";
+import type { Access, RankedRole, RoleRank } from "../access/access.ts";
 
 import { Array } from "effect";
 
 import { everyoneRoleId } from "@cs-grenade/contracts/access";
 
-import {
-  can,
-  outranksRole,
-  type Access,
-  type RankedRole,
-  type RoleRank,
-} from "../access/access.ts";
+import { can, outranksRole } from "../access/access.ts";
 
 export const canChangePermissions = (
   access: Access,

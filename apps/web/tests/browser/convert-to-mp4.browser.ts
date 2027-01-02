@@ -1,3 +1,5 @@
+import type { OutputFormat, VideoCodec } from "mediabunny";
+
 import { assert, it } from "@effect/vitest";
 import { Array, Effect, Option } from "effect";
 import {
@@ -12,17 +14,15 @@ import {
   Output,
   Quality,
   WebMOutputFormat,
-  type OutputFormat,
-  type VideoCodec,
 } from "mediabunny";
 
 import { convertToMp4, UnsupportedVideo } from "@/features/media/convert-to-mp4";
 
 const makeVideo = async (options: {
-  width: number;
-  height: number;
-  codec: VideoCodec;
-  format: OutputFormat;
+  readonly width: number;
+  readonly height: number;
+  readonly codec: VideoCodec;
+  readonly format: OutputFormat;
 }) => {
   const canvas = new OffscreenCanvas(options.width, options.height);
   const context = canvas.getContext("2d")!;
@@ -37,6 +37,7 @@ const makeVideo = async (options: {
     context.fillRect(0, 0, options.width, options.height);
     await video.add(frame / 10, 1 / 10);
   }
+
   const sound = new AudioBuffer({ length: 48_000, numberOfChannels: 2, sampleRate: 48_000 });
   await audio.add(sound);
   await output.finalize();
@@ -79,9 +80,9 @@ it.effect.runIf(encodesH264)(
       const tracks = yield* Effect.promise(() => tracksOf(converted));
 
       assert.include(tracks.mimeType, "video/mp4");
-      assert.deepStrictEqual(tracks.video, { codec: "avc", height: 1080 });
-      assert.deepStrictEqual(tracks.audio, { codec: "aac" });
-      assert.deepStrictEqual(Array.last(progress), Option.some(1));
+      assert.deepEqual(tracks.video, { codec: "avc", height: 1080 });
+      assert.deepEqual(tracks.audio, { codec: "aac" });
+      assert.deepEqual(Array.last(progress), Option.some(1));
     }),
   30_000,
 );
@@ -120,7 +121,7 @@ it.effect.runIf(encodesH264)("an H.264 video already small enough keeps its size
     const converted = yield* convertToMp4(original);
     const { video, audio } = yield* Effect.promise(() => tracksOf(converted));
 
-    assert.deepStrictEqual(
+    assert.deepEqual(
       { video, audio },
       {
         video: { codec: "avc", height: 240 },

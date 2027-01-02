@@ -1,17 +1,10 @@
+import type { Access, MemberRank, RankedRole, RoleGrant } from "../access/access.ts";
+
 import { Option } from "effect";
 
 import { everyoneRoleId } from "@cs-grenade/contracts/access";
 
-import {
-  can,
-  holdsPermissionsOf,
-  outranksMember,
-  outranksRole,
-  type Access,
-  type MemberRank,
-  type RankedRole,
-  type RoleGrant,
-} from "../access/access.ts";
+import { can, holdsPermissionsOf, outranksMember, outranksRole } from "../access/access.ts";
 import { RoleChangeBlock, RoleGrantBlock } from "./rejections.ts";
 
 export const roleChangeBlock = (

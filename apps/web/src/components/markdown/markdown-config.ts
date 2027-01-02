@@ -1,3 +1,5 @@
+import type { Transformer } from "@lexical/markdown";
+
 import { LinkNode } from "@lexical/link";
 import { ListItemNode, ListNode } from "@lexical/list";
 import {
@@ -12,7 +14,6 @@ import {
   QUOTE,
   STRIKETHROUGH,
   UNORDERED_LIST,
-  type Transformer,
 } from "@lexical/markdown";
 import { HeadingNode, QuoteNode } from "@lexical/rich-text";
 import { defineExtension } from "lexical";

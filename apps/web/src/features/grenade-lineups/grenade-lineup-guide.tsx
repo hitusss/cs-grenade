@@ -1,3 +1,6 @@
+import type { GrenadeLineupEdit } from "./grenade-lineup-form";
+import type { MediaTabValue } from "@/features/media/media-tabs";
+
 import { useQuery } from "@rocicorp/zero/react";
 import { Link } from "@tanstack/react-router";
 import { Array, Option, pipe, Predicate } from "effect";
@@ -23,7 +26,7 @@ import { useAccess } from "@/features/access/access-provider";
 import { grenadeLabels } from "@/features/grenades/labels";
 import { grenadeLineupViewOf } from "@/features/maps/map-page-view";
 import { ImageGallery, VideoPlayer } from "@/features/media/media-gallery";
-import { MediaTab, MediaTabsList, type MediaTabValue } from "@/features/media/media-tabs";
+import { MediaTab, MediaTabsList } from "@/features/media/media-tabs";
 import { AddedBy } from "@/features/members/added-by";
 import { sideNames } from "@/features/sides/labels";
 import { EmptyReason, emptyReasonOf } from "@/features/sync/empty-reason";
@@ -31,7 +34,7 @@ import { useMutate } from "@/features/sync/use-mutate";
 import { Deletion, usePendingDelete } from "@/features/sync/use-pending-delete";
 import { DeleteGrenadeLineupButton } from "./delete-grenade-lineup-button";
 import { deleteGrenadeLineup } from "./grenade-lineup-actions";
-import { grenadeLineupFieldsOf, type GrenadeLineupEdit } from "./grenade-lineup-form";
+import { grenadeLineupFieldsOf } from "./grenade-lineup-form";
 import { formatAirTime, mouseButtonLabels, formatMovement } from "./labels";
 
 interface GuideProps {
@@ -215,7 +218,7 @@ function GuideContent({ grenadeLineupId, onClose, onEdit, onDeleted, showMapLink
               onConfirm={() =>
                 void confirmDelete({
                   name: grenadeLineup.name,
-                  mutation: deleteGrenadeLineup(grenadeLineup.id)(mutateConfirmed),
+                  mutation: mutateConfirmed(deleteGrenadeLineup(grenadeLineup.id)),
                   onDeleted: () => {
                     onDeleted?.();
                     onClose();

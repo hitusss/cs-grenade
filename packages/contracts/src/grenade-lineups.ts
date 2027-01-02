@@ -32,6 +32,7 @@ export const OtherMovement = trimmedText(maxOtherMovementLength);
 
 export const missingOtherMovementMessage =
   "The movement description is missing. Describe the movement.";
+
 export const extraOtherMovementMessage =
   "The movement has a description but isn't Other. Remove the description or choose Other.";
 

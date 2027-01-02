@@ -93,6 +93,7 @@ export function ThrowPositionMarkers({
 }) {
   return Array.map(groups, (group) => {
     const [first] = group;
+
     return (
       <ThrowPositionMarker
         key={first.id}

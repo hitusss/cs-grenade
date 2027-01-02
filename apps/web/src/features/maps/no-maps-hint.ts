@@ -1,4 +1,6 @@
-import { type Access, can } from "@cs-grenade/sync";
+import type { Access } from "@cs-grenade/sync";
+
+import { can } from "@cs-grenade/sync";
 
 export const noMapsHintOf = (
   access: Access,

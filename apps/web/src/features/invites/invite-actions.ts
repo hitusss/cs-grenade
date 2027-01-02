@@ -1,5 +1,5 @@
 import type { InviteFields } from "./invite-form";
-import type { MutationWorkflow, SubmitMutation } from "@/features/sync/mutation";
+import type { MutationWorkflow } from "@/features/sync/mutation";
 
 import { Effect } from "effect";
 import { SecureRandom } from "effect/crypto";
@@ -8,21 +8,21 @@ import { Base64Url } from "effect/encoding";
 import { InviteId, InviteSecret, inviteSecretBytes } from "@cs-grenade/contracts/invites";
 import { hashInviteSecret, mutators } from "@cs-grenade/sync";
 
-export const createInvite = Effect.fn("Invites.create")(function* (
-  { lifetime, roleIds }: InviteFields,
-  submit: SubmitMutation,
-) {
-  const random = yield* SecureRandom.SecureRandom;
-  const uuid = yield* random.uuidV4();
-  const bytes = yield* random.randomBytes(inviteSecretBytes);
-  const id = InviteId.make(uuid);
-  const secret = InviteSecret.make(Base64Url.encode(bytes));
-  const secretHash = yield* hashInviteSecret(secret);
+import { newUuid } from "@/lib/new-uuid";
 
-  yield* submit(mutators.invites.create({ id, secretHash, lifetime, roleIds: [...roleIds] }));
+export const createInvite = ({ lifetime, roleIds }: InviteFields): MutationWorkflow<InviteSecret> =>
+  Effect.fn("Invites.create")(function* (submit) {
+    const uuid = yield* newUuid;
+    const random = yield* SecureRandom.SecureRandom;
+    const bytes = yield* random.randomBytes(inviteSecretBytes);
+    const id = InviteId.make(uuid);
+    const secret = InviteSecret.make(Base64Url.encode(bytes));
+    const secretHash = yield* hashInviteSecret(secret);
 
-  return secret;
-}, Effect.provide(SecureRandom.layerWebCrypto));
+    yield* submit(mutators.invites.create({ id, secretHash, lifetime, roleIds: [...roleIds] }));
+
+    return secret;
+  }, Effect.provide(SecureRandom.layerWebCrypto));
 
 export const revokeInvite =
   (id: string): MutationWorkflow =>

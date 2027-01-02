@@ -10,6 +10,7 @@ export const Route = createFileRoute("/_app/members/$memberId")({
 
 function MemberProfileRoute() {
   const { memberId } = Route.useParams();
+
   return <MemberProfilePage key={memberId} memberId={memberId} />;
 }
 

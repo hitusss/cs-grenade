@@ -1,5 +1,7 @@
+import type { IncomingHttpHeaders } from "node:http";
+
 import { once } from "node:events";
-import { createServer, type IncomingHttpHeaders } from "node:http";
+import { createServer } from "node:http";
 import { buffer } from "node:stream/consumers";
 import * as Axiom from "@alchemy.run/axiom";
 import { Array, Effect, Layer, Option, Queue, Redacted, Schema } from "effect";
@@ -20,7 +22,7 @@ const DashboardCreation = Schema.fromJsonString(
   Schema.Struct({ dashboard: Schema.Record(Schema.String, Schema.Json) }),
 );
 
-export async function localAxiom() {
+export const localAxiom = async () => {
   const creations: { path: string; body: Resource }[] = [];
   const dashboards: globalThis.Record<string, Schema.Json>[] = [];
   const requests: { path: string; headers: IncomingHttpHeaders; body: Buffer }[] = [];
@@ -31,11 +33,11 @@ export async function localAxiom() {
     }
   }, Effect.timeout("5 seconds"));
 
-  // Worker processes send OTLP over the network, outside the test's Effect context.
   const server = createServer(async (req, res) => {
     const path = req.url ?? "";
     if (!path.startsWith("/v1/")) {
       res.writeHead(404).end();
+
       return;
     }
 
@@ -128,4 +130,4 @@ export async function localAxiom() {
     waitFor,
     close: () => server.close(),
   };
-}
+};

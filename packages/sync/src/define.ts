@@ -1,13 +1,14 @@
 import type { OperationName } from "@cs-grenade/observability/operation-name";
 import type { ReadonlyJSONValue, Transaction } from "@rocicorp/zero";
 import type { SyncContext } from "./context.ts";
+import type { SyncOperationError } from "./errors.ts";
 import type { Rejection } from "./rejection.ts";
 import type { SyncSchema } from "./schema.ts";
 
 import { defineMutatorWithType, defineQueryWithType } from "@rocicorp/zero";
 import { Effect, Schema } from "effect";
 
-import { MutationRejected, type SyncOperationError } from "./errors.ts";
+import { MutationRejected } from "./errors.ts";
 
 export const defineQuery = defineQueryWithType<SyncSchema, SyncContext>();
 const defineMutator = defineMutatorWithType<SyncSchema, SyncContext>();
@@ -31,6 +32,7 @@ export const defineWorkflow = <A extends ReadonlyJSONValue, I extends ReadonlyJS
   },
 ) => {
   const workflow = Effect.fn(name)(body);
+
   return defineMutator(Schema.toStandardSchemaV1(schema), (mutation) => {
     const { ctx } = mutation;
     const program = Effect.catchTag(

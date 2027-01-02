@@ -32,6 +32,7 @@ const roleWith = ({
 
 const everyone = roleWith({ id: "everyone", rank: 0, permissions: [] });
 const player = roleWith({ id: "player", rank: 1, permissions: ["map.read"] });
+
 const inviter = roleWith({
   id: "inviter",
   rank: 2,
@@ -40,7 +41,7 @@ const inviter = roleWith({
 
 const inviteBy = (
   createdById: string,
-  { expiresAt = null }: { expiresAt?: number | null } = {},
+  { expiresAt = null }: { readonly expiresAt?: number | null } = {},
 ) => ({
   id: `by-${createdById}`,
   createdById,

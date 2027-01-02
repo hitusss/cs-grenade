@@ -22,11 +22,11 @@ export type SessionCheck = typeof SessionCheck.Type;
 
 const unauthorized = 401;
 
-function sessionCheckOf({
+const sessionCheckOf = ({
   data,
   error,
   isPending,
-}: ReturnType<typeof authClient.useSession>): SessionCheck {
+}: ReturnType<typeof authClient.useSession>): SessionCheck => {
   if (!error && data?.user) {
     return SessionCheck.cases.SignedIn.make({ user: data.user });
   }
@@ -38,9 +38,10 @@ function sessionCheckOf({
   return error && error.status !== unauthorized
     ? SessionCheck.cases.Unavailable.make({})
     : SessionCheck.cases.SignedOut.make({});
-}
+};
 
 export function useSessionCheck() {
   const session = authClient.useSession();
+
   return { sessionCheck: sessionCheckOf(session), refetch: session.refetch };
 }

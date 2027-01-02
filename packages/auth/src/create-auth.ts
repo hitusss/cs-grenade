@@ -32,8 +32,9 @@ interface AuthOptions {
   };
 }
 
-export function createAuth(options: AuthOptions) {
+export const createAuth = (options: AuthOptions) => {
   const { database, currentTransaction } = trackAuthTransactions(options.database);
+
   return betterAuth({
     baseURL: options.baseURL,
     logger: {
@@ -64,4 +65,4 @@ export function createAuth(options: AuthOptions) {
       effectContext: options.effectContext,
     }),
   });
-}
+};

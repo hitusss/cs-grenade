@@ -1,5 +1,3 @@
-import type { MutatorResultDetails } from "@rocicorp/zero";
-
 import { Option } from "effect";
 import { useState } from "react";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
@@ -8,7 +6,7 @@ import { page } from "vite-plus/test/browser";
 import { Rejection } from "@cs-grenade/sync";
 
 import { RolesPage } from "@/features/roles/roles-page";
-import { zero } from "./fake-zero";
+import { heldMutation, zero } from "./fake-zero";
 import { goTo, InRouter, routerPath } from "./in-router";
 import { roleNamed } from "./role-named";
 import { createTestRoot } from "./test-root";
@@ -46,30 +44,17 @@ const showPlayersNamed = (name: string) => {
 };
 
 const saveOptimistically = async (name: string) => {
-  let settle = (_details: MutatorResultDetails) => {};
-  const server = new Promise<MutatorResultDetails>((resolve) => {
-    settle = resolve;
-  });
-  zero.mutate.mockReturnValueOnce({
-    client: Promise.resolve({ type: "success" }),
-    server,
-  });
+  const { result, confirm, refuse } = heldMutation();
+  zero.mutate.mockReturnValueOnce(result);
   await roleName.fill(name);
   await page.getByRole("button", { name: "Save changes" }).click();
   showPlayersNamed(name);
   await expect.element(unsavedChanges).not.toBeInTheDocument();
 
   return {
-    confirm: () => settle({ type: "success" }),
+    confirm,
     refuse: async () => {
-      settle({
-        type: "error",
-        error: {
-          type: "app",
-          message: "",
-          details: Rejection.cases.MissingRole.make({ roleId: "players" }),
-        },
-      });
+      await refuse(Rejection.cases.MissingRole.make({ roleId: "players" }));
       await expect
         .element(page.getByRole("alert"))
         .toHaveTextContent(
@@ -109,7 +94,7 @@ test("a save refused after choosing another Role keeps the edits of the first Ro
 
 test("a confirmed save lets later changes by other Members show", async () => {
   const save = await saveOptimistically("Starters");
-  save.confirm();
+  await save.confirm();
 
   await vi.waitFor(async () => {
     showPlayersNamed("Main team");
@@ -122,7 +107,7 @@ test("Role edits made while an earlier save is confirmed stay unsaved", async ()
   const save = await saveOptimistically("Starters");
   const viewMaps = page.getByRole("switch", { name: "View Maps", exact: true });
   await viewMaps.click();
-  save.confirm();
+  await save.confirm();
 
   await vi.waitFor(async () => {
     showPlayersNamed("Main team");
@@ -144,10 +129,6 @@ test("a missing name on one Role says so and never blocks saving another Role", 
   await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
   await roleName.fill("Head coaches");
   zero.mutate.mockClear();
-  zero.mutate.mockReturnValueOnce({
-    client: Promise.resolve({ type: "success" }),
-    server: Promise.resolve({ type: "success" }),
-  });
   await save.click();
   await expect.poll(() => zero.mutate.mock.calls.length).toBe(1);
   expect(zero.mutate).toHaveBeenCalledWith(
@@ -218,7 +199,7 @@ test("leaving Roles asks nothing once the edits are reset", async () => {
 test("leaving Roles asks nothing about a save confirmed after choosing another Role", async () => {
   const save = await saveOptimistically("Starters");
   await page.getByRole("button", { name: "Coaches", exact: true }).click();
-  save.confirm();
+  await save.confirm();
   await expect.element(roleName).toHaveValue("Coaches");
   showPlayersNamed("Main team");
   await expect.element(page.getByRole("button", { name: "Main team", exact: true })).toBeVisible();

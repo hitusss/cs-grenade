@@ -1,7 +1,9 @@
+import type { InviteSecret } from "@cs-grenade/contracts/invites";
+
 import { Clock, DateTime, Effect, Option } from "effect";
 
 import { findInviteBySecret } from "@cs-grenade/auth";
-import { InviteNotFound, InvitePreview, type InviteSecret } from "@cs-grenade/contracts/invites";
+import { InviteNotFound, InvitePreview } from "@cs-grenade/contracts/invites";
 import { Database } from "@cs-grenade/db";
 
 import { operations } from "./telemetry-names.ts";

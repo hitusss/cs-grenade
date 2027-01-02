@@ -1,8 +1,9 @@
+import type { SyncPhase } from "@cs-grenade/contracts/observability";
 import type { SyncStatus } from "./use-sync-status";
 
 import { Option } from "effect";
 
-import { BrowserEvent, type SyncPhase } from "@cs-grenade/contracts/observability";
+import { BrowserEvent } from "@cs-grenade/contracts/observability";
 
 const connectingStatuses: ReadonlySet<SyncStatus> = new globalThis.Set([
   "initializing",
@@ -12,13 +13,13 @@ const connectingStatuses: ReadonlySet<SyncStatus> = new globalThis.Set([
 
 const shortestAbandonedWaitMillis = 1000;
 
-export function connectionReporter({
+export const connectionReporter = ({
   record,
   visible,
 }: {
   readonly record: (event: BrowserEvent) => void;
   readonly visible: boolean;
-}) {
+}) => {
   let isVisible = visible;
   let isWaiting = false;
   let hasConnected = false;
@@ -29,6 +30,7 @@ export function connectionReporter({
     if (isWaiting && isVisible) {
       waitedMillis += nowMillis - countedUntil;
     }
+
     countedUntil = nowMillis;
   };
 
@@ -50,6 +52,7 @@ export function connectionReporter({
         if (isWaiting) {
           recordWait(BrowserEvent.cases.sync.makeOption(currentWait()));
         }
+
         hasConnected = true;
       }
 
@@ -70,4 +73,4 @@ export function connectionReporter({
       }
     },
   };
-}
+};

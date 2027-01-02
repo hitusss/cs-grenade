@@ -14,7 +14,7 @@ const connecting = vi.hoisted(() => ({
 
 vi.mock("@rocicorp/zero/react", () => ({
   useZero: () => connecting,
-  ZeroProvider: ({ children }: { children: ReactNode }) => children,
+  ZeroProvider: ({ children }: { readonly children: ReactNode }) => children,
 }));
 
 const root = createTestRoot();

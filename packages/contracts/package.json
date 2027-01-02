@@ -23,7 +23,8 @@
     "./svg-problem": "./src/svg-problem.ts",
     "./too-many-requests": "./src/too-many-requests.ts",
     "./too-many-requests-messages": "./src/too-many-requests-messages.ts",
-    "./observability": "./src/observability.ts"
+    "./observability": "./src/observability.ts",
+    "./version": "./src/version.ts"
   },
   "scripts": {
     "typecheck": "effect-tsgo tsrs --noEmit",

@@ -1,25 +1,17 @@
 import type { UserId } from "@cs-grenade/contracts/auth";
+import type { ServerSyncContext } from "@cs-grenade/sync";
 import type { AnyCustomQuery } from "@rocicorp/zero";
+import type { MutateResponse, QueryResponse } from "@rocicorp/zero/server";
 
 import { mustGetQuery } from "@rocicorp/zero";
-import {
-  handleMutateRequest,
-  handleQueryRequest,
-  type MutateResponse,
-  type QueryResponse,
-} from "@rocicorp/zero/server";
+import { handleMutateRequest, handleQueryRequest } from "@rocicorp/zero/server";
 import { zeroDrizzle } from "@rocicorp/zero/server/adapters/drizzle";
 import { Array, Effect, Option, Schema } from "effect";
 
 import { Database } from "@cs-grenade/db";
 import { failureAttributesOf } from "@cs-grenade/observability";
 import { errorCodeAttributesOf } from "@cs-grenade/observability/error-code";
-import {
-  queries,
-  runMutationWithFreshAccess,
-  schema,
-  type ServerSyncContext,
-} from "@cs-grenade/sync";
+import { queries, runMutationWithFreshAccess, schema } from "@cs-grenade/sync";
 
 import { MemberAccess } from "@/features/access/member-access";
 import { observeOperation } from "@/operation-telemetry";
@@ -77,6 +69,7 @@ export const queryBatch = Effect.fn(operations.query)(function* (
     const response = await handleQueryRequest({
       handler: (name, args) => {
         const query: AnyCustomQuery = mustGetQuery(queries, name);
+
         return query.fn({ args, ctx });
       },
       schema,

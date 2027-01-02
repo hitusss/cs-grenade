@@ -1,13 +1,15 @@
 import type { Database } from "@cs-grenade/db";
+import type { Context } from "effect";
 import type { AdmissionPersistenceError } from "./admission-query.ts";
+import type { InvalidSignupAccount } from "./admission.ts";
 import type { AuthTransaction } from "./auth-transaction.ts";
 
 import { APIError, getOAuthState } from "better-auth/api";
-import { type Context, Effect, Option, Predicate, Schema } from "effect";
+import { Effect, Option, Predicate, Schema } from "effect";
 
 import { AdmissionError } from "@cs-grenade/contracts/auth";
 
-import { admissionPolicy, decodeAdmission, type InvalidSignupAccount } from "./admission.ts";
+import { admissionPolicy, decodeAdmission } from "./admission.ts";
 
 class MissingSignupTransaction extends Schema.TaggedError<
   MissingSignupTransaction,

@@ -1,7 +1,9 @@
+import type { MediaChoice } from "./media-choice";
+
 import { Effect, Exit, Option, Result, Schema } from "effect";
 import { useEffect, useRef, useState } from "react";
 
-import { picked, type MediaChoice } from "./media-choice";
+import { picked } from "./media-choice";
 import { useReportConverting } from "./use-report-converting";
 
 export const mediaConversion = <E>(error: Schema.Schema<E>) =>
@@ -21,10 +23,13 @@ export function useMediaConversion<E>({
   onChange,
   onConvertingChange,
 }: {
-  phases: MediaConversionPhases<E>;
-  convert: (file: File, onProgress: (done: number) => void) => Effect.Effect<Uint8Array, E>;
-  onChange: (choice: Option.Option<MediaChoice>) => void;
-  onConvertingChange: (converting: boolean) => void;
+  readonly phases: MediaConversionPhases<E>;
+  readonly convert: (
+    file: File,
+    onProgress: (done: number) => void,
+  ) => Effect.Effect<Uint8Array<ArrayBuffer>, E>;
+  readonly onChange: (choice: Option.Option<MediaChoice>) => void;
+  readonly onConvertingChange: (converting: boolean) => void;
 }) {
   const conversion = useRef<AbortController | null>(null);
   const [state, setState] = useState<MediaConversion<E>>(() => phases.cases.Idle.make({}));

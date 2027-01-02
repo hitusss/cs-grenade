@@ -1,6 +1,8 @@
+import type { ConversionFailure } from "@cs-grenade/contracts/observability";
+
 import { Cause, Effect, Exit, Option } from "effect";
 
-import { BrowserEvent, type ConversionFailure } from "@cs-grenade/contracts/observability";
+import { BrowserEvent } from "@cs-grenade/contracts/observability";
 import { observeExit } from "@cs-grenade/observability/outcome";
 
 import { recordBrowserEvent, recordBrowserException } from "@/features/observability/browser";

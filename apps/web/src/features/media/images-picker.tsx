@@ -1,4 +1,5 @@
 import type { ImageKind } from "./image-formats";
+import type { MediaChoice } from "./media-choice";
 
 import { Array, Effect, Option } from "effect";
 import {
@@ -22,7 +23,7 @@ import {
   limitErrorOf,
   SelectedImage,
 } from "./image-selection";
-import { keyOf, type MediaChoice } from "./media-choice";
+import { keyOf } from "./media-choice";
 import { usePreviewUrl } from "./use-preview-url";
 import { useReportConverting } from "./use-report-converting";
 
@@ -65,6 +66,7 @@ export function ImagesPicker({
 
   useEffect(() => {
     const running = conversions.current;
+
     return () => {
       for (const controller of running) {
         controller.abort();
@@ -203,6 +205,7 @@ export function ImagesPicker({
 
 function ImageThumbnail({ image }: { image: MediaChoice }) {
   const url = usePreviewUrl(image, "image/webp");
+
   return Option.isNone(url) ? (
     <div className="aspect-video" />
   ) : (

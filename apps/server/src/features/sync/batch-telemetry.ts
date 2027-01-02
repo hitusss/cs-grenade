@@ -87,6 +87,7 @@ export const recordBatch = Effect.fnUntraced(function* (
       errors.length,
     );
   }
+
   yield* Effect.annotateCurrentSpan({
     [fields.syncKind]: kind,
     [fields.syncFailureCount]: failures.length,

@@ -118,7 +118,10 @@ describe("redeeming Invites", () => {
 
   const createInvite = async (
     id: string,
-    { createdById, roleIds }: { readonly createdById: string; readonly roleIds: readonly string[] },
+    {
+      createdById,
+      roleIds,
+    }: { readonly createdById: string; readonly roleIds: ReadonlyArray<string> },
   ) => {
     await client.query(`insert into invite (id, secret_hash, created_by_id) values ($1, $2, $3)`, [
       id,

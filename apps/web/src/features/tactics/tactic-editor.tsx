@@ -1,5 +1,6 @@
 import type { Drawings } from "@cs-grenade/contracts/drawing";
 import type { ReactNode } from "react";
+import type { CurrentTactic, TacticFields } from "./tactic-form";
 
 import { useQuery } from "@rocicorp/zero/react";
 import { useForm, useSelector } from "@tanstack/react-form";
@@ -46,13 +47,7 @@ import { newTarget, nextSaveOf, saveConflictOf, SaveTarget } from "./save-target
 import { createOrUpdateTactic } from "./tactic-actions";
 import { TacticBoard } from "./tactic-board";
 import { editing, TacticEditing, viewing } from "./tactic-editing";
-import {
-  type CurrentTactic,
-  emptyTacticFields,
-  type TacticFields,
-  tacticFieldsOf,
-  ValidTacticFields,
-} from "./tactic-form";
+import { emptyTacticFields, tacticFieldsOf, ValidTacticFields } from "./tactic-form";
 import { TacticFormActions } from "./tactic-form-actions";
 import { tacticFormLabelsOf } from "./tactic-form-labels";
 
@@ -185,6 +180,25 @@ export function TacticEditor({
   });
   const canSave = Option.isSome(nextSave);
 
+  const saveTactic = (fields: TacticFields) => {
+    if (Option.isNone(nextSave)) {
+      return;
+    }
+
+    const { mapId, target: nextTarget } = nextSave.value;
+    setEditState((previous) =>
+      TacticEditing.guards.Editing(previous) ? { ...previous, target: nextTarget } : previous,
+    );
+
+    const workflow = mutateConfirmed(createOrUpdateTactic({ ...fields, mapId }, nextTarget));
+
+    if (SaveTarget.guards.Existing(nextTarget)) {
+      save(workflow, () => setEditState(viewing));
+    } else {
+      save(Effect.flatMap(workflow, openNewTactic), Function.constVoid);
+    }
+  };
+
   if (Option.isNone(shownTactic)) {
     return unavailable;
   }
@@ -197,29 +211,7 @@ export function TacticEditor({
     onOpen: openGuide,
   };
 
-  function saveTactic(fields: TacticFields) {
-    if (Option.isNone(nextSave)) {
-      return;
-    }
-
-    const { mapId, target: nextTarget } = nextSave.value;
-    setEditState((previous) =>
-      TacticEditing.guards.Editing(previous) ? { ...previous, target: nextTarget } : previous,
-    );
-
-    const workflow = createOrUpdateTactic(
-      { ...fields, mapId },
-      { target: nextTarget, submit: mutateConfirmed },
-    );
-
-    if (SaveTarget.guards.Existing(nextTarget)) {
-      save(workflow, () => setEditState(viewing));
-    } else {
-      save(Effect.flatMap(workflow, openNewTactic), Function.constVoid);
-    }
-  }
-
-  function startEditing() {
+  const startEditing = () => {
     if (Option.isNone(current)) {
       return;
     }
@@ -233,7 +225,7 @@ export function TacticEditor({
         initial: nextFields,
       }),
     );
-  }
+  };
 
   const hasMapContent =
     Option.exists(fields, ({ drawings }) => Array.isReadonlyArrayNonEmpty(drawings)) ||
@@ -356,6 +348,7 @@ export function TacticEditor({
               <form.Field name="name">
                 {(field) => {
                   const invalid = invalidOf(field.state.meta);
+
                   return (
                     <Field data-invalid={invalid}>
                       <FieldLabel htmlFor={nameId} className="text-sm font-semibold">
@@ -401,6 +394,7 @@ export function TacticEditor({
               <form.Field name="description">
                 {(field) => {
                   const invalid = invalidOf(field.state.meta);
+
                   return (
                     <Field data-invalid={invalid}>
                       <FieldLabel htmlFor={descriptionId} className="text-sm font-semibold">
@@ -470,6 +464,7 @@ export function TacticEditor({
         )}
       </div>
       <SubmitFailure status={shownStatus} />
+      {Option.isSome(tacticMap) && <QueryFailure details={mapDetails} subject="this Map" />}
       <QueryFailure details={landingSpotDetails} subject="this Map's Grenade Lineups" />
       {actions}
       {Option.isSome(guide) &&

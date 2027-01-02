@@ -19,14 +19,14 @@ export const fraction = (n: number) => Math.min(1, Math.max(0, n));
 export const fontSizeOf = ({ fontSize }: { readonly fontSize?: number }) =>
   fontSize ?? textSize.initial;
 
-export function translated(
+export const translated = (
   drawing: Drawing,
   {
     handle,
     offsetX,
     offsetY,
   }: { readonly handle: Handle; readonly offsetX: number; readonly offsetY: number },
-): Drawing {
+): Drawing => {
   return Drawing.match(drawing, {
     Text: (label) => {
       if (Handle.guards.Resize(handle)) {
@@ -83,12 +83,12 @@ export function translated(
       }
     },
   });
-}
+};
 
-export function handleAt(
+export const handleAt = (
   event: PointerEvent<SVGGElement>,
   { drawing, selected }: { readonly drawing: Drawing; readonly selected: boolean },
-): Handle {
+): Handle => {
   let handle: Handle = Handle.cases.Whole.make({});
   const bounds = event.currentTarget.ownerSVGElement?.getBoundingClientRect();
   if (
@@ -121,4 +121,4 @@ export function handleAt(
   }
 
   return handle;
-}
+};
