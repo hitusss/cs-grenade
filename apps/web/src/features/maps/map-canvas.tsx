@@ -92,7 +92,7 @@ export function MapCanvas({
         )}
       >
         {Option.isSome(space) && (
-          // Keyed, since react-leaflet only updates the image's URL, not its name.
+          // Keyed, since react-leaflet never updates the image's alt text.
           // https://github.com/PaulLeCam/react-leaflet/blob/v5.0.0/packages/react-leaflet/src/ImageOverlay.tsx
           <ImageOverlay
             key={radar.id}

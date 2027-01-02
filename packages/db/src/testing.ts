@@ -75,9 +75,9 @@ export const postgresForSuite = () => {
     const password = SecureRandom.uuidV4Unsafe();
     const port = await freePort();
 
-    // A bridged container adds a network interface, and Chromium then cancels in-flight requests with
-    // ERR_NETWORK_CHANGED, which breaks browser tests running at the same time.
-    // https://chromium.googlesource.com/chromium/src/+/main/net/base/net_error_list.h
+    // A bridged container adds a network interface, and Chromium then fails requests that wait for a connection
+    // with ERR_NETWORK_CHANGED, which breaks browser tests running at the same time.
+    // https://chromium.googlesource.com/chromium/src/+/main/net/socket/transport_client_socket_pool.cc
     await exec("docker", [
       "run",
       "--rm",

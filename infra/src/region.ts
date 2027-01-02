@@ -23,7 +23,7 @@ interface HostRegions {
   readonly cloudflareRegion: CloudflareRegion;
 }
 
-// Neon's types still list its Azure regions, but it refuses new projects there.
+// Alchemy's Neon types still list Azure regions, but Neon refuses new projects there.
 // https://neon.com/docs/introduction/regions
 const regions = {
   virginia: {

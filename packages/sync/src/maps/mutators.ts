@@ -18,7 +18,7 @@ import { rejectStaleVersion } from "../reject-stale-version.ts";
 import { Rejection } from "../rejection.ts";
 import { zql } from "../schema.ts";
 import { deleteMapOnServer } from "./delete-map.ts";
-import { contentsOfMap, deleteMapContents } from "./map-contents.ts";
+import { contentsOfMap, deleteMapContentsOnClient } from "./map-contents.ts";
 import { rejectTakenName } from "./reject-taken-name.ts";
 import { saveRadars } from "./save-radars.ts";
 
@@ -139,7 +139,7 @@ export const mapMutators = {
         const contents = yield* contentsOfMap(tx, map.id);
         const now = yield* Clock.currentTimeMillis;
         const use = { tx, ctx, now };
-        yield* deleteMapContents(use, contents);
+        yield* deleteMapContentsOnClient(use, contents);
 
         yield* operation("Maps.deleteRow", () => tx.mutate.map.delete({ id: map.id }));
         yield* detachMedia(use, map.logoMediaId);

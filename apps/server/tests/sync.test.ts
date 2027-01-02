@@ -130,8 +130,6 @@ describe("Zero query endpoint", () => {
       const body = yield* Effect.tryPromise(() => response.json());
       assert.deepEqual(body, {
         kind: "QueryResponse",
-        // zero-cache refuses the client group if this differs from the client's userID:
-        // @rocicorp/zero/out/zero-cache/src/services/view-syncer/connection-context-manager.js
         userID: "user-1",
         queries: [
           {

@@ -155,7 +155,8 @@ const browserSession = Effect.fnUntraced(function* (pages: PageTimeline) {
         report();
       }
 
-      // Chromium can fire pagehide before visibilitychange, when Web Vitals reports CLS:
+      // A page that unloads fires pagehide before visibilitychange, when Web Vitals reports CLS:
+      // https://html.spec.whatwg.org/multipage/document-lifecycle.html#unloading-documents
       // web-vitals/src/lib/getVisibilityWatcher.ts
       leaving = !event.persisted;
       flush();

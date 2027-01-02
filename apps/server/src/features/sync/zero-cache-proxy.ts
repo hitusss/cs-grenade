@@ -95,7 +95,8 @@ export class ZeroCacheProxy {
 
   // Cloudflare drops the idle timeout when the Durable Object restarts, even if the container lives on.
   // https://developers.cloudflare.com/containers/api/durable-object-container/#setinactivitytimeout
-  // Its countdown can also run out while a WebSocket is still open.
+  // Its countdown can also run out while a WebSocket is open, since an object without new requests is inactive.
+  // https://developers.cloudflare.com/containers/concepts/architecture/#container-shutdown
   renewIdleTimeout(container: CacheContainer) {
     this.runShared(
       Effect.gen(function* () {
@@ -268,7 +269,7 @@ export class ZeroCacheProxy {
   );
 
   // A deploy restarts the Durable Object but leaves its container on the old image and settings.
-  // https://developers.cloudflare.com/containers/configuration/rollouts/
+  // https://developers.cloudflare.com/containers/configuration/scheduling-policy/#manage-updates-from-application-code
   private readonly stopOutdated = Effect.fn(operations.stopOutdated)(
     { self: this },
     function* (container: CacheContainer) {

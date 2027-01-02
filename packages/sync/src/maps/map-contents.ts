@@ -50,8 +50,7 @@ export const contentsOfMap = Effect.fn("Maps.contentsOfMap")(function* (
   return { radars, landingSpots, grenadeLineups, tactics };
 });
 
-// Postgres cascades to the Radars and their Landing Spots, but Zero's client store needs them deleted too.
-export const deleteMapContents = Effect.fn("Maps.deleteMapContents")(function* (
+export const deleteMapContentsOnClient = Effect.fn("Maps.deleteContentsOnClient")(function* (
   use: MediaUse,
   contents: Effect.Success<ReturnType<typeof contentsOfMap>>,
 ) {

@@ -7,9 +7,8 @@ import { Option } from "effect";
 
 export type AuthTransaction = NodePgTransaction<typeof relations>;
 
-// Better Auth creates a user and their account in one transaction, but its
-// database hooks only see its own adapter.
-// https://better-auth.com/docs/concepts/database#transactions
+// Better Auth creates a user and their account in one transaction, but gives its database hooks only its own
+// adapter, not the Drizzle transaction: @better-auth/core/dist/context/transaction.mjs
 export const trackAuthTransactions = (database: Database["Service"]) => {
   const current = new AsyncLocalStorage<AuthTransaction>();
   const tracked = new Proxy(database, {

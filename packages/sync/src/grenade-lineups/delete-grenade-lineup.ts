@@ -13,7 +13,8 @@ export const deleteGrenadeLineupKeepingLandingSpot = Effect.fn(
   const { tx, ctx } = use;
   const images = yield* loadImages(tx, grenadeLineup.id);
 
-  // Postgres cascades to the images, but Zero's client store needs them deleted too.
+  // Zero's client store has no foreign keys, so Postgres' cascade to the images doesn't happen there:
+  // @rocicorp/zero/out/zero-client/src/client/crud-impl.js
   if (ctx.location === "client") {
     for (const image of images) {
       yield* deleteImage(tx, image.mediaId);

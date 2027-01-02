@@ -138,8 +138,8 @@ export const exporters = (
     OtlpLogger.layer({ ...options("logs"), mergeWithExisting: false }),
     OtlpMetrics.layer({
       ...options("metrics"),
-      // Axiom rounds metric times to the second, so exports that share a series overwrite each other.
-      // https://axiom.co/docs/query-data/metrics
+      // Axiom truncates metric times to the second, so exports that share a series overwrite each other.
+      // https://axiom.co/docs/query-data/metrics#data-model-optimizations
       resource: {
         ...resource,
         attributes: { ...resource.attributes, "service.instance.id": instanceId },

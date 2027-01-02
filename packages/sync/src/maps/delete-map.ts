@@ -43,7 +43,7 @@ const lockGrenadeLineupsSql = `
 
 // Postgres checks the foreign keys that don't cascade, from Grenade Lineups to Landing Spots and Radars,
 // only after the whole statement, so the Map and its Grenade Lineups can go in one.
-// https://www.postgresql.org/docs/17/trigger-definition.html
+// https://www.postgresql.org/docs/17/sql-createtable.html#SQL-CREATETABLE-PARMS-DEFERRABLE
 const deleteMapSql = `
   with radars as (
     select id, image_media_id from radar where map_id = $1

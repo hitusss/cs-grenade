@@ -9,8 +9,7 @@ import { InviteId } from "@cs-grenade/contracts/invites";
 import { operation, query } from "../database.ts";
 import { zql } from "../schema.ts";
 
-// Postgres cascades to the Member's Invites, but Zero's client store needs them deleted too.
-export const deleteInvitesOfMember = Effect.fn("Members.deleteInvites")(function* (
+export const deleteInvitesOfMemberOnClient = Effect.fn("Members.deleteInvitesOnClient")(function* (
   tx: Transaction<SyncSchema>,
   userId: UserId,
 ) {

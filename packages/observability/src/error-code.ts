@@ -15,9 +15,9 @@ const decodeMessage = Schema.decodeUnknownOption(Schema.Struct({ message: Schema
 const decodeCause = Schema.decodeUnknownOption(Schema.Struct({ cause: Schema.Unknown }));
 
 // pg and Workers' sockets describe these failures only in words:
-// https://github.com/brianc/node-postgres/blob/master/packages/pg-pool/index.js
-// https://github.com/brianc/node-postgres/blob/master/packages/pg/lib/client.js
-// https://github.com/cloudflare/workerd/blob/main/src/workerd/api/sockets.c++
+// pg-pool/index.js and pg/lib/client.js
+// https://github.com/cloudflare/workerd/blob/v1.20261117.1/src/workerd/api/sockets.c++
+// https://github.com/cloudflare/workerd/blob/v1.20261117.1/src/workerd/jsg/util.c++
 const connectionFailureCodes: globalThis.Record<string, string> = {
   "Connection terminated due to connection timeout": "ETIMEDOUT",
   "timeout exceeded when trying to connect": "ETIMEDOUT",

@@ -10,7 +10,7 @@ import { operation, query } from "../database.ts";
 import { defineWorkflow } from "../define.ts";
 import { Rejection } from "../rejection.ts";
 import { zql } from "../schema.ts";
-import { deleteInvitesOfMember } from "./delete-invites-of-member.ts";
+import { deleteInvitesOfMemberOnClient } from "./delete-invites-of-member.ts";
 import { memberRemovalBlock } from "./member-removal.ts";
 import { roleChangeBlock, roleGrantBlock } from "./role-assignment.ts";
 
@@ -112,7 +112,7 @@ export const memberMutators = {
           );
         }
       } else {
-        yield* deleteInvitesOfMember(tx, args.userId);
+        yield* deleteInvitesOfMemberOnClient(tx, args.userId);
       }
 
       yield* operation("Members.delete", () => tx.mutate.user.delete({ id: args.userId }));
