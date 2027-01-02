@@ -102,9 +102,15 @@ A message starts with literal, searchable text, says **what failed and why** as 
 
 ## Comments
 
-Write a comment only for a surprise forced by something we can't change: an upstream bug, an external API's quirk or a platform limit. Name the cause and link the evidence, as `packages/observability/src/exporters.ts` does for Axiom. Text that a tool or license requires also stays.
+Code ships without comments: names, types and structure carry the meaning. Only a surprise forced by something we can't change earns one: an upstream bug, an external API's quirk or a platform limit. Text that a tool or license requires also stays.
 
-A surprise in our own code is a sign to reshape it. Express our own constraints, such as an order that matters or two values that must agree, as a type, runtime check, test or lint rule (`tools/oxlint-plugin`). Before removing a warning, trace what it protects. If you can't encode that constraint yet, keep the warning and report it.
+- **Prove the claim** against the version we use, by reading its source or docs or by reproducing it. Then name the cause and link the proof: a path in the installed package, as `packages/sync/src/errors.ts` does, or a URL to the exact section or release tag, as `packages/observability/src/exporters.ts` does. Delete a claim you can't prove.
+- **A surprise in our own code** is a sign to reshape it. Rename, extract, delete the dead path or use the real API until nothing needs explaining.
+- **A constraint of our own**, such as an order that matters or two values that must agree, belongs in a type, runtime check, test or lint rule (`tools/oxlint-plugin`). Before removing a warning, trace what it protects. If you can't encode that constraint within the task, keep the warning and report it.
+- **A suppression** (`oxlint-disable`, `@ts-expect-error` or a cast through `unknown`) needs the same proof as a comment. Without it, fix what the suppression hides.
+- **A workaround** lasts only as long as its cause. Once an upgrade removes the cause, delete the code and its comment together.
+
+Before finishing, check every comment and suppression in your diff against this section.
 
 ## Web
 
