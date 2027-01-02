@@ -19,7 +19,7 @@ import { MutationRejected, SyncOperationError } from "../src/errors.ts";
 import { radarsUppermostFirst } from "../src/maps/radar-order.ts";
 import { mutators } from "../src/mutators.ts";
 import { runMutationWithFreshAccess } from "../src/run-mutation.ts";
-import { schema, zql as builder } from "../src/schema.ts";
+import { zql as builder, schema } from "../src/schema.ts";
 import { grenadeLineupArgs } from "./grenade-lineup-args.ts";
 import { makeMediaFixtures } from "./media.ts";
 

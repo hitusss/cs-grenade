@@ -1,5 +1,5 @@
 import type { Edge } from "@atlaskit/pragmatic-drag-and-drop-hitbox/types";
-import type { RoleIdsHighestFirst } from "@cs-grenade/contracts/access";
+import type { RoleIdsHighestFirst } from "@cs-grenade/contracts/roles";
 import type { Role } from "@cs-grenade/sync";
 import type { ReactNode } from "react";
 
@@ -15,7 +15,7 @@ import { Array, Option, Schema } from "effect";
 import { ChevronDownIcon, ChevronUpIcon, GripVerticalIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { everyoneRoleId, RoleId } from "@cs-grenade/contracts/access";
+import { everyoneRoleId, RoleId } from "@cs-grenade/contracts/roles";
 
 import { cn } from "@/lib/utils";
 import { RoleDot } from "./role-badge";

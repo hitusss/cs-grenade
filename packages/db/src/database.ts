@@ -31,7 +31,7 @@ export class Database extends Context.Service<Database, NodePgDatabase<typeof re
           const pool = new Pool({
             connectionString: Redacted.value(url),
             max: 1,
-            connectionTimeoutMillis: 5_000,
+            connectionTimeoutMillis: 5000,
             idleTimeoutMillis: 0,
           });
           // Without a listener, pg's error about an idle connection is an uncaught exception.

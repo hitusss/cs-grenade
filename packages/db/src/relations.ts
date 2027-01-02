@@ -1,4 +1,4 @@
-import type { RelationsBuilder, ExtractTablesFromSchema } from "drizzle-orm";
+import type { ExtractTablesFromSchema, RelationsBuilder } from "drizzle-orm";
 
 import { defineRelations } from "drizzle-orm";
 

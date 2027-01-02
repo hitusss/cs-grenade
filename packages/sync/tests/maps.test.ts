@@ -1,6 +1,6 @@
 import type { Permission } from "@cs-grenade/contracts/access";
 
-import { assert, it, afterAll, beforeAll, describe } from "@effect/vitest";
+import { afterAll, assert, beforeAll, describe, it } from "@effect/vitest";
 import { assertNone, assertSome } from "@effect/vitest/utils";
 import { InputValidationError } from "@rocicorp/zero";
 import { Array, Effect } from "effect";

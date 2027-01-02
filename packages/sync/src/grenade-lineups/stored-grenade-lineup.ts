@@ -9,6 +9,6 @@ export const StoredGrenadeLineup = Schema.Struct({
   id: GrenadeLineupId,
   landingSpotId: LandingSpotId,
   createdById: CreatorId,
-  videoMediaId: Schema.NullOr(MediaId),
+  videoMediaId: Schema.OptionFromNullOr(MediaId),
 });
 export type StoredGrenadeLineup = typeof StoredGrenadeLineup.Type;

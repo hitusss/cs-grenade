@@ -8,9 +8,9 @@ import { MediaNotFound } from "@cs-grenade/contracts/media";
 
 import {
   needsRangeValidation,
+  RangeRequest,
   rangeRequestOf,
   servedRangeOf,
-  RangeRequest,
 } from "@/http/byte-range";
 import { MediaStore } from "./media-store.ts";
 

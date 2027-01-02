@@ -1,6 +1,6 @@
-import { Cache, Duration, Effect, Exit, Fiber, Schema, Semaphore, pipe } from "effect";
+import { Cache, Duration, Effect, Exit, Fiber, pipe, Schema, Semaphore } from "effect";
 
-import { mediaUrlOf, MediaId } from "@cs-grenade/contracts/media";
+import { MediaId, mediaUrlOf } from "@cs-grenade/contracts/media";
 
 import { imagePriority, measureImage } from "./measure-image";
 

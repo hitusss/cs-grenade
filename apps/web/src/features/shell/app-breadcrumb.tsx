@@ -13,14 +13,14 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 
-export interface RouteBreadcrumb {
+interface RouteBreadcrumb {
   readonly group?: string;
   readonly title: ReactNode;
 }
 
 declare module "@tanstack/react-router" {
   interface StaticDataRouteOption {
-    breadcrumb?: RouteBreadcrumb;
+    readonly breadcrumb?: RouteBreadcrumb;
   }
 }
 
@@ -30,7 +30,7 @@ export function AppBreadcrumb() {
     Array.map(({ id, pathname, staticData }) =>
       pipe(
         staticData.breadcrumb,
-        Option.fromUndefinedOr,
+        Option.fromNullishOr,
         Option.map((breadcrumb) => ({ id, pathname, breadcrumb })),
       ),
     ),

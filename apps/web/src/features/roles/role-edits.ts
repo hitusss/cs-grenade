@@ -1,8 +1,9 @@
-import type { Permission, PermissionChanges, RoleColor } from "@cs-grenade/contracts/access";
+import type { Permission, PermissionChanges } from "@cs-grenade/contracts/access";
+import type { RoleColor } from "@cs-grenade/contracts/roles";
 
 import { Array, Equal, Option, Record, Schema, Struct } from "effect";
 
-import { maxRoleNameLength, RoleName } from "@cs-grenade/contracts/access";
+import { maxRoleNameLength, RoleName } from "@cs-grenade/contracts/roles";
 import { permissionsOf } from "@cs-grenade/sync";
 
 import { checkName } from "@/lib/text-check";

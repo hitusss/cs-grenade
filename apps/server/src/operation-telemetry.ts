@@ -25,14 +25,15 @@ export const observeOperation = {
 
       return observeDependency(mediaStorage, {
         operation,
-        slowThresholdMs: writesMedia ? 5000 : mediaStorage.slowThresholdMs,
+        slowThresholdMillis: writesMedia ? 5000 : mediaStorage.slowThresholdMillis,
       });
     }),
   },
   sync: Record.map(sync.batchOperations, (operation) =>
     observeDependency(zero, {
       operation,
-      slowThresholdMs: operation === sync.batchOperations.mutate ? 2000 : zero.slowThresholdMs,
+      slowThresholdMillis:
+        operation === sync.batchOperations.mutate ? 2000 : zero.slowThresholdMillis,
     }),
   ),
 };

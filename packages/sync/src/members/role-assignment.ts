@@ -2,7 +2,7 @@ import type { Access, MemberRank, RankedRole, RoleGrant } from "../access/access
 
 import { Option } from "effect";
 
-import { everyoneRoleId } from "@cs-grenade/contracts/access";
+import { everyoneRoleId } from "@cs-grenade/contracts/roles";
 
 import { can, holdsPermissionsOf, outranksMember, outranksRole } from "../access/access.ts";
 import { RoleChangeBlock, RoleGrantBlock } from "./rejections.ts";

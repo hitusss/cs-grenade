@@ -12,16 +12,16 @@ import { createPortal } from "react-dom";
 import { matchesMention } from "./mention-search";
 
 export interface Mention {
-  id: string;
-  name: string;
-  detail: string;
+  readonly id: string;
+  readonly name: string;
+  readonly detail: string;
 }
 
 export interface Mentions {
-  links: { prefix: string; urlOf: (id: string) => string };
-  options: ReadonlyArray<Mention>;
-  onChange: (ids: string[]) => void;
-  onOpen: (id: string) => void;
+  readonly links: { prefix: string; urlOf: (id: string) => string };
+  readonly options: ReadonlyArray<Mention>;
+  readonly onChange: (ids: string[]) => void;
+  readonly onOpen: (id: string) => void;
 }
 
 export function MentionLinks({ mentions }: { mentions: Mentions }) {
@@ -40,7 +40,7 @@ export function MentionLinks({ mentions }: { mentions: Mentions }) {
       state.read(() => {
         const found = pipe(
           $nodesOfType(LinkNode),
-          Array.map((link) => Option.fromUndefinedOr(ids.get(link.getURL()))),
+          Array.map((link) => Option.fromNullishOr(ids.get(link.getURL()))),
           Array.getSomes,
           Array.dedupe,
         );

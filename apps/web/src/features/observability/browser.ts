@@ -6,8 +6,8 @@ import { Array, Deferred, Effect, Option, Schema } from "effect";
 import { onCLS, onINP, onLCP } from "web-vitals";
 
 import {
-  browserTelemetryPath,
   BrowserEvent,
+  browserTelemetryPath,
   ExceptionName,
 } from "@cs-grenade/contracts/observability";
 

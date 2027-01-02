@@ -15,8 +15,8 @@ const defaultTheme: Theme = "system";
 const storageKey = "theme";
 
 interface ThemeProviderState {
-  theme: Theme;
-  setTheme: (theme: Theme) => void;
+  readonly theme: Theme;
+  readonly setTheme: (theme: Theme) => void;
 }
 
 const getThemeScript = () => {

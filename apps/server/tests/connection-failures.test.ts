@@ -1,13 +1,15 @@
-import type { AddressInfo, Socket } from "node:net";
+import type { Socket } from "node:net";
 
 import { once } from "node:events";
 import { createServer } from "node:net";
 import { assert, it } from "@effect/vitest";
 import { assertSome } from "@effect/vitest/utils";
-import { Array, Effect, Option } from "effect";
+import { Array, Effect, Option, Schema } from "effect";
 import { Pool } from "pg";
 
 import { errorCodeOf } from "@cs-grenade/observability/error-code";
+
+const TcpAddress = Schema.Struct({ port: Schema.Int });
 
 const poolFor = Effect.fnUntraced(function* (onConnection: (socket: Socket) => void) {
   const sockets = new globalThis.Set<Socket>();
@@ -29,7 +31,7 @@ const poolFor = Effect.fnUntraced(function* (onConnection: (socket: Socket) => v
   );
   server.listen(0, "127.0.0.1");
   yield* Effect.promise(() => once(server, "listening"));
-  const { port } = server.address() as AddressInfo;
+  const { port } = yield* Schema.decodeUnknownEffect(TcpAddress)(server.address());
 
   return new Pool({ host: "127.0.0.1", port, max: 1, connectionTimeoutMillis: 50 });
 });

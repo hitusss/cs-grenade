@@ -1,7 +1,7 @@
 import type { Transaction } from "@rocicorp/zero";
 import type { SyncSchema } from "../schema.ts";
 
-import { Option, Clock, Effect, Schema } from "effect";
+import { Clock, Effect, Option, Schema } from "effect";
 
 import {
   describesOtherMovement,
@@ -25,8 +25,8 @@ import { checkPlacement } from "./check-placement.ts";
 import { deleteGrenadeLineupKeepingLandingSpot } from "./delete-grenade-lineup.ts";
 import { saveImages } from "./images.ts";
 import {
-  findMapOfLandingSpot,
   insertNewLandingSpot,
+  loadMapOfLandingSpot,
   removeLandingSpotIfUnused,
 } from "./landing-spot.ts";
 import { StoredGrenadeLineup } from "./stored-grenade-lineup.ts";
@@ -142,7 +142,7 @@ export const grenadeLineupMutators = {
       });
 
       const nextMapId = yield* checkPlacement(tx, args);
-      const currentMapId = yield* findMapOfLandingSpot(
+      const currentMapId = yield* loadMapOfLandingSpot(
         tx,
         LandingSpotChoice.cases.Existing.make({ id: current.landingSpotId }),
       );
@@ -155,17 +155,20 @@ export const grenadeLineupMutators = {
       const nextUpdatedAt = yield* Clock.currentTimeMillis;
       const use = { tx, ctx, now: nextUpdatedAt };
       yield* insertNewLandingSpot(use, args.landingSpot);
-      const video = { current: current.videoMediaId, next: args.media.videoMediaId };
-      if (video.current !== null && video.next !== null) {
+      const video = {
+        current: current.videoMediaId,
+        next: Option.fromNullishOr(args.media.videoMediaId),
+      };
+      if (Option.isSome(video.current) && Option.isSome(video.next)) {
         yield* replaceMedia(use, {
-          current: video.current,
-          next: video.next,
+          current: video.current.value,
+          next: video.next.value,
           kind: "grenadeLineupVideo",
         });
-      } else if (video.next !== null) {
-        yield* attachMedia(use, { mediaId: video.next, kind: "grenadeLineupVideo" });
-      } else if (video.current !== null) {
-        yield* detachMedia(use, video.current);
+      } else if (Option.isSome(video.next)) {
+        yield* attachMedia(use, { mediaId: video.next.value, kind: "grenadeLineupVideo" });
+      } else if (Option.isSome(video.current)) {
+        yield* detachMedia(use, video.current.value);
       }
 
       yield* operation("GrenadeLineups.updateRow", () =>

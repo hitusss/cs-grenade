@@ -13,16 +13,16 @@ import { afterAll, beforeAll } from "vite-plus/test";
 
 import { SignInRequired, UserId } from "@cs-grenade/contracts/auth";
 import {
+  MediaId,
+  MediaNotFound,
   MediaTooLarge,
-  UploadNotAllowed,
+  SvgProblem,
   UnsupportedMediaReason,
   UnsupportedMediaType,
-  MediaNotFound,
-  SvgProblem,
-  MediaId,
+  UploadNotAllowed,
 } from "@cs-grenade/contracts/media";
 import { user } from "@cs-grenade/db/schema/auth";
-import { media as mediaTable, mediaDeletion } from "@cs-grenade/db/schema/media";
+import { mediaDeletion, media as mediaTable } from "@cs-grenade/db/schema/media";
 import { migratedPGlite } from "@cs-grenade/db/testing";
 import { resolveAccess } from "@cs-grenade/sync";
 
@@ -31,14 +31,14 @@ import { Auth } from "@/features/auth/auth";
 import { cleanUpUnusedMedia } from "@/features/media/clean-up";
 import { download, respondToUpload, upload } from "@/features/media/handlers";
 import {
-  mediaRecordsFromDatabase,
   MediaRecords,
   MediaRecordsError,
+  mediaRecordsFromDatabase,
 } from "@/features/media/media-records";
 import {
+  mediaKeyOf,
   MediaStore,
   MediaStoreError,
-  mediaKeyOf,
   mediaStoreFromBucket,
 } from "@/features/media/media-store";
 import { operations } from "@/features/media/telemetry-names";
@@ -1072,9 +1072,9 @@ describe("cleaning up media", () => {
 
   it.effect("works through any number of unused uploads", () =>
     Effect.gen(function* () {
-      const media = yield* expiredUploads(1_200);
+      const media = yield* expiredUploads(1200);
       const removed = yield* cleanUp(media);
-      assert.strictEqual(removed, 1_200);
+      assert.strictEqual(removed, 1200);
       assert.strictEqual(media.files.size, 0);
     }),
   );

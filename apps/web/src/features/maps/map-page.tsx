@@ -60,7 +60,7 @@ export function MapPage({
   const { deletion, confirmDelete } = usePendingDelete(mapId);
   const editor = useMapEditor({
     mapId,
-    latest: Option.fromUndefinedOr(map),
+    latest: Option.fromNullishOr(map),
     isComplete: isComplete(details),
   });
 
@@ -194,7 +194,7 @@ function MapDetails({
       ),
   );
   const otherThrowRadarNames = Array.map(otherThrowRadars, (radar) => radar.name);
-  const createdById = map.createdById;
+  const createdById = Option.fromNullishOr(map.createdById);
   const canEdit = canChangeContent(access, { content: "map", action: "update", createdById });
   const { canDelete, tacticDetails } = useCanDeleteMap(map, { landingSpots, landingSpotDetails });
 
@@ -277,7 +277,7 @@ function MapDetails({
         className="mx-auto flex w-full flex-wrap items-center justify-end gap-2 empty:hidden"
         style={widthStyle}
       >
-        {createdById !== null && <AddedBy memberId={createdById} className="mr-auto" />}
+        {Option.isSome(createdById) && <AddedBy memberId={createdById.value} className="mr-auto" />}
         {canEdit && (
           <Button variant="outline" onClick={onEdit}>
             <PencilIcon /> Edit Map

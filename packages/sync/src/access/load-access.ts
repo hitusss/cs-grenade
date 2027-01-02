@@ -1,10 +1,11 @@
 import type { HumanReadable, Query } from "@rocicorp/zero";
 import type { SyncSchema, TableName } from "../schema.ts";
 
-import { Array, Option, Effect, Schema } from "effect";
+import { Array, Effect, Option, Schema } from "effect";
 
-import { everyoneRoleId, instanceId } from "@cs-grenade/contracts/access";
+import { instanceId } from "@cs-grenade/contracts/access";
 import { UserId } from "@cs-grenade/contracts/auth";
+import { everyoneRoleId } from "@cs-grenade/contracts/roles";
 
 import { query } from "../database.ts";
 import { zql } from "../schema.ts";
@@ -62,7 +63,7 @@ export const loadAccess = Effect.fn("Access.load")(function* (db: QueryRunner, u
   });
 });
 
-export const loadMemberRank = Effect.fn("Access.loadMemberRank")(function* (
+export const findMemberRank = Effect.fn("Access.findMemberRank")(function* (
   db: QueryRunner,
   userId: UserId,
 ) {

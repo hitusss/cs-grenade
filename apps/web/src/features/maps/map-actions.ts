@@ -8,11 +8,11 @@ import { mutators } from "@cs-grenade/sync";
 
 import { newUuid } from "@/lib/new-uuid";
 
-export const createMap = (map: MapDraft): MutationWorkflow<MapId> =>
+export const createMap = (draft: MapDraft): MutationWorkflow<MapId> =>
   Effect.fn("Maps.create")(function* (submit) {
     const uuid = yield* newUuid;
     const id = MapId.make(uuid);
-    yield* submit(mutators.maps.create({ id, ...map }));
+    yield* submit(mutators.maps.create({ id, ...draft }));
 
     return id;
   });

@@ -277,7 +277,7 @@ export function GrenadeLineupFormDialog({
                             return (
                               <>
                                 <Input
-                                  aria-label="Describe the movement"
+                                  aria-label="Describe the Movement"
                                   placeholder="Such as crouch-jumping"
                                   autoComplete="off"
                                   autoFocus

@@ -22,8 +22,8 @@ export function DeletedTacticContent({
       )}
       {hasDeletedDrawings && (
         <DeletedContentAlert
-          message="Some drawings are on a Radar that was deleted. Remove them to save this Tactic."
-          removeLabel="Remove drawings on deleted Radars"
+          message="Some Drawings are on a Radar that was deleted. Remove them to save this Tactic."
+          removeLabel="Remove Drawings on deleted Radars"
           onRemove={onRemoveDrawings}
         />
       )}

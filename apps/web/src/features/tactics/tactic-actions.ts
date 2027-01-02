@@ -1,4 +1,4 @@
-import type { TacticFields } from "./tactic-form";
+import type { TacticDraft } from "@cs-grenade/contracts/tactics";
 import type { MutationWorkflow } from "@/features/sync/mutation";
 
 import { Effect } from "effect";
@@ -7,32 +7,26 @@ import { TacticId } from "@cs-grenade/contracts/tactics";
 import { mutators } from "@cs-grenade/sync";
 
 import { newUuid } from "@/lib/new-uuid";
-import { SaveTarget } from "./save-target";
 
-export const createOrUpdateTactic = (
-  fields: TacticFields,
-  target: SaveTarget,
-): MutationWorkflow<string> =>
-  Effect.fn("Tactics.createOrUpdate")(function* (submit) {
-    const changes = {
-      ...fields,
-      name: fields.name.trim(),
-      description: fields.description.trim() || null,
-    };
+export const createTactic = (draft: typeof TacticDraft.Encoded): MutationWorkflow<TacticId> =>
+  Effect.fn("Tactics.create")(function* (submit) {
+    const uuid = yield* newUuid;
+    const id = TacticId.make(uuid);
+    yield* submit(mutators.tactics.create({ ...draft, id }));
 
-    if (SaveTarget.guards.Existing(target)) {
-      const { tacticId: id, expectedVersion } = target;
-      yield* submit(mutators.tactics.update({ ...changes, id, expectedVersion }));
-
-      return id;
-    } else {
-      const uuid = yield* newUuid;
-      const id = TacticId.make(uuid);
-      yield* submit(mutators.tactics.create({ ...changes, id }));
-
-      return id;
-    }
+    return id;
   });
+
+export const updateTactic =
+  (
+    id: string,
+    {
+      changes,
+      expectedVersion,
+    }: { readonly changes: typeof TacticDraft.Encoded; readonly expectedVersion: number },
+  ): MutationWorkflow =>
+  (submit) =>
+    submit(mutators.tactics.update({ ...changes, id, expectedVersion }));
 
 export const deleteTactic =
   (id: string): MutationWorkflow =>

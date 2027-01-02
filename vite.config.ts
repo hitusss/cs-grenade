@@ -18,6 +18,12 @@ const mutatorsOutsideActions = {
   message: "Call mutators in a `*-actions.ts` module, and run what it returns through `useMutate`.",
 };
 
+const oneNullishConversion = Array.map(["fromNullOr", "fromUndefinedOr"], (property) => ({
+  object: "Option",
+  property,
+  message: "Use `Option.fromNullishOr`.",
+}));
+
 export default defineConfig({
   staged: {
     "*": "vp check --fix",
@@ -74,11 +80,13 @@ export default defineConfig({
       // https://github.com/oxc-project/oxc/issues/31538
       "no-unused-private-class-members": "off",
       curly: "error",
+      "sort-imports": ["error", { ignoreDeclarationSort: true, ignoreCase: true }],
       "typescript/ban-ts-comment": "error",
       "typescript/array-type": ["error", { default: "array", readonly: "generic" }],
       "typescript/consistent-type-definitions": ["error", "interface"],
       "typescript/no-deprecated": "error",
       "typescript/no-explicit-any": "error",
+      "typescript/no-unsafe-type-assertion": "error",
       "typescript/consistent-type-imports": [
         "error",
         { fixStyle: "separate-type-imports", disallowTypeAnnotations: false },
@@ -94,7 +102,10 @@ export default defineConfig({
           pathGroupOverrides: [{ pattern: "@/**", action: "ignore" }],
         },
       ],
+      "unicorn/numeric-separators-style": "error",
+      "vitest/consistent-test-it": ["error", { fn: "test", withinDescribe: "test" }],
       "vitest/no-conditional-expect": "off",
+      "vitest/prefer-called-once": "error",
       "vitest/require-mock-type-parameters": "off",
       "vitest/require-to-throw-message": "off",
       "effecttsgo/any-unknown-in-error-context": "off",
@@ -194,6 +205,7 @@ export default defineConfig({
           "typescript/no-non-null-assertion": "error",
           "no-restricted-properties": [
             "error",
+            ...oneNullishConversion,
             ...Array.map(["ignore", "option", "orElseSucceed"], (property) => ({
               object: "Effect",
               property,
@@ -232,6 +244,7 @@ export default defineConfig({
         rules: {
           "no-restricted-properties": [
             "error",
+            ...oneNullishConversion,
             {
               object: "assert",
               property: "deepStrictEqual",
@@ -251,8 +264,16 @@ export default defineConfig({
         rules: { "cs-grenade/copy-style": "off" },
       },
       {
+        files: ["apps/web/src/components/ui/**"],
+        rules: {
+          "sort-imports": "off",
+          "typescript/no-unsafe-type-assertion": "off",
+        },
+      },
+      {
         files: ["**/*.gen.ts"],
         rules: {
+          "typescript/no-unsafe-type-assertion": "off",
           "cs-grenade/blank-lines": "off",
           "cs-grenade/copy-style": "off",
           "cs-grenade/qualify-native-globals": "off",

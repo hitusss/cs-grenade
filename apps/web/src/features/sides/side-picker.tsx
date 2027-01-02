@@ -4,7 +4,7 @@ import { sides } from "@cs-grenade/contracts/sides";
 
 import { SegmentedControl } from "@/components/segmented-control";
 import { Field, FieldTitle } from "@/components/ui/field";
-import { sideNames } from "./labels";
+import { sideLabels } from "./labels";
 import { SideIcon } from "./side-icon";
 
 export function SidePicker({ value, onChange }: { value: Side; onChange: (side: Side) => void }) {
@@ -14,7 +14,7 @@ export function SidePicker({ value, onChange }: { value: Side; onChange: (side: 
       <SegmentedControl<Side>
         label="Side"
         options={sides}
-        names={sideNames}
+        names={sideLabels}
         value={value}
         onChange={onChange}
         appearance="icons"

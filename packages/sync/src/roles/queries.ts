@@ -1,4 +1,4 @@
-import { readable, nothing } from "../access/guards.ts";
+import { nothing, readable } from "../access/guards.ts";
 import { defineQuery } from "../define.ts";
 import { zql } from "../schema.ts";
 

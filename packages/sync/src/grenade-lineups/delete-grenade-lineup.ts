@@ -1,7 +1,7 @@
 import type { MediaUse } from "../media/attach.ts";
 import type { StoredGrenadeLineup } from "./stored-grenade-lineup.ts";
 
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 
 import { operation } from "../database.ts";
 import { detachMedia } from "../media/attach.ts";
@@ -29,7 +29,7 @@ export const deleteGrenadeLineupKeepingLandingSpot = Effect.fn(
     yield* detachMedia(use, image.mediaId);
   }
 
-  if (grenadeLineup.videoMediaId !== null) {
-    yield* detachMedia(use, grenadeLineup.videoMediaId);
+  if (Option.isSome(grenadeLineup.videoMediaId)) {
+    yield* detachMedia(use, grenadeLineup.videoMediaId.value);
   }
 });

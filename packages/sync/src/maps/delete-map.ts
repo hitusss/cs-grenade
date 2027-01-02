@@ -4,7 +4,7 @@ import type { ServerTransaction } from "@rocicorp/zero";
 import type { Access } from "../access/access.ts";
 import type { SyncSchema } from "../schema.ts";
 
-import { Array, Option, Effect, Schema } from "effect";
+import { Array, Effect, Option, Schema } from "effect";
 
 import { can } from "../access/access.ts";
 import { canChangeContent } from "../access/can-change-content.ts";
@@ -104,7 +104,11 @@ export const deleteMapOnServer = Effect.fn("Maps.deleteOnServer")(function* (
   );
 
   const canDeleteOwn = (content: "grenadeLineup" | "tactic") =>
-    canChangeContent(access, { content, action: "delete", createdById: access.userId });
+    canChangeContent(access, {
+      content,
+      action: "delete",
+      createdById: Option.some(access.userId),
+    });
   const blocked = yield* query("Maps.deleteBulk", {
     schema: Schema.Array(
       Schema.Struct({

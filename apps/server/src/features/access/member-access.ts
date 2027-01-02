@@ -5,8 +5,9 @@ import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { eq, inArray, or, sql } from "drizzle-orm";
 import { Array, Context, Effect, Layer, Option, pipe, Schema } from "effect";
 
-import { Permission, everyoneRoleId, instanceId } from "@cs-grenade/contracts/access";
+import { instanceId, Permission } from "@cs-grenade/contracts/access";
 import { UserId } from "@cs-grenade/contracts/auth";
+import { everyoneRoleId } from "@cs-grenade/contracts/roles";
 import { Database } from "@cs-grenade/db";
 import { instance, memberRole, role, rolePermission } from "@cs-grenade/db/schema/access";
 import { user } from "@cs-grenade/db/schema/auth";

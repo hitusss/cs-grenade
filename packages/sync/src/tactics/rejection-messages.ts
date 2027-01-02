@@ -4,7 +4,7 @@ import { TacticGrenadeLineupConflict } from "./rejections.ts";
 
 export const tacticRejectionMessages = {
   DrawingOutsideMap: () =>
-    "The Tactic can't be saved because a drawing uses a Radar outside this Map. Redraw it on this Map and try again.",
+    "The Tactic can't be saved because a Drawing uses a Radar outside this Map. Redraw it on this Map and try again.",
   InvalidTacticGrenadeLineups: ({ conflict }) =>
     TacticGrenadeLineupConflict.match(conflict, {
       Repeated: () =>

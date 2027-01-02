@@ -31,10 +31,10 @@ export const GrenadeLineupDescription = trimmedText(maxGrenadeLineupDescriptionL
 export const OtherMovement = trimmedText(maxOtherMovementLength);
 
 export const missingOtherMovementMessage =
-  "The movement description is missing. Describe the movement.";
+  "The Movement description is missing. Describe the Movement.";
 
 export const extraOtherMovementMessage =
-  "The movement has a description but isn't Other. Remove the description or choose Other.";
+  "The Movement has a description but isn't Other. Remove the description or choose Other.";
 
 export const describesOtherMovement = Schema.makeFilter(
   (grenadeLineup: { readonly movement: Movement; readonly otherMovement: string | null }) =>
@@ -75,7 +75,7 @@ export const showsHowToThrow = (images: ReadonlyArray<unknown>, hasVideo: boolea
 export const duplicateImagesMessage =
   "The Grenade Lineup contains duplicate images. Remove the duplicates and try again.";
 
-export const GrenadeLineupMedia = Schema.Struct({
+const GrenadeLineupMedia = Schema.Struct({
   imageMediaIds: Schema.Array(MediaId).check(Schema.isMaxLength(maxGrenadeLineupImages)),
   videoMediaId: Schema.NullOr(MediaId),
 }).check(
@@ -86,7 +86,6 @@ export const GrenadeLineupMedia = Schema.Struct({
       duplicateImagesMessage,
   ),
 );
-export type GrenadeLineupMedia = typeof GrenadeLineupMedia.Type;
 
 export const GrenadeLineupDraft = Schema.Struct({
   landingSpot: LandingSpotChoice,

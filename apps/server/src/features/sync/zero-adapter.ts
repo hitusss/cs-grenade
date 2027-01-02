@@ -9,8 +9,8 @@ import { zeroDrizzle } from "@rocicorp/zero/server/adapters/drizzle";
 import { Array, Effect, Option, Schema } from "effect";
 
 import { Database } from "@cs-grenade/db";
-import { failureAttributesOf } from "@cs-grenade/observability";
 import { errorCodeAttributesOf } from "@cs-grenade/observability/error-code";
+import { failureAttributesOf } from "@cs-grenade/observability/policy";
 import { queries, runMutationWithFreshAccess, schema } from "@cs-grenade/sync";
 
 import { MemberAccess } from "@/features/access/member-access";

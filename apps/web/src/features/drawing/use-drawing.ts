@@ -9,14 +9,14 @@ export const tools = ["Pan", "Select", "Pen", "Arrow", "Text", "Erase"] as const
 export type Tool = (typeof tools)[number];
 
 export interface DrawingControls {
-  tool: Tool;
-  setTool: (tool: Tool) => void;
-  color: string;
-  setColor: (color: string) => void;
-  undo: (() => void) | undefined;
-  redo: (() => void) | undefined;
-  atLimit: boolean;
-  lineAtLimit: boolean;
+  readonly tool: Tool;
+  readonly setTool: (tool: Tool) => void;
+  readonly color: string;
+  readonly setColor: (color: string) => void;
+  readonly undo: (() => void) | undefined;
+  readonly redo: (() => void) | undefined;
+  readonly atLimit: boolean;
+  readonly lineAtLimit: boolean;
 }
 
 export function useDrawing(drawings: Drawings, onChange?: (next: Drawings) => void) {

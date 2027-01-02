@@ -1,7 +1,7 @@
 import type { Permission } from "@cs-grenade/contracts/access";
 
 import { Array } from "effect";
-import { expect, test, vi } from "vite-plus/test";
+import { assert, expect, test, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import { AccessProvider } from "@/features/access/access-provider";
@@ -134,7 +134,8 @@ test("closing an enlarged image keeps the image the arrow keys reached", async (
 test("an enlarged portrait image fills the height without stretching", async () => {
   openAsViewer();
   const enlarged = await enlarge(2);
-  const portrait = enlarged.element() as HTMLImageElement;
+  const portrait = enlarged.element();
+  assert.instanceOf(portrait, HTMLImageElement);
 
   portrait.src = `data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="10" height="40"/>`;
   await portrait.decode();

@@ -23,8 +23,8 @@ test("a measurement belongs to the page shown when it happened, without its IDs"
   const subscribe = vi.spyOn(router, "subscribe");
   const now = vi.spyOn(performance, "now");
   const timeline = pageTimeline(router);
-  const visit = (pathname: string, timeMs: number) => {
-    now.mockReturnValueOnce(timeMs);
+  const visit = (pathname: string, timeMillis: number) => {
+    now.mockReturnValueOnce(timeMillis);
     const toLocation = { ...router.state.location, pathname };
     subscribe.mock.calls[0]?.[1]({
       type: "onResolved",

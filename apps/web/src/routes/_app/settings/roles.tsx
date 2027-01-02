@@ -19,7 +19,7 @@ function Roles() {
 
   return (
     <RolesPage
-      selectedId={Option.fromUndefinedOr(role)}
+      selectedId={Option.fromNullishOr(role)}
       onSelect={(roleId) =>
         void navigate({
           search: (search) => ({ ...search, role: Option.getOrUndefined(roleId) }),

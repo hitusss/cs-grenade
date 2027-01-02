@@ -23,13 +23,13 @@ export const mediaRecordsErrors = {
   [MediaRecordsError.identifier]: "database",
 } as const;
 
-export const MediaRecord = Schema.Struct({
+const MediaRecord = Schema.Struct({
   id: MediaId,
   kind: MediaKind,
   uploadedById: Schema.OptionFromNullOr(UserId),
   attached: Schema.Boolean,
 });
-export type MediaRecord = typeof MediaRecord.Type;
+type MediaRecord = typeof MediaRecord.Type;
 
 const Deletions = Schema.Array(Schema.Struct({ id: MediaId }));
 const decodeRecord = Schema.decodeUnknownEffect(MediaRecord);
@@ -42,7 +42,7 @@ const recordsError = (operation: string) => (cause: unknown) =>
 const query = <A>(operation: string, run: () => Promise<A>) =>
   Effect.tryPromise({ try: run, catch: recordsError(operation) });
 
-export interface MediaRecordsService {
+interface MediaRecordsService {
   readonly record: (upload: {
     readonly id: MediaId;
     readonly kind: MediaKind;

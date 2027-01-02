@@ -1,6 +1,6 @@
 import { Data, Option } from "effect";
 
-export interface ByteRange {
+interface ByteRange {
   readonly offset: number;
   readonly length: number;
 }

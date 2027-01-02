@@ -15,7 +15,7 @@ export const MapName = trimmedText(maxMapNameLength);
 
 export const RadarName = trimmedText(maxRadarNameLength);
 
-export const RadarFraction = Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 1 }));
+const RadarFraction = Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 1 }));
 
 export const RadarPoint = Schema.Struct({ x: RadarFraction, y: RadarFraction });
 export type RadarPoint = typeof RadarPoint.Type;
@@ -33,7 +33,7 @@ export type RadarDraft = typeof RadarDraft.Type;
 export const hasDistinctRadarNames = (radars: ReadonlyArray<{ readonly name: string }>) =>
   new globalThis.Set(Array.map(radars, (radar) => radar.name.toLowerCase())).size === radars.length;
 
-export const Radars = Schema.Array(RadarDraft).check(
+const Radars = Schema.Array(RadarDraft).check(
   Schema.isMinLength(1),
   Schema.isMaxLength(maxRadarsPerMap),
 );

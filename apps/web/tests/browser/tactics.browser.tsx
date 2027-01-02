@@ -419,7 +419,7 @@ test("a Grenade Lineup deleted while a Tactic is edited blocks saving until it i
   );
 });
 
-test("a Radar deleted while a Tactic is edited blocks saving until its drawings are removed", async () => {
+test("a Radar deleted while a Tactic is edited blocks saving until its Drawings are removed", async () => {
   const roof = { id: "roof", name: "Roof", imageMediaId: mediaId(1) };
   const drawing = {
     _tag: "Text",
@@ -440,11 +440,11 @@ test("a Radar deleted while a Tactic is edited blocks saving until its drawings 
   await expect
     .element(page.getByRole("alert"))
     .toHaveTextContent(
-      "Some drawings are on a Radar that was deleted. Remove them to save this Tactic.",
+      "Some Drawings are on a Radar that was deleted. Remove them to save this Tactic.",
     );
   await expect.element(saveTactic).toBeDisabled();
 
-  await page.getByRole("button", { name: "Remove drawings on deleted Radars" }).click();
+  await page.getByRole("button", { name: "Remove Drawings on deleted Radars" }).click();
   await saveTactic.click();
   await expect.poll(() => zero.mutate.mock.calls.length).toBe(1);
   expect(zero.mutate).toHaveBeenCalledWith(

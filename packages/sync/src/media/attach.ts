@@ -2,7 +2,7 @@ import type { Transaction } from "@rocicorp/zero";
 import type { SyncContext } from "../context.ts";
 import type { SyncSchema } from "../schema.ts";
 
-import { Option, Effect, Schema } from "effect";
+import { Effect, Option, Schema } from "effect";
 
 import { MediaKind } from "@cs-grenade/contracts/media";
 
@@ -19,7 +19,7 @@ export interface MediaUse {
 
 const Upload = Schema.Struct({
   kind: MediaKind,
-  attachedAt: Schema.NullOr(Schema.Finite),
+  attachedAt: Schema.OptionFromNullOr(Schema.Finite),
 });
 
 export const attachMedia = Effect.fn("Media.attach")(function* (
@@ -46,7 +46,7 @@ export const attachMedia = Effect.fn("Media.attach")(function* (
     );
   }
 
-  if (media.attachedAt !== null) {
+  if (Option.isSome(media.attachedAt)) {
     return yield* Effect.fail(
       Rejection.cases.UploadAlreadyAttached.make({ mediaId, expected: kind }),
     );

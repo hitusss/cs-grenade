@@ -2,7 +2,7 @@ import type { Role } from "@cs-grenade/sync";
 
 import { useQuery } from "@rocicorp/zero/react";
 import { Link } from "@tanstack/react-router";
-import { Array, Option } from "effect";
+import { Array, Option, Schema } from "effect";
 import { CrownIcon, EllipsisIcon, PlusIcon, UsersIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -28,8 +28,14 @@ import { QueryFailure } from "@/features/sync/query-failure";
 import { useMutate } from "@/features/sync/use-mutate";
 import { formatDate } from "@/lib/format-time";
 import { sortedByName } from "@/lib/names";
-import { confirmMemberChange, memberActionsOf, Confirmation } from "./member-actions";
+import { giveRole, removeMember, takeRole, transferOwnership } from "./member-actions";
 import { MemberAvatar } from "./member-avatar";
+import { memberControlsOf } from "./member-controls";
+
+const memberChange = { userId: Schema.String, name: Schema.String };
+
+const Confirmation = Schema.TaggedUnion({ Remove: memberChange, Transfer: memberChange });
+type Confirmation = typeof Confirmation.Type;
 
 const confirmationTextOf = (confirmation: Confirmation) =>
   Confirmation.match(confirmation, {
@@ -47,6 +53,12 @@ const confirmationTextOf = (confirmation: Confirmation) =>
     }),
   });
 
+const confirmedActionOf = (confirmation: Confirmation) =>
+  Confirmation.match(confirmation, {
+    Transfer: ({ userId }) => transferOwnership(userId),
+    Remove: ({ userId }) => removeMember(userId),
+  });
+
 export function MembersPage() {
   const access = useAccess();
   const ownerId = useOwnerId();
@@ -61,7 +73,7 @@ export function MembersPage() {
       return;
     }
 
-    optimistic(confirmMemberChange(confirmation.value));
+    optimistic(confirmedActionOf(confirmation.value));
     closeConfirmation();
   };
 
@@ -93,9 +105,7 @@ export function MembersPage() {
                 canRemoveMember,
                 canTransferOwnership,
                 canTakeRole,
-                giveRole,
-                takeRole,
-              } = memberActionsOf(access, { ownerId, member, roles });
+              } = memberControlsOf(access, { ownerId, member, roles });
               const change = { userId: member.id, name: member.name };
 
               return (
@@ -130,7 +140,9 @@ export function MembersPage() {
                               type="button"
                               aria-label={`Take ${role.name} from ${member.name}`}
                               className="-mr-1 rounded-sm text-muted-foreground hover:text-foreground"
-                              onClick={() => optimistic(takeRole(role.id))}
+                              onClick={() =>
+                                optimistic(takeRole({ userId: member.id, roleId: role.id }))
+                              }
                             >
                               <XIcon className="size-3" />
                             </button>
@@ -141,7 +153,7 @@ export function MembersPage() {
                         <AddRole
                           memberName={member.name}
                           roles={assignable}
-                          onAdd={(roleId) => optimistic(giveRole(roleId))}
+                          onAdd={(roleId) => optimistic(giveRole({ userId: member.id, roleId }))}
                         />
                       )}
                     </div>

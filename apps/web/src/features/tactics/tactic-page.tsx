@@ -38,7 +38,7 @@ export function TacticPage({ tacticId }: { tacticId: string }) {
       <SubmitFailure status={status} />
       <TacticEditor
         initial={viewing}
-        current={Option.map(Option.fromUndefinedOr(entry), currentTacticOf)}
+        current={Option.map(Option.fromNullishOr(entry), currentTacticOf)}
         deleted={!entry && isComplete(details)}
         unavailable={
           <EmptyResult details={details} loadingLabel="Loading Tactic…" subject="this Tactic">

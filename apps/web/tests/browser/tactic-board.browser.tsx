@@ -174,7 +174,7 @@ test("dragging an arrow moves it without resizing it, and undo puts it back", as
   await expect.poll(() => boxOf(line).x).toBeGreaterThan(start.x + 20);
   expect(boxOf(line).width).toBeCloseTo(start.width, 0);
 
-  await choose("Undo drawing");
+  await choose("Undo Drawing");
   await expect.poll(() => boxOf(line).x).toBeCloseTo(start.x, 0);
 });
 
@@ -220,7 +220,7 @@ test("dragging text moves it, and undo puts it back", async () => {
   await moveTo(label.element(), { x: 80, y: 215 });
   await expect.poll(() => boxOf(label.element()).left).toBeLessThan(left - 20);
 
-  await choose("Undo drawing");
+  await choose("Undo Drawing");
   await expect.poll(() => boxOf(label.element()).left).toBeCloseTo(left, 0);
 });
 
@@ -233,7 +233,7 @@ test("dragging its handle resizes text, and undo puts it back", async () => {
   await moveTo(await shapeOf('[data-handle="resize"]'), { x: 300, y: 160 });
   await expect.poll(() => boxOf(label.element()).width).toBeGreaterThan(width + 5);
 
-  await choose("Undo drawing");
+  await choose("Undo Drawing");
   await expect.poll(() => boxOf(label.element()).width).toBeCloseTo(width, 0);
 });
 
@@ -298,7 +298,7 @@ test("choosing another tool saves the text being typed, and undo brings the old 
   await choose("Pan");
   await expect.element(page.getByText("Wait")).toBeVisible();
 
-  await choose("Undo drawing");
+  await choose("Undo Drawing");
   await expect.element(page.getByText("Hold")).toBeVisible();
 });
 
@@ -309,10 +309,10 @@ test("undo removes a new drawing and redo brings it back", async () => {
   const label = page.getByText("Hold");
   await expect.element(label).toBeVisible();
 
-  await choose("Undo drawing");
+  await choose("Undo Drawing");
   await expect.element(label).not.toBeInTheDocument();
 
-  await choose("Redo drawing");
+  await choose("Redo Drawing");
   await expect.element(label).toBeVisible();
 });
 

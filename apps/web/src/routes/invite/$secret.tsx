@@ -22,7 +22,7 @@ function Invite() {
   return (
     <AcceptInvitePage
       secret={secret}
-      error={Option.map(Option.fromUndefinedOr(error), joinErrorOf)}
+      error={Option.map(Option.fromNullishOr(error), joinErrorOf)}
     />
   );
 }

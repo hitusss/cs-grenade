@@ -5,14 +5,8 @@ import type { TelemetryBindings } from "@cs-grenade/observability";
 import { DurableObject } from "cloudflare:workers";
 import { ConfigProvider, Effect, Option, Record, Struct } from "effect";
 
-import {
-  failureAttributesOf,
-  runRequest,
-  runWorker,
-  stopOnDisconnect,
-  telemetryKeys,
-  workerTelemetry,
-} from "@cs-grenade/observability";
+import { runRequest, runWorker, stopOnDisconnect, telemetryKeys } from "@cs-grenade/observability";
+import { failureAttributesOf, workerTelemetry } from "@cs-grenade/observability/policy";
 
 import { containerKeys } from "./container-env.ts";
 import { zeroCache } from "./telemetry-names.ts";

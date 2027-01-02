@@ -29,7 +29,7 @@ const bytesOf = (file: Blob) =>
     catch: (cause) => new ImageReadFailed({ cause }),
   });
 
-const checkedSvgOf = Effect.fnUntraced(function* (file: Blob, kind: ImageKind) {
+const readSvg = Effect.fnUntraced(function* (file: Blob, kind: ImageKind) {
   const { maxBytes } = mediaKindRules[kind];
   if (file.size > maxBytes) {
     return yield* new SvgTooLarge({ maxBytes });
@@ -52,7 +52,7 @@ export const prepareImage = Effect.fnUntraced(function* (file: Blob, kind: Image
   if (acceptsSvg(kind)) {
     const header = yield* bytesOf(file.slice(0, svgHeaderBytes));
     if (isSvg(header)) {
-      return yield* checkedSvgOf(file, kind);
+      return yield* readSvg(file, kind);
     }
   }
 

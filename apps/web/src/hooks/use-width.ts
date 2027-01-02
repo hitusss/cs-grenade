@@ -11,7 +11,7 @@ export function useWidth(): [Option.Option<number>, (element: HTMLElement | null
     setWidth(Option.some(element.getBoundingClientRect().width));
     const observer = new ResizeObserver(([entry]) => {
       if (entry !== undefined) {
-        setWidth(Option.fromUndefinedOr(entry.borderBoxSize[0]?.inlineSize));
+        setWidth(Option.fromNullishOr(entry.borderBoxSize[0]?.inlineSize));
       }
     });
     observer.observe(element);

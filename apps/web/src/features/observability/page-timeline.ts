@@ -20,21 +20,21 @@ const pageOf = (router: AnyRouter, pathname: string): Page => {
 
 export interface PageTimeline {
   readonly current: () => Page;
-  readonly at: (timeMs: number) => Page;
+  readonly at: (timeMillis: number) => Page;
 }
 
 export const pageTimeline = (router: AnyRouter): PageTimeline => {
   const landing = pageOf(router, window.location.pathname);
-  const visits: { readonly page: Page; readonly sinceMs: number }[] = [];
+  const visits: { readonly page: Page; readonly sinceMillis: number }[] = [];
   router.subscribe("onResolved", ({ toLocation }) => {
-    visits.push({ page: pageOf(router, toLocation.pathname), sinceMs: performance.now() });
+    visits.push({ page: pageOf(router, toLocation.pathname), sinceMillis: performance.now() });
   });
 
   return {
     current: () => pageOf(router, window.location.pathname),
-    at: (timeMs) =>
+    at: (timeMillis) =>
       Option.match(
-        Array.findLast(visits, ({ sinceMs }) => sinceMs <= timeMs),
+        Array.findLast(visits, ({ sinceMillis }) => sinceMillis <= timeMillis),
         { onNone: () => landing, onSome: ({ page }) => page },
       ),
   };

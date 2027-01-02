@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 
-import { Permission, RoleId } from "@cs-grenade/contracts/access";
+import { Permission } from "@cs-grenade/contracts/access";
+import { RoleId } from "@cs-grenade/contracts/roles";
 
 export const StoredRole = Schema.Struct({
   id: RoleId,

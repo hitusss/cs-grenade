@@ -14,7 +14,7 @@ import { StoredGrenadeLineup } from "../grenade-lineups/stored-grenade-lineup.ts
 import { zql } from "../schema.ts";
 import { deleteRadar, loadRadars } from "./stored-radars.ts";
 
-export const contentsOfMap = Effect.fn("Maps.contentsOfMap")(function* (
+export const loadMapContents = Effect.fn("Maps.loadContents")(function* (
   tx: Transaction<SyncSchema>,
   mapId: MapId,
 ) {
@@ -52,7 +52,7 @@ export const contentsOfMap = Effect.fn("Maps.contentsOfMap")(function* (
 
 export const deleteMapContentsOnClient = Effect.fn("Maps.deleteContentsOnClient")(function* (
   use: MediaUse,
-  contents: Effect.Success<ReturnType<typeof contentsOfMap>>,
+  contents: Effect.Success<ReturnType<typeof loadMapContents>>,
 ) {
   for (const tactic of contents.tactics) {
     yield* operation("Maps.deleteTactic", () => use.tx.mutate.tactic.delete({ id: tactic.id }));

@@ -40,7 +40,7 @@ test("a change of Permissions or rank sends Zero new auth, so the server runs th
   expect(connect).not.toHaveBeenCalled();
 
   render(member({ rank: 1, permissions: ["map.read", "map.update"] }));
-  expect(connect).toHaveBeenCalledTimes(1);
+  expect(connect).toHaveBeenCalledOnce();
 
   render(member({ rank: 2, permissions: ["map.update", "map.read"] }));
   expect(connect).toHaveBeenCalledTimes(2);

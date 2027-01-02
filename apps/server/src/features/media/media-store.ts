@@ -62,7 +62,7 @@ export class RangeNotSatisfiable extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("RangeNotSatisfiable", {}) {}
 
-export interface StoredMediaInfo {
+interface StoredMediaInfo {
   readonly size: number;
   readonly etag: string;
   readonly contentType: Option.Option<string>;
@@ -72,7 +72,7 @@ export interface StoredMedia extends StoredMediaInfo {
   readonly body: ReadableStream<Uint8Array>;
 }
 
-export interface MediaStoreService {
+interface MediaStoreService {
   readonly put: (
     key: string,
     upload: { readonly bytes: Uint8Array; readonly contentType: string },

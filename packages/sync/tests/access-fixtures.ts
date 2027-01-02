@@ -2,7 +2,7 @@ import type { RoleGrant } from "../src/access/access.ts";
 
 import { Option } from "effect";
 
-import { everyoneRoleId } from "@cs-grenade/contracts/access";
+import { everyoneRoleId } from "@cs-grenade/contracts/roles";
 
 import { resolveAccess } from "../src/access/access.ts";
 

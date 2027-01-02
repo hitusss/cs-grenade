@@ -1,7 +1,7 @@
 import type { Transaction } from "@rocicorp/zero";
 import type { SyncSchema } from "../schema.ts";
 
-import { Array, Option, Clock, Effect, Schema } from "effect";
+import { Array, Clock, Effect, Option, Schema } from "effect";
 
 import { GrenadeLineupId } from "@cs-grenade/contracts/grenade-lineups";
 import { MapId } from "@cs-grenade/contracts/maps";

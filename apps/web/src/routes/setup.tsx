@@ -21,8 +21,8 @@ function Setup() {
 
   return (
     <SetupPage
-      token={Option.fromUndefinedOr(token)}
-      error={Option.map(Option.fromUndefinedOr(error), joinErrorOf)}
+      token={Option.fromNullishOr(token)}
+      error={Option.map(Option.fromNullishOr(error), joinErrorOf)}
     />
   );
 }

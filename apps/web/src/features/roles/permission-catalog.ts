@@ -1,6 +1,6 @@
 import type { Permission } from "@cs-grenade/contracts/access";
 
-import { Array, Order, Record, pipe } from "effect";
+import { Array, Order, pipe, Record } from "effect";
 
 import { permissions } from "@cs-grenade/contracts/access";
 
@@ -105,7 +105,7 @@ const info = {
     },
     "tactic.update": {
       label: "Edit Tactics",
-      description: "Edit Tactics added by anyone, including their drawings.",
+      description: "Edit Tactics added by anyone, including their Drawings.",
     },
     "tactic.delete": { label: "Delete Tactics", description: "Delete Tactics added by anyone." },
   }),

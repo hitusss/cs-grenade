@@ -20,7 +20,7 @@ const methods = new globalThis.Set([
   "TRACE",
 ]);
 
-export interface HttpRequest {
+interface HttpRequest {
   readonly method: string;
   readonly url: string;
   readonly headers: { get(name: string): string | null };
@@ -44,12 +44,12 @@ export interface RequestHandler<A, E> extends RequestDetails {
 interface RequestResult extends RequestDetails {
   readonly span: Tracer.Span;
   readonly exit: Exit.Exit<{ status: number }, unknown>;
-  readonly elapsedMs: number;
+  readonly elapsedMillis: number;
 }
 
 const recordRequest = Effect.fnUntraced(function* (
   telemetry: WorkerTelemetry,
-  { span, request, route, exit, elapsedMs }: RequestResult,
+  { span, request, route, exit, elapsedMillis }: RequestResult,
 ) {
   const status = Exit.match(exit, {
     onSuccess: (response) => response.status,
@@ -90,13 +90,13 @@ const recordRequest = Effect.fnUntraced(function* (
     return;
   }
 
-  const logged = { ...details, [requestFields.durationMs]: elapsedMs };
+  const logged = { ...details, [requestFields.durationMs]: elapsedMillis };
   if (status >= 500) {
     yield* Effect.annotateLogs(
       Effect.logError(telemetry.failureMessage(failure, category)),
       logged,
     );
-  } else if (elapsedMs >= 2000 && !telemetry.isExpectedSlow({ method, route: template })) {
+  } else if (elapsedMillis >= 2000 && !telemetry.isExpectedSlow({ method, route: template })) {
     yield* Effect.annotateLogs(Effect.logWarning(slowRequest), logged);
   }
 });
@@ -120,7 +120,8 @@ export const observeRequest = <A extends { status: number }, E>(
     (span) =>
       observeExit(
         Effect.suspend(() => handle(span)),
-        (exit, elapsedMs) => recordRequest(telemetry, { span, request, route, exit, elapsedMs }),
+        (exit, elapsedMillis) =>
+          recordRequest(telemetry, { span, request, route, exit, elapsedMillis }),
       ).pipe(Effect.withParentSpan(span, { captureStackTrace: false })),
   );
 };

@@ -25,7 +25,7 @@ import { useAccess } from "@/features/access/access-provider";
 import { MapName } from "@/features/maps/map-name";
 import { MapPicker } from "@/features/maps/map-picker";
 import { useMapFilter } from "@/features/maps/use-map-filter";
-import { sideNames } from "@/features/sides/labels";
+import { sideLabels } from "@/features/sides/labels";
 import { matchesSide, sideFilterValueOf } from "@/features/sides/side-filter";
 import { SideIcon } from "@/features/sides/side-icon";
 import { SidePicker } from "@/features/sides/side-picker";
@@ -34,14 +34,14 @@ import { isComplete } from "@/features/sync/is-complete";
 import { cn } from "@/lib/utils";
 
 interface TacticRow {
-  entry: Tactic;
-  map: Map;
+  readonly entry: Tactic;
+  readonly map: Map;
 }
 
 interface Filters {
-  search: string;
-  mapId: string;
-  side: Side;
+  readonly search: string;
+  readonly mapId: string;
+  readonly side: Side;
 }
 
 const defaults: Filters = { search: "", mapId: "", side: "any" };
@@ -71,7 +71,7 @@ const columns = column.columns([
     cell: ({ row }) => <MapName map={row.original.map} />,
     filterFn: (row, _, id) => row.original.map.id === id,
   }),
-  column.accessor((row) => sideNames[row.entry.side], {
+  column.accessor((row) => sideLabels[row.entry.side], {
     id: "side",
     header: "Side",
     sortFn: "text",

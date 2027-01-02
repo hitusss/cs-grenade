@@ -8,7 +8,7 @@ import { Array, Option, Schema } from "effect";
 import { TriangleAlertIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useId } from "react";
 
-import { everyoneRoleId } from "@cs-grenade/contracts/access";
+import { everyoneRoleId } from "@cs-grenade/contracts/roles";
 import {
   can,
   canChangePermissions,
@@ -214,7 +214,7 @@ export function RoleEditor({
               {Array.map(permissionGroups, (group) => (
                 <div key={group.title} className="flex flex-col gap-1">
                   <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                    {group.title} permissions
+                    {group.title} Permissions
                   </h3>
                   <ul className="flex flex-col divide-y divide-border">
                     {Array.map(group.permissions, ({ permission, ...info }) => (

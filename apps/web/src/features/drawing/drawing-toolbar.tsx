@@ -28,7 +28,7 @@ const toolIcons = {
   Erase: EraserIcon,
 };
 
-interface ToolbarProps extends DrawingControls {
+interface DrawingToolbarProps extends DrawingControls {
   multipleRadars: boolean;
 }
 
@@ -42,7 +42,7 @@ export function DrawingToolbar({
   atLimit,
   lineAtLimit,
   multipleRadars,
-}: ToolbarProps) {
+}: DrawingToolbarProps) {
   return (
     <div
       role="group"
@@ -81,8 +81,8 @@ export function DrawingToolbar({
           <Button
             variant="ghost"
             size="icon"
-            title="Undo drawing"
-            aria-label="Undo drawing"
+            title="Undo Drawing"
+            aria-label="Undo Drawing"
             disabled={!undo}
             onClick={undo}
           >
@@ -91,8 +91,8 @@ export function DrawingToolbar({
           <Button
             variant="ghost"
             size="icon"
-            title="Redo drawing"
-            aria-label="Redo drawing"
+            title="Redo Drawing"
+            aria-label="Redo Drawing"
             disabled={!redo}
             onClick={redo}
           >
@@ -102,7 +102,7 @@ export function DrawingToolbar({
       </div>
       {atLimit && (
         <p role="alert">
-          You reached the limit of {drawingLimits.drawings} drawings. Erase a drawing before adding
+          You reached the limit of {drawingLimits.drawings} Drawings. Erase a Drawing before adding
           more.
         </p>
       )}

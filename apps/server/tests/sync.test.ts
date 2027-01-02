@@ -1,4 +1,4 @@
-import { describe, assert, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { assertSome } from "@effect/vitest/utils";
 import { drizzle } from "drizzle-orm/node-postgres";
 import {

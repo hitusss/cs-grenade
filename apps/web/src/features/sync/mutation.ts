@@ -61,11 +61,11 @@ export type MutationError = typeof MutationError.Type;
 
 export type Mutation<A = void> = Effect.Effect<A, MutationError>;
 
-export type SyncRequest<A> = <TInput extends ReadonlyJSONValue | undefined>(
+type SyncRequest<A> = <TInput extends ReadonlyJSONValue | undefined>(
   request: MutateRequest<TInput, SyncSchema, SyncContext, unknown>,
 ) => A;
 
-export type SubmitMutation = SyncRequest<Mutation>;
+type SubmitMutation = SyncRequest<Mutation>;
 
 export type MutationWorkflow<A = void> = (submit: SubmitMutation) => Mutation<A>;
 

@@ -1,15 +1,15 @@
 import type { Permission } from "@cs-grenade/contracts/access";
 
-import { assert, it, afterAll, beforeAll, describe } from "@effect/vitest";
+import { afterAll, assert, beforeAll, describe, it } from "@effect/vitest";
 import { assertNone, assertSome } from "@effect/vitest/utils";
 import { InputValidationError } from "@rocicorp/zero";
 import { Array, Effect, Option, pipe } from "effect";
 import { TestClock } from "effect/testing";
 
 import {
-  LandingSpotId,
-  LandingSpotChoice,
   extraOtherMovementMessage,
+  LandingSpotChoice,
+  LandingSpotId,
   missingOtherMovementMessage,
 } from "@cs-grenade/contracts/grenade-lineups";
 import { RadarId } from "@cs-grenade/contracts/maps";

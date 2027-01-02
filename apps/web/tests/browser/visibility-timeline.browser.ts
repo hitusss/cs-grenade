@@ -7,9 +7,9 @@ test("an interaction counts as hidden if its tab left the screen before it finis
   const now = vi.spyOn(performance, "now");
   const ended = new AbortController();
   const timeline = visibilityTimeline(ended.signal);
-  const change = (state: DocumentVisibilityState, timeMs: number) => {
+  const change = (state: DocumentVisibilityState, timeMillis: number) => {
     visibility.mockReturnValue(state);
-    now.mockReturnValueOnce(timeMs);
+    now.mockReturnValueOnce(timeMillis);
     document.dispatchEvent(new Event("visibilitychange"));
   };
 

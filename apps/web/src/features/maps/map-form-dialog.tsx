@@ -235,7 +235,7 @@ export function MapFormDialog({
                                 />
                                 {replacesRadarImage(initial, radar) && (
                                   <FieldDescription>
-                                    Landing Spots, Throw Positions and drawings on this Radar keep
+                                    Landing Spots, Throw Positions and Drawings on this Radar keep
                                     their positions. Check that the new image lines up with them.
                                   </FieldDescription>
                                 )}

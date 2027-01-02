@@ -7,7 +7,7 @@ import type { RunShared } from "./shared-work.ts";
 
 import { Deferred, Effect, Metric, Option, Schedule, Schema } from "effect";
 
-import { failureAttributesOf } from "@cs-grenade/observability";
+import { failureAttributesOf } from "@cs-grenade/observability/policy";
 
 import {
   getImage,

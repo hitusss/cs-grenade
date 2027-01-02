@@ -15,7 +15,7 @@ const apiResult = <A, E>(value: Schema.Schema<A>, error: Schema.Schema<E>) =>
 
 export const ApiResult = apiResult(Schema.Unknown, Schema.Unknown);
 
-export type ApiResult<A, E> = Schema.Schema.Type<ReturnType<typeof apiResult<A, E>>>;
+export type ApiResult<A, E> = ReturnType<typeof apiResult<A, E>>["Type"];
 
 export function useApi<A, E>(
   call: (api: ApiClient["Service"]) => Effect.Effect<A, E>,

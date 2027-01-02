@@ -1,12 +1,12 @@
-import { Array, Option, Clock, Effect, Schema } from "effect";
+import { Array, Clock, Effect, Option, Schema } from "effect";
 
-import { RoleId } from "@cs-grenade/contracts/access";
 import {
-  InviteId,
   inviteExpirationOf,
+  InviteId,
   InviteLifetime,
   InviteSecretHash,
 } from "@cs-grenade/contracts/invites";
+import { RoleId } from "@cs-grenade/contracts/roles";
 
 import { can, roleGrantOf } from "../access/access.ts";
 import { GrantedRole } from "../access/stored-role.ts";

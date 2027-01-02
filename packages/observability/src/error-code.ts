@@ -23,7 +23,8 @@ const connectionFailureCodes: globalThis.Record<string, string> = {
   "timeout exceeded when trying to connect": "ETIMEDOUT",
   "Connection terminated unexpectedly": "ECONNRESET",
   "Network connection lost.": "ECONNRESET",
-  // oxlint-disable-next-line cs-grenade/copy-style -- This is Cloudflare's wording.
+  // Cloudflare's wording: https://github.com/cloudflare/workerd/blob/v1.20261117.1/src/workerd/api/sockets.c++
+  // oxlint-disable-next-line cs-grenade/copy-style
   "proxy request failed, cannot connect to the specified address": "ECONNREFUSED",
 };
 

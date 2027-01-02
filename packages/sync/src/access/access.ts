@@ -1,4 +1,4 @@
-import { Array, Option, Schema, pipe } from "effect";
+import { Array, Option, pipe, Schema } from "effect";
 
 import { Permission, permissions } from "@cs-grenade/contracts/access";
 

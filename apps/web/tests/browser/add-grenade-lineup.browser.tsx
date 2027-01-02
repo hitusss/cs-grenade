@@ -1,7 +1,7 @@
 import type { GrenadeLineupDraft } from "@cs-grenade/contracts/grenade-lineups";
 import type { Mutation } from "@/features/sync/mutation";
 
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { expect, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
@@ -45,6 +45,10 @@ const filledForm: GrenadeLineupDraft = {
   media: { imageMediaIds: [mediaId(3)], videoMediaId: null },
 };
 
+const decodeCreation = Schema.decodeUnknownSync(
+  Schema.Struct({ args: Schema.Struct({ id: Schema.String }) }),
+);
+
 vi.mock("@rocicorp/zero/react", () => import("./fake-zero"));
 
 vi.mock("@/features/grenade-lineups/grenade-lineup-form-dialog", () => ({
@@ -86,12 +90,13 @@ test("a Grenade Lineup added from the list opens in its guide", async () => {
 
   await expect.poll(() => zero.mutate.mock.calls.length).toBe(1);
   const [request] = zero.mutate.mock.calls[0]!;
+  const { args } = decodeCreation(request);
   await expect
     .poll(() => zero.onQuery.mock.calls)
     .toContainEqual([
       expect.objectContaining({
         query: expect.objectContaining({ queryName: "grenadeLineups.byId" }),
-        args: { id: (request as { readonly args: { readonly id: string } }).args.id },
+        args: { id: args.id },
       }),
     ]);
   await expect.element(page.getByRole("dialog")).toBeVisible();

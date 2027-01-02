@@ -1,5 +1,7 @@
 import type { Access } from "./access.ts";
 
+import { Option } from "effect";
+
 import { can } from "./access.ts";
 
 type Content = "map" | "grenadeLineup" | "tactic";
@@ -13,8 +15,8 @@ export const canChangeContent = (
   }: {
     readonly content: Content;
     readonly action: "update" | "delete";
-    readonly createdById: string | null;
+    readonly createdById: Option.Option<string>;
   },
 ): boolean =>
   can(access, `${content}.${action}`) ||
-  (createdById === access.userId && can(access, `${content}.create`));
+  (Option.contains(createdById, access.userId) && can(access, `${content}.create`));

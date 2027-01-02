@@ -21,7 +21,7 @@ export const mapRejectionMessages = {
           ThrowPosition: () =>
             `The Radar ${name} can't be removed because it has a Throw Position. Keep this Radar on the Map and try again.`,
           Drawing: () =>
-            `The Radar ${name} can't be removed because a Tactic has drawings on it. Keep this Radar on the Map and try again.`,
+            `The Radar ${name} can't be removed because a Tactic has Drawings on it. Keep this Radar on the Map and try again.`,
         }),
   CannotCreateMap: () => "You can't add Maps. Ask the Owner to review your Permissions.",
   DuplicateMap: () =>

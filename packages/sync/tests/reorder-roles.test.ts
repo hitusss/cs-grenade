@@ -1,7 +1,7 @@
 import { Array, Result } from "effect";
 import { describe, expect, test } from "vite-plus/test";
 
-import { RoleId } from "@cs-grenade/contracts/access";
+import { RoleId } from "@cs-grenade/contracts/roles";
 
 import { Rejection } from "../src/rejection.ts";
 import { reorderRoles } from "../src/roles/reorder-roles.ts";

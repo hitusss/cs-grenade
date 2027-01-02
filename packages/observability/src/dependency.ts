@@ -14,24 +14,24 @@ export const slowDependency =
 
 export interface Dependency {
   readonly name: string;
-  readonly slowThresholdMs: number;
+  readonly slowThresholdMillis: number;
 }
 
-export const database: Dependency = { name: "database", slowThresholdMs: 500 };
+export const database: Dependency = { name: "database", slowThresholdMillis: 500 };
 
 export const observeDependency =
   (
     dependency: Dependency,
     {
       operation,
-      slowThresholdMs = dependency.slowThresholdMs,
+      slowThresholdMillis = dependency.slowThresholdMillis,
     }: {
       readonly operation: OperationName;
-      readonly slowThresholdMs?: number | undefined;
+      readonly slowThresholdMillis?: number | undefined;
     },
   ) =>
   <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-    observeExit(effect, (exit, elapsedMs) =>
+    observeExit(effect, (exit, elapsedMillis) =>
       Effect.gen(function* () {
         const failure = Exit.isFailure(exit) ? errorCodeAttributesOf(Cause.squash(exit.cause)) : {};
         const attributes = {
@@ -41,14 +41,14 @@ export const observeDependency =
         };
         yield* Effect.annotateCurrentSpan(attributes);
 
-        if (elapsedMs < slowThresholdMs) {
+        if (elapsedMillis < slowThresholdMillis) {
           return;
         }
 
         yield* Effect.annotateLogs(Effect.logWarning(slowDependency), {
           ...attributes,
           [operationField]: operation,
-          [durationMsField]: elapsedMs,
+          [durationMsField]: elapsedMillis,
         });
       }),
     );

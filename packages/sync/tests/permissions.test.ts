@@ -4,7 +4,7 @@ import type { RoleGrant } from "../src/access/access.ts";
 import type { loadAccess } from "../src/access/load-access.ts";
 import type { Request } from "./zero.ts";
 
-import { assert, it, afterAll, beforeAll, describe } from "@effect/vitest";
+import { afterAll, assert, beforeAll, describe, expect, it, test } from "@effect/vitest";
 import { assertNone, assertSome } from "@effect/vitest/utils";
 import { Array, Effect, Match, Option, Order, pipe, Predicate, Record } from "effect";
 
@@ -109,7 +109,12 @@ const mapArgs = (id: string) => ({
   radars: [{ id: `${id}-main`, name: "Main", imageMediaId: upload("radar") }],
 });
 
-const grenadeLineupOn = (mapId: string, id: string) =>
+interface ContentOnMap {
+  readonly id: string;
+  readonly mapId: string;
+}
+
+const grenadeLineupOn = ({ id, mapId }: ContentOnMap) =>
   grenadeLineupWithMedia(id, {
     landingSpot: LandingSpotChoice.cases.New.make({
       id: LandingSpotId.make(`${id}-spot`),
@@ -120,7 +125,7 @@ const grenadeLineupOn = (mapId: string, id: string) =>
     }),
   });
 
-const tacticOn = (mapId: string, id: string) => ({
+const tacticOn = ({ id, mapId }: ContentOnMap) => ({
   id,
   mapId,
   name: "Execute",
@@ -135,9 +140,14 @@ beforeAll(() =>
     yield* insertAccess;
     yield* mutate(mutators.maps.create(mapArgs("mirage")));
     yield* mutate(mutators.maps.create(mapArgs("empty")));
-    yield* mutate(mutators.grenadeLineups.create(grenadeLineupOn("mirage", "smoke")));
     yield* mutate(
-      mutators.tactics.create({ ...tacticOn("mirage", "execute"), grenadeLineupIds: ["smoke"] }),
+      mutators.grenadeLineups.create(grenadeLineupOn({ id: "smoke", mapId: "mirage" })),
+    );
+    yield* mutate(
+      mutators.tactics.create({
+        ...tacticOn({ id: "execute", mapId: "mirage" }),
+        grenadeLineupIds: ["smoke"],
+      }),
     );
     yield* mutate(
       mutators.invites.create({
@@ -226,7 +236,7 @@ const guardedMutations: globalThis.Record<string, GuardedMutation> = {
   }),
   "grenadeLineups.create": allowedBy("grenadeLineup.create", {
     refusal: "CannotCreateGrenadeLineup",
-    request: () => mutators.grenadeLineups.create(grenadeLineupOn("mirage", "new")),
+    request: () => mutators.grenadeLineups.create(grenadeLineupOn({ id: "new", mapId: "mirage" })),
   }),
   "grenadeLineups.update": allowedBy("grenadeLineup.update", {
     refusal: "CannotEditGrenadeLineup",
@@ -246,12 +256,15 @@ const guardedMutations: globalThis.Record<string, GuardedMutation> = {
   }),
   "tactics.create": allowedBy("tactic.create", {
     refusal: "CannotCreateTactic",
-    request: () => mutators.tactics.create(tacticOn("mirage", "new")),
+    request: () => mutators.tactics.create(tacticOn({ id: "new", mapId: "mirage" })),
   }),
   "tactics.update": allowedBy("tactic.update", {
     refusal: "CannotEditTactic",
     request: () =>
-      mutators.tactics.update({ ...tacticOn("mirage", "execute"), expectedVersion: 1 }),
+      mutators.tactics.update({
+        ...tacticOn({ id: "execute", mapId: "mirage" }),
+        expectedVersion: 1,
+      }),
   }),
   "tactics.delete": allowedBy("tactic.delete", {
     refusal: "CannotDeleteTactic",
@@ -299,10 +312,10 @@ const namesOf = (
   );
 
 describe("every mutation", () => {
-  it("has a permission test", () => {
+  test("has a permission test", () => {
     const names = namesOf(mutators, (value) => typeof value === "function");
 
-    assert.sameMembers(names, Record.keys(guardedMutations));
+    expect(new globalThis.Set(names)).toEqual(new globalThis.Set(Record.keys(guardedMutations)));
   });
 
   it.effect.each(Record.toEntries(guardedMutations))(
@@ -399,14 +412,12 @@ const isEmptyResult = (result: unknown) =>
   result === undefined || (Array.isArray(result) && Array.isArrayEmpty(result));
 
 describe("every query", () => {
-  it("has a permission test, except a Member's own access", () => {
+  test("has a permission test, except a Member's own access", () => {
     const names = namesOf(queries, (value) => typeof value === "function");
 
-    assert.sameMembers(names, [
-      ...Record.keys(guardedQueries),
-      "access.instance",
-      "access.viewerRoles",
-    ]);
+    expect(new globalThis.Set(names)).toEqual(
+      new globalThis.Set([...Record.keys(guardedQueries), "access.instance", "access.viewerRoles"]),
+    );
   });
 
   it.effect.each(Record.toEntries(guardedQueries))(
@@ -421,6 +432,16 @@ describe("every query", () => {
         }
       }),
     60_000,
+  );
+
+  it.effect("members.byId shows Members their own Profile without member.read", () =>
+    Effect.gen(function* () {
+      const ctx = yield* serverContextOf("nobody");
+      const profile = yield* Effect.promise(() =>
+        zql.run(queries.members.byId.fn({ args: { id: "nobody" }, ctx })),
+      );
+      assert.strictEqual(profile?.id, "nobody");
+    }),
   );
 });
 
@@ -551,7 +572,13 @@ describe("nobody gives away Permissions they don't hold", () => {
 });
 
 describe("deleting a Map", () => {
-  const canDeleteInUI = Effect.fnUntraced(function* (userId: string, mapId: string) {
+  const canDeleteInUI = Effect.fnUntraced(function* ({
+    userId,
+    mapId,
+  }: {
+    readonly userId: string;
+    readonly mapId: string;
+  }) {
     const { access } = yield* serverContextOf(userId);
     const map = yield* Effect.promise(() => zql.run(builder.map.where("id", mapId).one()));
     const tactics = yield* Effect.promise(() => zql.run(builder.tactic.where("mapId", mapId)));
@@ -573,16 +600,19 @@ describe("deleting a Map", () => {
 
       for (const mapId of ["mirage", "empty", "own"]) {
         for (const { id: userId } of members) {
-          const offered = yield* canDeleteInUI(userId, mapId);
+          const offered = yield* canDeleteInUI({ userId, mapId });
           const outcome = yield* attempt(userId, mutators.maps.delete({ id: mapId }));
           assert.strictEqual(offered, outcome === "allowed", `${userId} deletes ${mapId}`);
         }
       }
 
-      const ownOffered = yield* canDeleteInUI("coach", "own");
+      const ownOffered = yield* canDeleteInUI({ userId: "coach", mapId: "own" });
       assert.isTrue(ownOffered);
 
-      const protectedOffered = yield* canDeleteInUI(holderOf("map.delete"), "mirage");
+      const protectedOffered = yield* canDeleteInUI({
+        userId: holderOf("map.delete"),
+        mapId: "mirage",
+      });
       assert.isFalse(protectedOffered);
     }),
   );
@@ -591,7 +621,7 @@ describe("deleting a Map", () => {
     Effect.gen(function* () {
       const conflict = { mapId: "own", name: "own" };
       const deletion = mutators.maps.delete({ id: "own" });
-      yield* mutate(mutators.grenadeLineups.create(grenadeLineupOn("own", "flash")));
+      yield* mutate(mutators.grenadeLineups.create(grenadeLineupOn({ id: "flash", mapId: "own" })));
 
       const hidden = yield* rejectionOf("coach", deletion);
       assertSome(hidden, Rejection.cases.MapHasProtectedContent.make(conflict));

@@ -7,7 +7,7 @@ import { Effect, Option, Schema } from "effect";
 import { query } from "../database.ts";
 import { Rejection } from "../rejection.ts";
 import { zql } from "../schema.ts";
-import { findMapOfLandingSpot } from "./landing-spot.ts";
+import { loadMapOfLandingSpot } from "./landing-spot.ts";
 import { RadarMap } from "./radar-map.ts";
 
 export const checkPlacement = Effect.fn("GrenadeLineups.checkPlacement")(function* (
@@ -16,7 +16,7 @@ export const checkPlacement = Effect.fn("GrenadeLineups.checkPlacement")(functio
 ) {
   const landingSpotId = landingSpot.id;
   const throwRadarId = throwPosition.radarId;
-  const mapId = yield* findMapOfLandingSpot(tx, landingSpot);
+  const mapId = yield* loadMapOfLandingSpot(tx, landingSpot);
 
   const throwRadar = yield* query("GrenadeLineups.throwRadar", {
     schema: Schema.OptionFromUndefinedOr(RadarMap),

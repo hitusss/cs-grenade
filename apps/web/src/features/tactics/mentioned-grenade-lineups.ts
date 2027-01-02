@@ -5,7 +5,7 @@ import { Array } from "effect";
 
 import { keepGrenadeLineups } from "@/features/grenade-lineups/grenade-lineup-filter";
 import { grenadeLabels } from "@/features/grenades/labels";
-import { sideNames } from "@/features/sides/labels";
+import { sideLabels } from "@/features/sides/labels";
 import { sortedByName } from "@/lib/names";
 
 export const grenadeLineupMentionsOf = (
@@ -15,7 +15,7 @@ export const grenadeLineupMentionsOf = (
     Array.map(sortedByName(landingSpot.grenadeLineups), ({ id, name, grenade, side }) => ({
       id,
       name,
-      detail: `${landingSpot.name} · ${grenadeLabels[grenade]} · ${sideNames[side]}`,
+      detail: `${landingSpot.name} · ${grenadeLabels[grenade]} · ${sideLabels[side]}`,
     })),
   );
 

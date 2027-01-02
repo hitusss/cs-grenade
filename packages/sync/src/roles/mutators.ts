@@ -1,15 +1,15 @@
-import { Array, Option, Clock, Effect, Result, Schema } from "effect";
+import { Array, Clock, Effect, Option, Result, Schema } from "effect";
 
+import { PermissionChanges } from "@cs-grenade/contracts/access";
 import {
-  PermissionChanges,
   everyoneRoleId,
   everyoneRoleRank,
+  ranksOf,
   RoleColor,
   RoleId,
   RoleIdsHighestFirst,
   RoleName,
-  ranksOf,
-} from "@cs-grenade/contracts/access";
+} from "@cs-grenade/contracts/roles";
 
 import { can, permissionsOf } from "../access/access.ts";
 import { GrantedRole, StoredRole } from "../access/stored-role.ts";
@@ -183,7 +183,7 @@ export const roleMutators = {
       const nextUpdatedAt = yield* Clock.currentTimeMillis;
 
       for (const role of ordered) {
-        const previousRank = Option.fromUndefinedOr(ranks.get(role.id));
+        const previousRank = Option.fromNullishOr(ranks.get(role.id));
         if (Option.isSome(previousRank) && previousRank.value !== role.rank) {
           yield* operation("Roles.updateRank", () =>
             tx.mutate.role.update({ ...role, updatedAt: nextUpdatedAt }),

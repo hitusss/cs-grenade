@@ -17,6 +17,9 @@ const isComponent = (node: FunctionNode) =>
 
 const isProperty = (member: ESTree.TSSignature) => member.type === "TSPropertySignature";
 
+const isAugmentation = (node: ESTree.TSInterfaceDeclaration) =>
+  node.parent.type === "TSModuleBlock";
+
 export const readonlyOptions = defineRule({
   meta: {
     type: "suggestion",
@@ -64,8 +67,16 @@ export const readonlyOptions = defineRule({
       FunctionDeclaration: check,
       FunctionExpression: check,
       ArrowFunctionExpression: check,
-      "TSInterfaceDeclaration[id.name=/Props$/]"(node: ESTree.TSInterfaceDeclaration) {
-        checkProps(node.body.body);
+      TSInterfaceDeclaration(node) {
+        if (isAugmentation(node)) {
+          return;
+        }
+
+        if (node.id.name.endsWith("Props")) {
+          checkProps(node.body.body);
+        } else {
+          checkOptions(node.body.body);
+        }
       },
     };
   },

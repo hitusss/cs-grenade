@@ -2,7 +2,7 @@ import type { Access, RoleGrant } from "../access/access.ts";
 
 import { Array, Option, Schema } from "effect";
 
-import { everyoneRoleId } from "@cs-grenade/contracts/access";
+import { everyoneRoleId } from "@cs-grenade/contracts/roles";
 
 import { can, holdsPermissionsOf, outranksRole } from "../access/access.ts";
 

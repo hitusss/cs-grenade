@@ -12,7 +12,7 @@ export const outcomeOf = (exit: Exit.Exit<unknown, unknown>): Outcome =>
 
 export const observeExit = <A, E, R, X>(
   effect: Effect.Effect<A, E, R>,
-  onExit: (exit: Exit.Exit<A, E>, elapsedMs: number) => Effect.Effect<void, never, X>,
+  onExit: (exit: Exit.Exit<A, E>, elapsedMillis: number) => Effect.Effect<void, never, X>,
 ): Effect.Effect<A, E, R | X> =>
   Effect.gen(function* () {
     const start = yield* Clock.currentTimeMillis;

@@ -42,7 +42,7 @@ export const failureAttributesOf = (failure: { readonly _tag: string }) => ({
   ...errorCodeAttributesOf(failure),
 });
 
-export type ErrorCategory =
+type ErrorCategory =
   | "configuration"
   | "auth"
   | "database"

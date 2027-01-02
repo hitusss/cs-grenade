@@ -31,7 +31,7 @@ afterEach(() => {
 
 const radarNamed = (name: string) => page.getByRole("img", { name, exact: true });
 
-const shown = (name: string) => expect.element(radarNamed(name), { timeout: 5_000 }).toBeVisible();
+const shown = (name: string) => expect.element(radarNamed(name), { timeout: 5000 }).toBeVisible();
 
 test("shows one Radar at a time, switching up and down", async () => {
   root.render(<MapView className="flex-1" radars={radars} />);
@@ -88,7 +88,7 @@ test("draws markers where they sit on the Radar shown, and clicking one selects 
   expect(container.querySelectorAll("path.stroke-primary")).toHaveLength(1);
 
   await marker.click();
-  expect(onSelect).toHaveBeenCalledTimes(1);
+  expect(onSelect).toHaveBeenCalledOnce();
 
   await page.getByRole("button", { name: "Show the Radar below" }).click();
   await shown("Lower");
@@ -121,15 +121,15 @@ test("clicking the Radar picks a point as fractions of its size, but not through
       y: image.top - container.getBoundingClientRect().top + image.height * 0.25,
     },
   });
-  expect(onPointSelect).toHaveBeenCalledTimes(1);
+  expect(onPointSelect).toHaveBeenCalledOnce();
   const [radarId, point] = onPointSelect.mock.calls[0]!;
   expect(radarId).toBe("upper");
   expect(point.x).toBeCloseTo(0.5, 1);
   expect(point.y).toBeCloseTo(0.25, 1);
 
   await page.getByRole("button", { name: "Jungle" }).click();
-  expect(onSelect).toHaveBeenCalledTimes(1);
-  expect(onPointSelect).toHaveBeenCalledTimes(1);
+  expect(onSelect).toHaveBeenCalledOnce();
+  expect(onPointSelect).toHaveBeenCalledOnce();
 });
 
 const finishLoading = (image: HTMLImageElement) => {

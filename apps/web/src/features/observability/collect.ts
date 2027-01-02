@@ -11,7 +11,7 @@ import { clientAddressHeader, isWithinRateLimit } from "@cs-grenade/utils";
 import { record, recordLimiterFailure, recordRefusedReports, telemetry } from "./metrics";
 
 export interface BrowserBindings extends TelemetryBindings {
-  BROWSER_LIMIT: RateLimiter;
+  readonly BROWSER_LIMIT: RateLimiter;
 }
 
 const decode = Schema.decodeUnknownEffect(BrowserBatch, { onExcessProperty: "error" });

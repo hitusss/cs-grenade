@@ -2,7 +2,7 @@ import { assert, it } from "@effect/vitest";
 import { assertSome } from "@effect/vitest/utils";
 import { Effect, Option } from "effect";
 import { TestClock } from "effect/testing";
-import { test } from "vite-plus/test";
+import { expect, test } from "vite-plus/test";
 
 import { handlingTimeOf, reportHandlingTime } from "../src/index.ts";
 
@@ -26,6 +26,6 @@ it.effect("a response says how long its handler took and keeps everything else",
 
 test("a response without a readable handling time has none", () => {
   for (const headers of [{}, { "server-timing": "cache;desc=hit" }]) {
-    assert.isTrue(Option.isNone(handlingTimeOf(new Response(null, { headers }))));
+    expect(handlingTimeOf(new Response(null, { headers }))).toEqual(Option.none());
   }
 });

@@ -5,9 +5,13 @@ import type { RateLimiterUnavailable } from "@cs-grenade/utils";
 import { Array, Effect, Metric, Record } from "effect";
 
 import { BrowserEvent } from "@cs-grenade/contracts/observability";
-import { failureAttributesOf, requestFields, workerTelemetry } from "@cs-grenade/observability";
 import { crashFields } from "@cs-grenade/observability/crash";
 import { outcomeField } from "@cs-grenade/observability/outcome";
+import {
+  failureAttributesOf,
+  requestFields,
+  workerTelemetry,
+} from "@cs-grenade/observability/policy";
 import { rateLimitErrors } from "@cs-grenade/utils";
 
 import { browser } from "./telemetry-names";

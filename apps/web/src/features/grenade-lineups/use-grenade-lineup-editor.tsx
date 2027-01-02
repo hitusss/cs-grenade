@@ -15,7 +15,7 @@ import { queries, Rejection } from "@cs-grenade/sync";
 import { isComplete } from "@/features/sync/is-complete";
 import { useMutate } from "@/features/sync/use-mutate";
 import { versionConflictOf } from "@/features/sync/version-conflict";
-import { createOrUpdateGrenadeLineup } from "./grenade-lineup-actions";
+import { createGrenadeLineup, updateGrenadeLineup } from "./grenade-lineup-actions";
 import { emptyGrenadeLineupFields, GrenadeLineupFields } from "./grenade-lineup-form";
 import { GrenadeLineupFormDialog } from "./grenade-lineup-form-dialog";
 import { savedGrenadeLineupViewOf } from "./saved-grenade-lineup-view";
@@ -53,7 +53,7 @@ export function useGrenadeLineupEditor({
   );
   const conflict = isEditing
     ? versionConflictOf(editing.expectedVersion, {
-        latest: Option.fromUndefinedOr(latest),
+        latest: Option.fromNullishOr(latest),
         isComplete: isComplete(latestDetails),
         deleted:
           "This Grenade Lineup was deleted after you started editing it. Copy anything you want to keep, then cancel.",
@@ -64,16 +64,17 @@ export function useGrenadeLineupEditor({
     : Option.none();
 
   const save = Effect.fnUntraced(function* (draft: GrenadeLineupDraft) {
-    if (Editing.guards.Closed(editing)) {
-      return yield* Effect.interrupt;
-    }
-
-    const grenadeLineupId = yield* mutateConfirmed(
-      createOrUpdateGrenadeLineup(
-        draft,
-        Editing.guards.Edit(editing) ? Option.some(editing) : Option.none(),
-      ),
-    );
+    const grenadeLineupId = yield* Editing.match(editing, {
+      Closed: () => Effect.interrupt,
+      Add: () => mutateConfirmed(createGrenadeLineup(draft)),
+      Edit: ({ grenadeLineupId, expectedVersion }) =>
+        Effect.as(
+          mutateConfirmed(
+            updateGrenadeLineup(grenadeLineupId, { changes: draft, expectedVersion }),
+          ),
+          grenadeLineupId,
+        ),
+    });
     onSaved?.(savedGrenadeLineupViewOf(draft, { grenadeLineupId, landingSpots, filter }));
   });
 

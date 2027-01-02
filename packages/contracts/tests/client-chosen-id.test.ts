@@ -1,10 +1,10 @@
 import { Schema } from "effect";
 import { expect, test } from "vite-plus/test";
 
-import { RoleId } from "../src/access.ts";
 import { GrenadeLineupId, LandingSpotId } from "../src/grenade-lineups.ts";
 import { InviteId } from "../src/invites.ts";
 import { MapId, RadarId } from "../src/maps.ts";
+import { RoleId } from "../src/roles.ts";
 import { TacticId } from "../src/tactics.ts";
 
 const uuid = "3f2b8a52-6c1d-4e0f-9a7b-5d8c1e2f3a4b";

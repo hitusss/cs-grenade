@@ -31,7 +31,7 @@ import { grenadeLineupViewOf } from "@/features/maps/map-page-view";
 import { MapPicker } from "@/features/maps/map-picker";
 import { useMapFilter } from "@/features/maps/use-map-filter";
 import { viewedRadarOf } from "@/features/maps/viewed-radar";
-import { sideNames } from "@/features/sides/labels";
+import { sideLabels } from "@/features/sides/labels";
 import { matchesSide, sideFilterValueOf } from "@/features/sides/side-filter";
 import { SideIcon } from "@/features/sides/side-icon";
 import { SidePicker } from "@/features/sides/side-picker";
@@ -49,16 +49,16 @@ interface GrenadeLineupWithImages extends GrenadeLineup {
 }
 
 interface GrenadeLineupRow {
-  entry: GrenadeLineupWithImages;
-  landingSpot: LandingSpot;
-  map: Map;
+  readonly entry: GrenadeLineupWithImages;
+  readonly landingSpot: LandingSpot;
+  readonly map: Map;
 }
 
 interface Filters {
-  search: string;
-  mapId: string;
-  side: Side;
-  grenade: GrenadeChoice;
+  readonly search: string;
+  readonly mapId: string;
+  readonly side: Side;
+  readonly grenade: GrenadeChoice;
 }
 
 const defaults: Filters = { search: "", mapId: "", side: "any", grenade: "all" };
@@ -128,7 +128,7 @@ function NameLink({
         {landingSpot.name}
         <span className="mt-1 flex flex-wrap items-center gap-1">
           <SideIcon side={entry.side} className="size-4" />
-          {sideNames[entry.side]} · <GrenadeIcon grenade={entry.grenade} className="size-4" />
+          {sideLabels[entry.side]} · <GrenadeIcon grenade={entry.grenade} className="size-4" />
           {grenadeLabels[entry.grenade]}
         </span>
       </span>
@@ -161,7 +161,7 @@ const columnsOf = (onOpen: (row: GrenadeLineupRow) => void) =>
       header: "Landing Spot",
       sortFn: "text",
     }),
-    column.accessor((row) => sideNames[row.entry.side], {
+    column.accessor((row) => sideLabels[row.entry.side], {
       id: "side",
       header: "Side",
       sortFn: "text",

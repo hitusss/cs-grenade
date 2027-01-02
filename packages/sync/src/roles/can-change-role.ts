@@ -3,7 +3,7 @@ import type { Access, RankedRole, RoleRank } from "../access/access.ts";
 
 import { Array } from "effect";
 
-import { everyoneRoleId } from "@cs-grenade/contracts/access";
+import { everyoneRoleId } from "@cs-grenade/contracts/roles";
 
 import { can, outranksRole } from "../access/access.ts";
 

@@ -28,16 +28,16 @@ import { grenadeLineupViewOf } from "@/features/maps/map-page-view";
 import { ImageGallery, VideoPlayer } from "@/features/media/media-gallery";
 import { MediaTab, MediaTabsList } from "@/features/media/media-tabs";
 import { AddedBy } from "@/features/members/added-by";
-import { sideNames } from "@/features/sides/labels";
+import { sideLabels } from "@/features/sides/labels";
 import { EmptyReason, emptyReasonOf } from "@/features/sync/empty-reason";
 import { useMutate } from "@/features/sync/use-mutate";
 import { Deletion, usePendingDelete } from "@/features/sync/use-pending-delete";
 import { DeleteGrenadeLineupButton } from "./delete-grenade-lineup-button";
 import { deleteGrenadeLineup } from "./grenade-lineup-actions";
 import { grenadeLineupFieldsOf } from "./grenade-lineup-form";
-import { formatAirTime, mouseButtonLabels, formatMovement } from "./labels";
+import { formatAirTime, formatMovement, mouseButtonLabels } from "./labels";
 
-interface GuideProps {
+interface GrenadeLineupGuideProps {
   grenadeLineupId: string;
   onClose: () => void;
   onEdit: (grenadeLineupId: string, edit: GrenadeLineupEdit) => void;
@@ -45,7 +45,7 @@ interface GuideProps {
   showMapLink?: boolean;
 }
 
-export function GrenadeLineupGuide(props: GuideProps) {
+export function GrenadeLineupGuide(props: GrenadeLineupGuideProps) {
   return (
     <Dialog open onOpenChange={(open) => !open && props.onClose()}>
       <DialogContent className="max-h-[calc(100dvh-2rem)] grid-cols-1 overflow-y-auto p-4 wrap-anywhere sm:max-w-6xl sm:p-10">
@@ -74,7 +74,13 @@ function GuideProgress({ label }: { label: string }) {
   );
 }
 
-function GuideContent({ grenadeLineupId, onClose, onEdit, onDeleted, showMapLink }: GuideProps) {
+function GuideContent({
+  grenadeLineupId,
+  onClose,
+  onEdit,
+  onDeleted,
+  showMapLink,
+}: GrenadeLineupGuideProps) {
   const access = useAccess();
   const [grenadeLineup, details] = useQuery(queries.grenadeLineups.byId({ id: grenadeLineupId }));
   const { mutateConfirmed, status } = useMutate();
@@ -111,7 +117,7 @@ function GuideContent({ grenadeLineupId, onClose, onEdit, onDeleted, showMapLink
     [
       map?.name,
       landingSpot?.name,
-      sideNames[grenadeLineup.side],
+      sideLabels[grenadeLineup.side],
       grenadeLabels[grenadeLineup.grenade],
     ],
     Array.filter(Predicate.isNotUndefined),
@@ -131,7 +137,7 @@ function GuideContent({ grenadeLineupId, onClose, onEdit, onDeleted, showMapLink
       ? []
       : [["Air Time", formatAirTime(grenadeLineup.airTime)] as const]),
   ];
-  const { createdById } = grenadeLineup;
+  const createdById = Option.fromNullishOr(grenadeLineup.createdById);
   const content = "grenadeLineup";
   const canEdit = canChangeContent(access, { content, action: "update", createdById });
   const canDelete = canChangeContent(access, { content, action: "delete", createdById });
@@ -145,7 +151,7 @@ function GuideContent({ grenadeLineupId, onClose, onEdit, onDeleted, showMapLink
         <DialogDescription className="text-sm font-medium text-foreground">
           {subtitle}
         </DialogDescription>
-        {createdById !== null && <AddedBy memberId={createdById} />}
+        {Option.isSome(createdById) && <AddedBy memberId={createdById.value} />}
       </DialogHeader>
       <SubmitFailure status={status} />
       <Tabs

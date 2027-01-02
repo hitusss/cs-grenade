@@ -29,7 +29,7 @@ import { MapPicker } from "@/features/maps/map-picker";
 import { noMapsHintOf } from "@/features/maps/no-maps-hint";
 import { viewedRadarOf } from "@/features/maps/viewed-radar";
 import { AddedBy } from "@/features/members/added-by";
-import { sideNames } from "@/features/sides/labels";
+import { sideLabels } from "@/features/sides/labels";
 import { SidePicker } from "@/features/sides/side-picker";
 import { EmptyResult } from "@/features/sync/empty-result";
 import { isComplete } from "@/features/sync/is-complete";
@@ -44,10 +44,10 @@ import { DeletedTacticContent } from "./deleted-tactic-content";
 import { LinkedGrenadeLineups } from "./linked-grenade-lineups";
 import { grenadeLineupMentionsOf, linkedGrenadeLineupsOf } from "./mentioned-grenade-lineups";
 import { newTarget, nextSaveOf, saveConflictOf, SaveTarget } from "./save-target";
-import { createOrUpdateTactic } from "./tactic-actions";
+import { createTactic, updateTactic } from "./tactic-actions";
 import { TacticBoard } from "./tactic-board";
 import { editing, TacticEditing, viewing } from "./tactic-editing";
-import { emptyTacticFields, tacticFieldsOf, ValidTacticFields } from "./tactic-form";
+import { emptyTacticFields, tacticDraftOf, tacticFieldsOf, ValidTacticFields } from "./tactic-form";
 import { TacticFormActions } from "./tactic-form-actions";
 import { tacticFormLabelsOf } from "./tactic-form-labels";
 
@@ -190,13 +190,18 @@ export function TacticEditor({
       TacticEditing.guards.Editing(previous) ? { ...previous, target: nextTarget } : previous,
     );
 
-    const workflow = mutateConfirmed(createOrUpdateTactic({ ...fields, mapId }, nextTarget));
+    const draft = tacticDraftOf({ ...fields, mapId });
 
-    if (SaveTarget.guards.Existing(nextTarget)) {
-      save(workflow, () => setEditState(viewing));
-    } else {
-      save(Effect.flatMap(workflow, openNewTactic), Function.constVoid);
-    }
+    SaveTarget.match(nextTarget, {
+      New: () => {
+        const creation = mutateConfirmed(createTactic(draft));
+        save(Effect.flatMap(creation, openNewTactic), Function.constVoid);
+      },
+      Existing: ({ tacticId, expectedVersion }) =>
+        save(mutateConfirmed(updateTactic(tacticId, { changes: draft, expectedVersion })), () =>
+          setEditState(viewing),
+        ),
+    });
   };
 
   if (Option.isNone(shownTactic)) {
@@ -279,10 +284,7 @@ export function TacticEditor({
     savesAsNew,
     name: initialFields.name,
   });
-  const createdById = Option.match(current, {
-    onNone: () => null,
-    onSome: (saved) => saved.createdById,
-  });
+  const createdById = Option.flatMap(current, (saved) => saved.createdById);
   const canEdit = canChangeContent(access, { content: "tactic", action: "update", createdById });
   const canDelete = canChangeContent(access, { content: "tactic", action: "delete", createdById });
 
@@ -316,7 +318,7 @@ export function TacticEditor({
           {canDelete && (
             <ConfirmButton
               title={`Delete ${tactic.name}?`}
-              description="Its drawings are deleted with it. Its Grenade Lineups stay. This can't be undone."
+              description="Its Drawings are deleted with it. Its Grenade Lineups stay. This can't be undone."
               action="Delete Tactic"
               onConfirm={() => onDelete?.(tactic.name)}
             >
@@ -388,7 +390,7 @@ export function TacticEditor({
               </div>
               {isNew && hasMapContent && (
                 <FieldDescription>
-                  Remove drawings and linked Grenade Lineups to change the Map.
+                  Remove Drawings and linked Grenade Lineups to change the Map.
                 </FieldDescription>
               )}
               <form.Field name="description">
@@ -425,9 +427,9 @@ export function TacticEditor({
               <h1 className="text-2xl font-bold wrap-anywhere">{tactic.name}</h1>
               <p className="text-sm font-semibold">
                 {Option.isSome(tacticMap) && `${tacticMap.value.name} · `}
-                {sideNames[tactic.side]}
+                {sideLabels[tactic.side]}
               </p>
-              {createdById !== null && <AddedBy memberId={createdById} />}
+              {Option.isSome(createdById) && <AddedBy memberId={createdById.value} />}
               {tactic.description !== "" && (
                 <MarkdownView markdown={tactic.description} mentions={editorMentions} />
               )}

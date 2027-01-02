@@ -3,7 +3,7 @@ import { Etag, HttpPlatform, HttpRouter } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 
 import { ServerApi } from "@cs-grenade/contracts/api";
-import { requestFields } from "@cs-grenade/observability";
+import { requestFields } from "@cs-grenade/observability/policy";
 
 import { AuthRoutes } from "@/features/auth/routes";
 import { InviteHandlers } from "@/features/invites/handlers";

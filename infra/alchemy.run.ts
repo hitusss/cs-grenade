@@ -12,7 +12,7 @@ import { DomainProvider, stageDomain } from "./src/domain.ts";
 import { MediaBucket } from "./src/media.ts";
 import { Observability } from "./src/observability.ts";
 import { RegionProvider, stageRegion } from "./src/region.ts";
-import { ServerWorker, serverId } from "./src/server.ts";
+import { serverId, ServerWorker } from "./src/server.ts";
 import { isLocalRun, stageState } from "./src/stage.ts";
 import { originOf, WebSite } from "./src/web.ts";
 import { ZeroCacheBindings } from "./src/zero.ts";

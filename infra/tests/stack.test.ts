@@ -8,7 +8,7 @@ import * as Alchemy from "alchemy";
 import { Array, ConfigProvider, Data, Effect, Layer, Option, pipe, Record, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { FetchHttpClient } from "effect/http";
-import { vi, afterAll as onFinish } from "vite-plus/test";
+import { afterAll as onFinish, vi } from "vite-plus/test";
 
 import { fields } from "@cs-grenade/server/telemetry-names";
 import { web } from "@cs-grenade/web/telemetry-names";

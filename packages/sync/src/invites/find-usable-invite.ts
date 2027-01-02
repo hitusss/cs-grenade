@@ -1,4 +1,4 @@
-import type { RoleId } from "@cs-grenade/contracts/access";
+import type { RoleId } from "@cs-grenade/contracts/roles";
 import type { QueryRunner } from "../access/load-access.ts";
 
 import { Array, Effect, Option, Schema } from "effect";

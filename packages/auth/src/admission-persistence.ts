@@ -7,12 +7,8 @@ import type { AuthTransaction } from "./auth-transaction.ts";
 import { eq } from "drizzle-orm";
 import { Array, Effect } from "effect";
 
-import {
-  everyoneRoleId,
-  everyoneRoleName,
-  everyoneRoleRank,
-  instanceId,
-} from "@cs-grenade/contracts/access";
+import { instanceId } from "@cs-grenade/contracts/access";
+import { everyoneRoleId, everyoneRoleName, everyoneRoleRank } from "@cs-grenade/contracts/roles";
 import { instance, invite, memberRole, role } from "@cs-grenade/db/schema/access";
 
 import { admissionQuery } from "./admission-query.ts";

@@ -1,3 +1,3 @@
 import { Schema } from "effect";
 
-export const CreatorId = Schema.NullOr(Schema.NonEmptyString);
+export const CreatorId = Schema.OptionFromNullOr(Schema.NonEmptyString);

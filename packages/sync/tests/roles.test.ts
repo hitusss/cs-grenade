@@ -1,13 +1,13 @@
 import type { Permission } from "@cs-grenade/contracts/access";
 
-import { assert, it, describe } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { assertSome } from "@effect/vitest/utils";
 import { InputValidationError } from "@rocicorp/zero";
 import { Array, Effect, Record, Schema } from "effect";
 
-import { RoleId } from "@cs-grenade/contracts/access";
 import { UserId } from "@cs-grenade/contracts/auth";
 import { InviteId } from "@cs-grenade/contracts/invites";
+import { RoleId } from "@cs-grenade/contracts/roles";
 
 import { loadAccess } from "../src/access/load-access.ts";
 import { SyncOperationError } from "../src/errors.ts";
@@ -106,7 +106,7 @@ describe("server mutations", () => {
 
   it.effect("the server refuses a new Role with an overlong ID", () =>
     Effect.gen(function* () {
-      const id = "a".repeat(2_680);
+      const id = "a".repeat(2680);
       const error = yield* Effect.flip(
         mutateAs("owner", mutators.roles.create({ id, name: "Overlong" })),
       );

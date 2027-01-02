@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { useLifetime } from "@/hooks/use-lifetime";
 import { submitFailed, submitIdle, submitting } from "@/lib/submit-status";
-import { signOut as endSession } from "./auth-actions";
+import { signOut as endSession } from "./auth-requests";
 
 export function useSignOut() {
   const { run } = useLifetime();

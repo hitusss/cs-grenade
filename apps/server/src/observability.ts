@@ -4,7 +4,7 @@ import { HttpApi } from "effect/http-api";
 import { admissionErrors } from "@cs-grenade/auth";
 import { ServerApi } from "@cs-grenade/contracts/api";
 import { databaseMessages } from "@cs-grenade/db";
-import { workerTelemetry } from "@cs-grenade/observability";
+import { workerTelemetry } from "@cs-grenade/observability/policy";
 import { MutationRejected, syncOperationErrors } from "@cs-grenade/sync";
 import { rateLimitErrors } from "@cs-grenade/utils";
 

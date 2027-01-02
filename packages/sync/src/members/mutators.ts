@@ -1,10 +1,10 @@
-import { Option, Clock, Effect, Schema } from "effect";
+import { Clock, Effect, Option, Schema } from "effect";
 
-import { RoleId } from "@cs-grenade/contracts/access";
 import { UserId } from "@cs-grenade/contracts/auth";
+import { RoleId } from "@cs-grenade/contracts/roles";
 
 import { can, roleGrantOf } from "../access/access.ts";
-import { loadMemberRank } from "../access/load-access.ts";
+import { findMemberRank } from "../access/load-access.ts";
 import { GrantedRole, StoredRole } from "../access/stored-role.ts";
 import { operation, query } from "../database.ts";
 import { defineWorkflow } from "../define.ts";
@@ -27,7 +27,7 @@ export const memberMutators = {
           return yield* Effect.fail(Rejection.cases.CannotManageRoles.make(args));
         }
 
-        const memberRank = yield* loadMemberRank(tx, args.userId);
+        const memberRank = yield* findMemberRank(tx, args.userId);
         if (Option.isNone(memberRank)) {
           return yield* Effect.fail(Rejection.cases.MissingMember.make({ userId: args.userId }));
         }
@@ -66,7 +66,7 @@ export const memberMutators = {
           return yield* Effect.fail(Rejection.cases.CannotManageRoles.make(args));
         }
 
-        const memberRank = yield* loadMemberRank(tx, args.userId);
+        const memberRank = yield* findMemberRank(tx, args.userId);
         if (Option.isNone(memberRank)) {
           return;
         }
@@ -100,7 +100,7 @@ export const memberMutators = {
           );
         }
 
-        const memberRank = yield* loadMemberRank(tx, args.userId);
+        const memberRank = yield* findMemberRank(tx, args.userId);
         if (Option.isNone(memberRank)) {
           return;
         }

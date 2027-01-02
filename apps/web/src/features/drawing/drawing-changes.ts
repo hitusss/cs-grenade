@@ -1,6 +1,6 @@
 import type { Drawings } from "@cs-grenade/contracts/drawing";
 import type { RadarId, RadarPoint } from "@cs-grenade/contracts/maps";
-import type { LabelDraft, DraggingGesture } from "./drawing-gesture";
+import type { DraggingGesture, LabelDraft } from "./drawing-gesture";
 import type { Tool } from "./use-drawing";
 
 import { Array, Option } from "effect";

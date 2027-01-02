@@ -1,4 +1,4 @@
-import { assert, it, afterAll, beforeAll, describe } from "@effect/vitest";
+import { afterAll, assert, beforeAll, describe, it } from "@effect/vitest";
 import { assertSome } from "@effect/vitest/utils";
 import { Array, Effect } from "effect";
 
@@ -168,7 +168,7 @@ describe("Tactics", () => {
             radars: [{ id: `${id}-main`, name: "Main", imageMediaId: upload("radar") }],
           }),
         );
-      const addTactic = (userId: string, mapId: string) =>
+      const addTactic = ({ userId, mapId }: { readonly userId: string; readonly mapId: string }) =>
         mutateAs(
           userId,
           mutators.tactics.create({
@@ -179,10 +179,10 @@ describe("Tactics", () => {
           }),
         );
       yield* addMap("solo");
-      yield* addTactic("coach", "solo");
+      yield* addTactic({ userId: "coach", mapId: "solo" });
       yield* addMap("shared");
-      yield* addTactic("coach", "shared");
-      yield* addTactic("planner", "shared");
+      yield* addTactic({ userId: "coach", mapId: "shared" });
+      yield* addTactic({ userId: "planner", mapId: "shared" });
 
       const denied = yield* rejectionOf("coach", mutators.maps.delete({ id: "shared" }));
       assertSome(

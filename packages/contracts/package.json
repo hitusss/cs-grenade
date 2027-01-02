@@ -17,7 +17,7 @@
     "./media": "./src/media.ts",
     "./media-messages": "./src/media-messages.ts",
     "./media-type": "./src/media-type.ts",
-    "./ownership": "./src/ownership.ts",
+    "./roles": "./src/roles.ts",
     "./service-unavailable": "./src/service-unavailable.ts",
     "./sides": "./src/sides.ts",
     "./svg-problem": "./src/svg-problem.ts",

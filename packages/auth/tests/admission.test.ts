@@ -1,7 +1,4 @@
-import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-
 import { createHash } from "node:crypto";
-import { drizzle } from "drizzle-orm/pglite";
 import { Array, Option } from "effect";
 import {
   afterAll,
@@ -15,21 +12,20 @@ import {
 } from "vite-plus/test";
 
 import { Admission } from "@cs-grenade/contracts/auth";
-import { relations } from "@cs-grenade/db/relations";
-import { migratedPGlite } from "@cs-grenade/db/testing";
+import { databaseOnPGlite, migratedPGlite } from "@cs-grenade/db/testing";
 import { errorCodeOf } from "@cs-grenade/observability/error-code";
 
 import { createAuth } from "../src/index.ts";
 import { authOptions, discordIdOf, discordSignup, mockDiscord } from "./discord-signup.ts";
 
 const client = migratedPGlite();
-const database = drizzle({ client, relations });
+const database = databaseOnPGlite(client);
 
 const reportError = vi.fn();
 
 const auth = createAuth({
   onError: reportError,
-  database: database as unknown as NodePgDatabase<typeof relations>,
+  database,
   ...authOptions,
 });
 

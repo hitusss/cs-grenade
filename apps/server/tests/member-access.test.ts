@@ -3,8 +3,8 @@ import { zeroDrizzle } from "@rocicorp/zero/server/adapters/drizzle";
 import { drizzle } from "drizzle-orm/pglite";
 import { Array, Effect } from "effect";
 
-import { everyoneRoleId } from "@cs-grenade/contracts/access";
 import { UserId } from "@cs-grenade/contracts/auth";
+import { everyoneRoleId } from "@cs-grenade/contracts/roles";
 import { relations } from "@cs-grenade/db/relations";
 import { instance, memberRole, role, rolePermission } from "@cs-grenade/db/schema/access";
 import { user } from "@cs-grenade/db/schema/auth";
@@ -115,5 +115,5 @@ it.effect(
         [true, true, true, true],
       );
     }),
-  15000,
+  15_000,
 );

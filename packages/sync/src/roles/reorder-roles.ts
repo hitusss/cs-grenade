@@ -1,9 +1,9 @@
-import type { RoleId, RoleIdsHighestFirst } from "@cs-grenade/contracts/access";
+import type { RoleId, RoleIdsHighestFirst } from "@cs-grenade/contracts/roles";
 import type { Access, RankedRole } from "../access/access.ts";
 
 import { Array, Order, Result } from "effect";
 
-import { ranksOf } from "@cs-grenade/contracts/access";
+import { ranksOf } from "@cs-grenade/contracts/roles";
 
 import { outranksRole } from "../access/access.ts";
 import { Rejection } from "../rejection.ts";

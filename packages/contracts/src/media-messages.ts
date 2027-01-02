@@ -60,11 +60,7 @@ const unsupportedMediaMessage = ({ reason }: UnsupportedMediaType) =>
       `Could not upload the ${mediaNames[kind]} SVG because ${svgProblemReason(problem)}`,
   });
 
-export type UploadRefusal =
-  | SignInRequired
-  | UploadNotAllowed
-  | MediaTooLarge
-  | UnsupportedMediaType;
+type UploadRefusal = SignInRequired | UploadNotAllowed | MediaTooLarge | UnsupportedMediaType;
 
 export const uploadErrorMessage = (error: UploadRefusal): string =>
   Match.valueTags(error, {

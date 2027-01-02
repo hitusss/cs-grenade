@@ -4,7 +4,7 @@ import { Context, Effect } from "effect";
 import { Headers, HttpServerRequest, HttpServerResponse } from "effect/http";
 
 import { TooManyRequests } from "@cs-grenade/contracts/too-many-requests";
-import { failureAttributesOf } from "@cs-grenade/observability";
+import { failureAttributesOf } from "@cs-grenade/observability/policy";
 import { clientAddressHeader, isWithinRateLimit } from "@cs-grenade/utils";
 
 export class ApiRateLimiter extends Context.Service<ApiRateLimiter, RateLimiter>()(

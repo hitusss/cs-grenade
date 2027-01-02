@@ -128,7 +128,7 @@ export const ConversionFailure = Schema.Literals([
 ]);
 export type ConversionFailure = typeof ConversionFailure.Type;
 
-export const UploadFailure = Schema.Literals([
+const UploadFailure = Schema.Literals([
   "SignInRequired",
   "UploadNotAllowed",
   "MediaTooLarge",
@@ -145,7 +145,6 @@ export const UploadFailure = Schema.Literals([
   "DecodeError",
   "EmptyBodyError",
 ]);
-export type UploadFailure = typeof UploadFailure.Type;
 
 const mediaEvents = [
   Schema.Struct({

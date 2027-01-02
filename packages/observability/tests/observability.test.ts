@@ -3,7 +3,8 @@ import { Array, Data, Effect, Layer, Metric, pipe } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
-import { stopOnDisconnect, traceparentOf, workerTelemetry } from "../src/index.ts";
+import { stopOnDisconnect, traceparentOf } from "../src/index.ts";
+import { workerTelemetry } from "../src/policy.ts";
 import { makeWorkerRuntime } from "../src/runtime.ts";
 
 class MediaStoreError extends Data.TaggedError("MediaStoreError")<{
@@ -278,7 +279,7 @@ test("the Worker stays alive while it handles a request, so a disconnect can't l
     route: "unmatched",
     handle: () => stopOnDisconnect(request)(Effect.never),
   });
-  expect(waitUntil).toHaveBeenCalledTimes(1);
+  expect(waitUntil).toHaveBeenCalledOnce();
 
   client.abort();
   await expect(response).resolves.toHaveProperty("status", 499);
@@ -422,7 +423,7 @@ test("a failed exporter layer closes through waitUntil and does not rerun the ha
   expect(
     await runWorker(webTelemetry, { env, lifetime: { waitUntil }, program: Effect.sync(work) }),
   ).toBe("done");
-  expect(work).toHaveBeenCalledTimes(1);
+  expect(work).toHaveBeenCalledOnce();
 
   await Promise.all(Array.flatten(waitUntil.mock.calls));
   expect(warning).toHaveBeenCalledWith(expect.objectContaining({ issue: "initialization" }));

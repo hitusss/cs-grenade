@@ -4,7 +4,7 @@ import { Effect, Schema } from "effect";
 import { useState } from "react";
 
 import { useLifetime } from "@/hooks/use-lifetime";
-import { SignInError, signInWithDiscord } from "./auth-actions";
+import { SignInError, signInWithDiscord } from "./auth-requests";
 
 export const DiscordSignIn = Schema.TaggedUnion({
   Idle: {},

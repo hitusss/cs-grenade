@@ -18,8 +18,8 @@ import { RadarId } from "@cs-grenade/contracts/maps";
 
 import { defaultFilter } from "@/features/grenade-lineups/grenade-lineup-filter";
 import {
-  LandingSpotField,
   emptyGrenadeLineupFields,
+  LandingSpotField,
 } from "@/features/grenade-lineups/grenade-lineup-form";
 import { GrenadeLineupFormDialog } from "@/features/grenade-lineups/grenade-lineup-form-dialog";
 import { saveGrenadeLineup } from "@/features/grenade-lineups/save-grenade-lineup";
@@ -27,7 +27,7 @@ import { picked } from "@/features/media/media-choice";
 import { InRouter } from "./in-router";
 import { radarImage } from "./radar-image";
 import { createTestRoot } from "./test-root";
-import { upload, uploadLayer, uploaded } from "./upload";
+import { upload, uploaded, uploadLayer } from "./upload";
 
 import "@/styles.css";
 
@@ -117,7 +117,7 @@ const radarInDialog = (name: string) =>
   page.getByRole("dialog").getByRole("img", { name, exact: true });
 
 const radarShown = async (name = "Upper") => {
-  await expect.element(radarInDialog(name), { timeout: 5_000 }).toBeVisible();
+  await expect.element(radarInDialog(name), { timeout: 5000 }).toBeVisible();
 
   const dialog = page.getByRole("dialog").element();
   await Promise.all(Array.map(dialog.getAnimations(), (animation) => animation.finished));

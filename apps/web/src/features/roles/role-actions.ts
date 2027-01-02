@@ -1,10 +1,10 @@
-import type { RoleIdsHighestFirst } from "@cs-grenade/contracts/access";
+import type { RoleIdsHighestFirst } from "@cs-grenade/contracts/roles";
 import type { RoleChanges } from "./role-edits";
 import type { MutationWorkflow } from "@/features/sync/mutation";
 
 import { Effect } from "effect";
 
-import { RoleId } from "@cs-grenade/contracts/access";
+import { RoleId } from "@cs-grenade/contracts/roles";
 import { mutators } from "@cs-grenade/sync";
 
 import { newUuid } from "@/lib/new-uuid";

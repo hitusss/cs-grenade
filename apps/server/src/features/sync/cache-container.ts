@@ -6,7 +6,7 @@ import { zeroCache } from "./telemetry-names.ts";
 import { ZeroCacheError, ZeroCacheFailure } from "./zero-cache-errors.ts";
 
 const zeroPort = 4848;
-const idleTimeoutMs = 15 * 60_000;
+const idleTimeoutMillis = 15 * 60_000;
 
 export interface CacheContainer extends Pick<
   Container,
@@ -60,7 +60,7 @@ export const getPort = (container: CacheContainer) =>
 
 export const setIdleTimeout = (container: CacheContainer) =>
   Effect.tryPromise({
-    try: () => container.setInactivityTimeout(idleTimeoutMs),
+    try: () => container.setInactivityTimeout(idleTimeoutMillis),
     catch: (cause) =>
       new ZeroCacheError({ reason: ZeroCacheFailure.cases.IdleTimeoutFailed.make({ cause }) }),
   });

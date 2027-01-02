@@ -3,7 +3,7 @@ import type { InviteCreators } from "./invite-status";
 import { useQuery } from "@rocicorp/zero/react";
 import { Array, Option } from "effect";
 
-import { everyoneRoleId } from "@cs-grenade/contracts/access";
+import { everyoneRoleId } from "@cs-grenade/contracts/roles";
 import { can, queries, resolveAccess, roleGrantOf } from "@cs-grenade/sync";
 
 import { useAccess, useOwnerId } from "@/features/access/access-provider";

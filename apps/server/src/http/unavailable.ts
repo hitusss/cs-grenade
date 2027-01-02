@@ -4,7 +4,7 @@ import { Effect } from "effect";
 import { HttpServerResponse } from "effect/http";
 
 import { ServiceUnavailable } from "@cs-grenade/contracts/service-unavailable";
-import { failureAttributesOf } from "@cs-grenade/observability";
+import { failureAttributesOf } from "@cs-grenade/observability/policy";
 
 interface ServiceFailure {
   readonly _tag: keyof typeof failureMessages;

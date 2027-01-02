@@ -3,10 +3,10 @@ import type { MutateResponse } from "@rocicorp/zero/server";
 import { InputValidationError } from "@rocicorp/zero";
 import { Cause, Effect, Metric, Option } from "effect";
 
-import { failureAttributesOf, requestFields } from "@cs-grenade/observability";
 import { crashAttributesOf } from "@cs-grenade/observability/crash";
 import { operationField } from "@cs-grenade/observability/dependency";
 import { errorCodeAttributesOf } from "@cs-grenade/observability/error-code";
+import { failureAttributesOf, requestFields } from "@cs-grenade/observability/policy";
 import { MutationRejected, mutatorNameOf, SyncOperationError } from "@cs-grenade/sync";
 
 import { isLostRace } from "./is-lost-race.ts";

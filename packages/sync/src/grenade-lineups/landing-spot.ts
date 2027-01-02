@@ -16,7 +16,7 @@ import { RadarMap } from "./radar-map.ts";
 
 const LandingSpotMap = Schema.Struct({ radar: Schema.OptionFromUndefinedOr(RadarMap) });
 
-export const findMapOfLandingSpot = Effect.fn("GrenadeLineups.findMapOfLandingSpot")(function* (
+export const loadMapOfLandingSpot = Effect.fn("GrenadeLineups.loadMapOfLandingSpot")(function* (
   tx: Transaction<SyncSchema>,
   choice: LandingSpotChoice,
 ) {

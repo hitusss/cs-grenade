@@ -3,9 +3,9 @@ import type { batchOperations } from "./telemetry-names.ts";
 
 import { Array, Effect, Metric, pipe, Predicate, Record } from "effect";
 
-import { requestFields } from "@cs-grenade/observability";
 import { operationField } from "@cs-grenade/observability/dependency";
 import { outcomeField } from "@cs-grenade/observability/outcome";
+import { requestFields } from "@cs-grenade/observability/policy";
 
 import { fields, messages, metrics } from "./telemetry-names.ts";
 

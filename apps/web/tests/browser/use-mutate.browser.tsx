@@ -4,7 +4,7 @@ import { page } from "vite-plus/test/browser";
 
 import { Rejection } from "@cs-grenade/sync";
 
-import { Confirmation, confirmMemberChange } from "@/features/members/member-actions";
+import { removeMember } from "@/features/members/member-actions";
 import { useMutate } from "@/features/sync/use-mutate";
 import { SubmitStatus } from "@/lib/submit-status";
 import { refusedMutation, zero } from "./fake-zero";
@@ -19,15 +19,7 @@ function Actions({ interrupted }: { interrupted: () => void }) {
 
   return (
     <>
-      <button
-        onClick={() =>
-          optimistic(
-            confirmMemberChange(Confirmation.cases.Remove.make({ userId: "other", name: "Other" })),
-          )
-        }
-      >
-        Remove
-      </button>
+      <button onClick={() => optimistic(removeMember("other"))}>Remove</button>
       <button onClick={() => optimistic(() => Effect.die(new Error("private link")))}>Fail</button>
       <button
         onClick={() =>

@@ -1,4 +1,4 @@
-import { Array, Record, pipe } from "effect";
+import { Array, pipe, Record } from "effect";
 
 import { can } from "@cs-grenade/sync";
 

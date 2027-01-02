@@ -1,5 +1,5 @@
 import type { Edge } from "@atlaskit/pragmatic-drag-and-drop-hitbox/types";
-import type { RoleId, RoleIdsHighestFirst } from "@cs-grenade/contracts/access";
+import type { RoleId, RoleIdsHighestFirst } from "@cs-grenade/contracts/roles";
 
 import { reorderWithEdge } from "@atlaskit/pragmatic-drag-and-drop-hitbox/util/reorder-with-edge";
 import { Array, Equal, Option, pipe } from "effect";

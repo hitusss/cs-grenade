@@ -1,7 +1,7 @@
 import { Option } from "effect";
 import { expect, test } from "vite-plus/test";
 
-import { RoleId } from "@cs-grenade/contracts/access";
+import { RoleId } from "@cs-grenade/contracts/roles";
 
 import { dropRole, moveRole } from "@/features/roles/role-order";
 

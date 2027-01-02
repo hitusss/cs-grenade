@@ -1,4 +1,4 @@
-import { assert, it, describe } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { assertNone, assertSome } from "@effect/vitest/utils";
 import { Array, DateTime, Effect } from "effect";
 import { TestClock } from "effect/testing";
@@ -6,7 +6,7 @@ import { TestClock } from "effect/testing";
 import { mutators } from "../src/mutators.ts";
 import { queries } from "../src/queries.ts";
 import { Rejection } from "../src/rejection.ts";
-import { createInvite, secretHashOf, makeZeroWithMembers } from "./zero-with-members.ts";
+import { createInvite, makeZeroWithMembers, secretHashOf } from "./zero-with-members.ts";
 
 const { client, zql, mutateAs, rejectionOf, serverContextOf } = makeZeroWithMembers();
 

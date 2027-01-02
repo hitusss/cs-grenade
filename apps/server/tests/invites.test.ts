@@ -1,13 +1,12 @@
 import { assert, it } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
-import { drizzle } from "drizzle-orm/pglite";
 import { Array, DateTime, Effect, Layer, pipe } from "effect";
 
 import { InviteId, InviteNotFound, InviteSecret } from "@cs-grenade/contracts/invites";
 import { Database } from "@cs-grenade/db";
-import { relations } from "@cs-grenade/db/relations";
 import { instance, invite } from "@cs-grenade/db/schema/access";
 import { user } from "@cs-grenade/db/schema/auth";
+import { databaseOnPGlite } from "@cs-grenade/db/testing";
 import { hashInviteSecret } from "@cs-grenade/sync";
 
 import { previewInvite } from "@/features/invites/invites";
@@ -18,8 +17,8 @@ const expiresAt = DateTime.makeUnsafe("2100-01-01T00:00:00Z");
 
 const inviteStorage = Effect.gen(function* () {
   const client = yield* scopedPGlite;
-  const database = drizzle({ client, relations });
-  const layer = Layer.succeed(Database, database as unknown as Database["Service"]);
+  const database = databaseOnPGlite(client);
+  const layer = Layer.succeed(Database, database);
 
   return { database, layer };
 });

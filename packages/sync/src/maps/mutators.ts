@@ -1,7 +1,7 @@
 import type { Transaction } from "@rocicorp/zero";
 import type { SyncSchema } from "../schema.ts";
 
-import { Option, Clock, Effect, Schema } from "effect";
+import { Clock, Effect, Option, Schema } from "effect";
 
 import { MapDraft, MapId, MapName } from "@cs-grenade/contracts/maps";
 import { MediaId } from "@cs-grenade/contracts/media";
@@ -18,7 +18,7 @@ import { rejectStaleVersion } from "../reject-stale-version.ts";
 import { Rejection } from "../rejection.ts";
 import { zql } from "../schema.ts";
 import { deleteMapOnServer } from "./delete-map.ts";
-import { contentsOfMap, deleteMapContentsOnClient } from "./map-contents.ts";
+import { deleteMapContentsOnClient, loadMapContents } from "./map-contents.ts";
 import { rejectTakenName } from "./reject-taken-name.ts";
 import { saveRadars } from "./save-radars.ts";
 
@@ -136,7 +136,7 @@ export const mapMutators = {
         }
 
         const map = storedMap.value;
-        const contents = yield* contentsOfMap(tx, map.id);
+        const contents = yield* loadMapContents(tx, map.id);
         const now = yield* Clock.currentTimeMillis;
         const use = { tx, ctx, now };
         yield* deleteMapContentsOnClient(use, contents);

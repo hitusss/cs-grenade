@@ -8,12 +8,12 @@ import { HttpMiddleware, HttpRouter, HttpServerResponse } from "effect/http";
 import { Database } from "@cs-grenade/db";
 import {
   reportHandlingTime,
-  requestFields,
   runRequest,
   runWorker,
   stopOnDisconnect,
   traceparentOf,
 } from "@cs-grenade/observability";
+import { requestFields } from "@cs-grenade/observability/policy";
 
 import { Auth } from "@/features/auth/auth";
 import { MediaStore, mediaStoreFromBucket } from "@/features/media/media-store";
@@ -29,11 +29,11 @@ import { fields } from "./telemetry-names.ts";
 export { ZeroCache } from "@/features/sync/zero-cache";
 
 interface ServerBindings extends ZeroCacheBindings, ConfigBindings {
-  HYPERDRIVE: Hyperdrive;
-  MEDIA: R2Bucket;
-  API_LIMIT: RateLimiter;
-  ZERO_CACHE: DurableObjectNamespace<ZeroCache>;
-  ZERO_CACHE_REGION?: DurableObjectLocationHint;
+  readonly HYPERDRIVE: Hyperdrive;
+  readonly MEDIA: R2Bucket;
+  readonly API_LIMIT: RateLimiter;
+  readonly ZERO_CACHE: DurableObjectNamespace<ZeroCache>;
+  readonly ZERO_CACHE_REGION?: DurableObjectLocationHint;
 }
 
 let hasAnswered = false;

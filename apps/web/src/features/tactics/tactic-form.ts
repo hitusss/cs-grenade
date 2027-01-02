@@ -1,7 +1,8 @@
+import type { TacticDraft } from "@cs-grenade/contracts/tactics";
 import type { Tactic } from "@cs-grenade/sync";
 import type { AvailableTacticContentIds } from "./available-tactic-content";
 
-import { Array, Schema } from "effect";
+import { Array, Option, Schema } from "effect";
 
 import { Drawings } from "@cs-grenade/contracts/drawing";
 import { Side } from "@cs-grenade/contracts/sides";
@@ -47,6 +48,12 @@ export const tacticFieldsOf = (
   ...availableTacticContentOf({ drawings, grenadeLineupIds }, available),
 });
 
+export const tacticDraftOf = (fields: TacticFields): typeof TacticDraft.Encoded => ({
+  ...fields,
+  name: fields.name.trim(),
+  description: fields.description.trim() || null,
+});
+
 const fields = TacticFields.fields;
 
 export const ValidTacticFields = Schema.Struct({
@@ -68,7 +75,7 @@ interface SavedTactic extends TacticFields {
 }
 
 export interface CurrentTactic extends SavedTactic {
-  readonly createdById: string | null;
+  readonly createdById: Option.Option<string>;
   readonly version: number;
 }
 
@@ -80,7 +87,7 @@ export const currentTacticOf = (
   mapId: tactic.mapId,
   side: tactic.side,
   description: tactic.description ?? "",
-  createdById: tactic.createdById,
+  createdById: Option.fromNullishOr(tactic.createdById),
   drawings: tactic.drawings,
   version: versionOf(tactic),
   grenadeLineupIds: Array.map(tactic.links, ({ grenadeLineupId }) => grenadeLineupId),

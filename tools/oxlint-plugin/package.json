@@ -10,6 +10,7 @@
     "test": "vp test"
   },
   "dependencies": {
+    "@cs-grenade/observability": "workspace:*",
     "effect": "catalog:",
     "vite-plus": "catalog:"
   },

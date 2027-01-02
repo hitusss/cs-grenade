@@ -1,0 +1,24 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  "includeEntryExports": true,
+  "workspaces": {
+    "apps/web": {
+      "entry": ["src/worker.ts"]
+    },
+    "apps/server": {
+      "entry": ["src/worker.ts"]
+    },
+    "infra": {
+      "entry": ["alchemy.run.ts"]
+    },
+    "packages/sync": {
+      "entry": ["scripts/*.ts"]
+    }
+  },
+  "ignoreDependencies": ["@effect/language-service"],
+  "ignoreIssues": {
+    "apps/*/src/worker.ts": ["exports"],
+    "apps/web/src/components/ui/**": ["exports"],
+    "packages/sync/src/zero-schema.gen.ts": ["exports", "types", "duplicates"]
+  }
+}

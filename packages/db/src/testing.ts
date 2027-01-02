@@ -1,4 +1,5 @@
 import type { Pool } from "pg";
+import type { Database } from "./database.ts";
 
 import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -8,6 +9,7 @@ import { promisify } from "node:util";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { drizzle as drizzleOnPGlite } from "drizzle-orm/pglite";
 import { Data, Effect, Schedule } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { beforeAll, expect } from "vite-plus/test";
@@ -30,6 +32,12 @@ export const migratedPGlite = () => {
 
   return new PGlite({ loadDataDir: new Blob([readFileSync(template)]) });
 };
+
+export const databaseOnPGlite = (client: PGlite): Database["Service"] =>
+  // Drizzle builds both drivers on PgAsyncDatabase, so they differ only in raw results such as `rowCount`:
+  // drizzle-orm/node-postgres/driver.d.ts and drizzle-orm/pglite/driver.d.ts
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  drizzleOnPGlite({ client, relations }) as unknown as Database["Service"];
 
 class PostgresStartupTimedOut extends Data.TaggedError("PostgresStartupTimedOut")<{
   readonly port: number;
@@ -123,7 +131,7 @@ export const postgresForSuite = () => {
       await release();
       throw error;
     }
-  }, 120000);
+  }, 120_000);
 
   return () => database;
 };

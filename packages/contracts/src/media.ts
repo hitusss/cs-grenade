@@ -55,8 +55,7 @@ export const mediaKindRules: globalThis.Record<MediaKind, MediaKindRules> = {
   },
 };
 
-export const UploadedMedia = Schema.Struct({ id: MediaId });
-export type UploadedMedia = typeof UploadedMedia.Type;
+const UploadedMedia = Schema.Struct({ id: MediaId });
 
 export class UploadNotAllowed extends Schema.TaggedError<
   UploadNotAllowed,

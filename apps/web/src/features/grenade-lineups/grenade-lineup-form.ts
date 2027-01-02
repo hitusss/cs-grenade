@@ -57,7 +57,7 @@ const checkDescription = checkText(GrenadeLineupDescription, {
 
 const checkOtherMovement = checkText(OtherMovement, {
   empty: missingOtherMovementMessage,
-  invalid: `The movement description is too long. Shorten it to ${maxOtherMovementLength} characters or fewer.`,
+  invalid: `The Movement description is too long. Shorten it to ${maxOtherMovementLength} characters or fewer.`,
 });
 
 export const otherMovementErrorMessage = (typed: string): string | undefined => {

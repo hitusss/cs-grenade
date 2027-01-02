@@ -8,11 +8,11 @@ import {
   rowSortingFeature,
   tableFeatures,
 } from "@tanstack/react-table";
-import { Array, Option, Record, pipe } from "effect";
+import { Array, Option, pipe, Record } from "effect";
 import {
   ArrowDownIcon,
-  ArrowUpIcon,
   ArrowUpDownIcon,
+  ArrowUpIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   SearchIcon,

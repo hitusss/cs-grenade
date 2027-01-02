@@ -12,13 +12,13 @@ import { createTestRoot } from "./test-root";
 
 import "@/styles.css";
 
-const conversions = vi.hoisted(() => new globalThis.Map<string, unknown>());
+const conversions = vi.hoisted(
+  () => new globalThis.Map<string, Deferred.Deferred<Uint8Array, ImageConversionError>>(),
+);
 
 const conversionOf = (fileName: string) => {
-  const existing = conversions.get(fileName) as
-    | Deferred.Deferred<Uint8Array, ImageConversionError>
-    | undefined;
-  const conversion = existing ?? Deferred.makeUnsafe<Uint8Array, ImageConversionError>();
+  const conversion =
+    conversions.get(fileName) ?? Deferred.makeUnsafe<Uint8Array, ImageConversionError>();
   conversions.set(fileName, conversion);
 
   return conversion;

@@ -4,7 +4,7 @@ import type { MediaStoreError } from "./media-store.ts";
 import { Array, DateTime, Duration, Effect, Option, pipe, Schedule } from "effect";
 
 import { MediaRecords } from "./media-records.ts";
-import { isTransientMediaStoreError, MediaStore, mediaKeyOf } from "./media-store.ts";
+import { isTransientMediaStoreError, mediaKeyOf, MediaStore } from "./media-store.ts";
 import { fields, messages, operations } from "./telemetry-names.ts";
 
 const unusedMediaKeptFor = Duration.days(1);

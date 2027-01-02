@@ -20,7 +20,7 @@ import { MutationServerError } from "@/features/sync/mutation";
 import { goTo, InRouter, routerPath } from "./in-router";
 import { mediaId } from "./media-id";
 import { createTestRoot } from "./test-root";
-import { upload, uploadLayer, uploaded } from "./upload";
+import { upload, uploaded, uploadLayer } from "./upload";
 
 import "@/styles.css";
 
@@ -129,7 +129,7 @@ test("an upload connection failure explains why the Map was not submitted and al
   expect(submit).not.toHaveBeenCalled();
   await save.click();
   await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
-  expect(submit).toHaveBeenCalledTimes(1);
+  expect(submit).toHaveBeenCalledOnce();
 });
 
 test("closing during upload interrupts it before the Map is submitted", async () => {
@@ -331,7 +331,7 @@ test("closing a changed Map form while it saves asks whether to stop saving", as
 test("replacing a Radar image warns that what is placed on it stays where it is", async () => {
   await openDialog(savedMap);
   const warning = page.getByText(
-    "Landing Spots, Throw Positions and drawings on this Radar keep their positions. Check that the new image lines up with them.",
+    "Landing Spots, Throw Positions and Drawings on this Radar keep their positions. Check that the new image lines up with them.",
   );
   await expect.element(warning).not.toBeInTheDocument();
 

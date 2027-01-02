@@ -2,7 +2,7 @@ import type { GrenadeLineup, Map } from "@cs-grenade/sync";
 import type { QueryResultDetails } from "@rocicorp/zero";
 
 import { useQuery } from "@rocicorp/zero/react";
-import { Array } from "effect";
+import { Array, Option } from "effect";
 
 import { can, canChangeContent, canDeleteMap, queries } from "@cs-grenade/sync";
 
@@ -25,7 +25,7 @@ export function useCanDeleteMap(
   const mayDeleteAlone = canChangeContent(access, {
     content: "map",
     action: "delete",
-    createdById: map.createdById,
+    createdById: Option.fromNullishOr(map.createdById),
   });
   const tacticsMayBlock =
     mayDeleteAlone && can(access, "tactic.read") && !can(access, "tactic.delete");
